@@ -7,6 +7,7 @@ export const muiTokens = `
   --mui-green:#16a34a; --mui-green-soft:#e7f6ec; --mui-green-text:#15803d;
   --mui-red:#dc2626; --mui-red-soft:#fef2f2;
   --mui-amber:#f59e0b; --mui-amber-soft:#fffbeb;
+  --mui-purple:#8b5cf6; --mui-purple-soft:rgba(139,92,246,.12);
   --mui-primary:#111111; --mui-primary-text:#ffffff;
   --mui-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.05);
@@ -22,6 +23,7 @@ export const muiTokens = `
   --mui-green:#22c55e; --mui-green-soft:rgba(22,163,74,.16); --mui-green-text:#4ade80;
   --mui-red:#f87171; --mui-red-soft:rgba(220,38,38,.14);
   --mui-amber:#fbbf24; --mui-amber-soft:rgba(245,158,11,.14);
+  --mui-purple:#a78bfa; --mui-purple-soft:rgba(139,92,246,.2);
   --mui-primary:#f5f5f5; --mui-primary-text:#111111;
   --mui-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 16px rgba(0,0,0,.3);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.35);

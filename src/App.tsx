@@ -4,6 +4,8 @@ import {
   CodeBlock, AgentActivityLog, SegmentedControl, NotificationStack,
   ApprovalCard, AgentInbox, AgentTree, TraceWaterfall,
   AgentPlan, ChatComposer, AIAnswer, AutonomyDial,
+  ContextUsage, AgentBoard, AgentCheckpoints, AgentHandoff,
+  CostCard, ModelPicker, DiffView, CommandMenu,
 } from "./index";
 
 const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
@@ -12,14 +14,18 @@ const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
     { id: "decision-inbox", zh: "审批收件箱" }, { id: "agent-inbox", zh: "任务收件箱" },
     { id: "agent-activity-log", zh: "活动日志" }, { id: "agent-tree", zh: "子 Agent 树" },
     { id: "agent-plan", zh: "执行计划" }, { id: "trace-waterfall", zh: "耗时瀑布" },
-    { id: "autonomy-dial", zh: "自主程度" },
+    { id: "autonomy-dial", zh: "自主程度" }, { id: "agent-board", zh: "任务看板" },
+    { id: "agent-checkpoints", zh: "检查点" }, { id: "agent-handoff", zh: "任务交接" },
+    { id: "context-usage", zh: "上下文用量" }, { id: "cost-card", zh: "成本卡" },
   ]},
   { label: "对话", items: [
     { id: "thinking-loader", zh: "思考状态" }, { id: "ai-answer", zh: "流式回答" },
     { id: "message-actions", zh: "消息操作" }, { id: "chat-composer", zh: "输入框" },
+    { id: "model-picker", zh: "模型选择" }, { id: "command-menu", zh: "命令面板" },
   ]},
   { label: "基础", items: [
-    { id: "code-block", zh: "代码块" }, { id: "segmented-control", zh: "分段选择" },
+    { id: "code-block", zh: "代码块" }, { id: "diff-view", zh: "代码差异" },
+    { id: "segmented-control", zh: "分段选择" },
     { id: "notification-stack", zh: "通知堆叠" },
   ]},
 ];
@@ -67,6 +73,11 @@ export default function App() {
   const [answerKey, setAnswerKey] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [msgVer, setMsgVer] = useState(0);
+  const [ctxKey, setCtxKey] = useState(0);
+  const [boardKey, setBoardKey] = useState(0);
+  const [ckptKey, setCkptKey] = useState(0);
+  const [handoffKey, setHandoffKey] = useState(0);
+  const [costKey, setCostKey] = useState(0);
   const replies = [
     "已把 Mauvi 的审批流程改成三档：只读、帮我批准、完全访问。完全访问只对当前对话生效，重启即失效。",
     "换个说法：三档权限里只有「完全访问」能碰工作区外的文件，而且必须你在本机确认，授权不落库、不跨对话。",
@@ -368,6 +379,86 @@ export default function App() {
           code={`<AutonomyDial value={1}\n  onChange={setLevel} />`}
         >
           <AutonomyDial value={1} />
+        </Section>
+
+        <Section
+          id="context-usage" name="ContextUsage" zh="上下文用量" width={520}
+          desc="上下文窗口被什么占满了：系统提示、记忆、文件、对话、工具结果分段横条，hover 段与图例互相高亮。占用过高时琥珀/红警告，点「压缩上下文」看段收缩合并为摘要。"
+          props={[["segments", "ContextSegment[]", "各段 token 数"], ["limit", "number", "窗口上限"], ["onCompress", "() => void", "压缩回调"]]}
+          code={`<ContextUsage limit={200000}\n  segments={[\n    { id: "sys", label: "系统提示",\n      tokens: 18000 },\n    { id: "chat", label: "对话",\n      tokens: 62000 },\n  ]} />`}
+          onReset={() => setCtxKey((k) => k + 1)}
+        >
+          <ContextUsage key={ctxKey} />
+        </Section>
+
+        <Section
+          id="agent-board" name="AgentBoard" zh="任务看板" width={760}
+          desc="所有 Agent 任务按状态分列：排队、运行中、待审批、已完成。卡片可拖拽跨列，待审批卡琥珀左边框提示，高优先级红点。试着拖一张卡到另一列。"
+          props={[["columns", "AgentBoardColumn[]", "看板列"], ["cards", "AgentBoardCard[]", "任务卡"], ["onMove", "(id, from, to) => void", "拖拽移动回调"]]}
+          code={`<AgentBoard cards={[\n  { id: "1", title: "跑快速回归",\n    agent: "claude-code",\n    columnId: "running",\n    elapsedLabel: "2m", cost: 0.08 },\n]} onMove={handle} />`}
+          onReset={() => setBoardKey((k) => k + 1)}
+        >
+          <AgentBoard key={boardKey} />
+        </Section>
+
+        <Section
+          id="agent-checkpoints" name="AgentCheckpoints" zh="运行检查点" width={520}
+          desc="像 git 一样回退 Agent 的运行：点任意检查点选中，点「回退到此处」后后续节点变淡成为已放弃分支，并从该点长出新分支重试。"
+          props={[["checkpoints", "AgentCheckpoint[]", "检查点列表"], ["onRewind", "(id) => void", "回退回调"]]}
+          code={`<AgentCheckpoints checkpoints={[\n  { id: "1", label: "读取需求",\n    timeLabel: "09:41" },\n  { id: "2", label: "生成代码",\n    timeLabel: "09:44" },\n]} onRewind={rewind} />`}
+          onReset={() => setCkptKey((k) => k + 1)}
+        >
+          <AgentCheckpoints key={ckptKey} />
+        </Section>
+
+        <Section
+          id="agent-handoff" name="AgentHandoff" zh="任务交接" width={520}
+          desc="任务从一个 Agent 交到另一个：交接目标、已传递上下文清单、文件 chips，未传递项琥珀提示，接收方从等待 spinner 变绿对勾确认。"
+          props={[["from / to", "HandoffAgent", "交接双方"], ["goal", "string", "交接目标"], ["contextItems / files", "string[]", "上下文与文件"], ["missing", "string[]", "未传递项"], ["status / onAccept", "状态/回调", "接收状态"]]}
+          code={`<AgentHandoff\n  from={{ name: "研究 Agent" }}\n  to={{ name: "编码 Agent" }}\n  goal="实现任务收件箱组件"\n  missing={["设计稿链接"]} />`}
+          onReset={() => setHandoffKey((k) => k + 1)}
+        >
+          <AgentHandoff key={handoffKey} />
+        </Section>
+
+        <Section
+          id="cost-card" name="CostCard" zh="成本卡" width={460}
+          desc="这个月 Agent 花了多少：大数字滚动动画、预算进度条（超 80% 琥珀）、按模型拆分条形图、与昨日对比涨跌。点重置重播数字滚动。"
+          props={[["monthCost / todayCost", "number", "本月/今日花费"], ["budget", "number", "月预算"], ["yesterdayCost", "number", "昨日花费（对比）"], ["breakdown", "CostBreakdownItem[]", "拆分明细"]]}
+          code={`<CostCard monthCost={86.4}\n  todayCost={4.72} budget={100}\n  yesterdayCost={3.91} />`}
+          onReset={() => setCostKey((k) => k + 1)}
+        >
+          <CostCard key={costKey} />
+        </Section>
+
+        <Section
+          id="model-picker" name="ModelPicker" zh="模型选择器" width={420}
+          desc="触发钮显示当前模型、速度标签与价格；下拉面板可搜索过滤，推荐/全部两组，键盘上下选择、Enter 确认、Esc 关闭。"
+          props={[["models", "ModelOption[]", "模型列表"], ["value", "string", "当前模型 id"], ["onChange", "(id) => void", "切换回调"]]}
+          code={`<ModelPicker\n  onChange={(id) => setModel(id)} />`}
+        >
+          <div className="row">
+            <span style={{ color: "#737373", fontSize: 13 }}>当前执行器模型</span>
+            <ModelPicker />
+          </div>
+        </Section>
+
+        <Section
+          id="diff-view" name="DiffView" zh="代码差异" width={620}
+          desc="Agent 改了什么一眼看清：文件头带 +新增/−删除计数，行级红绿底色、双列行号，未变更上下文自动折叠可展开，每文件可折叠、可复制 diff。"
+          props={[["files", "DiffFile[]", "文件差异"], ["onCopy", "(path, diff) => void", "复制回调"]]}
+          code={`<DiffView files={[\n  { path: "src/agent.ts",\n    additions: 6, deletions: 2,\n    lines: [{ type: "add",\n      newNo: 12, text: "..." }] },\n]} />`}
+        >
+          <DiffView />
+        </Section>
+
+        <Section
+          id="command-menu" name="CommandMenu" zh="命令面板" width={460}
+          desc="按 ⌘K（或点下方搜索框）唤起：模糊搜索、分组命令、键盘上下加 Enter 执行，执行后有绿色确认反馈。试试搜「审批」或「push」。"
+          props={[["commands", "CommandItem[]", "命令列表"], ["onRun", "(id) => void", "执行回调"], ["open / onOpenChange", "boolean/回调", "受控开关"]]}
+          code={`<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`}
+        >
+          <CommandMenu />
         </Section>
 
         <footer className="footer">

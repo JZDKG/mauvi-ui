@@ -14,3 +14,11 @@ export { AgentPlan, type AgentPlanProps, type PlanStep, type PlanStepStatus } fr
 export { ChatComposer, type ChatComposerProps, type ComposerModel } from "./components/ChatComposer";
 export { AIAnswer, type AIAnswerProps, type AnswerSource } from "./components/AIAnswer";
 export { AutonomyDial, type AutonomyDialProps, type AutonomyAction, type AutonomyLevel } from "./components/AutonomyDial";
+export { ContextUsage, type ContextUsageProps, type ContextSegment } from "./components/ContextUsage";
+export { AgentBoard, type AgentBoardProps, type AgentBoardColumn, type AgentBoardCard, type AgentBoardPriority } from "./components/AgentBoard";
+export { AgentCheckpoints, type AgentCheckpointsProps, type AgentCheckpoint } from "./components/AgentCheckpoints";
+export { AgentHandoff, type AgentHandoffProps, type HandoffAgent, type HandoffStatus } from "./components/AgentHandoff";
+export { CostCard, type CostCardProps, type CostBreakdownItem } from "./components/CostCard";
+export { ModelPicker, type ModelPickerProps, type ModelOption } from "./components/ModelPicker";
+export { DiffView, type DiffViewProps, type DiffFile, type DiffLine } from "./components/DiffView";
+export { CommandMenu, type CommandMenuProps, type CommandItem } from "./components/CommandMenu";
