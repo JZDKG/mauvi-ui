@@ -20,14 +20,14 @@ npm install mauvi-ui
 
 | 组件 | 用途 |
 | --- | --- |
-| `ToolCallCard` | 工具调用一行：状态点、实时计时、摘要，点击展开参数与结果，报错带重试 |
-| `DecisionInbox` | 审批收件箱：待决事项 + 两个快捷答案，答完折叠消失 |
-| `ThinkingLoader` | AI 思考药丸：阶段文案轮换，完成变对勾 |
-| `MessageActions` | 消息操作条：复制、重新生成、赞/踩、版本切换 |
-| `CodeBlock` | 代码块：文件名、复制按钮、行号、语法着色 |
-| `AgentActivityLog` | 活动日志时间线：子 Agent 分泳道再合并，提问带 Approve / Not now |
-| `SegmentedControl` | 分段选择：滑块滑动动画，键盘方向键支持 |
-| `NotificationStack` | 通知堆叠：关闭前一张露出下一张，自动消失进度条 |
+| `ToolCallCard` / `ToolCallGroup` | 工具调用一行：图标、等宽工具名、状态与时长，点击展开 ARGUMENTS / RESULT；组头可折叠整组 |
+| `DecisionInbox` | 审批收件箱：手风琴逐项展开，答完变确认 pill 并折叠消失 |
+| `ThinkingLoader` | AI 思考小 pill：阶段文案滚动切换，宽度随词长伸缩 |
+| `MessageActions` | 消息操作条：纯图标 + tooltip、反馈 chips、版本切换 |
+| `CodeBlock` | 代码块：头栏、行号、语法着色、重点行高亮、shell 裸形态 |
+| `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
+| `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动与键盘 |
+| `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
 
 ## 用法示例
 

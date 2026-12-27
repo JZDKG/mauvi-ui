@@ -1,59 +1,82 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { muiTokens } from "./shared";
+import { IconAlert, IconCheck } from "./icons";
 
 export interface DecisionItem {
   id: string;
   title: string;
   detail?: string;
-  /** 两个快捷答案，如 ["批准", "拒绝"] */
+  /** 两个快捷答案，如 ["批准", "拒绝"]，第一个为主钮 */
   actions: [string, string];
-  /** 风险等级，决定左侧色点 */
   risk?: "low" | "medium" | "high";
 }
 export interface DecisionInboxProps {
   items: DecisionItem[];
   onDecide?: (id: string, action: string) => void;
   emptyText?: string;
+  title?: string;
 }
 
-export function DecisionInbox({ items: initial, onDecide, emptyText = "没有待决事项，Agent 可以继续了" }: DecisionInboxProps) {
+type Phase = "open" | "answered" | "collapsing";
+
+export function DecisionInbox({ items: initial, onDecide, emptyText = "没有待决事项，Agent 可以继续了", title }: DecisionInboxProps) {
   const [items, setItems] = useState(initial);
-  const [leaving, setLeaving] = useState<Record<string, string>>({});
+  const [phase, setPhase] = useState<Record<string, { phase: Phase; answer: string }>>({});
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const remaining = items.filter((i) => !phase[i.id]).length;
+  const activeId = items.find((i) => !phase[i.id])?.id;
 
   const decide = (item: DecisionItem, action: string) => {
-    if (leaving[item.id]) return;
-    setLeaving((m) => ({ ...m, [item.id]: action }));
+    if (phase[item.id]) return;
+    setPhase((m) => ({ ...m, [item.id]: { phase: "answered", answer: action } }));
     onDecide?.(item.id, action);
-    setTimeout(() => setItems((list) => list.filter((i) => i.id !== item.id)), 650);
+    timers.current.push(setTimeout(() => {
+      setPhase((m) => ({ ...m, [item.id]: { phase: "collapsing", answer: action } }));
+      timers.current.push(setTimeout(() => {
+        setItems((list) => list.filter((i) => i.id !== item.id));
+        setPhase((m) => { const n = { ...m }; delete n[item.id]; return n; });
+      }, 300));
+    }, 900));
   };
 
   return (
     <div className="mui-anim mui-di">
       <style>{muiTokens + css}</style>
       <div className="mui-di-head">
-        <span>待你决定</span>
-        <span className="mui-di-count">{items.filter((i) => !leaving[i.id]).length}</span>
+        <IconAlert size={16} />
+        <span>{title ?? `${remaining} 项待你决定`}</span>
       </div>
       {items.length === 0 ? (
-        <div className="mui-di-empty"><span className="mui-di-check">✓</span>{emptyText}</div>
+        <div className="mui-di-empty">
+          <span className="mui-di-empty-check"><IconCheck size={13} /></span>
+          {emptyText}
+        </div>
       ) : (
         items.map((item) => {
-          const done = leaving[item.id];
+          const st = phase[item.id];
+          const expanded = item.id === activeId || !!st;
           return (
-            <div key={item.id} className={`mui-di-item ${done ? "leaving" : ""}`}>
-              <span className={`mui-di-risk mui-di-risk-${item.risk ?? "low"}`} aria-hidden />
-              <div className="mui-di-main">
+            <div key={item.id} className={`mui-di-item ${st?.phase === "collapsing" ? "collapsing" : ""} ${expanded ? "expanded" : ""}`}>
+              <div className="mui-di-item-inner">
                 <div className="mui-di-title">{item.title}</div>
-                {item.detail && <div className="mui-di-detail">{item.detail}</div>}
-              </div>
-              {done ? (
-                <span className="mui-di-done">✓ 已{done}</span>
-              ) : (
-                <div className="mui-di-actions">
-                  <button type="button" className="mui-di-btn primary" onClick={() => decide(item, item.actions[0])}>{item.actions[0]}</button>
-                  <button type="button" className="mui-di-btn" onClick={() => decide(item, item.actions[1])}>{item.actions[1]}</button>
+                <div className="mui-di-fold">
+                  <div className="mui-di-fold-inner">
+                    {item.detail && <div className="mui-di-detail">{item.detail}</div>}
+                    <div className="mui-di-actions">
+                      {st ? (
+                        <span className="mui-di-done"><IconCheck size={13} />{st.answer}</span>
+                      ) : (
+                        <>
+                          <button type="button" className="mui-di-btn primary" onClick={() => decide(item, item.actions[0])}>{item.actions[0]}</button>
+                          <button type="button" className="mui-di-btn" onClick={() => decide(item, item.actions[1])}>{item.actions[1]}</button>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           );
         })
@@ -63,26 +86,26 @@ export function DecisionInbox({ items: initial, onDecide, emptyText = "没有待
 }
 
 const css = `
-.mui-di{border:1px solid var(--mui-border);border-radius:var(--mui-radius);background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--mui-text)}
-.mui-di-head{display:flex;align-items:center;gap:8px;padding:12px 16px;font-weight:600;border-bottom:1px solid var(--mui-border);background:var(--mui-surface)}
-.mui-di-count{font-size:12px;font-weight:700;color:var(--mui-accent);background:var(--mui-accent-soft);border-radius:99px;padding:1px 8px;font-variant-numeric:tabular-nums}
-.mui-di-item{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--mui-border);max-height:120px;transition:opacity .45s ease,transform .45s ease,max-height .5s ease .15s,padding .5s ease .15s;animation:mui-di-in .4s cubic-bezier(.2,.9,.3,1) both}
+.mui-di{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:height .3s ease-out}
+.mui-di-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;font-size:13.5px;font-weight:600;border-bottom:1px solid var(--mui-border)}
+.mui-di-item{border-bottom:1px solid var(--mui-border);display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease-out,opacity .25s ease-out}
 .mui-di-item:last-child{border-bottom:0}
-@keyframes mui-di-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.mui-di-item.leaving{opacity:0;transform:translateX(24px);max-height:0;padding-top:0;padding-bottom:0;overflow:hidden}
-.mui-di-risk{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mui-green)}
-.mui-di-risk-medium{background:var(--mui-amber)} .mui-di-risk-high{background:var(--mui-red)}
-.mui-di-main{flex:1;min-width:0}
-.mui-di-title{font-weight:550}
-.mui-di-detail{font-size:12.5px;color:var(--mui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono)}
-.mui-di-actions{display:flex;gap:8px;flex:none}
-.mui-di-btn{padding:6px 15px;border-radius:9px;border:1px solid var(--mui-border-strong);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;transition:transform .15s,background .15s,border-color .15s}
-.mui-di-btn:hover{background:var(--mui-surface-2)} .mui-di-btn:active{transform:scale(.95)}
-.mui-di-btn.primary{background:var(--mui-accent);border-color:var(--mui-accent);color:#fff}
-.mui-di-btn.primary:hover{filter:brightness(1.08)}
-.mui-di-done{flex:none;color:var(--mui-green);font-weight:600;font-size:13px;animation:mui-di-pop .35s cubic-bezier(.2,1.4,.4,1) both}
-@keyframes mui-di-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
-.mui-di-empty{display:flex;align-items:center;gap:10px;padding:22px 16px;color:var(--mui-muted);animation:mui-di-in .4s ease both}
-.mui-di-check{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green);font-weight:700}
-@media(max-width:560px){.mui-di-item{flex-wrap:wrap}.mui-di-actions{margin-left:20px}}
+.mui-di-item.collapsing{grid-template-rows:0fr;opacity:0}
+.mui-di-item-inner{overflow:hidden;min-height:0;padding:14px 18px}
+.mui-di-item.collapsing .mui-di-item-inner{padding-top:0;padding-bottom:0}
+.mui-di-title{font-size:14px;font-weight:600;line-height:1.45}
+.mui-di-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
+.mui-di-item.expanded .mui-di-fold{grid-template-rows:1fr}
+.mui-di-fold-inner{overflow:hidden;min-height:0}
+.mui-di-detail{margin-top:4px;font-size:13px;color:var(--mui-muted);line-height:1.55;word-break:break-all}
+.mui-di-actions{display:flex;align-items:center;gap:8px;margin-top:12px;min-height:28px}
+.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-di-btn:hover{background:var(--mui-surface-2)}
+.mui-di-btn:active{transform:scale(.97)}
+.mui-di-btn.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
+.mui-di-btn.primary:hover{opacity:.88;background:var(--mui-primary)}
+.mui-di-done{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:13px;font-weight:600;animation:mui-di-in .2s ease-out both}
+@keyframes mui-di-in{from{opacity:0;transform:translateY(3px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-di-empty{display:flex;align-items:center;gap:9px;padding:18px;color:var(--mui-muted);font-size:13.5px;animation:mui-di-in .25s ease-out both}
+.mui-di-empty-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green-text)}
 `;

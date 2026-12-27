@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { muiTokens } from "./shared";
+import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export interface NotificationItem {
   id: string;
+  /** 顶部大写微标签，如「额度到账」 */
+  badge?: string;
   title: string;
   detail?: string;
   kind?: "info" | "success" | "warning" | "error";
+  actionLabel?: string;
 }
 export interface NotificationStackProps {
   items: NotificationItem[];
-  /** 自动消失毫秒；0 表示不自动消失 */
+  /** 自动消失毫秒；0 表示不自动消失（默认 0，与演示一致靠手动关闭） */
   autoDismissMs?: number;
   onDismiss?: (id: string) => void;
+  onAction?: (id: string) => void;
 }
 
-const KIND_ICON = { info: "ℹ", success: "✓", warning: "⚠", error: "✕" } as const;
-
-export function NotificationStack({ items: initial, autoDismissMs = 5000, onDismiss }: NotificationStackProps) {
+export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction }: NotificationStackProps) {
   const [items, setItems] = useState(initial);
   const [closing, setClosing] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -28,7 +31,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 5000, onDism
     setTimeout(() => {
       setItems((list) => list.filter((i) => i.id !== id));
       setClosing(null);
-    }, 380);
+    }, 320);
   };
 
   useEffect(() => {
@@ -42,7 +45,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 5000, onDism
     return (
       <div className="mui-anim mui-ns-empty">
         <style>{muiTokens + css}</style>
-        <span>✓</span> 没有新通知
+        <span className="mui-ns-empty-check"><IconCheck size={12} /></span> 没有新通知
       </div>
     );
   }
@@ -51,51 +54,67 @@ export function NotificationStack({ items: initial, autoDismissMs = 5000, onDism
     <div className="mui-anim mui-ns" aria-live="polite">
       <style>{muiTokens + css}</style>
       {items.slice(0, 3).map((item, i) => (
-        <div
+        <article
           key={item.id}
-          className={`mui-ns-card kind-${item.kind ?? "info"} ${i === 0 && closing === item.id ? "closing" : ""}`}
+          className={`mui-ns-card ${i === 0 && closing === item.id ? "closing" : ""}`}
           style={{
-            transform: `translateY(${i * 10}px) scale(${1 - i * 0.045})`,
+            transform: `translateY(${i * 8}px) scale(${1 - i * 0.03})`,
             zIndex: 10 - i,
-            opacity: 1 - i * 0.25,
           }}
+          aria-hidden={i > 0}
         >
-          <span className="mui-ns-icon" aria-hidden>{KIND_ICON[item.kind ?? "info"]}</span>
-          <div className="mui-ns-main">
-            <div className="mui-ns-title">{item.title}</div>
-            {item.detail && <div className="mui-ns-detail">{item.detail}</div>}
-          </div>
+          <svg className="mui-ns-deco" width="150" height="150" viewBox="0 0 150 150" aria-hidden>
+            {[24, 44, 64, 84].map((r) => (
+              <circle key={r} cx="150" cy="0" r={r} fill="none" stroke="currentColor" strokeWidth="1" />
+            ))}
+            <circle cx="106" cy="34" r="3" fill="#2f7cf6" stroke="none" />
+          </svg>
+          {item.badge && <span className="mui-ns-badge">{item.badge}</span>}
+          <h4 className="mui-ns-title">{item.title}</h4>
+          {item.detail && <p className="mui-ns-detail">{item.detail}</p>}
+          {item.actionLabel && (
+            <button
+              type="button"
+              className="mui-ns-action"
+              tabIndex={i === 0 ? 0 : -1}
+              onClick={() => onAction?.(item.id)}
+            >
+              {item.actionLabel}<IconArrowUpRight size={13} />
+            </button>
+          )}
           {i === 0 && (
-            <button type="button" className="mui-ns-close" onClick={() => dismiss(item.id)} aria-label="关闭通知">✕</button>
+            <button type="button" className="mui-ns-close" onClick={() => dismiss(item.id)} aria-label="关闭通知">
+              <IconX size={14} />
+            </button>
           )}
           {i === 0 && autoDismissMs > 0 && closing !== item.id && (
             <span key={item.id} className="mui-ns-progress" style={{ animationDuration: `${autoDismissMs}ms` }} aria-hidden />
           )}
-        </div>
+        </article>
       ))}
-      {items.length > 1 && <div className="mui-ns-more">还有 {items.length - 1} 条</div>}
     </div>
   );
 }
 
 const css = `
-.mui-ns{position:relative;padding-bottom:26px;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--mui-text)}
-.mui-ns-card{position:relative;display:flex;align-items:flex-start;gap:11px;padding:14px 16px;border:1px solid var(--mui-border);border-radius:var(--mui-radius);background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .35s ease;animation:mui-ns-in .45s cubic-bezier(.2,1.1,.35,1) both}
-.mui-ns-card + .mui-ns-card{position:absolute;left:0;right:0;top:0}
-@keyframes mui-ns-in{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1}}
-.mui-ns-card.closing{opacity:0!important;transform:translateX(48px) scale(.97)!important}
-.mui-ns-icon{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:700;background:var(--mui-accent-soft);color:var(--mui-accent)}
-.kind-success .mui-ns-icon{background:var(--mui-green-soft);color:var(--mui-green)}
-.kind-warning .mui-ns-icon{background:var(--mui-amber-soft);color:var(--mui-amber)}
-.kind-error .mui-ns-icon{background:var(--mui-red-soft);color:var(--mui-red)}
-.mui-ns-main{flex:1;min-width:0}
-.mui-ns-title{font-weight:600}
-.mui-ns-detail{font-size:13px;color:var(--mui-muted)}
-.mui-ns-close{flex:none;border:0;background:none;color:var(--mui-faint);cursor:pointer;font-size:13px;padding:3px 6px;border-radius:7px;transition:all .15s}
-.mui-ns-close:hover{background:var(--mui-surface-2);color:var(--mui-text)}
-.mui-ns-progress{position:absolute;left:0;bottom:0;height:2.5px;width:100%;transform-origin:left;background:var(--mui-accent);opacity:.55;animation:mui-ns-bar linear forwards}
+.mui-ns{position:relative;height:186px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ns-card{position:absolute;inset:0;height:170px;padding:18px;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;transition:transform .32s cubic-bezier(.22,1.2,.36,1),opacity .28s ease-out;animation:mui-ns-in .3s ease-out both}
+.mui-ns-card:nth-child(2){box-shadow:0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
+.mui-ns-card:nth-child(3){box-shadow:0 2px 4px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08)}
+@keyframes mui-ns-in{from{opacity:0;transform:translateY(6px) scale(.98);filter:blur(2px)}to{opacity:1;filter:none}}
+.mui-ns-card.closing{opacity:0!important;transform:translate(56px,-14px) scale(.97)!important;transition:transform .3s ease-in,opacity .26s ease-in}
+.mui-ns-deco{position:absolute;top:0;right:0;color:var(--mui-border);opacity:.55;pointer-events:none}
+.mui-ns-badge{position:relative;display:inline-block;padding:2px 7px;border-radius:6px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
+.mui-ns-title{position:relative;margin:10px 0 0;font-size:15px;font-weight:600;line-height:1.4;padding-right:24px}
+.mui-ns-detail{position:relative;margin:5px 0 0;font-size:13.5px;line-height:20px;color:var(--mui-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mui-ns-action{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;margin-top:14px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s,transform .15s}
+.mui-ns-action:hover{background:var(--mui-surface-2)}
+.mui-ns-action:active{transform:scale(.97)}
+.mui-ns-close{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:none;color:var(--mui-muted);cursor:pointer;transition:color .15s,background .15s,transform .15s}
+.mui-ns-close:hover{color:var(--mui-text);background:var(--mui-surface-2)}
+.mui-ns-close:active{transform:scale(.97)}
+.mui-ns-progress{position:absolute;left:0;bottom:0;height:2px;width:100%;transform-origin:left;background:var(--mui-blue);opacity:.5;animation:mui-ns-bar linear forwards}
 @keyframes mui-ns-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-.mui-ns-more{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:12px;color:var(--mui-faint)}
-.mui-ns-empty{display:flex;align-items:center;gap:9px;padding:16px;border:1px dashed var(--mui-border-strong);border-radius:var(--mui-radius);color:var(--mui-muted);font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;animation:mui-ns-in .4s ease both}
-.mui-ns-empty span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green);font-weight:700;font-size:12px}
+.mui-ns-empty{display:flex;align-items:center;gap:9px;height:170px;justify-content:center;border:1px dashed var(--mui-border-strong);border-radius:16px;color:var(--mui-muted);font:13.5px/1.5 var(--mui-font);animation:mui-ns-in .3s ease-out both}
+.mui-ns-empty-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green-text)}
 `;
