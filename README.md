@@ -1,0 +1,101 @@
+# Mauvi UI
+
+给 AI Agent 产品的 React UI 组件库：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+
+- **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
+- **样式自包含**：不依赖 Tailwind 或动画库，复制文件进项目就能用
+- **深色模式**：在祖先元素上加 `data-theme="dark"` 即可
+- **动效克制**：CSS transition/animation，尊重 `prefers-reduced-motion`
+- **MIT 开源**，可自由用于个人与商业项目
+
+## 安装
+
+```bash
+npm install mauvi-ui
+```
+
+> 包名 `mauvi-ui` 为预留占位，正式发布前可直接复制 `src/components/` 下的组件文件到你的项目。
+
+## 组件清单
+
+| 组件 | 用途 |
+| --- | --- |
+| `ToolCallCard` | 工具调用一行：状态点、实时计时、摘要，点击展开参数与结果，报错带重试 |
+| `DecisionInbox` | 审批收件箱：待决事项 + 两个快捷答案，答完折叠消失 |
+| `ThinkingLoader` | AI 思考药丸：阶段文案轮换，完成变对勾 |
+| `MessageActions` | 消息操作条：复制、重新生成、赞/踩、版本切换 |
+| `CodeBlock` | 代码块：文件名、复制按钮、行号、语法着色 |
+| `AgentActivityLog` | 活动日志时间线：子 Agent 分泳道再合并，提问带 Approve / Not now |
+| `SegmentedControl` | 分段选择：滑块滑动动画，键盘方向键支持 |
+| `NotificationStack` | 通知堆叠：关闭前一张露出下一张，自动消失进度条 |
+
+## 用法示例
+
+```tsx
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
+
+// 工具调用
+<ToolCallCard
+  name="shell"
+  summary="运行 pnpm test"
+  status="running"
+  args={{ cmd: "pnpm test" }}
+/>
+
+// 审批收件箱
+<DecisionInbox
+  items={[{
+    id: "1",
+    title: "允许运行这条 shell 命令？",
+    detail: "pnpm build",
+    risk: "medium",
+    actions: ["批准", "拒绝"],
+  }]}
+  onDecide={(id, action) => console.log(id, action)}
+/>
+
+// 活动日志（子 Agent 泳道 + 合并 + 提问）
+<AgentActivityLog
+  title="运行日志"
+  entries={[
+    { id: "1", kind: "read", agent: "主 Agent", action: "读取了", chip: "DESIGN.md" },
+    { id: "2", kind: "tool", agent: "子 Agent · 测试", action: "运行回归", lane: "测试" },
+    { id: "3", kind: "ask", agent: "主 Agent", action: "可以推送吗？", chip: "git push" },
+    { id: "4", kind: "done", agent: "主 Agent", action: "全部通过", merges: ["测试"] },
+  ]}
+  onAnswer={(entry, answer) => console.log(entry.id, answer)}
+/>
+```
+
+深色模式：
+
+```html
+<html data-theme="dark">
+```
+
+## 本地开发
+
+```bash
+npm install
+npm run dev        # 启动落地展示页（组件演示 + props + 代码片段）
+npm run build      # 类型检查 + 生产构建
+npm run preview    # 预览构建产物
+npm run typecheck  # 仅类型检查
+```
+
+落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
+
+## 设计原则
+
+- 干净、少装饰：hairline 边框、柔和阴影、状态色克制
+- 渐进披露：先一行摘要，细节点击展开
+- 人在回路：审批与提问就停在上下文里，不弹窗打断
+- 每个组件独立文件、零样式依赖，方便按需取用或改造成自己的设计语言
+
+## 致谢
+
+灵感来自 [affectUI](https://www.affectui.com) 对 Agent 界面的探索。本库为**原创实现**：未复制其源码，未复刻其付费组件设计，仅借鉴「工具调用卡片、审批收件箱」等通用界面模式，视觉与代码均独立设计。
+
+## License
+
+[MIT](LICENSE) © 2026 JZDKG
