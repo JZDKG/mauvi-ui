@@ -28,6 +28,14 @@ npm install mauvi-ui
 | `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
 | `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动与键盘 |
 | `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
+| `ApprovalCard` | 行动审批卡：风险徽章、动作预览、⌘⏎/Esc、倒计时条，决定后变形为已解决行可撤销 |
+| `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
+| `AgentTree` | 子 Agent 实时树：状态呼吸点、成本向上汇总、分支折叠为摘要行 |
+| `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、时间刻度、hover 详情、成本汇总 |
+| `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
+| `ChatComposer` | 提示词输入框：自适应高度、模型下拉、上下文用量环、发送/停止切换 |
+| `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
+| `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
 
 ## 用法示例
 

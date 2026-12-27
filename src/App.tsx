@@ -2,17 +2,26 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ToolCallCard, ToolCallGroup, DecisionInbox, ThinkingLoader, MessageActions,
   CodeBlock, AgentActivityLog, SegmentedControl, NotificationStack,
+  ApprovalCard, AgentInbox, AgentTree, TraceWaterfall,
+  AgentPlan, ChatComposer, AIAnswer, AutonomyDial,
 } from "./index";
 
-const SECTIONS = [
-  { id: "tool-call-card", name: "ToolCallCard", zh: "工具调用卡片" },
-  { id: "decision-inbox", name: "DecisionInbox", zh: "审批收件箱" },
-  { id: "thinking-loader", name: "ThinkingLoader", zh: "思考状态" },
-  { id: "message-actions", name: "MessageActions", zh: "消息操作条" },
-  { id: "code-block", name: "CodeBlock", zh: "代码块" },
-  { id: "agent-activity-log", name: "AgentActivityLog", zh: "活动日志" },
-  { id: "segmented-control", name: "SegmentedControl", zh: "分段选择" },
-  { id: "notification-stack", name: "NotificationStack", zh: "通知堆叠" },
+const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
+  { label: "Agent", items: [
+    { id: "tool-call-card", zh: "工具调用" }, { id: "approval-card", zh: "审批卡" },
+    { id: "decision-inbox", zh: "审批收件箱" }, { id: "agent-inbox", zh: "任务收件箱" },
+    { id: "agent-activity-log", zh: "活动日志" }, { id: "agent-tree", zh: "子 Agent 树" },
+    { id: "agent-plan", zh: "执行计划" }, { id: "trace-waterfall", zh: "耗时瀑布" },
+    { id: "autonomy-dial", zh: "自主程度" },
+  ]},
+  { label: "对话", items: [
+    { id: "thinking-loader", zh: "思考状态" }, { id: "ai-answer", zh: "流式回答" },
+    { id: "message-actions", zh: "消息操作" }, { id: "chat-composer", zh: "输入框" },
+  ]},
+  { label: "基础", items: [
+    { id: "code-block", zh: "代码块" }, { id: "segmented-control", zh: "分段选择" },
+    { id: "notification-stack", zh: "通知堆叠" },
+  ]},
 ];
 
 function Section({ id, name, zh, desc, props, code, width, onReset, children }: {
@@ -53,6 +62,10 @@ export default function App() {
   const [toolKey, setToolKey] = useState(0);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
   const [msgBusy, setMsgBusy] = useState(false);
+  const [approvalKey, setApprovalKey] = useState(0);
+  const [planKey, setPlanKey] = useState(0);
+  const [answerKey, setAnswerKey] = useState(0);
+  const [generating, setGenerating] = useState(false);
   const [msgVer, setMsgVer] = useState(0);
   const replies = [
     "已把 Mauvi 的审批流程改成三档：只读、帮我批准、完全访问。完全访问只对当前对话生效，重启即失效。",
@@ -70,7 +83,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#top"><span className="brand-mark">M</span> Mauvi UI</a>
         <nav className="topnav">
-          {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`}>{s.zh}</a>)}
+          {GROUPS.map((g) => (<span key={g.label} className="nav-group"><span className="nav-label">{g.label}</span>{g.items.map((s) => <a key={s.id} href={`#${s.id}`}>{s.zh}</a>)}</span>))}
         </nav>
         <div className="top-actions">
           <button type="button" className="ghost-btn" onClick={() => setDark((d) => !d)} aria-label="切换深浅色">
@@ -242,6 +255,121 @@ export default function App() {
           ]} />
         </Section>
 
+        <Section
+          id="approval-card" name="ApprovalCard" zh="行动审批卡" width={480}
+          desc="Agent 动手前先过你这一关：风险徽章、等宽动作预览、⌘⏎ 批准 / Esc 拒绝、顶部倒计时条（悬停暂停）。决定后平滑变形为已解决行，可撤销。"
+          props={[["title / agent", "string", "动作标题与发起者"], ["risk", '"low"|"medium"|"high"', "风险等级"], ["preview", "string", "命令/diff 预览"], ["timeoutSec", "number", "倒计时秒数，0 关闭"], ["onDecide / onUndo", "回调", "决定与撤销"]]}
+          code={`<ApprovalCard agent="Builder" risk="high"\n  title="执行 shell 命令"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => run(ok)} />`}
+          onReset={() => setApprovalKey((k) => k + 1)}
+        >
+          <div key={approvalKey} className="col">
+            <ApprovalCard agent="Builder" risk="high" title="推送到 GitHub 远程仓库" previewLabel="SHELL"
+              preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"} timeoutSec={30} />
+            <ApprovalCard agent="测试" risk="low" title="读取项目配置文件" previewLabel="READ"
+              preview={"read_file  ~/.config/mauvi/config.json"} timeoutSec={0} />
+          </div>
+        </Section>
+
+        <Section
+          id="agent-inbox" name="AgentInbox" zh="后台任务收件箱" width={520}
+          desc="所有后台 Agent 任务一列看清：状态标签、执行器、相对时间，筛选 tabs 带计数。点行展开最近步骤，待审批可直接 Approve / Reject，失败可 Retry。"
+          props={[["tasks", "InboxTask[]", "任务列表"], ["onAction", "(id, action) => void", "approve/reject/retry/open"], ["title", "string", "头栏标题"]]}
+          code={`<AgentInbox tasks={[\n  { id: "1", title: "跑快速回归",\n    executor: "claude-code",\n    status: "running", timeLabel: "2 分钟前",\n    steps: ["读取 DESIGN.md"] },\n]} onAction={handle} />`}
+        >
+          <AgentInbox title="后台任务" tasks={[
+            { id: "t1", title: "修复审批卡片折叠动画", executor: "claude-code", status: "running", timeLabel: "2 分钟前", steps: ["读取 DESIGN.md", "修改 DecisionInbox.tsx", "运行 pnpm test:fast"] },
+            { id: "t2", title: "推送 mauvi-ui 到 GitHub", executor: "codex", status: "waiting", timeLabel: "5 分钟前", steps: ["构建通过", "等待批准 git push"] },
+            { id: "t3", title: "生成每日认知文章", executor: "Mauvi Worker", status: "done", timeLabel: "1 小时前", steps: ["检索来源", "写作完成", "已发送邮箱"] },
+            { id: "t4", title: "打包 macOS 桌面端", executor: "electron-builder", status: "failed", timeLabel: "3 小时前", steps: ["vite build 成功", "签名失败：证书过期"] },
+          ]} />
+        </Section>
+
+        <Section
+          id="agent-tree" name="AgentTree" zh="子 Agent 树" width={520}
+          desc="编排者与子 Agent 的实时树：状态点呼吸高亮、当前动作、耗时与成本，成本向上传递汇总。分支可折叠为一行摘要，肘弯连接线连起父子。"
+          props={[["root", "AgentNode", "根节点（递归 children）"], ["onToggle", "(id, collapsed) => void", "折叠回调"]]}
+          code={`<AgentTree root={{\n  id: "root", name: "Builder",\n  status: "running", cost: 0.42,\n  children: [{ id: "t", name: "测试",\n    status: "done", cost: 0.08 }],\n}} />`}
+        >
+          <AgentTree root={{
+            id: "root", name: "Builder", status: "running", action: "编排中：汇总子 Agent 结果", elapsedLabel: "4m 12s", cost: 0.42,
+            children: [
+              { id: "c1", name: "测试", status: "done", action: "pnpm test:fast 全部通过", elapsedLabel: "1m 03s", cost: 0.08 },
+              { id: "c2", name: "文档", status: "running", action: "更新 README 组件清单", elapsedLabel: "38s", cost: 0.05,
+                children: [{ id: "c21", name: "校对", status: "waiting", action: "等待文档初稿", elapsedLabel: "—", cost: 0.01 }] },
+              { id: "c3", name: "部署", status: "idle", action: "等待批准后推送", elapsedLabel: "—", cost: 0 },
+            ],
+          }} />
+        </Section>
+
+        <Section
+          id="trace-waterfall" name="TraceWaterfall" zh="耗时瀑布" width={620}
+          desc="一次运行的时间与成本去向：LLM 调用、工具调用、子 Agent 各一条横条，横轴刻度、虚线网格，hover 看耗时/token/成本，条从左生长入场。"
+          props={[["spans", "TraceSpan[]", "时间片段（startMs/durationMs）"], ["totalLabel", "string", "总耗时文案"]]}
+          code={`<TraceWaterfall spans={[\n  { id: "1", label: "claude · 规划",\n    type: "llm", startMs: 0,\n    durationMs: 2400, tokens: 8200,\n    cost: 0.11 },\n]} />`}
+        >
+          <TraceWaterfall spans={[
+            { id: "s1", label: "claude · 规划", type: "llm", startMs: 0, durationMs: 2400, tokens: 8200, cost: 0.11 },
+            { id: "s2", label: "read_file ×6", type: "tool", startMs: 2400, durationMs: 900, cost: 0 },
+            { id: "s3", label: "子 Agent · 测试", type: "agent", startMs: 3300, durationMs: 63000, tokens: 45200, cost: 0.08 },
+            { id: "s4", label: "edit_file", type: "tool", startMs: 4200, durationMs: 1800, cost: 0 },
+            { id: "s5", label: "claude · 生成代码", type: "llm", startMs: 6000, durationMs: 18500, tokens: 32100, cost: 0.24 },
+            { id: "s6", label: "shell · pnpm build", type: "tool", startMs: 24500, durationMs: 4200, cost: 0 },
+            { id: "s7", label: "claude · 汇总", type: "llm", startMs: 66300, durationMs: 3100, tokens: 5600, cost: 0.07 },
+          ]} />
+        </Section>
+
+        <Section
+          id="agent-plan" name="AgentPlan" zh="执行计划" width={480}
+          desc="动手前先看计划：拖拽排序、双击改名、删除、添加步骤；运行时每步状态图标加实时耗时，顶部进度条。试着拖一拖、双击改个名。"
+          props={[["steps", "PlanStep[]", "初始步骤"], ["running", "boolean", "运行中高亮"], ["onChange", "(steps) => void", "任何变更回调"]]}
+          code={`<AgentPlan running steps={[\n  { id: "1", title: "读取需求",\n    status: "done" },\n  { id: "2", title: "实现组件",\n    status: "running" },\n]} />`}
+          onReset={() => setPlanKey((k) => k + 1)}
+        >
+          <AgentPlan key={planKey} running title="给 Mauvi 加任务收件箱" steps={[
+            { id: "p1", title: "读取 DESIGN.md 与现有组件", status: "done", elapsedLabel: "32s" },
+            { id: "p2", title: "实现 AgentInbox 组件", status: "done", elapsedLabel: "2m 10s" },
+            { id: "p3", title: "接入展示页并截图验收", status: "running", elapsedLabel: "48s" },
+            { id: "p4", title: "跑完整测试", status: "failed", elapsedLabel: "1m 02s" },
+            { id: "p5", title: "推送 GitHub 并部署", status: "todo" },
+          ]} />
+        </Section>
+
+        <Section
+          id="chat-composer" name="ChatComposer" zh="提示词输入框" width={560}
+          desc="多行自适应、模型选择下拉带速度标签、附件钮、上下文用量小环，⌘Enter 发送；生成中发送钮变停止钮。聚焦时边框高亮加轻影。"
+          props={[["models", "ComposerModel[]", "模型列表"], ["onSend", "(text, modelId) => void", "发送回调"], ["generating / onStop", "boolean / 回调", "生成中状态"], ["contextUsed", "0–1", "上下文用量"]]}
+          code={`<ChatComposer contextUsed={0.62}\n  generating={busy}\n  onSend={(text, model) => ask(text)}\n  onStop={stop} />`}
+        >
+          <ChatComposer contextUsed={0.62} generating={generating}
+            placeholder="让 Mauvi 做点什么？⌘Enter 发送"
+            onSend={() => { setGenerating(true); setTimeout(() => setGenerating(false), 4000); }}
+            onStop={() => setGenerating(false)} />
+        </Section>
+
+        <Section
+          id="ai-answer" name="AIAnswer" zh="流式回答" width={520}
+          desc="逐词流式渲染带闪烁光标，引用角标 hover 预览来源，来源卡片行，底部复制/重新生成/赞踩。点重置可重播流式效果。"
+          props={[["text", "string", "回答文本，[1] 为引用"], ["sources", "AnswerSource[]", "来源列表"], ["streaming", "boolean", "流式播放"], ["onRegenerate", "() => void", "重新生成"]]}
+          code={`<AIAnswer streaming\n  text="审批三档…[1]"\n  sources={[{ title: "DESIGN.md",\n    domain: "mauvi.local" }]} />`}
+          onReset={() => setAnswerKey((k) => k + 1)}
+        >
+          <AIAnswer key={answerKey} streaming modelLabel="Mauvi · claude"
+            text="Mauvi 的审批分三档：只读、帮我批准、完全访问[1]。完全访问能读写工作区外文件，但只对当前对话生效，重启或换设备即失效[2]。子 Agent 和无人值守调度永远走隔离规则，不受这档影响。"
+            sources={[
+              { title: "Mauvi 权限设计说明", domain: "mauvi.local" },
+              { title: "AGENTS.md 契约章节", domain: "github.com" },
+            ]} />
+        </Section>
+
+        <Section
+          id="autonomy-dial" name="AutonomyDial" zh="自主程度拨盘" width={560}
+          desc="全自动 / 帮我批准 / 每步确认三档拨盘：切换时下方动作在「自动运行」与「先问我」两列间滑动迁移；付款、删除带锁，永远先问你。"
+          props={[["value", "0|1|2", "当前档位"], ["actions", "AutonomyAction[]", "动作（locked/autoFrom）"], ["onChange", "(level) => void", "切换回调"]]}
+          code={`<AutonomyDial value={1}\n  onChange={setLevel} />`}
+        >
+          <AutonomyDial value={1} />
+        </Section>
+
         <footer className="footer">
           <p>Mauvi UI · MIT License · © 2026 JZDKG</p>
           <p className="footer-sub">灵感来自 affectUI 的 Agent 界面探索；本库为原创实现，视觉语言独立设计。</p>
@@ -266,6 +394,9 @@ body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",
 .topnav::-webkit-scrollbar{display:none}
 .topnav a{padding:5px 10px;border-radius:7px;color:#737373;text-decoration:none;font-size:13px;white-space:nowrap;transition:color .15s,background .15s}
 .topnav a:hover{color:inherit;background:rgba(0,0,0,.04)}
+.nav-group{display:flex;align-items:center;gap:2px;flex:none}
+.nav-label{font-size:11px;color:#a3a3a3;font-weight:600;margin:0 2px 0 10px;letter-spacing:.05em}
+.nav-group:first-child .nav-label{margin-left:0}
 [data-theme="dark"] .topnav a:hover{background:rgba(255,255,255,.06)}
 .top-actions{display:flex;gap:8px;flex:none}
 .ghost-btn{height:28px;padding:0 12px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:inherit;cursor:pointer;font:inherit;font-size:13px;text-decoration:none;transition:background .15s,transform .15s;white-space:nowrap}
