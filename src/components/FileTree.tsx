@@ -271,7 +271,7 @@ export function FileTree({
         className={`mui-ft-row ${selected === path ? "is-selected" : ""} ${
           node.git === "D" ? "is-deleted" : ""
         }`}
-        style={{ paddingLeft: 8 + depth * 16 }}
+        style={{ paddingLeft: 8 + depth * 16, ["--mui-ft-depth" as string]: depth }}
         onClick={() => {
           if (idx >= 0) setFocusIdx(idx);
           activate(row);
@@ -417,7 +417,8 @@ const css = `
 .mui-ft-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s ease-out}
 .mui-ft-fold.open{grid-template-rows:1fr}
 .mui-ft-fold-inner{overflow:hidden;min-height:0}
-.mui-ft-row{display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
+.mui-ft-row{position:relative;display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
+.mui-ft-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--mui-ft-depth,0)*16px);background:repeating-linear-gradient(90deg,var(--mui-border) 0 1px,transparent 1px 16px);background-position:14px 0;pointer-events:none}
 .mui-ft-row:hover{background:var(--mui-surface)}
 .mui-ft-row:focus{outline:none}
 .mui-ft-row:focus-visible{outline:1.5px solid var(--mui-blue);outline-offset:-1.5px}

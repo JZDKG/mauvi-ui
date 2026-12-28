@@ -184,7 +184,7 @@ const css = `
 .mui-ack-node{position:relative;display:flex;gap:12px;animation:mui-ack-in .25s ease-out both;transition:opacity .3s ease-out}
 .mui-ack-node.abandoned{opacity:.45}
 .mui-ack-rail{position:relative;display:flex;justify-content:center;width:20px;flex:none}
-.mui-ack-rail::before{content:"";position:absolute;top:22px;bottom:-2px;width:2px;border-radius:2px;background:var(--mui-rail)}
+.mui-ack-rail::before{content:"";position:absolute;left:50%;transform:translateX(-50%);top:18px;bottom:-18px;width:2px;border-radius:2px;background:var(--mui-rail)}
 .mui-ack-node.last .mui-ack-rail::before{display:none}
 .mui-ack-node.abandoned .mui-ack-rail::before{background:repeating-linear-gradient(180deg,var(--mui-border-strong) 0 4px,transparent 4px 8px)}
 .mui-ack-node.running .mui-ack-rail::before{background:var(--mui-blue)}

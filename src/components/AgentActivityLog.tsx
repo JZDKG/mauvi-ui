@@ -161,7 +161,7 @@ export function AgentActivityLog({
                 {groupRow && <div className="mui-log-group">{groupRow}</div>}
                 <div
                   className={`mui-log-row ${e.lane ? "lane" : ""} ${isLatest ? "latest" : ""}`}
-                  style={e.lane && lane >= 0 ? { marginLeft: 14 + lane * 14 } : undefined}
+                  style={e.lane && lane >= 0 ? { marginLeft: 14 + lane * 14, ["--mui-lane-off" as string]: `${14 + lane * 14}px` } : undefined}
                 >
                   <span
                     className={`mui-log-node kind-${e.kind} ${e.status === "running" ? "running" : ""}`}
@@ -221,15 +221,15 @@ const css = `
 @keyframes mui-log-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .mui-log-list{max-height:420px;overflow-y:auto;padding:12px 16px 16px;scrollbar-width:thin}
 .mui-log-inner{position:relative}
-.mui-log-inner:not(.is-empty)::before{content:"";position:absolute;left:2.5px;top:8px;bottom:6px;width:1.5px;background:var(--mui-rail);border-radius:2px;opacity:.75}
-.mui-log-group{position:relative;margin:10px 0 6px 14px;font-size:12px;color:var(--mui-muted);font-weight:500}
+.mui-log-inner:not(.is-empty)::before{content:"";position:absolute;left:3.25px;top:14px;bottom:10px;width:1.5px;background:var(--mui-rail);border-radius:2px}
+.mui-log-group{position:relative;margin:10px 0 6px 19px;font-size:12px;color:var(--mui-muted);font-weight:500}
 .mui-log-group:first-child{margin-top:0}
 .mui-log-row{position:relative;display:flex;gap:11px;padding:5px 0;animation:mui-log-in .35s ease-out both}
 @keyframes mui-log-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .mui-log-row.latest{animation:mui-log-latest .5s ease-out both}
 @keyframes mui-log-latest{from{opacity:.35;filter:blur(4px);transform:translateY(4px)}to{opacity:1;filter:none;transform:none}}
-.mui-log-row.lane::before{content:"";position:absolute;left:-12px;top:-4px;width:12px;height:16px;border-left:1.5px solid var(--mui-rail);border-bottom:1.5px solid var(--mui-rail);border-bottom-left-radius:8px;opacity:.75}
-.mui-log-node{flex:none;z-index:1;width:5px;height:5px;margin-top:7px;border-radius:50%;background:var(--mui-blue);box-shadow:0 0 0 3px var(--mui-bg)}
+.mui-log-row.lane::before{content:"";position:absolute;left:calc(3.25px - var(--mui-lane-off,14px));top:-5px;width:calc(var(--mui-lane-off,14px) - 3.25px);height:20.75px;border-left:1.5px solid var(--mui-rail);border-bottom:1.5px solid var(--mui-rail);border-bottom-left-radius:8px}
+.mui-log-node{flex:none;z-index:1;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--mui-blue)}
 .mui-log-node.kind-error{background:var(--mui-red)}
 .mui-log-node.kind-ask{background:var(--mui-amber)}
 .mui-log-node.running{animation:mui-log-pulse 1.2s ease-in-out infinite}
@@ -253,5 +253,5 @@ const css = `
 .mui-log-ask-btns button.primary:hover{opacity:.88;background:var(--mui-primary)}
 .mui-log-answered{display:inline-flex;align-items:center;gap:4px;margin-top:7px;height:24px;padding:0 10px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-log-in .25s ease-out both}
 .mui-log-answered.denied{background:var(--mui-surface-2);color:var(--mui-muted)}
-.mui-log-empty{padding:8px 0 4px 14px;color:var(--mui-faint);font-size:12.5px}
+.mui-log-empty{padding:8px 0 4px 19px;color:var(--mui-faint);font-size:12.5px}
 `;
