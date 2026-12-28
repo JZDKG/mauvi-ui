@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 
 export interface SegmentedOption {
@@ -18,14 +20,23 @@ export interface SegmentedControlProps {
   variant?: SegmentedVariant;
 }
 
+const SLIDE_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
+const DRAG_SPRING = { type: "spring", stiffness: 620, damping: 42, mass: 0.6 } as const;
+
 export function SegmentedControl({
-  options, value, defaultValue, onChange, ariaLabel = "选项", variant = "track",
+  options,
+  value,
+  defaultValue,
+  onChange,
+  ariaLabel = "选项",
+  variant = "track",
 }: SegmentedControlProps) {
+  const reduceMotion = useReducedMotion();
+  const groupId = useId();
   const [inner, setInner] = useState(defaultValue ?? options[0]?.value);
   const current = value ?? inner;
   const idx = options.length === 0 ? -1 : Math.max(0, options.findIndex((o) => o.value === current));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const rootRef = useRef<HTMLDivElement>(null);
   const stretchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerRef = useRef<{ id: number; startX: number; active: boolean; dragging: boolean }>({
     id: -1,
@@ -33,43 +44,17 @@ export function SegmentedControl({
     active: false,
     dragging: false,
   });
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [stretch, setStretch] = useState(1);
+
+  useEffect(() => {
+    refs.current.length = options.length;
+  }, [options.length]);
 
   useEffect(() => () => {
     if (stretchTimerRef.current) clearTimeout(stretchTimerRef.current);
   }, []);
-
-  const measure = useCallback(() => {
-    if (variant === "pills" || idx < 0 || options.length === 0) {
-      setThumb(null);
-      return;
-    }
-    const el = refs.current[idx];
-    const root = rootRef.current;
-    if (!el || !root) return;
-    const r = root.getBoundingClientRect();
-    const b = el.getBoundingClientRect();
-    if (r.width === 0 || b.width === 0) return;
-    const left = b.left - r.left - root.clientLeft;
-    const width = b.width;
-    setThumb((prev) => (prev && prev.left === left && prev.width === width ? prev : { left, width }));
-  }, [idx, options.length, variant]);
-
-  useLayoutEffect(() => {
-    refs.current.length = options.length;
-    measure();
-    if (variant === "pills" || typeof ResizeObserver === "undefined") return;
-    const root = rootRef.current;
-    if (!root) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(root);
-    for (const el of refs.current) {
-      if (el) ro.observe(el);
-    }
-    return () => ro.disconnect();
-  }, [measure, options, variant]);
 
   const select = (i: number, focus = false) => {
     if (options.length === 0) return;
@@ -81,10 +66,19 @@ export function SegmentedControl({
 
   const onKey = (e: KeyboardEvent) => {
     if (options.length === 0) return;
-    if (e.key === "ArrowRight") { e.preventDefault(); select(idx + 1, true); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); select(idx - 1, true); }
-    else if (e.key === "Home") { e.preventDefault(); select(0, true); }
-    else if (e.key === "End") { e.preventDefault(); select(options.length - 1, true); }
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      select(idx + 1, true);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      select(idx - 1, true);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      select(0, true);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      select(options.length - 1, true);
+    }
   };
 
   const pickIndexFromClientX = (clientX: number): number => {
@@ -105,28 +99,38 @@ export function SegmentedControl({
     return closest;
   };
 
-  // 拖动：按真实选项矩形命中选段（track / underline）
   const pickFromPointer = (e: PointerEvent) => {
     if (options.length === 0) return;
     const i = pickIndexFromClientX(e.clientX);
     if (i !== idx) {
-      setStretch(1.06);
+      if (!reduceMotion) {
+        setStretch(1.06);
+        if (stretchTimerRef.current) clearTimeout(stretchTimerRef.current);
+        stretchTimerRef.current = setTimeout(() => setStretch(1), 110);
+      }
       select(i);
-      if (stretchTimerRef.current) clearTimeout(stretchTimerRef.current);
-      stretchTimerRef.current = setTimeout(() => setStretch(1), 120);
     }
   };
 
   const endDrag = () => {
+    const wasDragging = pointerRef.current.dragging;
     pointerRef.current.active = false;
     pointerRef.current.dragging = false;
     pointerRef.current.id = -1;
     setDragging(false);
+    setStretch(1);
+    if (wasDragging) {
+      suppressClickRef.current = true;
+      requestAnimationFrame(() => {
+        suppressClickRef.current = false;
+      });
+    }
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (variant === "pills" || options.length === 0) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    suppressClickRef.current = false;
     pointerRef.current = { id: e.pointerId, startX: e.clientX, active: true, dragging: false };
   };
 
@@ -154,7 +158,6 @@ export function SegmentedControl({
   if (options.length === 0) {
     return (
       <div
-        ref={rootRef}
         className={`mui-anim mui-seg mui-seg-${variant}`}
         role="tablist"
         aria-label={ariaLabel}
@@ -164,73 +167,197 @@ export function SegmentedControl({
     );
   }
 
+  const indicatorTransition = reduceMotion
+    ? { duration: 0 }
+    : dragging
+      ? DRAG_SPRING
+      : SLIDE_SPRING;
+
   return (
-    <div
-      ref={rootRef}
-      className={`mui-anim mui-seg mui-seg-${variant} ${dragging ? "dragging" : ""}`}
-      role="tablist"
-      aria-label={ariaLabel}
-      onKeyDown={onKey}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={endDrag}
-      onLostPointerCapture={endDrag}
-    >
-      <style>{muiTokens + css}</style>
-      {variant !== "pills" && thumb && (
-        <span
-          className="mui-seg-thumb"
-          style={{
-            left: thumb.left, width: thumb.width,
-            transform: `scaleX(${stretch})`,
-          }}
-          aria-hidden
-        />
-      )}
-      {options.map((opt, i) => (
-        <button
-          key={opt.value}
-          ref={(el) => { refs.current[i] = el; }}
-          type="button"
-          role="tab"
-          aria-selected={i === idx}
-          tabIndex={i === idx ? 0 : -1}
-          className={`mui-seg-opt ${i === idx ? "active" : ""}`}
-          onClick={() => select(i)}
-        >
-          {opt.icon && <span aria-hidden>{opt.icon}</span>}
-          {opt.label}
-          {opt.badge != null && <span className="mui-seg-badge">{opt.badge}</span>}
-        </button>
-      ))}
-    </div>
+    <LayoutGroup id={groupId}>
+      <div
+        className={`mui-anim mui-seg mui-seg-${variant} ${dragging ? "dragging" : ""}`}
+        role="tablist"
+        aria-label={ariaLabel}
+        onKeyDown={onKey}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+      >
+        <style>{muiTokens + css}</style>
+        {options.map((opt, i) => {
+          const active = i === idx;
+          return (
+            <button
+              key={opt.value}
+              ref={(el) => { refs.current[i] = el; }}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              className={`mui-seg-opt ${active ? "active" : ""}`}
+              onClick={() => {
+                if (suppressClickRef.current) {
+                  suppressClickRef.current = false;
+                  return;
+                }
+                select(i);
+              }}
+            >
+              {variant !== "pills" && active && (
+                <motion.span
+                  layoutId={`${groupId}-thumb`}
+                  className="mui-seg-thumb"
+                  style={variant === "track" ? { borderRadius: 7 } : { borderRadius: 2 }}
+                  animate={reduceMotion ? undefined : { scaleX: stretch }}
+                  transition={indicatorTransition}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="mui-seg-content">
+                {opt.icon && <span className="mui-seg-ico" aria-hidden="true">{opt.icon}</span>}
+                <span>{opt.label}</span>
+                {opt.badge != null && <span className="mui-seg-badge">{opt.badge}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
   );
 }
 
 const css = `
-.mui-seg{position:relative;display:inline-flex;font:13px/1.4 var(--mui-font);color:var(--mui-muted);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.mui-seg-opt{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;color:inherit;cursor:pointer;font:inherit;white-space:nowrap;transition:color .15s ease-out,background .15s ease-out,transform .15s ease-out}
+.mui-seg{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  font:13px/1.4 var(--mui-font);
+  color:var(--mui-muted);
+  touch-action:pan-y;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.mui-seg-opt{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:0;
+  background:none;
+  color:inherit;
+  cursor:pointer;
+  font:inherit;
+  white-space:nowrap;
+  transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out;
+}
 .mui-seg-opt:hover{color:var(--mui-text)}
-.mui-seg-opt:active{transform:scale(.97)}
 .mui-seg-opt.active{color:var(--mui-text);font-weight:600}
-.mui-seg-opt:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-seg-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-seg-thumb{position:absolute;transition:left .2s ease-out,width .2s ease-out,transform .15s ease-out;pointer-events:none}
-.mui-seg.dragging .mui-seg-thumb{transition:transform .15s ease-out}
+.mui-seg-opt:focus-visible{
+  z-index:2;
+  outline:2px solid var(--mui-blue);
+  outline-offset:2px;
+}
+.mui-seg-content{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  transition:transform .12s ease-out;
+}
+.mui-seg-opt:active .mui-seg-content{transform:scale(.97)}
+.mui-seg-ico{display:inline-flex;align-items:center}
+.mui-seg-badge{
+  display:inline-grid;
+  place-items:center;
+  min-width:17px;
+  height:17px;
+  padding:0 5px;
+  border-radius:99px;
+  background:var(--mui-blue-soft);
+  color:var(--mui-blue);
+  font-size:11px;
+  font-weight:600;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.mui-seg-thumb{
+  position:absolute;
+  pointer-events:none;
+  z-index:0;
+}
 /* pills：独立药丸 */
-.mui-seg-pills{gap:8px}
-.mui-seg-pills .mui-seg-opt{height:28px;padding:0 12px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm)}
+.mui-seg-pills{gap:8px;flex-wrap:wrap}
+.mui-seg-pills .mui-seg-opt{
+  min-height:28px;
+  padding:0 12px;
+  border:1px solid var(--mui-border);
+  border-radius:8px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow-sm);
+}
 .mui-seg-pills .mui-seg-opt:hover{border-color:var(--mui-border-strong)}
-.mui-seg-pills .mui-seg-opt.active{background:#eeeeee;border-color:var(--mui-border-strong)}
-[data-theme="dark"] .mui-seg-pills .mui-seg-opt.active{background:#2e2e2e}
+.mui-seg-pills .mui-seg-opt.active{
+  background:#efefef;
+  border-color:var(--mui-border-strong);
+}
+[data-theme="dark"] .mui-seg-pills .mui-seg-opt.active{
+  background:#2e2e2e;
+  border-color:var(--mui-border-strong);
+}
 /* track：轨道滑块 */
-.mui-seg-track{padding:3px;border-radius:9px;background:#f4f4f4}
-[data-theme="dark"] .mui-seg-track{background:#262626}
-.mui-seg-track .mui-seg-thumb{top:3px;bottom:3px;border:1px solid transparent;border-radius:7px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm),0 0 0 1px var(--mui-border)}
-.mui-seg-track .mui-seg-opt{height:26px;padding:0 14px;border-radius:7px}
+.mui-seg-track{
+  padding:3px;
+  border-radius:10px;
+  background:#f4f4f5;
+  border:1px solid var(--mui-border);
+}
+[data-theme="dark"] .mui-seg-track{
+  background:#262626;
+  border-color:var(--mui-border);
+}
+.mui-seg-track .mui-seg-thumb{
+  inset:0;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow-sm),0 0 0 1px var(--mui-border);
+}
+[data-theme="dark"] .mui-seg-track .mui-seg-thumb{
+  background:#171717;
+  box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 1px var(--mui-border-strong);
+}
+.mui-seg-track .mui-seg-opt{
+  min-height:26px;
+  padding:0 14px;
+  border-radius:7px;
+}
 /* underline：下划线 */
-.mui-seg-underline{gap:4px;border-bottom:1px solid var(--mui-border)}
-.mui-seg-underline .mui-seg-thumb{bottom:-1px;height:0;border-bottom:1.5px solid var(--mui-text);border-radius:2px}
-.mui-seg-underline .mui-seg-opt{height:32px;padding:0 10px}
+.mui-seg-underline{
+  gap:4px;
+  border-bottom:1px solid var(--mui-border);
+}
+.mui-seg-underline .mui-seg-thumb{
+  left:0;
+  right:0;
+  bottom:-1px;
+  height:2px;
+  background:var(--mui-text);
+}
+@media (forced-colors: active){
+  .mui-seg-underline .mui-seg-thumb{background:CanvasText}
+}
+.mui-seg-underline .mui-seg-opt{
+  min-height:32px;
+  padding:0 10px;
+  border-radius:6px 6px 0 0;
+}
+@media (prefers-reduced-motion: reduce){
+  .mui-seg-opt{transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out!important}
+  .mui-seg-content{transition:none!important}
+  .mui-seg-opt:active .mui-seg-content{transform:none}
+}
 `;

@@ -271,7 +271,7 @@ export function FileTree({
         className={`mui-ft-row ${selected === path ? "is-selected" : ""} ${
           node.git === "D" ? "is-deleted" : ""
         }`}
-        style={{ paddingLeft: 8 + depth * 16, ["--mui-ft-depth" as string]: depth }}
+        style={{ paddingLeft: 8 + depth * 16 }}
         onClick={() => {
           if (idx >= 0) setFocusIdx(idx);
           activate(row);
@@ -318,7 +318,7 @@ export function FileTree({
     );
   };
 
-  // 树形模式下用嵌套 grid-rows 做展开动画；折叠区加 inert 移除焦点与读屏树
+  // 树形模式下每个文件夹子树仅绘制自己那一条连续 1px 竖向引导线，严格对齐其 chevron 中心 (8 + depth*16 + 6.5 = 14.5 + depth*16)
   const renderTree = (list: FileNode[], prefix: string, depth: number): React.ReactNode =>
     list.map((node, ni) => {
       const path = prefix ? `${prefix}/${node.name}` : node.name;
@@ -327,7 +327,7 @@ export function FileTree({
       const isOpen = expanded.has(path);
       const groupId = isFolder ? `${uid}-g-${depth}-${ni}-${encodeURIComponent(path).replace(/%/g, "_")}` : undefined;
       return (
-        <div key={path} role="none">
+        <div key={path} role="none" className="mui-ft-branch">
           {renderRow(
             idx >= 0 ? rows[idx] : { node, path, depth, isFolder },
             idx,
@@ -335,7 +335,12 @@ export function FileTree({
           )}
           {isFolder && (
             <div className={`mui-ft-fold ${isOpen ? "open" : ""}`} inert={!isOpen}>
-              <div id={groupId} role="group" className="mui-ft-fold-inner">
+              <div
+                id={groupId}
+                role="group"
+                className="mui-ft-fold-inner"
+                style={{ ["--mui-ft-guide-x" as string]: `${14 + depth * 16}px` }}
+              >
                 {renderTree(node.children!, path, depth + 1)}
               </div>
             </div>
@@ -358,6 +363,13 @@ export function FileTree({
               onChange={(e) => {
                 setQuery(e.target.value);
                 setFocusIdx(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  setQuery("");
+                  setFocusIdx(0);
+                }
               }}
               placeholder="搜索文件…"
               aria-label="搜索文件"
@@ -399,7 +411,7 @@ export function FileTree({
 const css = `
 .mui-ft,.mui-ft *{box-sizing:border-box}
 .mui-ft{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ft-in .3s ease-out both}
-@keyframes mui-ft-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes mui-ft-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .mui-ft-head{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px 0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-ft-title{font-weight:600;white-space:nowrap}
 .mui-ft-search{position:relative;display:flex;align-items:center;flex:1;min-width:0;max-width:220px;margin-left:auto}
@@ -414,14 +426,17 @@ const css = `
 .mui-ft-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ft-body{padding:8px;max-height:360px;overflow-y:auto}
 .mui-ft-empty{padding:20px 10px;text-align:center;color:var(--mui-muted);font-size:13px;animation:mui-ft-in .25s ease-out both}
-.mui-ft-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s ease-out}
-.mui-ft-fold.open{grid-template-rows:1fr}
-.mui-ft-fold-inner{overflow:hidden;min-height:0}
-.mui-ft-row{position:relative;display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
-.mui-ft-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--mui-ft-depth,0)*16px);background:repeating-linear-gradient(90deg,var(--mui-border) 0 1px,transparent 1px 16px);background-position:14px 0;pointer-events:none}
+.mui-ft-branch{position:relative}
+.mui-ft-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s ease-out,opacity .2s ease-out}
+.mui-ft-fold.open{grid-template-rows:1fr;opacity:1}
+/* 每个展开的文件夹子树绘一条连续 1px 竖向引导线，严格对齐该文件夹 chevron 中心 (14.5 + depth*16px)，跨行与任意缩放零断缝 */
+.mui-ft-fold-inner{position:relative;overflow:hidden;min-height:0}
+.mui-ft-fold-inner::before{content:"";position:absolute;left:var(--mui-ft-guide-x,14px);top:0;bottom:0;width:1px;background:var(--mui-border);pointer-events:none;z-index:0}
+.mui-ft-row{position:relative;z-index:1;display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
 .mui-ft-row:hover{background:var(--mui-surface)}
+.mui-ft-row:active{background:var(--mui-surface-2)}
 .mui-ft-row:focus{outline:none}
-.mui-ft-row:focus-visible{outline:1.5px solid var(--mui-blue);outline-offset:-1.5px}
+.mui-ft-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
 .mui-ft-row.is-selected{background:var(--mui-blue-soft)}
 .mui-ft-row.is-selected .mui-ft-name{color:var(--mui-blue);font-weight:600}
 .mui-ft-row.is-deleted .mui-ft-name{color:var(--mui-faint);text-decoration:line-through}
@@ -449,4 +464,8 @@ const css = `
 .mui-ft-git.M{color:var(--mui-amber)}
 .mui-ft-git.A{color:var(--mui-green-text)}
 .mui-ft-git.D{color:var(--mui-red)}
+@media (prefers-reduced-motion: reduce){
+  .mui-ft,.mui-ft-empty{animation:none!important}
+  .mui-ft-fold,.mui-ft-chevron{transition:none!important}
+}
 `;

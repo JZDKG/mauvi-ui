@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
-import { IconCheck, IconRefresh } from "./icons";
+import { IconCheck, IconCopy, IconRefresh } from "./icons";
 
 export interface StreamingTextProps {
   /** 正文，支持简化 markdown：**粗体** 与 `内联代码` */
@@ -22,7 +24,30 @@ const SPEEDS = [
   { key: "fast", label: "快", rate: 48 },
 ] as const;
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const PILL_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
+
 interface Token { text: string; bold: boolean; code: boolean }
+
+let lastStreamCopyMsg = "";
+
+function legacyCopy(text: string): boolean {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
 
 function normalizeSpeed(speed: number): number {
   return Number.isFinite(speed) && speed > 0 ? Math.max(1, speed) : 20;
@@ -69,24 +94,46 @@ export function StreamingText({
   autoStart = true,
   onDone,
 }: StreamingTextProps) {
+  const reduceMotion = useReducedMotion();
+  const groupId = useId();
   const tokens = useMemo(() => tokenize(text), [text]);
-  const [count, setCount] = useState(0);
+  const plainText = useMemo(() => tokens.map((t) => t.text).join(""), [tokens]);
+
+  const [count, setCount] = useState(() => (autoStart && reduceMotion ? tokens.length : 0));
   const [started, setStarted] = useState(autoStart);
-  const [playing, setPlaying] = useState(autoStart);
+  const [playing, setPlaying] = useState(() => autoStart && !reduceMotion);
   const [rate, setRate] = useState(() => normalizeSpeed(speed));
   const [runId, setRunId] = useState(0);
   const [prevSync, setPrevSync] = useState({ text, autoStart });
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const [copyMsg, setCopyMsg] = useState("");
+  const [doneMsg, setDoneMsg] = useState("");
+
   const doneRunIdRef = useRef(-1);
   const onDoneRef = useRef(onDone);
+  const mountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   // text / autoStart 变化时在渲染期同步重置，避免旧 count 触发提前完成
   if (prevSync.text !== text || prevSync.autoStart !== autoStart) {
     setPrevSync({ text, autoStart });
-    setCount(0);
+    setCount(autoStart && reduceMotion ? tokens.length : 0);
     setStarted(autoStart);
-    setPlaying(autoStart);
+    setPlaying(autoStart && !reduceMotion);
     setRunId((r) => r + 1);
   }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     onDoneRef.current = onDone;
@@ -97,7 +144,11 @@ export function StreamingText({
   }, [speed]);
 
   useEffect(() => {
-    if (!playing || tokens.length === 0) return;
+    if (!started || !playing || tokens.length === 0) return;
+    if (reduceMotion) {
+      setCount(tokens.length);
+      return;
+    }
     const iv = setInterval(() => {
       setCount((c) => {
         const next = Math.min(tokens.length, c + 1);
@@ -106,110 +157,228 @@ export function StreamingText({
       });
     }, Math.max(12, 1000 / rate));
     return () => clearInterval(iv);
-  }, [playing, rate, tokens.length]);
+  }, [started, playing, rate, tokens.length, reduceMotion]);
 
   const done = count >= tokens.length && (tokens.length > 0 || started);
   useEffect(() => {
     if (done && started && doneRunIdRef.current !== runId) {
       doneRunIdRef.current = runId;
       setPlaying(false);
+      setDoneMsg("");
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+      doneTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setDoneMsg("流式输出已完成");
+      }, 30);
       onDoneRef.current?.();
     }
   }, [done, started, runId]);
 
   const replay = () => {
-    setCount(0);
-    setStarted(true);
-    setPlaying(true);
+    if (reduceMotion) {
+      setCount(tokens.length);
+      setStarted(true);
+      setPlaying(false);
+    } else {
+      setCount(0);
+      setStarted(true);
+      setPlaying(true);
+    }
+    if (doneTimerRef.current) {
+      clearTimeout(doneTimerRef.current);
+      doneTimerRef.current = null;
+    }
+    setDoneMsg("");
     setRunId((r) => r + 1);
   };
+
   const toggle = () => {
-    if (!started) { setStarted(true); setPlaying(true); return; }
+    if (!started) {
+      setStarted(true);
+      if (reduceMotion) {
+        setCount(tokens.length);
+        setPlaying(false);
+      } else {
+        setPlaying(true);
+      }
+      return;
+    }
     setPlaying((p) => !p);
   };
 
+  const copyText = async () => {
+    if (!plainText) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(plainText);
+      ok = true;
+    } catch {
+      ok = legacyCopy(plainText);
+    }
+    if (!mountedRef.current) return;
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    setCopyState(ok ? "ok" : "fail");
+    let msg = ok ? "已复制正文" : "复制失败";
+    if (msg === lastStreamCopyMsg) msg += "\u00A0";
+    lastStreamCopyMsg = msg;
+    setCopyMsg("");
+    rafRef.current = requestAnimationFrame(() => setCopyMsg(msg));
+    copyTimerRef.current = setTimeout(() => {
+      setCopyState("idle");
+      setCopyMsg("");
+    }, 1600);
+  };
+
   return (
-    <div className="mui-anim mui-st">
-      <style>{muiTokens + css}</style>
-      <div className="mui-st-head">
-        <span className="mui-st-model"><span className="mui-st-dot" />Mauvi · 流式输出</span>
-        <span className="mui-st-progress">
-          {done ? <span className="mui-st-done"><IconCheck size={12} />已完成</span> : null}
-          {count} / {tokens.length}
-        </span>
-      </div>
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup id={groupId}>
+        <motion.div
+          className="mui-anim mui-st"
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+        >
+          <style>{muiTokens + css}</style>
+          <div className="mui-st-head">
+            <span className="mui-st-model">
+              <span className="mui-st-dot" aria-hidden="true" />
+              Mauvi · 流式输出
+            </span>
+            <span className="mui-st-progress">
+              <AnimatePresence initial={false}>
+                {done && (
+                  <motion.span
+                    key="done"
+                    className="mui-st-done"
+                    initial={reduceMotion ? false : { opacity: 0, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                  >
+                    <IconCheck size={12} />
+                    已完成
+                  </motion.span>
+                )}
+              </AnimatePresence>
+              <span>{count} / {tokens.length}</span>
+            </span>
+          </div>
 
-      <div className="mui-st-body">
-        {tokens.slice(0, count).map((t, i) =>
-          t.text === "\n" ? (
-            <br key={i} />
-          ) : t.code ? (
-            <code key={i} className="mui-st-w mui-st-code">{t.text}</code>
-          ) : (
-            <span key={i} className={`mui-st-w${t.bold ? " mui-st-bold" : ""}`}>{t.text}</span>
-          ),
-        )}
-        {started && !done && <span className="mui-st-cursor" aria-hidden />}
-        {!started && <span className="mui-st-hint">点击「开始」查看逐词流式输出</span>}
-      </div>
+          <div className="mui-st-body">
+            {tokens.slice(0, count).map((t, i) =>
+              t.text === "\n" ? (
+                <br key={i} />
+              ) : t.code ? (
+                <code key={i} className="mui-st-w mui-st-code">{t.text}</code>
+              ) : (
+                <span key={i} className={`mui-st-w${t.bold ? " mui-st-bold" : ""}`}>{t.text}</span>
+              ),
+            )}
+            {started && (
+              <span
+                className={`mui-st-cursor${done ? " is-done" : ""}`}
+                aria-hidden="true"
+              />
+            )}
+            {!started && <span className="mui-st-hint">点击「开始」查看逐词流式输出</span>}
+          </div>
 
-      <div className="mui-st-controls">
-        <div className="mui-st-seg" role="group" aria-label="输出速度">
-          {SPEEDS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              className={`mui-st-seg-btn${rate === s.rate ? " active" : ""}`}
-              aria-pressed={rate === s.rate}
-              onClick={() => setRate(s.rate)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <span className="mui-st-rate">{rate} 词/秒</span>
-        <span className="mui-st-spacer" />
-        <button type="button" className="mui-st-btn" disabled={done} onClick={toggle}>
-          {!started ? "开始" : playing ? "暂停" : "继续"}
-        </button>
-        <button type="button" className="mui-st-btn mui-st-btn-primary" onClick={replay}>
-          <IconRefresh size={13} />重播
-        </button>
-      </div>
-    </div>
+          <div className="mui-st-controls">
+            <div className="mui-st-seg" role="group" aria-label="输出速度">
+              {SPEEDS.map((s) => {
+                const active = rate === s.rate;
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    className={`mui-st-seg-btn${active ? " active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => setRate(s.rate)}
+                  >
+                    {active && (
+                      <motion.span
+                        className="mui-st-seg-pill"
+                        layoutId="speed-pill"
+                        transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="mui-st-seg-label">{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="mui-st-rate">{rate} 词/秒</span>
+            <span className="mui-st-spacer" />
+            <div className="mui-st-actions">
+              <button
+                type="button"
+                className={`mui-st-btn mui-st-copy-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
+                onClick={() => void copyText()}
+                aria-label={copyState === "ok" ? "已复制正文" : copyState === "fail" ? "复制失败" : "复制正文"}
+              >
+                {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
+                <span>{copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}</span>
+              </button>
+              <button type="button" className="mui-st-btn" disabled={done} onClick={toggle}>
+                {!started ? "开始" : playing ? "暂停" : "继续"}
+              </button>
+              <button type="button" className="mui-st-btn mui-st-btn-primary" onClick={replay}>
+                <IconRefresh size={13} />
+                重播
+              </button>
+            </div>
+            <span className="mui-st-sr" role="status">{copyMsg}</span>
+            <span className="mui-st-sr" role="status">{doneMsg}</span>
+          </div>
+        </motion.div>
+      </LayoutGroup>
+    </MotionConfig>
   );
 }
 
 const css = `
-.mui-st{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.7 var(--mui-font);color:var(--mui-text);animation:mui-st-in .25s ease-out both}
-@keyframes mui-st-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-st-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.mui-st-model{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--mui-muted)}
+.mui-st{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px 18px;font:13.5px/1.7 var(--mui-font);color:var(--mui-text)}
+.mui-st-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.mui-st-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px;margin-bottom:10px}
+.mui-st-model{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.01em;color:var(--mui-muted)}
 .mui-st-dot{width:6px;height:6px;border-radius:1.5px;background:#f97316;flex:none}
-.mui-st-progress{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-st-done{display:inline-flex;align-items:center;gap:3px;color:var(--mui-green-text);font-weight:600;animation:mui-st-in .25s ease-out both}
-.mui-st-body{min-height:69px;white-space:pre-wrap;word-break:break-word}
-.mui-st-w{display:inline-block;white-space:pre-wrap;animation:mui-st-word .3s ease-out both}
-@keyframes mui-st-word{from{opacity:0;filter:blur(5px);transform:translateY(2px)}to{opacity:1;filter:none;transform:none}}
+.mui-st-progress{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mui-st-done{display:inline-flex;align-items:center;gap:3px;color:var(--mui-green-text);font-weight:600}
+.mui-st-body{min-height:72px;white-space:pre-wrap;word-break:break-word;color:var(--mui-text)}
+.mui-st-w{display:inline-block;max-width:100%;white-space:pre-wrap}
+@media (prefers-reduced-motion: no-preference){
+  .mui-st-w{animation:mui-st-word .18s ease-out both}
+}
+@keyframes mui-st-word{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 .mui-st-bold{font-weight:650}
 .mui-st-code{padding:1px 6px;margin:0 1px;border:1px solid var(--mui-border);border-radius:6px;background:var(--mui-surface-2);font:12px/1.5 var(--mui-mono);vertical-align:1px}
-.mui-st-cursor{display:inline-block;width:7px;height:14px;margin-left:2px;border-radius:1.5px;background:var(--mui-text);vertical-align:-2px;animation:mui-st-blink 1s steps(1) infinite}
+.mui-st-cursor{display:inline-block;width:7px;height:14px;margin-left:2px;border-radius:1.5px;background:var(--mui-text);vertical-align:-2px;opacity:1;pointer-events:none;transition:opacity .18s ease-out}
+@media (prefers-reduced-motion: no-preference){
+  .mui-st-cursor:not(.is-done){animation:mui-st-blink 1s steps(1) infinite}
+}
+.mui-st-cursor.is-done{opacity:0;animation:none}
 @keyframes mui-st-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
-.mui-st-hint{color:var(--mui-faint)}
-.mui-st-controls{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--mui-border)}
+.mui-st-hint{color:var(--mui-muted)}
+.mui-st-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--mui-border)}
 .mui-st-seg{display:inline-flex;padding:2px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface)}
-.mui-st-seg-btn{padding:3px 12px;border:0;border-radius:6px;background:none;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-st-seg-btn{position:relative;min-height:24px;padding:2px 11px;border:0;border-radius:6px;background:transparent;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:color .15s ease-out,transform .12s ease-out}
 .mui-st-seg-btn:hover{color:var(--mui-text)}
 .mui-st-seg-btn:active{transform:scale(.97)}
 .mui-st-seg-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-st-seg-btn.active{background:var(--mui-bg);color:var(--mui-text);font-weight:600;box-shadow:var(--mui-shadow-sm)}
-.mui-st-rate{font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-st-spacer{flex:1}
-.mui-st-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-st-seg-btn.active{color:var(--mui-text);font-weight:600}
+.mui-st-seg-pill{position:absolute;inset:0;border-radius:6px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);z-index:0}
+.mui-st-seg-label{position:relative;z-index:1}
+.mui-st-rate{font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mui-st-spacer{flex:1;min-width:4px}
+.mui-st-actions{display:inline-flex;align-items:center;gap:6px}
+.mui-st-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:0 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);white-space:nowrap;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .12s ease-out}
 .mui-st-btn:hover:not(:disabled){background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-st-btn:active:not(:disabled){transform:scale(.97)}
 .mui-st-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-st-btn:disabled{color:var(--mui-faint);cursor:default}
+.mui-st-copy-btn.is-copied{color:var(--mui-green-text);border-color:var(--mui-green-soft);background:var(--mui-green-soft)}
+.mui-st-copy-btn.is-failed{color:var(--mui-red);border-color:var(--mui-red-soft);background:var(--mui-red-soft)}
 .mui-st-btn-primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
-.mui-st-btn-primary:hover:not(:disabled){background:var(--mui-primary);border-color:var(--mui-primary);opacity:.85}
+.mui-st-btn-primary:hover:not(:disabled){background:var(--mui-primary);border-color:var(--mui-primary);opacity:.86}
 `;

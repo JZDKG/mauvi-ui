@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
-import { IconAlert, IconCheck } from "./icons";
+import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
   id: string;
@@ -17,12 +19,32 @@ export interface DecisionInboxProps {
   title?: string;
 }
 
-type Phase = "open" | "answered" | "collapsing";
+const RISK_LABEL: Record<NonNullable<DecisionItem["risk"]>, string> = {
+  low: "低风险",
+  medium: "中风险",
+  high: "高风险",
+};
 
-export function DecisionInbox({ items: propItems, onDecide, emptyText = "没有待决事项，Agent 可以继续了", title }: DecisionInboxProps) {
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
+export function DecisionInbox({
+  items: propItems,
+  onDecide,
+  emptyText = "没有待决事项，Agent 可以继续了",
+  title,
+}: DecisionInboxProps) {
+  const reduceMotion = useReducedMotion();
+  const baseId = useId();
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
-  const [phase, setPhase] = useState<Record<string, { phase: Phase; answer: string }>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [manualOpenId, setManualOpenId] = useState<string | null>(null);
+  const [collapsedId, setCollapsedId] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<{ decidedId: string; hadFocus: boolean } | null>(null);
 
   useEffect(() => {
     const map = timers.current;
@@ -52,7 +74,7 @@ export function DecisionInbox({ items: propItems, onDecide, emptyText = "没有�
         timers.current.delete(id);
       }
     }
-    setPhase((prev) => {
+    setAnswers((prev) => {
       let changed = false;
       const next = { ...prev };
       for (const id of Object.keys(prev)) {
@@ -63,100 +85,279 @@ export function DecisionInbox({ items: propItems, onDecide, emptyText = "没有�
       }
       return changed ? next : prev;
     });
+    setManualOpenId((prev) => (prev && !present.has(prev) ? null : prev));
+    setCollapsedId((prev) => (prev && !present.has(prev) ? null : prev));
   }, [propItems]);
 
   const items = propItems.filter((i) => !removedIds.has(i.id));
-  const remaining = items.filter((i) => !phase[i.id]).length;
-  const activeId = items.find((i) => !phase[i.id])?.id;
+  const remaining = items.filter((i) => !answers[i.id]).length;
+  const firstPendingId = items.find((i) => !answers[i.id])?.id ?? null;
 
-  const decide = (item: DecisionItem, action: string) => {
-    if (phase[item.id] || timers.current.has(item.id)) return;
-    setPhase((m) => ({ ...m, [item.id]: { phase: "answered", answer: action } }));
-    onDecide?.(item.id, action);
-    const t1 = setTimeout(() => {
-      setPhase((m) => ({ ...m, [item.id]: { phase: "collapsing", answer: action } }));
-      const t2 = setTimeout(() => {
-        timers.current.delete(item.id);
-        setRemovedIds((prev) => new Set(prev).add(item.id));
-        setPhase((m) => {
-          const n = { ...m };
-          delete n[item.id];
-          return n;
-        });
-      }, 300);
-      timers.current.set(item.id, t2);
-    }, 900);
-    timers.current.set(item.id, t1);
+  const activeId = (() => {
+    if (manualOpenId && items.some((i) => i.id === manualOpenId && !answers[i.id])) {
+      return manualOpenId;
+    }
+    if (firstPendingId && collapsedId === firstPendingId) {
+      return null;
+    }
+    return firstPendingId;
+  })();
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (items.some((i) => i.id === pending.decidedId)) return;
+    pendingFocusRef.current = null;
+    if (!pending.hadFocus) return;
+    const focusLost =
+      !document.activeElement ||
+      document.activeElement === document.body ||
+      !rootRef.current?.contains(document.activeElement);
+    if (!focusLost) return;
+    const nextPending = items.find((i) => !answers[i.id]);
+    if (nextPending) {
+      triggerRefs.current.get(nextPending.id)?.focus();
+    } else {
+      emptyRef.current?.focus();
+    }
+  }, [items, answers]);
+
+  const toggleItem = (id: string) => {
+    if (answers[id]) return;
+    if (activeId === id) {
+      setManualOpenId(null);
+      setCollapsedId(id === firstPendingId ? id : null);
+    } else {
+      setCollapsedId(null);
+      setManualOpenId(id);
+    }
   };
 
+  const decide = (item: DecisionItem, action: string) => {
+    if (answers[item.id] || timers.current.has(item.id)) return;
+    const hadFocus = !!rootRef.current?.contains(document.activeElement);
+    pendingFocusRef.current = { decidedId: item.id, hadFocus };
+    setAnswers((m) => ({ ...m, [item.id]: action }));
+    setStatusMsg(`已选择「${action}」：${item.title}`);
+    if (manualOpenId === item.id) setManualOpenId(null);
+    if (collapsedId === item.id) setCollapsedId(null);
+    onDecide?.(item.id, action);
+
+    const delayMs = reduceMotion ? 600 : 880;
+    const timer = setTimeout(() => {
+      timers.current.delete(item.id);
+      setRemovedIds((prev) => new Set(prev).add(item.id));
+      setAnswers((m) => {
+        const next = { ...m };
+        delete next[item.id];
+        return next;
+      });
+    }, delayMs);
+    timers.current.set(item.id, timer);
+  };
+
+  const foldTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.22, ease: EASE_OUT };
+
+  const exitTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.24, ease: EASE_OUT };
+
   return (
-    <div className="mui-anim mui-di">
+    <div ref={rootRef} className="mui-anim mui-di">
       <style>{muiTokens + css}</style>
       <div className="mui-di-head">
         <IconAlert size={16} />
-        <span aria-live={title ? undefined : "polite"}>{title ?? `${remaining} 项待你决定`}</span>
+        <span className="mui-di-head-title" aria-live={title ? undefined : "polite"}>
+          {title ?? `${remaining} 项待你决定`}
+        </span>
+        {title && remaining > 0 && (
+          <span className="mui-di-count" aria-live="polite" aria-label={`${remaining} 项待你决定`}>
+            {remaining}
+          </span>
+        )}
       </div>
-      {items.length === 0 ? (
-        <div className="mui-di-empty" role="status">
-          <span className="mui-di-empty-check" aria-hidden><IconCheck size={13} /></span>
-          {emptyText}
-        </div>
-      ) : (
-        items.map((item) => {
-          const st = phase[item.id];
-          const expanded = item.id === activeId || !!st;
-          return (
-            <div key={item.id} className={`mui-di-item ${st?.phase === "collapsing" ? "collapsing" : ""} ${expanded ? "expanded" : ""}`}>
-              <div className="mui-di-item-inner">
-                <div className="mui-di-title">{item.title}</div>
-                <div className="mui-di-fold" inert={!expanded}>
-                  <div className="mui-di-fold-inner">
-                    {item.detail && <div className="mui-di-detail">{item.detail}</div>}
-                    <div className="mui-di-actions">
-                      {st ? (
-                        <span className="mui-di-done" role="status"><IconCheck size={13} />{st.answer}</span>
-                      ) : (
-                        <>
-                          <button type="button" className="mui-di-btn primary" onClick={() => decide(item, item.actions[0])}>{item.actions[0]}</button>
-                          <button type="button" className="mui-di-btn" onClick={() => decide(item, item.actions[1])}>{item.actions[1]}</button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
+      <span className="mui-di-sr" role="status" aria-live="polite">{statusMsg}</span>
+
+      <div className="mui-di-list">
+        <AnimatePresence initial={false}>
+          {items.length === 0 ? (
+            <motion.div
+              key="__empty__"
+              ref={emptyRef}
+              tabIndex={-1}
+              className="mui-di-empty"
+              role="status"
+              initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={foldTransition}
+              style={{ overflow: "hidden" }}
+            >
+              <div className="mui-di-empty-inner">
+                <span className="mui-di-empty-check" aria-hidden>
+                  <IconCheck size={13} />
+                </span>
+                {emptyText}
               </div>
-            </div>
-          );
-        })
-      )}
+            </motion.div>
+          ) : (
+            items.map((item) => {
+              const answer = answers[item.id];
+              const isResolved = !!answer;
+              const expanded = item.id === activeId || isResolved;
+              const panelId = `${baseId}-panel-${item.id}`;
+              return (
+                <motion.div
+                  key={item.id}
+                  layout={!reduceMotion}
+                  className={`mui-di-item ${expanded ? "expanded" : ""} ${isResolved ? "resolved" : ""}`}
+                  initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0, height: "auto" }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, height: 0, borderBottomWidth: 0, overflow: "hidden" }
+                  }
+                  transition={exitTransition}
+                >
+                  <div className="mui-di-item-inner">
+                    <button
+                      ref={(el) => {
+                        if (el) triggerRefs.current.set(item.id, el);
+                        else triggerRefs.current.delete(item.id);
+                      }}
+                      type="button"
+                      className="mui-di-trigger"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      aria-disabled={isResolved || undefined}
+                      onClick={() => toggleItem(item.id)}
+                    >
+                      <span className="mui-di-title">{item.title}</span>
+                      {item.risk && (
+                        <span className={`mui-di-risk risk-${item.risk}`}>
+                          {RISK_LABEL[item.risk]}
+                        </span>
+                      )}
+                      <IconChevronDown
+                        size={14}
+                        className={`mui-di-chev ${expanded ? "open" : ""}`}
+                      />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {expanded && (
+                        <motion.div
+                          key="fold"
+                          id={panelId}
+                          className="mui-di-fold"
+                          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                          transition={foldTransition}
+                          style={{ overflow: "hidden" }}
+                        >
+                          <div className="mui-di-fold-inner">
+                            {item.detail && <div className="mui-di-detail">{item.detail}</div>}
+                            <div className="mui-di-actions">
+                              <AnimatePresence mode="wait" initial={false}>
+                                {isResolved ? (
+                                  <motion.span
+                                    key="pill"
+                                    className="mui-di-done"
+                                    role="status"
+                                    initial={reduceMotion ? false : { opacity: 0, y: 3, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                                  >
+                                    <IconCheck size={13} />
+                                    {answer}
+                                  </motion.span>
+                                ) : (
+                                  <motion.div
+                                    key="btns"
+                                    className="mui-di-btn-row"
+                                    initial={reduceMotion ? false : { opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT }}
+                                  >
+                                    <button
+                                      type="button"
+                                      className="mui-di-btn primary"
+                                      onClick={() => decide(item, item.actions[0])}
+                                    >
+                                      {item.actions[0]}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="mui-di-btn"
+                                      onClick={() => decide(item, item.actions[1])}
+                                    >
+                                      {item.actions[1]}
+                                    </button>
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+              );
+            })
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
 const css = `
-.mui-di{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-di,.mui-di *{box-sizing:border-box}
+.mui-di{--mui-di-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+[data-theme="dark"] .mui-di{--mui-di-amber-text:var(--mui-amber)}
+.mui-di-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-di-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;font-size:13.5px;font-weight:600;border-bottom:1px solid var(--mui-border)}
 .mui-di-head svg{flex:none}
-.mui-di-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mui-di-item{border-bottom:1px solid var(--mui-border);display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease-out,opacity .25s ease-out}
-.mui-di-item:last-child{border-bottom:0}
-.mui-di-item.collapsing{grid-template-rows:0fr;opacity:0}
-.mui-di-item-inner{overflow:hidden;min-height:0;min-width:0;padding:14px 18px}
-.mui-di-item.collapsing .mui-di-item-inner{padding-top:0;padding-bottom:0}
-.mui-di-title{font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
-.mui-di-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
-.mui-di-item.expanded .mui-di-fold{grid-template-rows:1fr}
-.mui-di-fold-inner{overflow:hidden;min-height:0;min-width:0}
-.mui-di-detail{margin-top:4px;font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
-.mui-di-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:28px}
-.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-di-head-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mui-di-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.mui-di-list{position:relative}
+.mui-di-item{background:var(--mui-bg)}
+.mui-di-item:not(:last-child){border-bottom:1px solid var(--mui-border)}
+.mui-di-item-inner{min-width:0;padding:0}
+.mui-di-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:13px 16px 13px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .15s ease-out}
+.mui-di-trigger:hover{background:var(--mui-surface)}
+.mui-di-trigger[aria-disabled="true"]{cursor:default}
+.mui-di-trigger[aria-disabled="true"]:hover{background:none}
+.mui-di-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-di-title{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.mui-di-risk{flex:none;height:20px;padding:0 8px;border-radius:99px;font-size:11.5px;font-weight:600;line-height:20px;white-space:nowrap}
+.mui-di-risk.risk-low{background:var(--mui-green-soft);color:var(--mui-green-text)}
+.mui-di-risk.risk-medium{background:var(--mui-amber-soft);color:var(--mui-di-amber-text)}
+.mui-di-risk.risk-high{background:var(--mui-red-soft);color:var(--mui-red)}
+.mui-di-chev{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-di-chev.open{transform:rotate(180deg)}
+.mui-di-fold-inner{min-width:0;padding:0 18px 14px}
+.mui-di-detail{font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
+.mui-di-actions{display:flex;align-items:center;min-height:28px;margin-top:12px}
+.mui-di-btn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
 .mui-di-btn:hover{background:var(--mui-surface-2)}
 .mui-di-btn:active{transform:scale(.97)}
 .mui-di-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-di-btn.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-di-btn.primary:hover{opacity:.88;background:var(--mui-primary)}
-.mui-di-done{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:13px;font-weight:600;animation:mui-di-in .2s ease-out both}
-@keyframes mui-di-in{from{opacity:0;transform:translateY(3px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-di-empty{display:flex;align-items:center;gap:9px;padding:18px;color:var(--mui-muted);font-size:13.5px;animation:mui-di-in .25s ease-out both}
+.mui-di-done{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:13px;font-weight:600}
+.mui-di-empty:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px;border-radius:0 0 15px 15px}
+.mui-di-empty-inner{display:flex;align-items:center;gap:9px;padding:18px;color:var(--mui-muted);font-size:13.5px}
 .mui-di-empty-check{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green-text)}
+@media (prefers-reduced-motion: reduce){
+  .mui-di-chev,.mui-di-btn,.mui-di-trigger{transition:none}
+}
 `;

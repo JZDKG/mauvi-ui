@@ -3,9 +3,9 @@
 给 AI Agent 产品的 React UI 组件库：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
-- **样式自包含**：不依赖 Tailwind 或动画库，复制文件进项目就能用
+- **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
 - **深色模式**：在祖先元素上加 `data-theme="dark"` 即可
-- **动效克制**：CSS transition/animation，尊重 `prefers-reduced-motion`
+- **动效克制**：150–250ms ease-out 为主、弹簧参数克制，尊重 `prefers-reduced-motion`
 - **MIT 开源**，可自由用于个人与商业项目
 
 ## 安装
@@ -14,7 +14,7 @@
 npm install mauvi-ui
 ```
 
-> 包名 `mauvi-ui` 为预留占位，正式发布前可直接复制 `src/components/` 下的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx` 一起复制）。
+> `npm install mauvi-ui` 已包含 `motion` 动画依赖。正式发布前若直接复制 `src/components/` 下的组件文件到你的项目，需连同公共文件 `shared.ts` 与 `icons.tsx` 一起复制；对于顶部注释标注 `@dependency motion` 的组件，还需在目标项目中执行 `npm install motion`。
 
 ## 组件清单
 

@@ -1,3 +1,4 @@
+// @dependency motion (motion/react)
 import {
   useEffect,
   useId,
@@ -7,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 import {
   IconCheck,
@@ -16,6 +18,7 @@ import {
   IconSearch,
   IconTerminal,
   IconWrench,
+  IconX,
 } from "./icons";
 
 export interface CommandItem {
@@ -88,12 +91,16 @@ const cmdInstances: {
   setOpen: (next: boolean) => void;
 }[] = [];
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const HIGHLIGHT_SPRING = { type: "spring", stiffness: 520, damping: 38, mass: 0.72 } as const;
+
 export function CommandMenu({
   commands = DEFAULT_COMMANDS,
   onRun,
   open: openProp,
   onOpenChange,
 }: CommandMenuProps) {
+  const reduceMotion = useReducedMotion();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const [query, setQuery] = useState("");
@@ -104,9 +111,11 @@ export function CommandMenu({
   const panelRef = useRef<HTMLDivElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+  const overlayPressedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const instanceIdRef = useRef<symbol>(Symbol("CommandMenu"));
   const listboxId = useId();
+  const hlLayoutId = `${listboxId}-active-row`;
 
   const openRef = useRef(open);
   const openPropRef = useRef(openProp);
@@ -164,17 +173,23 @@ export function CommandMenu({
 
   // 打开时保存触发焦点并聚焦搜索框，关闭时恢复焦点
   useEffect(() => {
+    let raf = 0;
     if (open && !wasOpenRef.current) {
       prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
       setHighlight(0);
-      inputRef.current?.focus();
+      raf = requestAnimationFrame(() => {
+        if (inputRef.current?.isConnected) inputRef.current.focus({ preventScroll: true });
+      });
     } else if (!open && wasOpenRef.current) {
       const target = prevFocusRef.current;
       prevFocusRef.current = null;
-      if (target && target.isConnected) target.focus();
+      if (target && target.isConnected) target.focus({ preventScroll: true });
     }
     wasOpenRef.current = open;
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [open]);
 
   // 打开时按 Escape 始终关闭（即使焦点离开输入框）
@@ -216,6 +231,14 @@ export function CommandMenu({
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const activeIndex = flat.length === 0 ? -1 : Math.min(Math.max(highlight, 0), flat.length - 1);
   const activeOptId = activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined;
+  const trimmedQuery = query.trim();
+  const resultAnnouncement = open
+    ? flat.length === 0
+      ? "无匹配命令"
+      : trimmedQuery
+        ? `找到 ${flat.length} 个命令`
+        : `共 ${flat.length} 个命令`
+    : "";
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -294,133 +317,248 @@ export function CommandMenu({
   return (
     <div className="mui-anim mui-cm">
       <style>{muiTokens + css}</style>
-      <button type="button" className="mui-cm-trigger" onClick={() => setOpen(true)}>
-        <IconSearch size={14} className="mui-cm-trigger-icon" />
-        <span className="mui-cm-trigger-label">搜索命令…</span>
-        <span className="mui-cm-kbds">
-          <kbd className="mui-cm-kbd">⌘</kbd>
-          <kbd className="mui-cm-kbd">K</kbd>
-        </span>
-      </button>
-      {executed && (
-        <span className="mui-cm-executed" role="status">
-          <IconCheck size={13} />
-          已执行：{executed}
-        </span>
-      )}
+      <div className="mui-cm-bar" inert={open ? true : undefined}>
+        <button
+          type="button"
+          className="mui-cm-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? `${listboxId}-dialog` : undefined}
+          onClick={() => setOpen(true)}
+        >
+          <IconSearch size={14} className="mui-cm-trigger-icon" />
+          <span className="mui-cm-trigger-label">搜索命令…</span>
+          <span className="mui-cm-kbds" aria-hidden="true">
+            <kbd className="mui-cm-kbd">⌘</kbd>
+            <kbd className="mui-cm-kbd">K</kbd>
+          </span>
+        </button>
+        <AnimatePresence initial={false}>
+          {executed && (
+            <motion.span
+              key={executed}
+              className="mui-cm-executed"
+              role="status"
+              aria-live="polite"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
+            >
+              <IconCheck size={13} />
+              已执行：{executed}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
 
-      {open && (
-        <div className="mui-cm-overlay" onMouseDown={() => setOpen(false)}>
-          <div
-            ref={panelRef}
-            className="mui-cm-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="命令菜单"
-            onMouseDown={(e) => e.stopPropagation()}
-            onKeyDown={onDialogKeyDown}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="cm-overlay"
+            className="mui-cm-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
+            onMouseDown={(e) => {
+              overlayPressedRef.current = e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              if (overlayPressedRef.current && e.target === e.currentTarget) {
+                setOpen(false);
+              }
+              overlayPressedRef.current = false;
+            }}
           >
-            <div className="mui-cm-search">
-              <IconSearch size={16} className="mui-cm-search-icon" />
-              <input
-                ref={inputRef}
-                role="combobox"
-                aria-label="搜索命令"
-                aria-expanded={open}
-                aria-controls={listboxId}
-                aria-autocomplete="list"
-                aria-activedescendant={activeOptId}
-                className="mui-cm-input"
-                value={query}
-                placeholder="输入命令或搜索…"
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={onKey}
-              />
-              <kbd className="mui-cm-kbd">esc</kbd>
-            </div>
-            <div id={listboxId} className="mui-cm-list" ref={listRef} role="listbox" aria-label="命令列表">
-              {flat.length === 0 && (
-                <div className="mui-cm-empty">
-                  <IconSearch size={22} className="mui-cm-empty-icon" />
-                  <span>无匹配命令</span>
-                </div>
-              )}
-              {groups.map(({ group, items }, gi) => {
-                const groupId = `${listboxId}-grp-${gi}`;
-                return (
-                  <div key={group} role="group" aria-labelledby={groupId}>
-                    <div id={groupId} className="mui-cm-group" role="presentation">{group}</div>
-                    {items.map((cmd) => {
-                      rowIndex++;
-                      const i = rowIndex;
-                      return (
-                        <button
-                          key={cmd.id}
-                          id={`${listboxId}-opt-${i}`}
-                          type="button"
-                          tabIndex={-1}
-                          role="option"
-                          aria-selected={i === activeIndex}
-                          data-row={i}
-                          className={`mui-cm-row ${i === activeIndex ? "highlight" : ""}`}
-                          onMouseEnter={() => setHighlight(i)}
-                          onClick={() => run(cmd)}
-                        >
-                          <span className="mui-cm-row-icon">{cmd.icon ?? <IconTerminal size={15} />}</span>
-                          <span className="mui-cm-row-label">{cmd.label}</span>
-                          {cmd.shortcut && (
-                            <span className="mui-cm-kbds">
-                              {cmd.shortcut.split(" ").map((k, ki) => (
-                                <kbd key={ki} className="mui-cm-kbd">{k}</kbd>
-                              ))}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+            <motion.div
+              ref={panelRef}
+              id={`${listboxId}-dialog`}
+              className="mui-cm-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="命令菜单"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.985 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onKeyDown={onDialogKeyDown}
+            >
+              <div className="mui-cm-search">
+                <IconSearch size={16} className="mui-cm-search-icon" />
+                <input
+                  ref={inputRef}
+                  role="combobox"
+                  aria-label="搜索命令"
+                  aria-expanded={open}
+                  aria-controls={listboxId}
+                  aria-autocomplete="list"
+                  aria-activedescendant={activeOptId}
+                  className="mui-cm-input"
+                  value={query}
+                  placeholder="输入命令或搜索…"
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={onKey}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="mui-cm-clear"
+                    aria-label="清空搜索"
+                    onClick={() => {
+                      setQuery("");
+                      inputRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <IconX size={13} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="mui-cm-esc"
+                  aria-label="关闭命令菜单"
+                  onClick={() => setOpen(false)}
+                >
+                  esc
+                </button>
+              </div>
+              <div id={listboxId} className="mui-cm-list" ref={listRef} role="listbox" aria-label="命令列表">
+                {flat.length === 0 && (
+                  <div className="mui-cm-empty">
+                    <IconSearch size={20} className="mui-cm-empty-icon" />
+                    <span>无匹配命令</span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+                )}
+                {groups.map(({ group, items }, gi) => {
+                  const groupId = `${listboxId}-grp-${gi}`;
+                  return (
+                    <div key={group} role="group" aria-labelledby={groupId}>
+                      <div id={groupId} className="mui-cm-group" role="presentation">{group}</div>
+                      {items.map((cmd) => {
+                        rowIndex++;
+                        const i = rowIndex;
+                        const isActive = i === activeIndex;
+                        return (
+                          <button
+                            key={cmd.id}
+                            id={`${listboxId}-opt-${i}`}
+                            type="button"
+                            tabIndex={-1}
+                            role="option"
+                            aria-selected={isActive}
+                            data-row={i}
+                            className={`mui-cm-row${isActive ? " highlight" : ""}`}
+                            onMouseEnter={() => setHighlight(i)}
+                            onClick={() => run(cmd)}
+                          >
+                            {isActive && !reduceMotion && (
+                              <motion.span
+                                layoutId={hlLayoutId}
+                                className="mui-cm-row-hl"
+                                transition={HIGHLIGHT_SPRING}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="mui-cm-row-content">
+                              <span className="mui-cm-row-icon">{cmd.icon ?? <IconTerminal size={15} />}</span>
+                              <span className="mui-cm-row-label">{cmd.label}</span>
+                              {cmd.shortcut && (
+                                <span className="mui-cm-kbds" aria-hidden="true">
+                                  {cmd.shortcut.split(" ").map((k, ki) => (
+                                    <kbd key={ki} className="mui-cm-kbd">{k}</kbd>
+                                  ))}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mui-cm-footer" aria-hidden="true">
+                <span className="mui-cm-hint">
+                  <kbd className="mui-cm-kbd">↑↓</kbd>
+                  <span>导航</span>
+                </span>
+                <span className="mui-cm-hint">
+                  <kbd className="mui-cm-kbd">↵</kbd>
+                  <span>执行</span>
+                </span>
+                <span className="mui-cm-hint">
+                  <kbd className="mui-cm-kbd">esc</kbd>
+                  <span>关闭</span>
+                </span>
+                <span className="mui-cm-count">
+                  {trimmedQuery ? `${flat.length} / ${commands.length} 项` : `${flat.length} 项`}
+                </span>
+              </div>
+              <div className="mui-cm-sr" role="status" aria-live="polite" aria-atomic="true">
+                {resultAnnouncement}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 const css = `
-.mui-cm{display:inline-flex;align-items:center;gap:10px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-cm-in .25s ease-out both}
-@keyframes mui-cm-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-cm-trigger{display:inline-flex;align-items:center;gap:8px;min-width:220px;padding:7px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-faint);cursor:pointer;font:inherit;font-size:13px;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
-.mui-cm-trigger:hover{background:var(--mui-bg);border-color:var(--mui-border-strong);color:var(--mui-muted)}
+.mui-cm{display:inline-flex;align-items:center;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-cm-bar{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;animation:mui-cm-in .2s ease-out both}
+@keyframes mui-cm-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.mui-cm-trigger{display:inline-flex;align-items:center;gap:8px;min-width:220px;min-height:36px;padding:7px 11px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-trigger:hover{background:var(--mui-bg);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-cm-trigger:active{transform:scale(.97)}
 .mui-cm-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-cm-trigger-icon{flex:none}
+.mui-cm-trigger-icon{flex:none;color:var(--mui-muted)}
 .mui-cm-trigger-label{flex:1;text-align:left}
 .mui-cm-kbds{display:inline-flex;gap:3px;flex:none}
-.mui-cm-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 4px;border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:5px;background:var(--mui-bg);color:var(--mui-muted);font-family:var(--mui-font);font-size:11px;line-height:1}
-.mui-cm-executed{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:500;color:var(--mui-green-text);animation:mui-cm-in .2s ease-out both}
-.mui-cm-overlay{position:fixed;inset:0;z-index:100;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgba(0,0,0,.4);overscroll-behavior:contain;animation:mui-cm-overlay-in .18s ease-out both}
-[data-theme="dark"] .mui-cm-overlay{background:rgba(0,0,0,.55)}
-@keyframes mui-cm-overlay-in{from{opacity:0}to{opacity:1}}
-.mui-cm-panel{width:min(520px,92vw);border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:0 16px 48px rgba(0,0,0,.18),var(--mui-shadow);overflow:hidden;animation:mui-cm-panel-in .22s ease-out both}
-@keyframes mui-cm-panel-in{from{opacity:0;transform:translateY(6px) scale(.98);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-cm-search{display:flex;align-items:center;gap:9px;padding:13px 14px;border-bottom:1px solid var(--mui-border);transition:box-shadow .15s ease-out}
+.mui-cm-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 4px;border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:5px;background:var(--mui-bg);color:var(--mui-muted);font-family:var(--mui-font);font-size:11px;font-weight:500;line-height:1}
+.mui-cm-executed{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:500;color:var(--mui-green-text)}
+.mui-cm-overlay{position:fixed;inset:0;z-index:100;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgba(0,0,0,.38);overscroll-behavior:contain}
+[data-theme="dark"] .mui-cm-overlay{background:rgba(0,0,0,.58)}
+.mui-cm-panel{width:min(520px,92vw);border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:0 18px 48px rgba(0,0,0,.16),var(--mui-shadow);overflow:hidden;overscroll-behavior:contain}
+[data-theme="dark"] .mui-cm-panel{box-shadow:0 20px 52px rgba(0,0,0,.5),var(--mui-shadow)}
+.mui-cm-search{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--mui-border);transition:box-shadow .15s ease-out}
 .mui-cm-search:focus-within{box-shadow:inset 0 -2px 0 var(--mui-blue)}
 @media (forced-colors: active){.mui-cm-search:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
-.mui-cm-search-icon{color:var(--mui-faint);flex:none}
-.mui-cm-input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--mui-text);font:inherit;font-size:14.5px}
+.mui-cm-search-icon{color:var(--mui-muted);flex:none}
+.mui-cm-input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--mui-text);font:inherit;font-size:14px}
 .mui-cm-input::placeholder{color:var(--mui-faint)}
-.mui-cm-list{max-height:min(380px,60vh);overflow-y:auto;overscroll-behavior:contain;padding:6px}
-.mui-cm-group{padding:9px 9px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mui-faint)}
-.mui-cm-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13.5px;text-align:left;transition:background .15s ease-out,transform .15s ease-out}
-.mui-cm-row:active{transform:scale(.99)}
+.mui-cm-clear{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;flex:none;transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
+.mui-cm-clear:active{transform:scale(.97)}
+.mui-cm-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-cm-esc{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:24px;padding:0 6px;border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:6px;background:var(--mui-surface);color:var(--mui-muted);font:inherit;font-size:11px;font-weight:500;line-height:1;cursor:pointer;flex:none;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-esc:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong);color:var(--mui-text)}
+.mui-cm-esc:active{transform:scale(.97)}
+.mui-cm-esc:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cm-list{position:relative;max-height:min(360px,56vh);overflow-y:auto;overscroll-behavior:contain;padding:6px;scrollbar-width:thin;scrollbar-color:var(--mui-border-strong) transparent}
+.mui-cm-list::-webkit-scrollbar{width:6px}
+.mui-cm-list::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
+.mui-cm-group{padding:8px 9px 4px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--mui-muted)}
+.mui-cm-row{position:relative;isolation:isolate;display:block;width:100%;padding:8px 9px;border:0;border-radius:9px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13.5px;text-align:left;transition:background-color .15s ease-out,transform .15s ease-out}
+.mui-cm-row:active{transform:scale(.985)}
 .mui-cm-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
-.mui-cm-row.highlight{background:var(--mui-surface-2)}
-.mui-cm-row-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-icon);flex:none}
-.mui-cm-row.highlight .mui-cm-row-icon{background:var(--mui-bg)}
+.mui-cm-row-hl{position:absolute;inset:0;z-index:0;border-radius:9px;background:var(--mui-surface-2);pointer-events:none}
+.mui-cm-row-content{position:relative;z-index:1;display:flex;align-items:center;gap:10px}
+.mui-cm-row-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-icon);flex:none;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out}
+.mui-cm-row.highlight .mui-cm-row-icon{background:var(--mui-bg);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-cm-row-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mui-cm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 8px;font-size:13px;color:var(--mui-faint)}
-.mui-cm-empty-icon{color:var(--mui-border-strong)}
+.mui-cm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 8px;font-size:13px;color:var(--mui-muted)}
+.mui-cm-empty-icon{color:var(--mui-faint)}
+.mui-cm-footer{display:flex;align-items:center;gap:12px;padding:8px 14px;border-top:1px solid var(--mui-border);background:var(--mui-surface);font-size:11.5px;color:var(--mui-muted)}
+.mui-cm-hint{display:inline-flex;align-items:center;gap:5px}
+.mui-cm-count{margin-left:auto;font-family:var(--mui-mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--mui-muted)}
+.mui-cm-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){
+  .mui-cm-bar{animation:none}
+  .mui-cm-row.highlight{background:var(--mui-surface-2)}
+  .mui-cm-trigger,.mui-cm-clear,.mui-cm-esc,.mui-cm-row,.mui-cm-row-icon{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-cm-trigger:active,.mui-cm-clear:active,.mui-cm-esc:active,.mui-cm-row:active{transform:none}
+}
 `;

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// @dependency motion (motion/react)
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
@@ -26,19 +28,22 @@ const KIND_COLORS: Record<NonNullable<NotificationItem["kind"]>, string> = {
   error: "var(--mui-red)",
 };
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const STACK_SPRING = { type: "spring", stiffness: 380, damping: 32, mass: 0.85 } as const;
+
 export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction }: NotificationStackProps) {
+  const reduceMotion = useReducedMotion();
   const safeAutoDismiss = Number.isFinite(autoDismissMs) && autoDismissMs > 0 ? autoDismissMs : 0;
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
-  const [closing, setClosing] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [announceMsg, setAnnounceMsg] = useState("");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const remainingRef = useRef<{ id: string | null; ms: number; duration: number; startedAt: number }>({
     id: null,
     ms: safeAutoDismiss,
@@ -46,28 +51,34 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
     startedAt: 0,
   });
 
+  // 同步清理已被父级移除的 id，避免同 id 复用时被误隐藏
+  useEffect(() => {
+    const present = new Set(initial.map((item) => item.id));
+    setDismissedIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of prev) {
+        if (!present.has(id)) {
+          next.delete(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [initial]);
+
   const items = useMemo(
     () => initial.filter((item) => !dismissedIds.has(item.id)),
     [initial, dismissedIds],
   );
-  const frontId = items[0]?.id ?? null;
+  const frontItem = items[0] ?? null;
+  const frontId = frontItem?.id ?? null;
   const paused = hovered || focused;
+  const fanned = paused && items.length > 1;
 
   useEffect(() => () => {
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
   }, []);
-
-  // 如果正在关闭的卡片已被外部移除，清理 closing 状态
-  useEffect(() => {
-    if (closing && !items.some((item) => item.id === closing)) {
-      if (closeTimerRef.current) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-      setClosing(null);
-    }
-  }, [closing, items]);
 
   const onDismissRef = useRef(onDismiss);
   useEffect(() => {
@@ -75,46 +86,51 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
   }, [onDismiss]);
 
   const dismiss = useCallback((id: string) => {
-    if (closeTimerRef.current) return;
+    const target = items.find((item) => item.id === id);
     if (autoTimerRef.current) {
       clearTimeout(autoTimerRef.current);
       autoTimerRef.current = null;
     }
     restoreFocusRef.current = !!rootRef.current?.contains(document.activeElement);
-    setClosing(id);
-    onDismissRef.current?.(id);
-    closeTimerRef.current = setTimeout(() => {
-      closeTimerRef.current = null;
-      setDismissedIds((prev) => {
-        const next = new Set(prev);
-        next.add(id);
-        return next;
-      });
-      setClosing(null);
-    }, 320);
-  }, []);
-
-  // 当通过键盘/聚焦关闭通知后，将焦点移至下一张通知或空状态
-  useEffect(() => {
-    if (!restoreFocusRef.current || closing) return;
-    restoreFocusRef.current = false;
-    if (items.length > 0) {
-      closeBtnRef.current?.focus({ preventScroll: true });
-    } else {
-      emptyRef.current?.focus({ preventScroll: true });
+    setDismissedIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    if (target) {
+      const remaining = items.filter((item) => item.id !== id);
+      const next = remaining[0];
+      setAnnounceMsg(
+        next
+          ? `已关闭通知：${target.title}。下一条：${next.title}`
+          : `已关闭通知：${target.title}。没有新通知`,
+      );
     }
-  }, [items.length, closing]);
+    onDismissRef.current?.(id);
+  }, [items]);
 
-  // 自动消失：悬停或聚焦时暂停，并保留剩余时间
+  // 键盘/聚焦关闭后将焦点移到下一张通知的关闭按钮，或空状态容器
+  useEffect(() => {
+    if (!restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    requestAnimationFrame(() => {
+      if (items.length > 0) {
+        closeBtnRef.current?.focus({ preventScroll: true });
+      } else {
+        emptyRef.current?.focus({ preventScroll: true });
+      }
+    });
+  }, [frontId, items.length]);
+
+  // 自动消失：悬停或聚焦时暂停并保留剩余时间
   useEffect(() => {
     if (autoTimerRef.current) {
       clearTimeout(autoTimerRef.current);
       autoTimerRef.current = null;
     }
-    if (!safeAutoDismiss || !frontId || closing) {
-      if (!frontId || !safeAutoDismiss) {
-        remainingRef.current = { id: null, ms: safeAutoDismiss, duration: safeAutoDismiss, startedAt: 0 };
-      }
+    if (!safeAutoDismiss || !frontId) {
+      remainingRef.current = { id: null, ms: safeAutoDismiss, duration: safeAutoDismiss, startedAt: 0 };
       return;
     }
     if (remainingRef.current.id !== frontId || remainingRef.current.duration !== safeAutoDismiss) {
@@ -138,25 +154,26 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
         remainingRef.current.startedAt = 0;
       }
     };
-  }, [frontId, safeAutoDismiss, closing, paused, dismiss]);
+  }, [frontId, safeAutoDismiss, paused, dismiss]);
 
-  if (items.length === 0) {
-    return (
-      <div ref={emptyRef} className="mui-anim mui-ns-empty" role="status" tabIndex={-1}>
-        <style>{muiTokens + css}</style>
-        <span className="mui-ns-empty-check"><IconCheck size={12} /></span> 没有新通知
-      </div>
-    );
-  }
+  const onCardKeyDown = (e: KeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss(id);
+    }
+  };
+
+  const visibleItems = items.slice(0, 3);
+  const stackStepY = fanned ? 13 : 9;
+  const stackStepScale = fanned ? 0.025 : 0.035;
 
   return (
     <div
       ref={rootRef}
-      className="mui-anim mui-ns"
+      className="mui-anim mui-ns-wrap"
       role="region"
       aria-label="通知"
-      aria-live="polite"
-      aria-atomic="false"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -167,87 +184,267 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
       }}
     >
       <style>{muiTokens + css}</style>
-      {items.slice(0, 3).map((item, i) => (
-        <article
-          key={item.id}
-          className={`mui-ns-card ${i === 0 && closing === item.id ? "closing" : ""}`}
-          style={{
-            transform: `translateY(${i * 8}px) scale(${1 - i * 0.03})`,
-            zIndex: 10 - i,
-          }}
-          aria-hidden={i > 0 || undefined}
-          inert={i > 0}
-        >
-          <svg className="mui-ns-deco" width="150" height="150" viewBox="0 0 150 150" aria-hidden>
-            {[24, 44, 64, 84].map((r) => (
-              <circle key={r} cx="150" cy="0" r={r} fill="none" stroke="currentColor" strokeWidth="1" />
-            ))}
-            <circle cx="106" cy="34" r="3" fill={KIND_COLORS[item.kind ?? "info"]} stroke="none" />
-          </svg>
-          {item.badge && <span className="mui-ns-badge">{item.badge}</span>}
-          <div className="mui-ns-title">{item.title}</div>
-          {item.detail && <p className="mui-ns-detail">{item.detail}</p>}
-          {item.actionLabel && (
-            <button
-              type="button"
-              className="mui-ns-action"
-              onClick={() => onAction?.(item.id)}
+      <span className="mui-ns-sr" role="status" aria-live="polite" aria-atomic="true">
+        {announceMsg}
+      </span>
+      <div className="mui-ns">
+        <AnimatePresence initial={false} mode="popLayout">
+          {visibleItems.length === 0 ? (
+            <motion.div
+              key="empty"
+              ref={emptyRef}
+              className="mui-ns-empty"
+              role="status"
+              tabIndex={-1}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reduceMotion ? { duration: 0.12 } : { duration: 0.22, ease: EASE_OUT }}
             >
-              {item.actionLabel}<IconArrowUpRight size={13} />
-            </button>
+              <span className="mui-ns-empty-check" aria-hidden="true"><IconCheck size={12} /></span>
+              <span>没有新通知</span>
+            </motion.div>
+          ) : (
+            visibleItems.map((item, i) => {
+              const isFront = i === 0;
+              const kind = item.kind ?? "info";
+              const yOffset = i * stackStepY;
+              const scaleVal = 1 - i * stackStepScale;
+              const targetOpacity = isFront ? 1 : fanned ? 1 - i * 0.05 : 1 - i * 0.08;
+
+              return (
+                <motion.article
+                  key={item.id}
+                  layout={false}
+                  className={`mui-ns-card depth-${i}`}
+                  style={{ zIndex: 10 - i, transformOrigin: "center bottom" }}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: yOffset + 10, scale: Math.max(0.9, scaleVal - 0.02) }}
+                  animate={{ opacity: targetOpacity, y: yOffset, scale: scaleVal }}
+                  exit={reduceMotion
+                    ? { opacity: 0, transition: { duration: 0.14 } }
+                    : {
+                        opacity: 0,
+                        x: 56,
+                        y: -14,
+                        scale: 0.96,
+                        rotate: 1.5,
+                        transition: { duration: 0.24, ease: [0.32, 0, 0.67, 0] },
+                      }}
+                  transition={reduceMotion ? { duration: 0.14 } : STACK_SPRING}
+                  aria-hidden={!isFront || undefined}
+                  inert={!isFront}
+                  onKeyDown={isFront ? (e) => onCardKeyDown(e, item.id) : undefined}
+                >
+                  <svg className="mui-ns-deco" width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+                    {[24, 44, 64, 84].map((r) => (
+                      <circle key={r} cx="150" cy="0" r={r} fill="none" stroke="currentColor" strokeWidth="1" />
+                    ))}
+                    <circle cx="106" cy="34" r="3" fill={KIND_COLORS[kind]} stroke="none" />
+                  </svg>
+                  <div className="mui-ns-meta">
+                    {item.badge && (
+                      <span className="mui-ns-badge">
+                        <span className="mui-ns-dot" style={{ background: KIND_COLORS[kind] }} aria-hidden="true" />
+                        {item.badge}
+                      </span>
+                    )}
+                    {isFront && items.length > 1 && (
+                      <span className="mui-ns-count" aria-label={`共 ${items.length} 条通知`}>
+                        1/{items.length}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mui-ns-title">{item.title}</div>
+                  {item.detail && <p className="mui-ns-detail">{item.detail}</p>}
+                  {item.actionLabel && (
+                    <button
+                      type="button"
+                      className="mui-ns-action"
+                      onClick={() => onAction?.(item.id)}
+                    >
+                      {item.actionLabel}
+                      <IconArrowUpRight size={13} />
+                    </button>
+                  )}
+                  {isFront && (
+                    <button
+                      ref={closeBtnRef}
+                      type="button"
+                      className="mui-ns-close"
+                      onClick={() => dismiss(item.id)}
+                      aria-label={`关闭通知：${item.title}`}
+                    >
+                      <IconX size={14} />
+                    </button>
+                  )}
+                  {isFront && safeAutoDismiss > 0 && (
+                    <span
+                      key={`${item.id}-${safeAutoDismiss}`}
+                      className="mui-ns-progress"
+                      style={{
+                        background: KIND_COLORS[kind],
+                        animationDuration: `${safeAutoDismiss}ms`,
+                        animationPlayState: paused ? "paused" : "running",
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </motion.article>
+              );
+            })
           )}
-          {i === 0 && (
-            <button
-              ref={closeBtnRef}
-              type="button"
-              className="mui-ns-close"
-              onClick={() => dismiss(item.id)}
-              aria-label={`关闭通知：${item.title}`}
-            >
-              <IconX size={14} />
-            </button>
-          )}
-          {i === 0 && safeAutoDismiss > 0 && closing !== item.id && (
-            <span
-              key={`${item.id}-${safeAutoDismiss}`}
-              className="mui-ns-progress"
-              style={{
-                animationDuration: `${safeAutoDismiss}ms`,
-                animationPlayState: paused ? "paused" : "running",
-              }}
-              aria-hidden
-            />
-          )}
-        </article>
-      ))}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
 const css = `
-.mui-ns{position:relative;height:186px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
-.mui-ns-card{position:absolute;inset:0;height:170px;padding:18px;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;transition:transform .32s cubic-bezier(.22,1.2,.36,1),opacity .28s ease-out;animation:mui-ns-in .3s ease-out both}
-.mui-ns-card:nth-of-type(2){box-shadow:0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
-.mui-ns-card:nth-of-type(3){box-shadow:0 2px 4px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08)}
-[data-theme="dark"] .mui-ns-card:nth-of-type(2){box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.36)}
-[data-theme="dark"] .mui-ns-card:nth-of-type(3){box-shadow:0 2px 4px rgba(0,0,0,.45),0 12px 32px rgba(0,0,0,.42)}
-@keyframes mui-ns-in{from{opacity:0;transform:translateY(6px) scale(.98);filter:blur(2px)}to{opacity:1;filter:none}}
-.mui-ns-card.closing{opacity:0!important;transform:translate(56px,-14px) scale(.97)!important;transition:transform .3s ease-in,opacity .26s ease-in}
-.mui-ns-deco{position:absolute;top:0;right:0;color:var(--mui-border);opacity:.55;pointer-events:none}
-.mui-ns-badge{position:relative;display:inline-block;padding:2px 7px;border-radius:6px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
-.mui-ns-title{position:relative;margin:10px 0 0;font-size:15px;font-weight:600;line-height:1.4;padding-right:24px}
-.mui-ns-detail{position:relative;margin:5px 0 0;font-size:13.5px;line-height:20px;color:var(--mui-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mui-ns-action{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:28px;margin-top:14px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s,transform .15s}
-.mui-ns-action:hover{background:var(--mui-surface-2)}
+.mui-ns-wrap{position:relative;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ns{position:relative;min-height:198px}
+.mui-ns-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.mui-ns-card{
+  position:absolute;
+  inset:0 0 auto 0;
+  min-height:172px;
+  padding:18px;
+  border:1px solid var(--mui-border);
+  border-radius:16px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow);
+  overflow:hidden;
+}
+.mui-ns-card.depth-1{box-shadow:0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
+.mui-ns-card.depth-2{box-shadow:0 2px 4px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08)}
+[data-theme="dark"] .mui-ns-card.depth-1{box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.36)}
+[data-theme="dark"] .mui-ns-card.depth-2{box-shadow:0 2px 4px rgba(0,0,0,.45),0 12px 32px rgba(0,0,0,.42)}
+.mui-ns-deco{position:absolute;top:0;right:0;color:var(--mui-border);opacity:.6;pointer-events:none}
+.mui-ns-meta{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-right:30px;
+}
+.mui-ns-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:2px 8px;
+  border-radius:6px;
+  background:var(--mui-surface-2);
+  color:var(--mui-muted);
+  font-size:10.5px;
+  font-weight:600;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.mui-ns-dot{width:6px;height:6px;border-radius:50%;flex:none}
+.mui-ns-count{
+  font-size:11px;
+  font-weight:600;
+  color:var(--mui-faint);
+  font-variant-numeric:tabular-nums;
+}
+.mui-ns-title{
+  position:relative;
+  margin:10px 0 0;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.4;
+  padding-right:26px;
+  overflow-wrap:anywhere;
+}
+.mui-ns-detail{
+  position:relative;
+  margin:5px 0 0;
+  font-size:13.5px;
+  line-height:20px;
+  color:var(--mui-muted);
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.mui-ns-action{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  min-height:28px;
+  margin-top:14px;
+  padding:0 12px;
+  border-radius:8px;
+  border:1px solid var(--mui-border);
+  background:var(--mui-bg);
+  box-shadow:var(--mui-shadow-sm);
+  color:var(--mui-text);
+  cursor:pointer;
+  font:inherit;
+  font-size:13px;
+  font-weight:500;
+  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+}
+.mui-ns-action:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ns-action:active{transform:scale(.97)}
 .mui-ns-action:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ns-close{position:absolute;top:12px;right:12px;display:grid;place-items:center;min-width:26px;min-height:26px;border:0;border-radius:7px;background:none;color:var(--mui-muted);cursor:pointer;transition:color .15s,background .15s,transform .15s}
+.mui-ns-close{
+  position:absolute;
+  top:12px;
+  right:12px;
+  display:grid;
+  place-items:center;
+  min-width:26px;
+  min-height:26px;
+  border:0;
+  border-radius:7px;
+  background:none;
+  color:var(--mui-muted);
+  cursor:pointer;
+  transition:color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+}
 .mui-ns-close:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ns-close:active{transform:scale(.97)}
 .mui-ns-close:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ns-progress{position:absolute;left:0;bottom:0;height:2px;width:100%;transform-origin:left;background:var(--mui-blue);opacity:.5;animation:mui-ns-bar linear forwards}
+.mui-ns-progress{
+  position:absolute;
+  left:0;
+  bottom:0;
+  height:2px;
+  width:100%;
+  transform-origin:left;
+  opacity:.65;
+  animation:mui-ns-bar linear forwards;
+}
 @keyframes mui-ns-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-.mui-ns-empty{display:flex;align-items:center;gap:9px;height:170px;justify-content:center;border:1px dashed var(--mui-border-strong);border-radius:16px;color:var(--mui-muted);font:13.5px/1.5 var(--mui-font);animation:mui-ns-in .3s ease-out both;outline:none}
+.mui-ns-empty{
+  position:absolute;
+  inset:0 0 auto 0;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:172px;
+  justify-content:center;
+  border:1px dashed var(--mui-border-strong);
+  border-radius:16px;
+  background:var(--mui-surface);
+  color:var(--mui-muted);
+  font:13.5px/1.5 var(--mui-font);
+  outline:none;
+}
 .mui-ns-empty:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ns-empty-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green-text)}
+.mui-ns-empty-check{
+  display:grid;
+  place-items:center;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:var(--mui-green-soft);
+  color:var(--mui-green-text);
+}
+@media (prefers-reduced-motion: reduce){
+  .mui-ns-action,.mui-ns-close{transition:color .15s ease-out,background-color .15s ease-out!important}
+  .mui-ns-action:active,.mui-ns-close:active{transform:none}
+  .mui-ns-progress{animation:none!important;opacity:.35}
+}
 `;

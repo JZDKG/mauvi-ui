@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
@@ -64,6 +66,9 @@ const DANGER: { action: DangerAction; label: string; desc: string; confirm: stri
   { action: "delete", label: "删除工作区", desc: "永久删除此工作区及其全部数据，无法恢复。", confirm: "确认删除" },
 ];
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+
 type SaveState = "idle" | "saving" | "saved";
 
 function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
@@ -71,6 +76,7 @@ function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
 }
 
 export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: SettingsPanelProps) {
+  const reduceMotion = useReducedMotion();
   const baseId = useId();
   const modalTitleId = `${baseId}-danger-title`;
   const modalDescId = `${baseId}-danger-desc`;
@@ -153,7 +159,9 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
   useEffect(() => {
     if (confirming) {
       wasConfirmingRef.current = true;
-      cancelBtnRef.current?.focus();
+      const raf = requestAnimationFrame(() => {
+        cancelBtnRef.current?.focus({ preventScroll: true });
+      });
       const onKey = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -178,11 +186,14 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         }
       };
       window.addEventListener("keydown", onKey);
-      return () => window.removeEventListener("keydown", onKey);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("keydown", onKey);
+      };
     }
     if (wasConfirmingRef.current) {
       wasConfirmingRef.current = false;
-      if (dangerTriggerRef.current?.isConnected) dangerTriggerRef.current.focus();
+      if (dangerTriggerRef.current?.isConnected) dangerTriggerRef.current.focus({ preventScroll: true });
     }
   }, [confirming]);
 
@@ -202,7 +213,12 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
             className={`mui-sp-switch${on ? " on" : ""}`}
             onClick={() => update(item.id, !on)}
           >
-            <span className="mui-sp-knob" aria-hidden />
+            <motion.span
+              className="mui-sp-knob"
+              animate={{ x: on ? 16 : 0 }}
+              transition={reduceMotion ? { duration: 0 } : SWITCH_SPRING}
+              aria-hidden
+            />
           </button>
         );
       }
@@ -229,6 +245,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         const rawNum = typeof value === "number" ? value : Number(value);
         const safeNum = Math.min(max, Math.max(min, Number.isFinite(rawNum) ? rawNum : min));
         const decimals = safeStep < 1 ? Math.max(1, (String(safeStep).split(".")[1] ?? "").length) : 0;
+        const formatted = decimals > 0 ? safeNum.toFixed(decimals) : String(Math.round(safeNum));
+        const progressPct = max > min ? ((safeNum - min) / (max - min)) * 100 : 0;
         return (
           <span className="mui-sp-slider-wrap">
             <input
@@ -237,14 +255,16 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
               className="mui-sp-slider"
               aria-labelledby={labelId}
               aria-describedby={descId}
+              aria-valuetext={`${formatted}${item.unit ?? ""}`}
               min={min}
               max={max}
               step={safeStep}
               value={safeNum}
+              style={{ "--sp-progress": `${progressPct}%` } as CSSProperties}
               onChange={(e) => update(item.id, Number(e.target.value))}
             />
             <span className="mui-sp-slider-value">
-              {decimals > 0 ? safeNum.toFixed(decimals) : Math.round(safeNum)}{item.unit ?? ""}
+              {formatted}{item.unit ?? ""}
             </span>
           </span>
         );
@@ -265,13 +285,44 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
   };
 
   return (
-    <div className="mui-anim mui-sp">
+    <motion.div
+      className="mui-anim mui-sp"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
+    >
       <style>{muiTokens + css}</style>
       <div className="mui-sp-head">
         <span className="mui-sp-title">设置</span>
-        <span className={`mui-sp-save ${saveState}`} role="status" aria-live="polite">
-          {saveState === "saving" && <><IconArcSpinner size={13} className="mui-sp-spin" />保存中…</>}
-          {saveState === "saved" && <><span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已保存</>}
+        <span className="mui-sp-save-slot" role="status" aria-live="polite">
+          <AnimatePresence mode="wait" initial={false}>
+            {saveState === "saving" && (
+              <motion.span
+                key="saving"
+                className="mui-sp-save saving"
+                initial={{ opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -2 }}
+                transition={{ duration: reduceMotion ? 0 : 0.14, ease: EASE_OUT }}
+              >
+                <IconArcSpinner size={13} className="mui-sp-spin" />
+                保存中…
+              </motion.span>
+            )}
+            {saveState === "saved" && (
+              <motion.span
+                key="saved"
+                className="mui-sp-save saved"
+                initial={{ opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -2 }}
+                transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
+              >
+                <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>
+                已保存
+              </motion.span>
+            )}
+          </AnimatePresence>
         </span>
       </div>
 
@@ -325,11 +376,21 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
 
       <section className="mui-sp-danger">
         <h3 className="mui-sp-danger-title">危险区</h3>
-        {executed && (
-          <div className="mui-sp-executed" role="status">
-            <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已执行：{executed}
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {executed && (
+            <motion.div
+              key={executed}
+              className="mui-sp-executed"
+              role="status"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
+            >
+              <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已执行：{executed}
+            </motion.div>
+          )}
+        </AnimatePresence>
         {DANGER.map((d) => (
           <div key={d.action} className="mui-sp-row">
             <div className="mui-sp-row-text">
@@ -350,126 +411,148 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         ))}
       </section>
 
-      {confirming && (
-        <div
-          className="mui-sp-overlay"
-          onMouseDown={(e) => {
-            overlayPressedRef.current = e.target === e.currentTarget;
-          }}
-          onClick={(e) => {
-            if (overlayPressedRef.current && e.target === e.currentTarget) {
-              setConfirming(null);
-            }
-            overlayPressedRef.current = false;
-          }}
-        >
-          <div
-            ref={modalRef}
-            className="mui-sp-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={modalTitleId}
-            aria-describedby={modalDescId}
+      <AnimatePresence>
+        {confirming && (
+          <motion.div
+            key="sp-overlay"
+            className="mui-sp-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
+            onMouseDown={(e) => {
+              overlayPressedRef.current = e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              if (overlayPressedRef.current && e.target === e.currentTarget) {
+                setConfirming(null);
+              }
+              overlayPressedRef.current = false;
+            }}
           >
-            <h2 id={modalTitleId} className="mui-sp-modal-title">{confirming.label}？</h2>
-            <p id={modalDescId} className="mui-sp-modal-desc">{confirming.desc}此操作无法撤销，请确认。</p>
-            <div className="mui-sp-modal-actions">
-              <button
-                ref={cancelBtnRef}
-                type="button"
-                className="mui-sp-btn"
-                onClick={() => setConfirming(null)}
-              >
-                取消
-              </button>
-              <button type="button" className="mui-sp-danger-btn solid" onClick={runDanger}>
-                {confirming.confirm}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+            <motion.div
+              ref={modalRef}
+              className="mui-sp-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={modalTitleId}
+              aria-describedby={modalDescId}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.98 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <h2 id={modalTitleId} className="mui-sp-modal-title">{confirming.label}？</h2>
+              <p id={modalDescId} className="mui-sp-modal-desc">{confirming.desc}此操作无法撤销，请确认。</p>
+              <div className="mui-sp-modal-actions">
+                <button
+                  ref={cancelBtnRef}
+                  type="button"
+                  className="mui-sp-btn"
+                  onClick={() => setConfirming(null)}
+                >
+                  取消
+                </button>
+                <button type="button" className="mui-sp-danger-btn solid" onClick={runDanger}>
+                  {confirming.confirm}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 
 const css = `
-.mui-sp{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-sp-in .25s ease-out both}
+.mui-sp{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-sp{color-scheme:dark}
-@keyframes mui-sp-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
-.mui-sp-title{font-size:15px;font-weight:650}
-.mui-sp-save{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mui-muted);opacity:0;transition:opacity .25s ease-out}
-.mui-sp-save.saving,.mui-sp-save.saved{opacity:1}
+.mui-sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.mui-sp-title{font-size:15px;font-weight:650;color:var(--mui-text)}
+.mui-sp-save-slot{display:inline-flex;align-items:center;min-height:20px}
+.mui-sp-save{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mui-muted)}
 .mui-sp-save.saved{color:var(--mui-green-text);font-weight:600}
 .mui-sp-save-check{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green-text);flex:none}
 .mui-sp-spin{animation:mui-sp-rot .8s linear infinite}
 @keyframes mui-sp-rot{to{transform:rotate(360deg)}}
 .mui-sp-search{position:relative;display:flex;align-items:center;margin-top:12px}
-.mui-sp-search-icon{position:absolute;left:10px;color:var(--mui-faint);pointer-events:none}
-.mui-sp-search input{width:100%;box-sizing:border-box;padding:8px 32px 8px 32px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background .15s ease-out}
+.mui-sp-search-icon{position:absolute;left:10px;color:var(--mui-muted);pointer-events:none}
+.mui-sp-search input{width:100%;box-sizing:border-box;min-height:36px;padding:7px 34px 7px 32px;border:1px solid var(--mui-border);border-radius:9px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background-color .15s ease-out}
 .mui-sp-search input:focus{border-color:var(--mui-border-strong);background:var(--mui-bg)}
 .mui-sp-search input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-search input::placeholder{color:var(--mui-faint)}
 .mui-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
-.mui-sp-search-clear{position:absolute;right:6px;display:grid;place-items:center;padding:4px;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
-.mui-sp-search-clear:hover{color:var(--mui-text)}
+.mui-sp-search-clear{position:absolute;right:5px;display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-sp-search-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-sp-search-clear:active{transform:scale(.97)}
 .mui-sp-search-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-group{margin-top:18px}
-.mui-sp-group-title{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mui-faint)}
-.mui-sp-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--mui-border)}
+.mui-sp-group-title{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--mui-muted)}
+.mui-sp-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;padding:10px 0;border-bottom:1px solid var(--mui-border)}
 .mui-sp-row:last-child{border-bottom:0}
-.mui-sp-row-text{min-width:0}
-.mui-sp-row-label{display:block;font-weight:500}
+.mui-sp-row-text{min-width:0;flex:1 1 180px}
+.mui-sp-row-label{display:block;font-weight:500;color:var(--mui-text)}
 label.mui-sp-row-label{cursor:pointer}
 .mui-sp-row-desc{margin-top:1px;font-size:12.5px;color:var(--mui-muted)}
-.mui-sp-row-control{flex:none}
-.mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background .2s ease-out,box-shadow .2s ease-out,transform .15s ease-out}
+.mui-sp-row-control{flex:0 0 auto;max-width:100%}
+.mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .15s ease-out}
 .mui-sp-switch:active{transform:scale(.97)}
 .mui-sp-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-switch.on{background:var(--mui-primary);box-shadow:inset 0 0 0 1px var(--mui-primary)}
-.mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);transition:transform .2s ease-out,background .2s ease-out}
-.mui-sp-switch.on .mui-sp-knob{transform:translateX(16px);background:var(--mui-primary-text)}
+.mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color .18s ease-out}
+.mui-sp-switch.on .mui-sp-knob{background:var(--mui-primary-text)}
 .mui-sp-select-wrap{position:relative;display:inline-block}
-.mui-sp-select{appearance:none;-webkit-appearance:none;padding:6px 30px 6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color .15s ease-out,background .15s ease-out}
-.mui-sp-select:hover{border-color:var(--mui-border-strong)}
+.mui-sp-select{appearance:none;-webkit-appearance:none;min-height:32px;padding:5px 30px 5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}
+.mui-sp-select:hover{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-select:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-select:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-select-icon{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--mui-muted);pointer-events:none}
-.mui-sp-slider-wrap{display:inline-flex;align-items:center;gap:10px}
-.mui-sp-slider{width:140px;accent-color:var(--mui-primary);cursor:pointer}
+.mui-sp-slider-wrap{display:inline-flex;align-items:center;gap:10px;max-width:100%}
+.mui-sp-slider{--sp-track:4px;--sp-thumb:14px;--sp-progress:0%;appearance:none;-webkit-appearance:none;width:140px;max-width:100%;min-block-size:24px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .mui-sp-slider:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:4px}
-.mui-sp-slider-value{min-width:34px;text-align:right;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-sp-text{width:180px;box-sizing:border-box;padding:6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background .15s ease-out}
-.mui-sp-text:hover{border-color:var(--mui-border-strong)}
+.mui-sp-slider::-webkit-slider-runnable-track{height:var(--sp-track);border-radius:99px;background:linear-gradient(to right,var(--mui-primary) var(--sp-progress),var(--mui-surface-2) var(--sp-progress));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-border-strong) 55%,transparent)}
+.mui-sp-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--sp-thumb);height:var(--sp-thumb);margin-top:calc((var(--sp-track) - var(--sp-thumb)) / 2);border-radius:50%;border:1.5px solid var(--mui-primary);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);transition:transform .15s ease-out,border-color .15s ease-out}
+.mui-sp-slider::-webkit-slider-thumb:active{transform:scale(1.1)}
+.mui-sp-slider::-moz-range-track{height:var(--sp-track);border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-border-strong) 55%,transparent)}
+.mui-sp-slider::-moz-range-progress{height:var(--sp-track);border-radius:99px;background:var(--mui-primary)}
+.mui-sp-slider::-moz-range-thumb{width:var(--sp-thumb);height:var(--sp-thumb);border-radius:50%;border:1.5px solid var(--mui-primary);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm)}
+.mui-sp-slider-value{min-width:34px;text-align:right;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mui-text)}
+.mui-sp-text{width:180px;max-width:100%;box-sizing:border-box;min-height:32px;padding:5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background-color .15s ease-out}
+.mui-sp-text:hover{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-text:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-text:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-sp-noresult{margin-top:16px;padding:30px 16px;border:1px dashed var(--mui-border-strong);border-radius:12px;text-align:center;animation:mui-sp-in .25s ease-out both}
-.mui-sp-noresult-title{font-weight:600}
+.mui-sp-noresult{margin-top:16px;padding:30px 16px;border:1px dashed var(--mui-border-strong);border-radius:12px;text-align:center}
+.mui-sp-noresult-title{font-weight:600;color:var(--mui-text)}
 .mui-sp-noresult-desc{margin:4px 0 12px;font-size:12.5px;color:var(--mui-muted)}
-.mui-sp-btn{padding:5px 14px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-sp-btn{min-height:30px;padding:0 14px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
 .mui-sp-btn:hover{background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-sp-btn:active{transform:scale(.97)}
 .mui-sp-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-sp-danger{margin-top:20px;padding:4px 14px 6px;border:1px solid color-mix(in srgb,var(--mui-red) 38%,transparent);border-radius:14px;background:var(--mui-red-soft)}
-.mui-sp-danger-title{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mui-red)}
-.mui-sp-danger .mui-sp-row{border-bottom-color:color-mix(in srgb,var(--mui-red) 18%,transparent)}
-.mui-sp-executed{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 11px;border-radius:8px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-sp-in .25s ease-out both}
-.mui-sp-danger-btn{flex:none;padding:5px 14px;border:1px solid color-mix(in srgb,var(--mui-red) 45%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
-.mui-sp-danger-btn:hover{background:var(--mui-red-soft)}
+.mui-sp-danger{margin-top:20px;padding:4px 14px 6px;border:1px solid color-mix(in srgb,var(--mui-red) 34%,transparent);border-radius:14px;background:var(--mui-red-soft)}
+.mui-sp-danger-title{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--mui-red)}
+.mui-sp-danger .mui-sp-row{border-bottom-color:color-mix(in srgb,var(--mui-red) 16%,transparent)}
+.mui-sp-executed{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 11px;border-radius:8px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600}
+.mui-sp-danger-btn{flex:none;min-height:30px;padding:0 14px;border:1px solid color-mix(in srgb,var(--mui-red) 42%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-sp-danger-btn:hover{background:color-mix(in srgb,var(--mui-red) 10%,var(--mui-bg));border-color:var(--mui-red)}
 .mui-sp-danger-btn:active{transform:scale(.97)}
 .mui-sp-danger-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-danger-btn.solid{background:var(--mui-red);border-color:var(--mui-red);color:#fff}
 [data-theme="dark"] .mui-sp-danger-btn.solid{background:#dc2626;border-color:#dc2626;color:#fff}
-.mui-sp-danger-btn.solid:hover{background:var(--mui-red);opacity:.88}
-[data-theme="dark"] .mui-sp-danger-btn.solid:hover{background:#dc2626;opacity:.88}
-.mui-sp-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.42);backdrop-filter:blur(2px);animation:mui-sp-fade .2s ease-out both}
+.mui-sp-danger-btn.solid:hover{background:color-mix(in srgb,var(--mui-red) 86%,#000);border-color:color-mix(in srgb,var(--mui-red) 86%,#000)}
+[data-theme="dark"] .mui-sp-danger-btn.solid:hover{background:#b91c1c;border-color:#b91c1c}
+.mui-sp-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.4);overscroll-behavior:contain}
 [data-theme="dark"] .mui-sp-overlay{background:rgba(0,0,0,.6)}
-@keyframes mui-sp-fade{from{opacity:0}to{opacity:1}}
-.mui-sp-modal{width:100%;max-width:360px;box-sizing:border-box;padding:20px;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-sp-modal-in .22s ease-out both}
-@keyframes mui-sp-modal-in{from{opacity:0;transform:translateY(6px) scale(.97);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-sp-modal-title{margin:0;font-size:15px;font-weight:650}
+.mui-sp-modal{width:100%;max-width:360px;box-sizing:border-box;padding:20px;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:0 18px 48px rgba(0,0,0,.18),var(--mui-shadow);overscroll-behavior:contain}
+[data-theme="dark"] .mui-sp-modal{box-shadow:0 20px 52px rgba(0,0,0,.5),var(--mui-shadow)}
+.mui-sp-modal-title{margin:0;font-size:15px;font-weight:650;color:var(--mui-text)}
 .mui-sp-modal-desc{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--mui-muted)}
 .mui-sp-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+@media (prefers-reduced-motion: reduce){
+  .mui-sp-spin{animation:none!important}
+  .mui-sp-search-clear,.mui-sp-switch,.mui-sp-btn,.mui-sp-danger-btn,.mui-sp-select,.mui-sp-text{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-sp-search-clear:active,.mui-sp-switch:active,.mui-sp-btn:active,.mui-sp-danger-btn:active{transform:none}
+  .mui-sp-slider::-webkit-slider-thumb:active{transform:none}
+}
 `;

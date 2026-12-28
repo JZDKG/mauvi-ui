@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { muiTokens } from "./shared";
-import { IconCheck, IconCopy } from "./icons";
+import { IconCheck, IconCopy, IconX } from "./icons";
 
 export interface CodeBlockProps {
   code: string;
@@ -62,7 +62,7 @@ function highlightLine(line: string, key: number, highlighted: boolean, showNums
   const tokens = line.split(hashComments ? TOKEN_RE_HASH : TOKEN_RE_SLASH);
   return (
     <div className={`mui-cb-line ${highlighted ? "hl" : ""}`} key={key}>
-      {showNums && <span className="mui-cb-num" aria-hidden>{key + 1}</span>}
+      {showNums && <span className="mui-cb-num" aria-hidden="true">{key + 1}</span>}
       <span className="mui-cb-text">
         {tokens.map((tok, i) => {
           if (!tok) return null;
@@ -79,7 +79,14 @@ function highlightLine(line: string, key: number, highlighted: boolean, showNums
   );
 }
 
-export function CodeBlock({ code, filename, language, showLineNumbers = true, highlightLines = EMPTY_HIGHLIGHT_LINES, variant = "card" }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  filename,
+  language,
+  showLineNumbers = true,
+  highlightLines = EMPTY_HIGHLIGHT_LINES,
+  variant = "card",
+}: CodeBlockProps) {
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [statusMsg, setStatusMsg] = useState("");
   const mountedRef = useRef(true);
@@ -99,11 +106,14 @@ export function CodeBlock({ code, filename, language, showLineNumbers = true, hi
     };
   }, []);
 
-  const renderedLines = useMemo(() => {
+  const { renderedLines, gutterCh } = useMemo(() => {
     const normalized = code.replace(/\r\n?/g, "\n").replace(/\n$/, "");
     const lines = normalized.split("\n");
     const hlSet = new Set(highlightLines);
-    return lines.map((line, i) => highlightLine(line, i, hlSet.has(i + 1), showNums, hashComments));
+    return {
+      renderedLines: lines.map((line, i) => highlightLine(line, i, hlSet.has(i + 1), showNums, hashComments)),
+      gutterCh: Math.max(2, String(lines.length).length),
+    };
   }, [code, highlightLines, showNums, hashComments]);
 
   const copy = async () => {
@@ -126,36 +136,42 @@ export function CodeBlock({ code, filename, language, showLineNumbers = true, hi
     timerRef.current = setTimeout(() => {
       setCopyState("idle");
       setStatusMsg("");
-    }, 1500);
+    }, 1600);
   };
 
   const preLabel = filename ? `${filename} 代码` : language ? `${language} 代码` : "代码";
-  const copyLabel = copyState === "ok"
-    ? "已复制代码"
-    : copyState === "fail"
-      ? "复制失败，请重试"
-      : filename
-        ? `复制 ${filename} 的代码`
-        : "复制代码";
+  const copyLabel = filename ? `复制 ${filename} 的代码` : language ? `复制 ${language} 代码` : "复制代码";
+  const rootStyle = showNums ? ({ "--mui-cb-gutter": `${gutterCh}ch` } as CSSProperties) : undefined;
 
   return (
-    <div className={`mui-anim mui-cb ${shell ? "shell" : ""}`}>
+    <div
+      className={`mui-anim mui-cb ${shell ? "shell" : ""} ${showNums ? "has-nums" : "no-nums"}`}
+      style={rootStyle}
+    >
       <style>{muiTokens + css}</style>
       {!shell && (
         <div className="mui-cb-head">
           <span className="mui-cb-file">{filename ?? language ?? "code"}</span>
           {language && filename && <span className="mui-cb-lang">{language}</span>}
           <span className="mui-cb-copy-wrap">
+            <span
+              className={`mui-cb-tip ${copyState !== "idle" ? "show" : ""} ${copyState === "ok" ? "ok" : copyState === "fail" ? "fail" : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              {statusMsg}
+            </span>
             <button
               type="button"
               className={`mui-cb-copy ${copyState === "ok" ? "ok" : copyState === "fail" ? "fail" : ""}`}
               onClick={() => void copy()}
               aria-label={copyLabel}
-              title={copyState === "fail" ? "复制失败" : copyState === "ok" ? "已复制" : "复制代码"}
+              data-state={copyState}
             >
-              {copyState === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}
+              <span className="mui-cb-icon mui-cb-icon-copy" aria-hidden="true"><IconCopy size={14} /></span>
+              <span className="mui-cb-icon mui-cb-icon-ok" aria-hidden="true"><IconCheck size={14} /></span>
+              <span className="mui-cb-icon mui-cb-icon-fail" aria-hidden="true"><IconX size={14} /></span>
             </button>
-            <span className="mui-cb-sr" role="status">{statusMsg}</span>
           </span>
         </div>
       )}
@@ -167,32 +183,182 @@ export function CodeBlock({ code, filename, language, showLineNumbers = true, hi
 }
 
 const css = `
-.mui-cb{border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13px/1.5 var(--mui-font);color:var(--mui-text)}
-.mui-cb.shell{box-shadow:none;background:var(--mui-surface)}
-.mui-cb-head{display:flex;align-items:center;gap:9px;height:40px;padding:0 8px 0 14px;border-bottom:1px solid var(--mui-border)}
-.mui-cb-file{font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted)}
-.mui-cb-lang{font-size:10.5px;color:var(--mui-faint);text-transform:uppercase;letter-spacing:.07em}
-.mui-cb-copy-wrap{margin-left:auto;position:relative;display:inline-flex}
-.mui-cb-copy{display:grid;place-items:center;min-width:28px;min-height:28px;border-radius:8px;border:0;background:none;color:var(--mui-icon);cursor:pointer;transition:color .15s,background .15s,transform .15s}
+.mui-cb{
+  --mui-cb-kw:#6d28d9;
+  --mui-cb-str:#0f766e;
+  --mui-cb-fn:#1d4ed8;
+  --mui-cb-lit:#c2410c;
+  --mui-cb-com:#6b7280;
+  --mui-cb-hl-bg:var(--mui-blue-soft);
+  border:1px solid var(--mui-border);
+  border-radius:16px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow);
+  overflow:hidden;
+  font:13px/1.5 var(--mui-font);
+  color:var(--mui-text);
+  animation:mui-cb-in .2s cubic-bezier(.22,1,.36,1) both;
+}
+[data-theme="dark"] .mui-cb{
+  --mui-cb-kw:#a78bfa;
+  --mui-cb-str:#2dd4bf;
+  --mui-cb-fn:#60a5fa;
+  --mui-cb-lit:#fb923c;
+  --mui-cb-com:#8e8e98;
+  --mui-cb-hl-bg:rgba(47,124,246,.16);
+}
+@keyframes mui-cb-in{
+  from{opacity:0;transform:translateY(4px)}
+  to{opacity:1;transform:none}
+}
+.mui-cb.shell{
+  border-radius:12px;
+  box-shadow:none;
+  background:var(--mui-surface);
+}
+.mui-cb-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  height:40px;
+  padding:0 8px 0 14px;
+  border-bottom:1px solid var(--mui-border);
+  background:var(--mui-panel);
+}
+.mui-cb-file{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-family:var(--mui-mono);
+  font-size:12px;
+  color:var(--mui-muted);
+}
+.mui-cb-lang{
+  flex:none;
+  font-size:10.5px;
+  font-weight:500;
+  color:var(--mui-muted);
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  padding:1px 6px;
+  border-radius:5px;
+  background:var(--mui-surface-2);
+}
+.mui-cb-copy-wrap{
+  margin-left:auto;
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex:none;
+}
+.mui-cb-tip{
+  pointer-events:none;
+  opacity:0;
+  transform:translateX(4px);
+  padding:2px 7px;
+  border-radius:6px;
+  border:1px solid var(--mui-border);
+  background:var(--mui-surface);
+  color:var(--mui-muted);
+  font-size:11.5px;
+  font-weight:500;
+  line-height:1.4;
+  white-space:nowrap;
+  transition:opacity .16s ease-out,transform .18s cubic-bezier(.22,1,.36,1);
+}
+.mui-cb-tip.show{
+  opacity:1;
+  transform:none;
+}
+.mui-cb-tip.ok{
+  color:var(--mui-green-text);
+  border-color:color-mix(in srgb,var(--mui-green) 28%,var(--mui-border));
+  background:var(--mui-green-soft);
+}
+.mui-cb-tip.fail{
+  color:var(--mui-red);
+  border-color:color-mix(in srgb,var(--mui-red) 28%,var(--mui-border));
+  background:var(--mui-red-soft);
+}
+.mui-cb-copy{
+  position:relative;
+  display:grid;
+  place-items:center;
+  min-width:28px;
+  min-height:28px;
+  border-radius:8px;
+  border:0;
+  background:none;
+  color:var(--mui-icon);
+  cursor:pointer;
+  transition:color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+}
 .mui-cb-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cb-copy:active{transform:scale(.97)}
 .mui-cb-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-cb-copy.ok{color:var(--mui-green)}
 .mui-cb-copy.fail{color:var(--mui-red)}
-.mui-cb-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mui-cb-code{margin:0;padding:10px 0;font-family:var(--mui-mono);font-size:12.5px;line-height:21px;overflow-x:auto}
+.mui-cb-icon{
+  grid-area:1/1;
+  display:grid;
+  place-items:center;
+  transition:opacity .16s ease-out,transform .18s cubic-bezier(.22,1,.36,1);
+}
+.mui-cb-copy[data-state="idle"] .mui-cb-icon-copy{opacity:1;transform:scale(1)}
+.mui-cb-copy[data-state="idle"] .mui-cb-icon-ok,
+.mui-cb-copy[data-state="idle"] .mui-cb-icon-fail{opacity:0;transform:scale(.6)}
+.mui-cb-copy[data-state="ok"] .mui-cb-icon-ok{opacity:1;transform:scale(1)}
+.mui-cb-copy[data-state="ok"] .mui-cb-icon-copy,
+.mui-cb-copy[data-state="ok"] .mui-cb-icon-fail{opacity:0;transform:scale(.6)}
+.mui-cb-copy[data-state="fail"] .mui-cb-icon-fail{opacity:1;transform:scale(1)}
+.mui-cb-copy[data-state="fail"] .mui-cb-icon-copy,
+.mui-cb-copy[data-state="fail"] .mui-cb-icon-ok{opacity:0;transform:scale(.6)}
+.mui-cb-code{
+  margin:0;
+  padding:12px 0;
+  font-family:var(--mui-mono);
+  font-size:12.5px;
+  line-height:21px;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--mui-border-strong) transparent;
+}
+.mui-cb-code::-webkit-scrollbar{height:6px}
+.mui-cb-code::-webkit-scrollbar-track{background:transparent}
+.mui-cb-code::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
 .mui-cb-code:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
 .mui-cb-code>code{display:block;min-width:100%;width:max-content;font:inherit}
-.mui-cb.shell .mui-cb-code{padding:12px 0}
 .mui-cb-line{display:flex;white-space:pre;padding-right:16px}
-.mui-cb-line.hl{background:var(--mui-blue-soft);box-shadow:inset 2px 0 0 var(--mui-blue)}
-.mui-cb-num{flex:none;width:32px;padding-right:12px;text-align:right;color:var(--mui-faint);font-size:11px;line-height:21px;user-select:none}
-.mui-cb-text{flex:1;padding-left:4px}
-.mui-cb:not(.shell) .mui-cb-line:not(:has(.mui-cb-num)) .mui-cb-text{padding-left:16px}
+.mui-cb-line.hl{
+  background:var(--mui-cb-hl-bg);
+  box-shadow:inset 2px 0 0 var(--mui-blue);
+}
+.mui-cb-num{
+  flex:none;
+  width:calc(var(--mui-cb-gutter, 2ch) + 22px);
+  padding-left:10px;
+  padding-right:12px;
+  text-align:right;
+  color:var(--mui-faint);
+  font-size:11px;
+  line-height:21px;
+  font-variant-numeric:tabular-nums;
+  user-select:none;
+}
+.mui-cb-text{flex:1;padding-left:2px}
+.mui-cb.no-nums .mui-cb-text,
 .mui-cb.shell .mui-cb-text{padding-left:16px}
-.mui-cb-kw{color:#7c3aed} [data-theme="dark"] .mui-cb-kw{color:#a78bfa}
-.mui-cb-str{color:#0d9488} [data-theme="dark"] .mui-cb-str{color:#2dd4bf}
-.mui-cb-fn{color:#2563eb} [data-theme="dark"] .mui-cb-fn{color:#60a5fa}
-.mui-cb-lit{color:#ea580c} [data-theme="dark"] .mui-cb-lit{color:#fb923c}
-.mui-cb-com{color:var(--mui-faint)}
+.mui-cb-kw{color:var(--mui-cb-kw)}
+.mui-cb-str{color:var(--mui-cb-str)}
+.mui-cb-fn{color:var(--mui-cb-fn)}
+.mui-cb-lit{color:var(--mui-cb-lit)}
+.mui-cb-com{color:var(--mui-cb-com)}
+@media (prefers-reduced-motion: reduce){
+  .mui-cb{animation:none}
+  .mui-cb-tip,.mui-cb-icon{transform:none!important;transition:opacity .15s ease-out!important}
+  .mui-cb-copy{transition:color .15s ease-out,background-color .15s ease-out!important}
+  .mui-cb-copy:active{transform:none}
+}
 `;

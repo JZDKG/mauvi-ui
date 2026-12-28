@@ -1,4 +1,6 @@
-import { useId, useState } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 import { IconChevronDown } from "./icons";
 
@@ -63,12 +65,39 @@ const LEVEL_LABEL: Record<HealthLevel, string> = {
   critical: "异常",
 };
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
 const clampPct = (v: number) => (Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
 
 function healthLevel(successRate: number, errorRate: number): HealthLevel {
   if (successRate >= 95 && errorRate < 2) return "healthy";
   if (successRate >= 85 && errorRate < 8) return "degraded";
   return "critical";
+}
+
+function useAnimatedPct(target: number, reduceMotion: boolean | null) {
+  const mv = useMotionValue(target);
+  const ref = useRef<HTMLSpanElement>(null);
+  const initialRef = useRef(`${target.toFixed(1)}%`);
+
+  useEffect(() => {
+    const sync = (v: number) => {
+      if (ref.current) ref.current.textContent = `${v.toFixed(1)}%`;
+    };
+    sync(mv.get());
+    return mv.on("change", sync);
+  }, [mv]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      mv.jump(target);
+      return;
+    }
+    const ctrl = animate(mv, target, { duration: 0.45, ease: EASE_OUT });
+    return () => ctrl.stop();
+  }, [target, reduceMotion, mv]);
+
+  return { ref, initial: initialRef.current };
 }
 
 export function AgentHealthCard({
@@ -79,157 +108,326 @@ export function AgentHealthCard({
   runs = DEFAULT_RUNS,
   errors = DEFAULT_ERRORS,
 }: AgentHealthCardProps) {
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const [activeBar, setActiveBar] = useState<number | null>(null);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorsPanelId = useId();
+  const tipIdBase = useId();
+
   const safeSuccess = clampPct(successRate);
   const safeError = clampPct(errorRate);
   const level = healthLevel(safeSuccess, safeError);
 
-  const metrics = [
-    { label: "成功率", value: `${safeSuccess.toFixed(1)}%` },
-    { label: "平均响应", value: avgResponse },
-    { label: "错误率", value: `${safeError.toFixed(1)}%` },
-  ];
+  const successNum = useAnimatedPct(safeSuccess, reduceMotion);
+  const errorNum = useAnimatedPct(safeError, reduceMotion);
+
+  const cancelHide = () => {
+    if (hideTimerRef.current !== null) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  };
+
+  const scheduleHide = (idx: number) => {
+    cancelHide();
+    hideTimerRef.current = setTimeout(() => {
+      hideTimerRef.current = null;
+      setActiveBar((cur) => (cur === idx ? null : cur));
+    }, 80);
+  };
+
+  useEffect(() => () => cancelHide(), []);
+
+  useEffect(() => {
+    if (activeBar === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancelHide();
+        setActiveBar(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activeBar]);
+
+  useEffect(() => {
+    setActiveBar((cur) => (cur !== null && cur >= runs.length ? null : cur));
+  }, [runs.length]);
+
+  const activeRun = activeBar !== null ? runs[activeBar] : null;
+  const activeTipId = activeBar !== null ? `${tipIdBase}-tip-${activeBar}` : undefined;
+  const barColor =
+    level === "healthy"
+      ? "var(--mui-green)"
+      : level === "degraded"
+        ? "var(--mui-amber)"
+        : "var(--mui-red)";
+
+  const tipLeftPct =
+    activeBar !== null && runs.length > 0
+      ? ((activeBar + 0.5) / runs.length) * 100
+      : 50;
+  const tipShift =
+    activeBar === null || runs.length <= 1
+      ? "-50%"
+      : activeBar === 0
+        ? "0%"
+        : activeBar === runs.length - 1
+          ? "-100%"
+          : "-50%";
+  const tipPosLeft =
+    activeBar === null || runs.length <= 1
+      ? "50%"
+      : activeBar === 0
+        ? "0%"
+        : activeBar === runs.length - 1
+          ? "100%"
+          : `${tipLeftPct}%`;
 
   return (
-    <div className="mui-anim mui-ahc">
-      <style>{muiTokens + css}</style>
-      <div className="mui-ahc-head">
-        <span className="mui-ahc-name">{name}</span>
-        <span className={`mui-ahc-level ${level}`}>
-          <i className="mui-ahc-level-dot" aria-hidden />
-          {LEVEL_LABEL[level]}
-        </span>
-      </div>
-
-      <div className="mui-ahc-metrics">
-        {metrics.map((m) => (
-          <div key={m.label} className="mui-ahc-metric">
-            <div className="mui-ahc-metric-value">{m.value}</div>
-            <div className="mui-ahc-metric-label">{m.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mui-ahc-runs-head">
-        <span>近 {runs.length} 次运行</span>
-        <span className="mui-ahc-legend">
-          <i className="success" aria-hidden />成功 <i className="retry" aria-hidden />重试 <i className="failed" aria-hidden />失败
-        </span>
-      </div>
-      {runs.length === 0 ? (
-        <div className="mui-ahc-empty">暂无运行记录</div>
-      ) : (
-        <div className="mui-ahc-bars">
-          {runs.map((run, i) => (
-            <button
-              key={i}
-              type="button"
-              className={`mui-ahc-bar ${run.status}`}
-              style={{ animationDelay: `${i * 30}ms` }}
-              aria-label={`${run.label ?? `第 ${i + 1} 次`} ${RUN_LABEL[run.status]}${run.detail ? `，${run.detail}` : ""}`}
-            >
-              <span className="mui-ahc-tooltip" aria-hidden>
-                <strong>
-                  {run.label ? `${run.label} · ` : ""}
-                  {RUN_LABEL[run.status]}
-                </strong>
-                {run.detail && <span>{run.detail}</span>}
-              </span>
-            </button>
-          ))}
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className="mui-anim mui-ahc"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+      >
+        <style>{muiTokens + css}</style>
+        <div className="mui-ahc-head">
+          <span className="mui-ahc-name">{name}</span>
+          <span className={`mui-ahc-level ${level}`}>
+            <i className="mui-ahc-level-dot" aria-hidden="true" />
+            {LEVEL_LABEL[level]}
+          </span>
         </div>
-      )}
 
-      {errors.length > 0 && (
-        <>
-          <button
-            type="button"
-            className="mui-ahc-errors-toggle"
-            aria-expanded={open}
-            aria-controls={errorsPanelId}
-            onClick={() => setOpen((v) => !v)}
-          >
-            <span>最近错误</span>
-            <span className="mui-ahc-errors-count">{errors.length}</span>
-            <IconChevronDown size={15} className={`mui-ahc-chevron ${open ? "open" : ""}`} />
-          </button>
+        <div className="mui-ahc-metrics">
+          <div className="mui-ahc-metric">
+            <div className="mui-ahc-metric-value">
+              <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
+              <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
+            </div>
+            <div className="mui-ahc-metric-label">成功率</div>
+          </div>
+          <div className="mui-ahc-metric">
+            <div className="mui-ahc-metric-value">{avgResponse}</div>
+            <div className="mui-ahc-metric-label">平均响应</div>
+          </div>
+          <div className="mui-ahc-metric">
+            <div className="mui-ahc-metric-value">
+              <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
+              <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
+            </div>
+            <div className="mui-ahc-metric-label">错误率</div>
+          </div>
+        </div>
+
+        <div
+          className="mui-ahc-rail"
+          role="progressbar"
+          aria-label="成功率"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(safeSuccess)}
+          aria-valuetext={`${safeSuccess.toFixed(1)}%，${LEVEL_LABEL[level]}`}
+        >
+          <motion.span
+            className="mui-ahc-rail-fill"
+            style={{ backgroundColor: barColor }}
+            initial={reduceMotion ? false : { scaleX: 0 }}
+            animate={{ scaleX: safeSuccess / 100 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.55, ease: EASE_OUT }}
+          />
+        </div>
+
+        <div className="mui-ahc-runs-head">
+          <span>近 {runs.length} 次运行</span>
+          <span className="mui-ahc-legend">
+            <i className="success" aria-hidden="true" />成功{" "}
+            <i className="retry" aria-hidden="true" />重试{" "}
+            <i className="failed" aria-hidden="true" />失败
+          </span>
+        </div>
+
+        {runs.length === 0 ? (
+          <div className="mui-ahc-empty">暂无运行记录</div>
+        ) : (
           <div
-            id={errorsPanelId}
-            className={`mui-ahc-fold ${open ? "open" : ""}`}
-            aria-hidden={!open || undefined}
-            inert={!open}
+            className="mui-ahc-bars-wrap"
+            onMouseLeave={() => {
+              if (activeBar !== null) scheduleHide(activeBar);
+            }}
           >
-            <div className="mui-ahc-fold-inner">
-              <div className="mui-ahc-errors">
-                {errors.map((err, i) => (
-                  <div key={i} className="mui-ahc-error">
-                    <i className="mui-ahc-error-dot" aria-hidden />
-                    <span className="mui-ahc-error-title">{err.title}</span>
-                    <span className="mui-ahc-error-time">{err.time}</span>
-                  </div>
-                ))}
-              </div>
+            <AnimatePresence>
+              {activeRun && activeBar !== null && activeTipId && (
+                <motion.span
+                  key={activeBar}
+                  id={activeTipId}
+                  role="tooltip"
+                  className="mui-ahc-tooltip"
+                  style={{ left: tipPosLeft, x: tipShift }}
+                  initial={reduceMotion ? false : { opacity: 0, y: 3, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 2, scale: 0.97 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                  onMouseEnter={cancelHide}
+                  onMouseLeave={() => scheduleHide(activeBar)}
+                >
+                  <strong>
+                    {activeRun.label ? `${activeRun.label} · ` : ""}
+                    {RUN_LABEL[activeRun.status]}
+                  </strong>
+                  {activeRun.detail && <span>{activeRun.detail}</span>}
+                </motion.span>
+              )}
+            </AnimatePresence>
+
+            <div className="mui-ahc-bars" role="group" aria-label={`近 ${runs.length} 次运行记录`}>
+              {runs.map((run, i) => {
+                const isActive = activeBar === i;
+                const dimmed = activeBar !== null && !isActive;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`mui-ahc-bar-btn${dimmed ? " is-dimmed" : ""}`}
+                    aria-label={`${run.label ?? `第 ${i + 1} 次`} ${RUN_LABEL[run.status]}${run.detail ? `，${run.detail}` : ""}`}
+                    aria-describedby={isActive ? activeTipId : undefined}
+                    onMouseEnter={() => { cancelHide(); setActiveBar(i); }}
+                    onMouseLeave={() => scheduleHide(i)}
+                    onFocus={() => { cancelHide(); setActiveBar(i); }}
+                    onBlur={() => scheduleHide(i)}
+                  >
+                    <motion.span
+                      className={`mui-ahc-bar ${run.status}`}
+                      aria-hidden="true"
+                      initial={reduceMotion ? false : { scaleY: 0, opacity: 0.4 }}
+                      animate={{ scaleY: 1, opacity: 1 }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.26, delay: Math.min(i * 0.02, 0.24), ease: EASE_OUT }
+                      }
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </>
-      )}
-    </div>
+        )}
+
+        {errors.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="mui-ahc-errors-toggle"
+              aria-expanded={open}
+              aria-controls={errorsPanelId}
+              onClick={() => setOpen((v) => !v)}
+            >
+              <span>最近错误</span>
+              <span className="mui-ahc-errors-count">{errors.length}</span>
+              <motion.span
+                className="mui-ahc-chevron-wrap"
+                animate={{ rotate: open ? 180 : 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+                aria-hidden="true"
+              >
+                <IconChevronDown size={15} className="mui-ahc-chevron" />
+              </motion.span>
+            </button>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.div
+                  key="errors-panel"
+                  id={errorsPanelId}
+                  style={{ overflow: "hidden" }}
+                  initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+                >
+                  <ul className="mui-ahc-errors" role="list">
+                    {errors.map((err, i) => (
+                      <li key={i} className="mui-ahc-error">
+                        <i className="mui-ahc-error-dot" aria-hidden="true" />
+                        <span className="mui-ahc-error-title">{err.title}</span>
+                        <span className="mui-ahc-error-time">{err.time}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        )}
+      </motion.div>
+    </MotionConfig>
   );
 }
 
 const css = `
-.mui-ahc{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ahc-in .3s ease-out both}
-@keyframes mui-ahc-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-ahc{
+  --mui-ahc-amber-text:#b45309;
+  border:1px solid var(--mui-border);
+  border-radius:16px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow);
+  padding:16px 18px;
+  font:13.5px/1.5 var(--mui-font);
+  color:var(--mui-text);
+}
+[data-theme="dark"] .mui-ahc{--mui-ahc-amber-text:var(--mui-amber)}
+.mui-ahc-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ahc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mui-ahc-name{font-weight:600}
-.mui-ahc-level{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
-.mui-ahc-level-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.mui-ahc-name{font-size:14px;font-weight:600;color:var(--mui-text)}
+.mui-ahc-level{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.mui-ahc-level-dot{width:7px;height:7px;border-radius:50%;flex:none}
 .mui-ahc-level.healthy{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-ahc-level.degraded{background:var(--mui-amber-soft);color:var(--mui-amber)}
+.mui-ahc-level.healthy .mui-ahc-level-dot{background:var(--mui-green)}
+.mui-ahc-level.degraded{background:var(--mui-amber-soft);color:var(--mui-ahc-amber-text)}
+.mui-ahc-level.degraded .mui-ahc-level-dot{background:var(--mui-amber)}
 .mui-ahc-level.critical{background:var(--mui-red-soft);color:var(--mui-red)}
-.mui-ahc-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border);border-bottom:1px solid var(--mui-border)}
-.mui-ahc-metric{padding:0 14px}
+.mui-ahc-level.critical .mui-ahc-level-dot{background:var(--mui-red)}
+.mui-ahc-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border)}
+.mui-ahc-metric{padding:0 14px;min-width:0}
 .mui-ahc-metric:first-child{padding-left:0}
 .mui-ahc-metric + .mui-ahc-metric{border-left:1px solid var(--mui-border)}
-.mui-ahc-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mui-ahc-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mui-text)}
 .mui-ahc-metric-label{margin-top:2px;font-size:12px;color:var(--mui-muted)}
-.mui-ahc-runs-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:12.5px;font-weight:600}
-.mui-ahc-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted)}
+.mui-ahc-rail{height:4px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
+.mui-ahc-rail-fill{display:block;width:100%;height:100%;border-radius:inherit;transform-origin:left center}
+.mui-ahc-runs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--mui-text)}
+.mui-ahc-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted);white-space:nowrap}
 .mui-ahc-legend i{width:7px;height:7px;border-radius:2px;margin-left:7px}
 .mui-ahc-legend i:first-child{margin-left:0}
 .mui-ahc-legend i.success{background:var(--mui-green)}
 .mui-ahc-legend i.retry{background:var(--mui-amber)}
 .mui-ahc-legend i.failed{background:var(--mui-red)}
-.mui-ahc-empty{margin-top:8px;padding:10px 12px;border:1px dashed var(--mui-border-strong);border-radius:8px;font-size:12.5px;color:var(--mui-muted);text-align:center}
-.mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:8px;padding-top:16px}
-.mui-ahc-bar{position:relative;flex:1;min-width:0;height:28px;padding:0;border:0;border-radius:4px;font:inherit;cursor:pointer;transform-origin:bottom;transition:transform .18s ease-out,opacity .18s;animation:mui-ahc-bar-in .3s ease-out both}
-@keyframes mui-ahc-bar-in{from{opacity:0;transform:scaleY(.3)}to{opacity:1;transform:scaleY(1)}}
+.mui-ahc-empty{margin-top:8px;padding:12px;border:1px dashed var(--mui-border-strong);border-radius:10px;font-size:12.5px;color:var(--mui-muted);text-align:center}
+.mui-ahc-bars-wrap{position:relative;margin-top:8px}
+.mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;min-height:32px}
+.mui-ahc-bar-btn{position:relative;flex:1;min-width:0;min-height:32px;display:flex;align-items:flex-end;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;transition:opacity .15s ease-out}
+.mui-ahc-bar-btn.is-dimmed{opacity:.42}
+.mui-ahc-bar-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
+.mui-ahc-bar{display:block;width:100%;height:28px;border-radius:4px;transform-origin:bottom center}
 .mui-ahc-bar.success{background:var(--mui-green)}
 .mui-ahc-bar.retry{background:var(--mui-amber);height:20px}
 .mui-ahc-bar.failed{background:var(--mui-red);height:14px}
-.mui-ahc-bar:hover,.mui-ahc-bar:focus-visible{transform:scaleY(1.18) scaleX(1.12);z-index:10}
-.mui-ahc-bar:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,3px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:200px;padding:6px 9px;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .16s ease-out,transform .16s ease-out;z-index:2;box-shadow:var(--mui-shadow)}
-.mui-ahc-tooltip span{opacity:.75}
-.mui-ahc-bar:hover .mui-ahc-tooltip,.mui-ahc-bar:focus-visible .mui-ahc-tooltip{opacity:1;transform:translate(-50%,0)}
-.mui-ahc-bar:first-child .mui-ahc-tooltip{left:0;transform:translate(0,3px)}
-.mui-ahc-bar:first-child:hover .mui-ahc-tooltip,.mui-ahc-bar:first-child:focus-visible .mui-ahc-tooltip{transform:translate(0,0)}
-.mui-ahc-bar:last-child .mui-ahc-tooltip{left:auto;right:0;transform:translate(0,3px)}
-.mui-ahc-bar:last-child:hover .mui-ahc-tooltip,.mui-ahc-bar:last-child:focus-visible .mui-ahc-tooltip{transform:translate(0,0)}
-.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s}
+.mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:220px;padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;z-index:10;box-shadow:var(--mui-shadow)}
+.mui-ahc-tooltip span{opacity:.8}
+.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s ease-out,transform .12s ease-out}
 .mui-ahc-errors-toggle:hover{color:var(--mui-muted)}
-.mui-ahc-errors-toggle:active{transform:scale(.995)}
+.mui-ahc-errors-toggle:active{transform:scale(.99)}
 .mui-ahc-errors-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:6px}
-.mui-ahc-errors-count{padding:0 6px;border-radius:99px;background:var(--mui-red-soft);color:var(--mui-red);font-size:11px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
-.mui-ahc-chevron{margin-left:auto;color:var(--mui-faint);transition:transform .22s ease-out}
-.mui-ahc-chevron.open{transform:rotate(180deg)}
-.mui-ahc-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
-.mui-ahc-fold.open{grid-template-rows:1fr}
-.mui-ahc-fold-inner{overflow:hidden;min-height:0}
-.mui-ahc-errors{padding:8px 2px 2px;display:flex;flex-direction:column}
+.mui-ahc-errors-count{padding:0 6px;border-radius:99px;background:var(--mui-red-soft);color:var(--mui-red);font-size:11px;font-weight:600;line-height:17px;font-variant-numeric:tabular-nums}
+.mui-ahc-chevron-wrap{margin-left:auto;display:inline-flex;align-items:center;color:var(--mui-muted)}
+.mui-ahc-chevron{display:block}
+.mui-ahc-errors{list-style:none;margin:0;padding:8px 2px 2px;display:flex;flex-direction:column;gap:2px}
 .mui-ahc-error{display:flex;align-items:baseline;gap:9px;padding:5px 0;font-size:13px}
 .mui-ahc-error-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--mui-red);transform:translateY(-1px)}
-.mui-ahc-error-title{flex:1;min-width:0;color:var(--mui-muted)}
-.mui-ahc-error-time{flex:none;color:var(--mui-faint);font-size:12px;font-variant-numeric:tabular-nums}
+.mui-ahc-error-title{flex:1;min-width:0;color:var(--mui-muted);word-break:break-word}
+.mui-ahc-error-time{flex:none;color:var(--mui-muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 `;

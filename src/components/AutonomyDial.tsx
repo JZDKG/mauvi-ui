@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
@@ -40,8 +42,12 @@ const DEFAULT_ACTIONS: AutonomyAction[] = [
   { id: "pay", label: "付款", autoFrom: 0, locked: true },
 ];
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const SPRING_SNAPPY = { type: "spring" as const, stiffness: 420, damping: 34, mass: 0.8 };
+const SPRING_CHIP = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.85 };
+
 const Lock = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
 );
@@ -52,16 +58,32 @@ function normalizeLevel(v: number): AutonomyLevel {
 }
 
 export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title = "自主程度" }: AutonomyDialProps) {
+  const reduceMotion = useReducedMotion();
+  const groupId = useId();
   const [level, setLevel] = useState<AutonomyLevel>(() => normalizeLevel(value ?? 1));
+  const [nudgedId, setNudgedId] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // 父级改 value 时同步；内部切换不被静态 prop 覆盖
-  useEffect(() => { if (value !== undefined) setLevel(normalizeLevel(value)); }, [value]);
+  useEffect(() => {
+    if (value !== undefined) setLevel(normalizeLevel(value));
+  }, [value]);
+
+  useEffect(() => {
+    return () => {
+      if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+    };
+  }, []);
 
   const select = (l: AutonomyLevel) => {
     if (l === level) return;
     setLevel(l);
+    setStatusMsg(`${title}已切换为${LEVELS[l].label}`);
     onChange?.(l);
   };
+
   const onKey = (e: KeyboardEvent) => {
     let next: AutonomyLevel;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") next = ((level + 1) % 3) as AutonomyLevel;
@@ -74,93 +96,379 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
     btnRefs.current[next]?.focus();
   };
 
-  const isAuto = (a: AutonomyAction) => !a.locked && level <= a.autoFrom;
-  const auto = actions.filter(isAuto);
-  const ask = actions.filter((a) => !isAuto(a));
+  const onLockedClick = (a: AutonomyAction) => {
+    setNudgedId(a.id);
+    setStatusMsg(`「${a.label}」已锁定，永远先问你，不受自主档位影响`);
+    if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+    nudgeTimerRef.current = setTimeout(() => {
+      nudgeTimerRef.current = null;
+      setNudgedId(null);
+    }, 1800);
+  };
 
-  const chip = (a: AutonomyAction) => (
-    <span key={a.id} className={`mui-ad-chip ${a.locked ? "locked" : ""}`}>
-      {a.locked && <Lock />}
-      {a.label}
-    </span>
-  );
+  const isAutoAt = (a: AutonomyAction, lvl: AutonomyLevel) => !a.locked && lvl <= a.autoFrom;
+  const auto = actions.filter((a) => isAutoAt(a, level));
+  const ask = actions.filter((a) => !isAutoAt(a, level));
+
+  // 预计算三档下两列的最大行数，防止切换档位时卡片高度跳动
+  const minColHeight = useMemo(() => {
+    let maxRows = 1;
+    for (const lvl of [0, 1, 2] as AutonomyLevel[]) {
+      const aCount = actions.filter((a) => !a.locked && lvl <= a.autoFrom).length;
+      const bCount = actions.length - aCount;
+      maxRows = Math.max(maxRows, aCount, bCount);
+    }
+    return maxRows * 35 + Math.max(0, maxRows - 1) * 6;
+  }, [actions]);
+
+  const renderChip = (a: AutonomyAction) => {
+    const isNudged = nudgedId === a.id;
+    const transition = reduceMotion ? { duration: 0 } : SPRING_CHIP;
+
+    if (a.locked) {
+      return (
+        <motion.button
+          key={a.id}
+          type="button"
+          layout="position"
+          layoutId={`${groupId}-chip-${a.id}`}
+          transition={transition}
+          animate={
+            isNudged && !reduceMotion
+              ? { x: [0, -3, 3, -2, 1, 0] }
+              : { x: 0 }
+          }
+          className={`mui-ad-chip locked${isNudged ? " nudged" : ""}`}
+          aria-label={`${a.label}，已锁定，永远先问你`}
+          onClick={() => onLockedClick(a)}
+        >
+          <span className="mui-ad-chip-lock" aria-hidden="true">
+            <Lock />
+          </span>
+          <span className="mui-ad-chip-label">{a.label}</span>
+          <span className="mui-ad-lock-tag">永远先问</span>
+        </motion.button>
+      );
+    }
+
+    return (
+      <motion.div
+        key={a.id}
+        layout="position"
+        layoutId={`${groupId}-chip-${a.id}`}
+        transition={transition}
+        className="mui-ad-chip"
+      >
+        <span className="mui-ad-chip-label">{a.label}</span>
+      </motion.div>
+    );
+  };
 
   return (
-    <div className="mui-anim mui-ad">
+    <motion.div
+      className="mui-anim mui-ad"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+    >
       <style>{muiTokens + css}</style>
+      <span className="mui-ad-sr" role="status" aria-live="polite">{statusMsg}</span>
+
       <div className="mui-ad-head">
         <span className="mui-ad-title">{title}</span>
         <span className="mui-ad-current">{LEVELS[level].label}</span>
       </div>
-      <div className="mui-ad-track" role="radiogroup" aria-label={title} onKeyDown={onKey}>
-        <span
-          className="mui-ad-thumb"
-          style={{ transform: `translateX(${level * 100}%)` }}
-          aria-hidden
-        />
-        {LEVELS.map((l, i) => (
-          <button
-            key={l.label}
-            ref={(el) => { btnRefs.current[i] = el; }}
-            type="button"
-            role="radio"
-            aria-checked={level === i}
-            tabIndex={level === i ? 0 : -1}
-            className={`mui-ad-seg ${level === i ? "active" : ""}`}
-            onClick={() => select(i as AutonomyLevel)}
-          >
-            <span className="mui-ad-tick" aria-hidden />
-            {l.label}
-          </button>
-        ))}
-      </div>
-      <p key={level} className="mui-ad-desc">{LEVELS[level].desc}</p>
-      <div className="mui-ad-cols">
-        <div className="mui-ad-col">
-          <div className="mui-ad-col-head"><span className="mui-ad-dot green" aria-hidden />自动运行<span className="mui-ad-col-count">{auto.length}</span></div>
-          <div className="mui-ad-chips">
-            {auto.length ? auto.map(chip) : <span className="mui-ad-empty">无</span>}
+
+      <LayoutGroup id={groupId}>
+        <div className="mui-ad-track" role="radiogroup" aria-label={title} onKeyDown={onKey}>
+          {LEVELS.map((l, i) => {
+            const active = level === i;
+            return (
+              <button
+                key={l.label}
+                ref={(el) => { btnRefs.current[i] = el; }}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                tabIndex={active ? 0 : -1}
+                className={`mui-ad-seg${active ? " active" : ""}`}
+                onClick={() => select(i as AutonomyLevel)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`${groupId}-thumb`}
+                    className="mui-ad-thumb"
+                    aria-hidden="true"
+                    transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
+                  />
+                )}
+                <span className="mui-ad-seg-inner">
+                  <span className="mui-ad-tick" aria-hidden="true" />
+                  <span className="mui-ad-seg-text">{l.label}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mui-ad-desc-wrap">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={level}
+              className="mui-ad-desc"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+              transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
+            >
+              {LEVELS[level].desc}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+
+        <div className="mui-ad-cols">
+          <div className="mui-ad-col">
+            <div className="mui-ad-col-head">
+              <span className="mui-ad-dot green" aria-hidden="true" />
+              <span>自动运行</span>
+              <span className="mui-ad-col-count">{auto.length}</span>
+            </div>
+            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
+              {auto.length > 0 ? (
+                auto.map(renderChip)
+              ) : (
+                <motion.span
+                  key="auto-empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.16 }}
+                  className="mui-ad-empty"
+                >
+                  无
+                </motion.span>
+              )}
+            </div>
+          </div>
+
+          <div className="mui-ad-col">
+            <div className="mui-ad-col-head">
+              <span className="mui-ad-dot amber" aria-hidden="true" />
+              <span>先问我</span>
+              <span className="mui-ad-col-count">{ask.length}</span>
+            </div>
+            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
+              {ask.length > 0 ? (
+                ask.map(renderChip)
+              ) : (
+                <motion.span
+                  key="ask-empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.16 }}
+                  className="mui-ad-empty"
+                >
+                  无
+                </motion.span>
+              )}
+            </div>
           </div>
         </div>
-        <div className="mui-ad-col">
-          <div className="mui-ad-col-head"><span className="mui-ad-dot amber" aria-hidden />先问我<span className="mui-ad-col-count">{ask.length}</span></div>
-          <div className="mui-ad-chips">
-            {ask.length ? ask.map(chip) : <span className="mui-ad-empty">无</span>}
-          </div>
-        </div>
-      </div>
-    </div>
+      </LayoutGroup>
+    </motion.div>
   );
 }
 
 const css = `
-.mui-ad{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ad-in .25s ease-out both}
-@keyframes mui-ad-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-ad{
+  --mui-ad-amber-text:#b45309;
+  position:relative;
+  border:1px solid var(--mui-border);
+  border-radius:16px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow);
+  padding:16px 18px;
+  font:13.5px/1.5 var(--mui-font);
+  color:var(--mui-text);
+}
+[data-theme="dark"] .mui-ad{--mui-ad-amber-text:var(--mui-amber)}
+.mui-ad-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ad-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.mui-ad-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.mui-ad-current{flex:none;white-space:nowrap;padding:1px 8px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11.5px;font-weight:600}
-.mui-ad-track{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:10px;background:var(--mui-surface-2)}
-.mui-ad-thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:8px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm),0 0 0 1px var(--mui-border);transition:transform .25s ease-out;pointer-events:none}
-.mui-ad-seg{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:32px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .15s ease-out,transform .15s ease-out}
+.mui-ad-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.mui-ad-current{
+  flex:none;
+  white-space:nowrap;
+  padding:2px 9px;
+  border-radius:99px;
+  background:var(--mui-blue-soft);
+  color:var(--mui-blue);
+  font-size:11.5px;
+  font-weight:600;
+}
+.mui-ad-track{
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  padding:3px;
+  border-radius:11px;
+  background:var(--mui-surface-2);
+  border:1px solid transparent;
+}
+.mui-ad-seg{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  height:32px;
+  padding:0 6px;
+  border:0;
+  border-radius:8px;
+  background:none;
+  color:var(--mui-muted);
+  cursor:pointer;
+  font:inherit;
+  font-size:13px;
+  transition:color .15s ease-out;
+}
 .mui-ad-seg:hover{color:var(--mui-text)}
-.mui-ad-seg:active{transform:scale(.97)}
 .mui-ad-seg.active{color:var(--mui-text);font-weight:600}
-.mui-ad-seg:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ad-tick{flex:none;width:5px;height:5px;border-radius:50%;background:var(--mui-border-strong);transition:background .15s ease-out}
+.mui-ad-seg:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
+.mui-ad-thumb{
+  position:absolute;
+  inset:0;
+  border-radius:8px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow-sm),0 0 0 1px var(--mui-border);
+  pointer-events:none;
+  z-index:0;
+}
+.mui-ad-seg-inner{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:0;
+  transition:transform .15s ease-out;
+}
+.mui-ad-seg:active .mui-ad-seg-inner{transform:scale(.97)}
+.mui-ad-seg-text{
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.mui-ad-tick{
+  flex:none;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--mui-border-strong);
+  transition:background-color .18s ease-out;
+}
 .mui-ad-seg.active .mui-ad-tick{background:var(--mui-blue)}
-.mui-ad-desc{margin:10px 2px 0;font-size:13px;color:var(--mui-muted);line-height:1.55;animation:mui-ad-in .22s ease-out both}
-.mui-ad-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mui-ad-desc-wrap{min-height:42px;margin:10px 2px 0;display:flex;align-items:flex-start}
+.mui-ad-desc{margin:0;font-size:12.5px;color:var(--mui-muted);line-height:1.55}
+.mui-ad-cols{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-top:12px;
+  padding-top:14px;
+  border-top:1px solid var(--mui-border);
+}
 .mui-ad-col{min-width:0}
-.mui-ad-col-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mui-muted);margin-bottom:8px}
+.mui-ad-col-head{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--mui-muted);
+  margin-bottom:8px;
+}
 .mui-ad-dot{width:7px;height:7px;border-radius:50%;flex:none}
 .mui-ad-dot.green{background:var(--mui-green)}
 .mui-ad-dot.amber{background:var(--mui-amber)}
-.mui-ad-col-count{font-family:var(--mui-mono);font-weight:500;color:var(--mui-faint);font-variant-numeric:tabular-nums}
+.mui-ad-col-count{
+  margin-left:auto;
+  font-family:var(--mui-mono);
+  font-size:11.5px;
+  font-weight:500;
+  color:var(--mui-faint);
+  font-variant-numeric:tabular-nums;
+}
 .mui-ad-chips{display:flex;flex-direction:column;gap:6px;min-width:0}
-.mui-ad-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:7px 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font-size:12.5px;font-weight:500;overflow-wrap:anywhere;animation:mui-ad-chip-in .22s ease-out both;transition:border-color .15s ease-out}
-.mui-ad-chip svg{flex:none}
-.mui-ad-chip:hover{border-color:var(--mui-border-strong)}
-.mui-ad-chip.locked{color:var(--mui-muted);background:var(--mui-surface-2)}
-@keyframes mui-ad-chip-in{from{opacity:0;transform:translateY(5px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-ad-empty{padding:7px 10px;border:1px dashed var(--mui-border);border-radius:8px;color:var(--mui-faint);font-size:12.5px;text-align:center}
+.mui-ad-chip{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  min-height:35px;
+  padding:7px 10px;
+  border:1px solid var(--mui-border);
+  border-radius:9px;
+  background:var(--mui-surface);
+  color:var(--mui-text);
+  font:inherit;
+  font-size:12.5px;
+  font-weight:500;
+  text-align:left;
+  transition:border-color .15s ease-out,background-color .15s ease-out;
+}
+.mui-ad-chip:hover{border-color:var(--mui-border-strong);background:var(--mui-bg)}
+.mui-ad-chip-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.mui-ad-chip.locked{
+  color:var(--mui-muted);
+  background:var(--mui-surface-2);
+  border-style:dashed;
+  cursor:pointer;
+}
+.mui-ad-chip.locked:hover{
+  color:var(--mui-text);
+  border-color:var(--mui-border-strong);
+  background:var(--mui-surface-2);
+}
+.mui-ad-chip.locked.nudged{
+  border-color:var(--mui-amber);
+  background:var(--mui-amber-soft);
+  color:var(--mui-ad-amber-text);
+}
+.mui-ad-chip.locked:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ad-chip.locked:active .mui-ad-chip-label{transform:scale(.98)}
+.mui-ad-chip-lock{display:inline-flex;flex:none;color:var(--mui-faint)}
+.mui-ad-chip.locked.nudged .mui-ad-chip-lock{color:var(--mui-ad-amber-text)}
+.mui-ad-lock-tag{
+  flex:none;
+  padding:1px 6px;
+  border-radius:99px;
+  background:var(--mui-panel);
+  border:1px solid var(--mui-border);
+  font-size:10.5px;
+  font-weight:600;
+  color:var(--mui-muted);
+  white-space:nowrap;
+  transition:color .15s ease-out,border-color .15s ease-out,background-color .15s ease-out;
+}
+.mui-ad-chip.locked.nudged .mui-ad-lock-tag{
+  border-color:var(--mui-amber);
+  color:var(--mui-ad-amber-text);
+}
+.mui-ad-empty{
+  padding:8px 10px;
+  border:1px dashed var(--mui-border);
+  border-radius:9px;
+  color:var(--mui-faint);
+  font-size:12.5px;
+  text-align:center;
+}
+@media (max-width:440px){
+  .mui-ad-cols{grid-template-columns:1fr}
+  .mui-ad-lock-tag{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .mui-ad-seg:active .mui-ad-seg-inner,.mui-ad-chip.locked:active .mui-ad-chip-label{transform:none}
+  .mui-ad-seg,.mui-ad-chip,.mui-ad-tick,.mui-ad-lock-tag{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+}
 `;

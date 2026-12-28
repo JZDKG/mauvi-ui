@@ -40,6 +40,14 @@ const LANE_COLORS = [
 ];
 const CHIP_COLORS = ["#f59e0b", "#2f7cf6", "#16a34a", "#8b5cf6", "#db2777"];
 
+// 轨道像素几何（全部采用整数像素中心，避免 DPR 缩放时的半像素偏移/接缝）
+const MAIN_X = 4;      // 主轨中心 X（对应 8px 节点圆点 0..8px）
+const LANE_STEP = 14;  // 相邻子车道中心间距
+const NODE_Y = 15;     // 节点中心 Y（row padding-top 5px + 首行 line-height 20px / 2）
+const CURVE_R = 8;     // 分叉/合并肘弯圆角半径
+
+const laneXOf = (idx: number) => MAIN_X + (idx + 1) * LANE_STEP;
+
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
@@ -57,6 +65,21 @@ function PixelMark({ seed }: { seed: string }) {
   );
 }
 
+interface RowRailPlan {
+  groupLabel: string | null;
+  groupMainRail: boolean;
+  groupLanes: number[];
+  laneIdx: number;
+  nodeCenterX: number;
+  mainTopEnd: number | null; // null = 无上段主轨；否则为 0 -> mainTopEnd
+  mainBelow: boolean;        // 是否画 NODE_Y -> 100% 下段主轨
+  topLanes: number[];        // 进入当前行顶部、需要继续向下的车道索引（直通或收束至节点）
+  laneTopStopY: Record<number, number>; // 若某车道在此行终止（无后续引用且非 merge），覆盖其上段终点
+  belowLanes: number[];      // 离开当前行底部继续延伸的车道索引
+  forkFromMain: number | null; // 当前行从主轨分叉出的车道索引
+  mergeLanes: number[];      // 当前行合并回主轨的车道索引
+}
+
 export function AgentActivityLog({
   title = "Activity", task, entries, stagger = true, intervalMs = 1100, onAnswer,
 }: AgentActivityLogProps) {
@@ -67,6 +90,7 @@ export function AgentActivityLog({
   const answeredIdsRef = useRef<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
   const prevFirstIdRef = useRef<string | undefined>(entries[0]?.id);
+  const prevShownRef = useRef<number>(shown);
 
   const firstId = entries[0]?.id;
   const entryCount = entries.length;
@@ -103,7 +127,9 @@ export function AgentActivityLog({
   }, [entryCount, firstId, stagger, intervalMs]);
 
   useEffect(() => {
-    if (shown === 0) return;
+    const prev = prevShownRef.current;
+    prevShownRef.current = shown;
+    if (shown <= prev || prev === 0) return;
     const el = listRef.current;
     if (el && typeof el.scrollTo === "function") {
       el.scrollTo({
@@ -123,13 +149,141 @@ export function AgentActivityLog({
     return map;
   }, [entries]);
 
-  const laneIdx = (lane?: string) => (lane ? (laneMap.get(lane) ?? -1) : -1);
-  const laneColor = (lane?: string) => {
-    const idx = laneIdx(lane);
-    return idx >= 0 ? LANE_COLORS[idx % LANE_COLORS.length] : "var(--mui-blue)";
-  };
+  const lastLaneRefMap = useMemo(() => {
+    const last = new Map<string, number>();
+    entries.forEach((e, i) => {
+      if (e.lane) last.set(e.lane, i);
+      e.merges?.forEach((m) => {
+        if (laneMap.has(m)) last.set(m, i);
+      });
+    });
+    return last;
+  }, [entries, laneMap]);
+
+  const maxLanes = laneMap.size;
+  const gutterW = maxLanes > 0 ? MAIN_X + maxLanes * LANE_STEP + 4 + 10 : 19;
+
+  const laneColorByIdx = (idx: number) =>
+    idx >= 0 ? LANE_COLORS[idx % LANE_COLORS.length] : "var(--mui-blue)";
+  const laneColor = (lane?: string) =>
+    lane ? laneColorByIdx(laneMap.get(lane) ?? -1) : "var(--mui-blue)";
+
   const visible = entries.slice(0, shown);
   const running = visible.some((e) => e.status === "running") || shown < entries.length;
+
+  // 逐行计算无缝轨道拓扑：主轨、并行子车道、分叉弧线、合并弧线与分组行直通线段
+  const railPlans = useMemo<RowRailPlan[]>(() => {
+    const openLanes = new Set<string>();
+    const raw: Array<{
+      groupLabel: string | null;
+      laneIdx: number;
+      activeBefore: number[];
+      forkFromMain: number | null;
+      mergeLanes: number[];
+      belowLanes: number[];
+      touchesMain: boolean;
+    }> = [];
+
+    let lastGroup: string | undefined;
+    for (let i = 0; i < visible.length; i++) {
+      const e = visible[i];
+      const groupLabel = e.group && e.group !== lastGroup ? e.group : null;
+      lastGroup = e.group ?? lastGroup;
+
+      const activeBefore = [...openLanes]
+        .map((name) => laneMap.get(name)!)
+        .filter((idx) => idx !== undefined)
+        .sort((a, b) => a - b);
+
+      const curLaneIdx = e.lane ? (laneMap.get(e.lane) ?? -1) : -1;
+      let forkFromMain: number | null = null;
+      if (e.lane && curLaneIdx >= 0 && !openLanes.has(e.lane)) {
+        if (i > 0) forkFromMain = curLaneIdx;
+        openLanes.add(e.lane);
+      }
+
+      const mergeSet = new Set<number>();
+      if (e.merges) {
+        for (const m of e.merges) {
+          const mIdx = laneMap.get(m);
+          if (mIdx !== undefined && openLanes.has(m)) {
+            mergeSet.add(mIdx);
+            openLanes.delete(m);
+          }
+        }
+      }
+      const mergeLanes = [...mergeSet].sort((a, b) => a - b);
+
+      // 若车道在后续完整 entries 中不再出现/合并，或当前行已是最后一个可见行，则在当前行节点处收尾
+      const nextOpen: string[] = [];
+      for (const name of openLanes) {
+        const lastIdx = lastLaneRefMap.get(name) ?? -1;
+        if (lastIdx > i && i < visible.length - 1) {
+          nextOpen.push(name);
+        } else if (lastIdx <= i) {
+          openLanes.delete(name);
+        }
+      }
+      const belowLanes = nextOpen
+        .map((name) => laneMap.get(name)!)
+        .sort((a, b) => a - b);
+
+      const touchesMain = curLaneIdx < 0 || forkFromMain !== null || mergeLanes.length > 0;
+      raw.push({
+        groupLabel,
+        laneIdx: curLaneIdx,
+        activeBefore,
+        forkFromMain,
+        mergeLanes,
+        belowLanes,
+        touchesMain,
+      });
+    }
+
+    let firstMainIdx = -1;
+    let lastMainIdx = -1;
+    for (let i = 0; i < raw.length; i++) {
+      if (raw[i].touchesMain) {
+        if (firstMainIdx < 0) firstMainIdx = i;
+        lastMainIdx = i;
+      }
+    }
+
+    return raw.map((r, i) => {
+      const hasMainAbove = firstMainIdx >= 0 && i > firstMainIdx && i <= lastMainIdx;
+      const mainBelow = firstMainIdx >= 0 && i >= firstMainIdx && i < lastMainIdx;
+      // 最后一个接触主轨的行若仅是分叉行（主轨无圆点），上段主轨止于弧线切点 NODE_Y - CURVE_R
+      const mainTopEnd = hasMainAbove
+        ? (i === lastMainIdx && r.laneIdx >= 0 && r.mergeLanes.length === 0 ? NODE_Y - CURVE_R : NODE_Y)
+        : null;
+
+      const laneTopStopY: Record<number, number> = {};
+      for (const li of r.activeBefore) {
+        if (r.mergeLanes.includes(li)) {
+          laneTopStopY[li] = NODE_Y - CURVE_R;
+        } else if (!r.belowLanes.includes(li) && li === r.laneIdx) {
+          laneTopStopY[li] = NODE_Y;
+        } else if (!r.belowLanes.includes(li)) {
+          laneTopStopY[li] = NODE_Y;
+        }
+      }
+
+      return {
+        groupLabel: r.groupLabel,
+        groupMainRail: hasMainAbove,
+        groupLanes: r.activeBefore,
+        laneIdx: r.laneIdx,
+        nodeCenterX: r.laneIdx >= 0 ? laneXOf(r.laneIdx) : MAIN_X,
+        mainTopEnd,
+        mainBelow,
+        topLanes: r.activeBefore.filter((li) => !r.mergeLanes.includes(li)),
+        laneTopStopY,
+        belowLanes: r.belowLanes,
+        forkFromMain: r.forkFromMain,
+        mergeLanes: r.mergeLanes,
+      };
+    });
+  }, [visible, laneMap, lastLaneRefMap]);
 
   const answer = (entry: ActivityEntry, a: "approved" | "denied") => {
     if (answers[entry.id] || answeredIdsRef.current.has(entry.id)) return;
@@ -138,7 +292,6 @@ export function AgentActivityLog({
     onAnswer?.(entry, a);
   };
 
-  let lastGroup: string | undefined;
   return (
     <div className="mui-anim mui-log">
       <style>{muiTokens + css}</style>
@@ -150,24 +303,133 @@ export function AgentActivityLog({
         </span>
       </div>
       <div className="mui-log-list" ref={listRef} role="log" aria-label={title} aria-relevant="additions">
-        <div className={`mui-log-inner ${visible.length === 0 ? "is-empty" : ""}`}>
+        <div className="mui-log-inner">
           {visible.map((e, i) => {
-            const groupRow = e.group && e.group !== lastGroup ? e.group : null;
-            lastGroup = e.group ?? lastGroup;
-            const lane = laneIdx(e.lane);
+            const plan = railPlans[i];
             const isLatest = i === visible.length - 1 && shown < entries.length;
+            const curveTopY = NODE_Y - CURVE_R;
+            const hasCurves = plan.forkFromMain !== null || plan.mergeLanes.length > 0;
             return (
-              <div key={e.id}>
-                {groupRow && <div className="mui-log-group">{groupRow}</div>}
+              <div key={e.id} className="mui-log-item">
+                {plan.groupLabel && (
+                  <div className="mui-log-group" style={{ paddingLeft: gutterW }}>
+                    <span className="mui-log-gutter" style={{ width: gutterW }} aria-hidden="true">
+                      {plan.groupMainRail && (
+                        <span className="mui-log-seg main full" style={{ left: MAIN_X - 1 }} />
+                      )}
+                      {plan.groupLanes.map((li) => (
+                        <span
+                          key={li}
+                          className="mui-log-seg lane full"
+                          style={{ left: laneXOf(li) - 1, background: laneColorByIdx(li) }}
+                        />
+                      ))}
+                    </span>
+                    <span className="mui-log-group-text">{plan.groupLabel}</span>
+                  </div>
+                )}
                 <div
-                  className={`mui-log-row ${e.lane ? "lane" : ""} ${isLatest ? "latest" : ""}`}
-                  style={e.lane && lane >= 0 ? { marginLeft: 14 + lane * 14, ["--mui-lane-off" as string]: `${14 + lane * 14}px` } : undefined}
+                  className={`mui-log-row ${isLatest ? "latest" : ""}`}
+                  style={{ paddingLeft: gutterW }}
                 >
-                  <span
-                    className={`mui-log-node kind-${e.kind} ${e.status === "running" ? "running" : ""}`}
-                    style={e.lane ? { background: laneColor(e.lane) } : undefined}
-                    aria-hidden="true"
-                  />
+                  <span className="mui-log-gutter" style={{ width: gutterW }} aria-hidden="true">
+                    {/* 主轨：上段 + 下段，零重叠零缺口，跨多行自动拉伸 */}
+                    {plan.mainTopEnd !== null && plan.mainBelow ? (
+                      <span className="mui-log-seg main full" style={{ left: MAIN_X - 1 }} />
+                    ) : (
+                      <>
+                        {plan.mainTopEnd !== null && (
+                          <span className="mui-log-seg main" style={{ left: MAIN_X - 1, top: 0, height: plan.mainTopEnd }} />
+                        )}
+                        {plan.mainBelow && (
+                          <span className="mui-log-seg main" style={{ left: MAIN_X - 1, top: NODE_Y, bottom: 0 }} />
+                        )}
+                      </>
+                    )}
+
+                    {/* 并行子车道竖线（非分叉/合并段） */}
+                    {plan.topLanes.map((li) => {
+                      const goesBelow = plan.belowLanes.includes(li);
+                      const x = laneXOf(li) - 1;
+                      const color = laneColorByIdx(li);
+                      if (goesBelow) {
+                        return <span key={`l-${li}`} className="mui-log-seg lane full" style={{ left: x, background: color }} />;
+                      }
+                      const stopY = plan.laneTopStopY[li] ?? NODE_Y;
+                      return <span key={`l-${li}`} className="mui-log-seg lane" style={{ left: x, top: 0, height: stopY, background: color }} />;
+                    })}
+
+                    {/* 当前行分叉/新建车道向下延伸段 */}
+                    {plan.belowLanes
+                      .filter((li) => !plan.topLanes.includes(li))
+                      .map((li) => (
+                        <span
+                          key={`lb-${li}`}
+                          className="mui-log-seg lane"
+                          style={{ left: laneXOf(li) - 1, top: NODE_Y, bottom: 0, background: laneColorByIdx(li) }}
+                        />
+                      ))}
+
+                    {/* 合并车道的上段直通至弧线切点 */}
+                    {plan.mergeLanes.map((li) => (
+                      <span
+                        key={`mt-${li}`}
+                        className="mui-log-seg lane"
+                        style={{ left: laneXOf(li) - 1, top: 0, height: curveTopY, background: laneColorByIdx(li) }}
+                      />
+                    ))}
+
+                    {/* 分叉与合并平滑圆角弧线 */}
+                    {hasCurves && (
+                      <svg
+                        className="mui-log-curves"
+                        width={gutterW}
+                        height={20}
+                        viewBox={`0 0 ${gutterW} 20`}
+                        aria-hidden="true"
+                      >
+                        {plan.forkFromMain !== null && (() => {
+                          const x1 = laneXOf(plan.forkFromMain);
+                          return (
+                            <path
+                              className="mui-log-curve-path"
+                              pathLength={1}
+                              d={`M ${MAIN_X} ${curveTopY} A ${CURVE_R} ${CURVE_R} 0 0 0 ${MAIN_X + CURVE_R} ${NODE_Y} L ${x1} ${NODE_Y}`}
+                              stroke={laneColorByIdx(plan.forkFromMain)}
+                              strokeWidth="2"
+                              strokeLinecap="butt"
+                              fill="none"
+                            />
+                          );
+                        })()}
+                        {plan.mergeLanes.map((li) => {
+                          const x1 = laneXOf(li);
+                          return (
+                            <path
+                              key={`mc-${li}`}
+                              className="mui-log-curve-path"
+                              pathLength={1}
+                              d={`M ${x1} ${curveTopY} A ${CURVE_R} ${CURVE_R} 0 0 1 ${x1 - CURVE_R} ${NODE_Y} L ${MAIN_X} ${NODE_Y}`}
+                              stroke={laneColorByIdx(li)}
+                              strokeWidth="2"
+                              strokeLinecap="butt"
+                              fill="none"
+                            />
+                          );
+                        })}
+                      </svg>
+                    )}
+
+                    {/* 节点圆点固定锚定在首行中心 (nodeCenterX, NODE_Y) */}
+                    <span
+                      className={`mui-log-node kind-${e.kind} ${e.status === "running" ? "running" : ""}`}
+                      style={{
+                        left: plan.nodeCenterX - 4,
+                        top: NODE_Y - 4,
+                        ...(e.lane ? { background: laneColor(e.lane) } : undefined),
+                      }}
+                    />
+                  </span>
                   <div className="mui-log-main">
                     <div className="mui-log-line">
                       <strong>{e.agent}</strong>
@@ -202,7 +464,7 @@ export function AgentActivityLog({
               </div>
             );
           })}
-          {shown === 0 && <div className="mui-log-empty">Nothing happened yet</div>}
+          {shown === 0 && <div className="mui-log-empty" style={{ paddingLeft: gutterW }}>Nothing happened yet</div>}
         </div>
       </div>
     </div>
@@ -211,7 +473,7 @@ export function AgentActivityLog({
 
 const css = `
 .mui-log,.mui-log *{box-sizing:border-box}
-.mui-log{--mui-lane-0:#8b5cf6;--mui-lane-1:#0891b2;--mui-lane-2:#db2777;--mui-lane-3:#65a30d;border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.5 var(--mui-font);color:var(--mui-text);overflow:hidden}
+.mui-log{--mui-lane-0:#8b5cf6;--mui-lane-1:#0891b2;--mui-lane-2:#db2777;--mui-lane-3:#65a30d;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.5 var(--mui-font);color:var(--mui-text);overflow:hidden}
 [data-theme="dark"] .mui-log{--mui-lane-0:#a78bfa;--mui-lane-1:#22d3ee;--mui-lane-2:#f472b6;--mui-lane-3:#a3e635}
 .mui-log-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--mui-border)}
 .mui-log-title{flex:none;font-size:13px;font-weight:600}
@@ -221,19 +483,29 @@ const css = `
 @keyframes mui-log-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .mui-log-list{max-height:420px;overflow-y:auto;padding:12px 16px 16px;scrollbar-width:thin}
 .mui-log-inner{position:relative}
-.mui-log-inner:not(.is-empty)::before{content:"";position:absolute;left:3.25px;top:14px;bottom:10px;width:1.5px;background:var(--mui-rail);border-radius:2px}
-.mui-log-group{position:relative;margin:10px 0 6px 19px;font-size:12px;color:var(--mui-muted);font-weight:500}
-.mui-log-group:first-child{margin-top:0}
-.mui-log-row{position:relative;display:flex;gap:11px;padding:5px 0;animation:mui-log-in .35s ease-out both}
-@keyframes mui-log-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
-.mui-log-row.latest{animation:mui-log-latest .5s ease-out both}
-@keyframes mui-log-latest{from{opacity:.35;filter:blur(4px);transform:translateY(4px)}to{opacity:1;filter:none;transform:none}}
-.mui-log-row.lane::before{content:"";position:absolute;left:calc(3.25px - var(--mui-lane-off,14px));top:-5px;width:calc(var(--mui-lane-off,14px) - 3.25px);height:20.75px;border-left:1.5px solid var(--mui-rail);border-bottom:1.5px solid var(--mui-rail);border-bottom-left-radius:8px}
-.mui-log-node{flex:none;z-index:1;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--mui-blue)}
+.mui-log-item{position:relative}
+.mui-log-group{position:relative;padding:10px 0 6px;font-size:12px;line-height:18px;color:var(--mui-muted);font-weight:500}
+.mui-log-item:first-child .mui-log-group{padding-top:0}
+.mui-log-group-text{display:block;animation:mui-log-in .25s ease-out both}
+.mui-log-row{position:relative;padding:5px 0;min-height:30px}
+.mui-log-gutter{position:absolute;left:0;top:0;bottom:0;pointer-events:none}
+.mui-log-seg{position:absolute;width:2px;border-radius:0}
+.mui-log-seg.full{top:0;bottom:0}
+.mui-log-seg.main{background:var(--mui-rail)}
+.mui-log-curves{position:absolute;left:0;top:0;display:block;pointer-events:none;overflow:visible}
+.mui-log-curve-path{stroke-dasharray:1;stroke-dashoffset:0;animation:mui-log-draw .28s ease-out both}
+@keyframes mui-log-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.mui-log-node{position:absolute;z-index:2;width:8px;height:8px;border-radius:50%;background:var(--mui-blue);animation:mui-log-dot-in .22s ease-out both}
+@keyframes mui-log-dot-in{from{transform:scale(.6);opacity:.4}to{transform:scale(1);opacity:1}}
+.mui-log-node.kind-done{background:var(--mui-green)}
 .mui-log-node.kind-error{background:var(--mui-red)}
 .mui-log-node.kind-ask{background:var(--mui-amber)}
 .mui-log-node.running{animation:mui-log-pulse 1.2s ease-in-out infinite}
-.mui-log-main{flex:1;min-width:0}
+/* 仅动画内容区，保持轨道线与分叉/合并弧线 100% 几何锁定 */
+.mui-log-main{min-width:0;animation:mui-log-in .3s ease-out both}
+.mui-log-row.latest .mui-log-main{animation:mui-log-latest .42s ease-out both}
+@keyframes mui-log-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes mui-log-latest{from{opacity:.3;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-log-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:20px}
 .mui-log-line strong{font-weight:600}
 .mui-log-action{color:var(--mui-muted);overflow-wrap:anywhere}
@@ -245,13 +517,17 @@ const css = `
 .mui-log-time{margin-left:auto;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-log-quote{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--mui-surface-2);color:var(--mui-text);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .mui-log-ask-btns{display:inline-flex;gap:8px;margin-top:8px}
-.mui-log-ask-btns button{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s,transform .15s}
+.mui-log-ask-btns button{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s,border-color .15s,transform .15s}
 .mui-log-ask-btns button:hover{background:var(--mui-surface-2)}
 .mui-log-ask-btns button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-log-ask-btns button:active{transform:scale(.97)}
 .mui-log-ask-btns button.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-log-ask-btns button.primary:hover{opacity:.88;background:var(--mui-primary)}
-.mui-log-answered{display:inline-flex;align-items:center;gap:4px;margin-top:7px;height:24px;padding:0 10px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-log-in .25s ease-out both}
+.mui-log-answered{display:inline-flex;align-items:center;gap:4px;margin-top:7px;height:24px;padding:0 10px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-log-in .22s ease-out both}
 .mui-log-answered.denied{background:var(--mui-surface-2);color:var(--mui-muted)}
-.mui-log-empty{padding:8px 0 4px 19px;color:var(--mui-faint);font-size:12.5px}
+.mui-log-empty{padding:8px 0 4px;color:var(--mui-faint);font-size:12.5px}
+@media (prefers-reduced-motion: reduce){
+  .mui-log-curve-path{stroke-dashoffset:0!important;animation:none!important}
+  .mui-log-main,.mui-log-group-text,.mui-log-node{animation:none!important;filter:none!important;transform:none!important}
+}
 `;

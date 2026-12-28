@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
-import { IconCheck, IconCopy, IconRefresh, IconX } from "./icons";
+import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
 
@@ -42,6 +44,7 @@ const ANSI_COLORS: Record<number, string> = {
 
 const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
 const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 let lastTermCopyMsg = "";
 
@@ -143,21 +146,28 @@ export function TerminalView({
   autoPlay = true,
   onStop,
 }: TerminalViewProps) {
+  const reduceMotion = useReducedMotion();
   const source = lines ?? script ?? DEFAULT_LINES;
   const sourceRef = useRef(source);
+  const bodyId = useId();
 
   const [shown, setShown] = useState<TerminalLine[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [statusMsg, setStatusMsg] = useState("");
+  const [phaseMsg, setPhaseMsg] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [nearBottom, setNearBottom] = useState(true);
   const [runId, setRunId] = useState(0);
 
   const mountedRef = useRef(true);
   const tokenRef = useRef(0);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
 
   useEffect(() => {
     sourceRef.current = source;
@@ -168,6 +178,14 @@ export function TerminalView({
     timersRef.current.clear();
   };
 
+  const announcePhase = (msg: string) => {
+    if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+    setPhaseMsg("");
+    phaseTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) setPhaseMsg(msg);
+    }, 30);
+  };
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -175,11 +193,12 @@ export function TerminalView({
       tokenRef.current++;
       clearPlayTimers();
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
-  // 播放：命令逐字打字，输出逐行出现；token 变化即取消并清理所有定时器
+  // 播放：命令逐字打字，输出逐行出现；reduced-motion 时直接呈现完整结果
   useEffect(() => {
     if (!autoPlay && runId === 0) return;
     const token = ++tokenRef.current;
@@ -195,15 +214,27 @@ export function TerminalView({
       });
 
     const currentLines = sourceRef.current;
-    setShown([]);
+    nearBottomRef.current = true;
+    setNearBottom(true);
+
     if (currentLines.length === 0) {
+      setShown([]);
       setPhase("done");
       return;
     }
 
+    if (reduceMotion) {
+      setShown(currentLines.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
+      setPhase("done");
+      announcePhase("终端输出已就绪");
+      return;
+    }
+
+    setShown([]);
     setPhase("running");
+    announcePhase("终端开始执行");
     void (async () => {
-      await sleep(350);
+      await sleep(220);
       for (const line of currentLines) {
         if (!alive()) return;
         if (line.type === "command") {
@@ -223,30 +254,51 @@ export function TerminalView({
                 }
                 return next;
               });
-              await sleep(26);
+              await sleep(24);
             }
           }
-          await sleep(320);
+          await sleep(280);
         } else {
           if (!alive()) return;
           setShown((prev) => [...prev, line]);
-          await sleep(190);
+          await sleep(170);
         }
       }
-      if (alive()) setPhase("done");
+      if (alive()) {
+        setPhase("done");
+        announcePhase("终端执行完成");
+      }
     })();
 
     return () => {
       tokenRef.current++;
       clearPlayTimers();
     };
-  }, [runId, autoPlay]);
+  }, [runId, autoPlay, reduceMotion]);
 
-  // 自动滚到底
+  // 仅当用户未向上滚动时自动滚到底
   useEffect(() => {
     const el = bodyRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && nearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [shown, phase]);
+
+  const handleScroll = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 28;
+    nearBottomRef.current = atBottom;
+    setNearBottom(atBottom);
+  };
+
+  const scrollToBottom = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
+    nearBottomRef.current = true;
+    setNearBottom(true);
+  };
 
   const stop = () => {
     if (phase !== "running") return;
@@ -257,6 +309,7 @@ export function TerminalView({
       ...prev,
       { type: "output", text: `${ESC}[31m^C 已中断${ESC}[0m` },
     ]);
+    announcePhase("已中断执行");
     onStop?.();
   };
 
@@ -289,113 +342,225 @@ export function TerminalView({
   };
 
   return (
-    <div className="mui-anim mui-tv">
-      <style>{muiTokens + css}</style>
-      <div className="mui-tv-head">
-        <span className="mui-tv-dots" aria-hidden>
-          <i className="r" />
-          <i className="y" />
-          <i className="g" />
-        </span>
-        <span className="mui-tv-title">{title}</span>
-        <span className="mui-tv-actions">
-          {phase === "running" && (
-            <button type="button" className="mui-tv-btn" onClick={stop} title="停止" aria-label="停止">
-              <IconX size={13} />
-              <span>停止</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="mui-tv-btn"
-            onClick={replay}
-            title={phase === "idle" ? "运行" : "重播"}
-            aria-label={phase === "idle" ? "运行" : "重播"}
-          >
-            <IconRefresh size={13} />
-            <span>{phase === "idle" ? "运行" : "重播"}</span>
-          </button>
-          <button
-            type="button"
-            className={`mui-tv-btn ${copyState === "ok" ? "is-copied" : copyState === "fail" ? "is-failed" : ""}`}
-            onClick={() => void copyAll()}
-            title={copyState === "fail" ? "复制失败" : copyState === "ok" ? "已复制" : "复制全部输出"}
-            aria-label={copyState === "ok" ? "已复制全部输出" : copyState === "fail" ? "复制失败" : "复制全部输出"}
-          >
-            {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
-            <span>{copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}</span>
-          </button>
-          <span className="mui-tv-sr" role="status">{statusMsg}</span>
-        </span>
-      </div>
-
-      <div
-        className="mui-tv-body"
-        ref={bodyRef}
-        role="region"
-        aria-label={`${title} 终端输出`}
-        tabIndex={0}
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className="mui-anim mui-tv"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
-        {phase === "idle" && shown.length === 0 && (
-          <div className="mui-tv-line mui-tv-idle">
-            <span className="mui-tv-prompt">$</span>
-            <span className="mui-tv-cursor" />
-            <span className="mui-tv-idle-hint">点击「运行」开始</span>
-          </div>
-        )}
-        {shown.map((line, i) => (
-          <div key={i} className={`mui-tv-line ${line.type}`}>
-            {line.type === "command" ? (
-              <>
-                <span className="mui-tv-prompt">$</span>
-                <span className="mui-tv-cmd">{renderAnsi(line.text)}</span>
-                {phase === "running" && i === shown.length - 1 && (
-                  <span className="mui-tv-cursor" />
+        <style>{muiTokens + css}</style>
+        <div className="mui-tv-head">
+          <span className="mui-tv-dots" aria-hidden="true">
+            <i className="r" />
+            <i className="y" />
+            <i className="g" />
+          </span>
+          <span className="mui-tv-title" title={title}>{title}</span>
+          <span className="mui-tv-actions">
+            <AnimatePresence initial={false}>
+              {phase === "running" && (
+                <motion.button
+                  key="stop"
+                  type="button"
+                  className="mui-tv-btn mui-tv-btn-stop"
+                  onClick={stop}
+                  title="停止"
+                  aria-label="停止"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                >
+                  <IconX size={13} />
+                  <span className="mui-tv-btn-label">停止</span>
+                </motion.button>
+              )}
+            </AnimatePresence>
+            <button
+              type="button"
+              className="mui-tv-btn"
+              onClick={replay}
+              title={phase === "idle" ? "运行" : "重播"}
+              aria-label={phase === "idle" ? "运行" : "重播"}
+            >
+              <IconRefresh size={13} />
+              <span className="mui-tv-btn-label">{phase === "idle" ? "运行" : "重播"}</span>
+            </button>
+            <button
+              type="button"
+              className="mui-tv-btn"
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={expanded}
+              aria-controls={bodyId}
+              title={expanded ? "收起" : "展开"}
+              aria-label={expanded ? "收起终端高度" : "展开终端高度"}
+            >
+              <motion.span
+                className="mui-tv-icon-wrap"
+                animate={{ rotate: expanded ? 180 : 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                aria-hidden="true"
+              >
+                <IconChevronDown size={13} />
+              </motion.span>
+              <span className="mui-tv-btn-label">{expanded ? "收起" : "展开"}</span>
+            </button>
+            <button
+              type="button"
+              className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
+              onClick={() => void copyAll()}
+              title={copyState === "fail" ? "复制失败" : copyState === "ok" ? "已复制" : "复制全部输出"}
+              aria-label={copyState === "ok" ? "已复制全部输出" : copyState === "fail" ? "复制失败" : "复制全部输出"}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {copyState === "ok" ? (
+                  <motion.span
+                    key="ok"
+                    className="mui-tv-icon-wrap"
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.12 }}
+                    aria-hidden="true"
+                  >
+                    <IconCheck size={13} />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="copy"
+                    className="mui-tv-icon-wrap"
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: 0.12 }}
+                    aria-hidden="true"
+                  >
+                    <IconCopy size={13} />
+                  </motion.span>
                 )}
-              </>
-            ) : (
-              renderAnsi(line.text)
+              </AnimatePresence>
+              <span className="mui-tv-btn-label">
+                {copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}
+              </span>
+            </button>
+            <span className="mui-tv-sr" role="status">{statusMsg}</span>
+            <span className="mui-tv-sr" role="status">{phaseMsg}</span>
+          </span>
+        </div>
+
+        <div className="mui-tv-stage">
+          <motion.div
+            id={bodyId}
+            className="mui-tv-body"
+            ref={bodyRef}
+            role="region"
+            aria-label={`${title} 终端输出`}
+            tabIndex={0}
+            onScroll={handleScroll}
+            animate={{ height: expanded ? 400 : 248 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+          >
+            {phase === "idle" && shown.length === 0 && (
+              <div className="mui-tv-line mui-tv-idle">
+                <span className="mui-tv-prompt">$</span>
+                <span className="mui-tv-cursor" aria-hidden="true" />
+                <span className="mui-tv-idle-hint">点击「运行」开始</span>
+              </div>
             )}
-          </div>
-        ))}
-        {phase === "done" && (
-          <div className="mui-tv-line">
-            <span className="mui-tv-prompt">$</span>
-            <span className="mui-tv-cursor" />
-          </div>
-        )}
-      </div>
-    </div>
+            {shown.map((line, i) => (
+              <motion.div
+                key={i}
+                className={`mui-tv-line ${line.type}`}
+                initial={reduceMotion ? false : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+              >
+                {line.type === "command" ? (
+                  <>
+                    <span className="mui-tv-prompt">$</span>
+                    <span className="mui-tv-cmd">{renderAnsi(line.text)}</span>
+                    {phase === "running" && i === shown.length - 1 && (
+                      <span className="mui-tv-cursor" aria-hidden="true" />
+                    )}
+                  </>
+                ) : (
+                  renderAnsi(line.text)
+                )}
+              </motion.div>
+            ))}
+            {phase === "done" && (
+              <div className="mui-tv-line">
+                <span className="mui-tv-prompt">$</span>
+                <span className="mui-tv-cursor" aria-hidden="true" />
+              </div>
+            )}
+          </motion.div>
+
+          <AnimatePresence>
+            {!nearBottom && shown.length > 0 && (
+              <motion.button
+                key="jump"
+                type="button"
+                className="mui-tv-jump"
+                onClick={scrollToBottom}
+                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+              >
+                回到底部
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+    </MotionConfig>
   );
 }
 
 const css = `
-.mui-tv{border:1px solid #262626;border-radius:16px;background:#111111;box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:#e5e5e5;animation:mui-tv-in .3s ease-out both}
-@keyframes mui-tv-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-tv{border:1px solid #262626;border-radius:16px;background:#111111;box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:#e5e5e5}
 .mui-tv-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mui-tv-head{position:relative;display:flex;align-items:center;height:40px;padding:0 12px;background:#1a1a1a;border-bottom:1px solid #262626}
+.mui-tv-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;height:40px;padding:0 12px;background:#1a1a1a;border-bottom:1px solid #262626}
 .mui-tv-dots{display:inline-flex;gap:7px;flex:none}
 .mui-tv-dots i{width:11px;height:11px;border-radius:50%}
 .mui-tv-dots i.r{background:#ff5f57}
 .mui-tv-dots i.y{background:#febc2e}
 .mui-tv-dots i.g{background:#28c840}
-.mui-tv-title{position:absolute;left:50%;transform:translateX(-50%);font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap;pointer-events:none}
-.mui-tv-actions{position:relative;display:inline-flex;gap:4px;margin-left:auto;flex:none}
-.mui-tv-btn{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-tv-title{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap}
+.mui-tv-actions{display:inline-flex;align-items:center;gap:2px;flex:none}
+.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background .15s ease-out,color .15s ease-out,transform .12s ease-out}
 .mui-tv-btn:hover{background:#262626;color:#f5f5f5}
 .mui-tv-btn:active{transform:scale(.97)}
 .mui-tv-btn:focus-visible{outline:2px solid #5b9bff;outline-offset:1px}
+.mui-tv-btn-stop{transition:background .15s ease-out,color .15s ease-out}
+.mui-tv-btn-stop:hover{color:#fca5a5}
+.mui-tv-btn-stop:active{transform:none}
 .mui-tv-btn.is-copied{color:#4ade80}
 .mui-tv-btn.is-failed{color:#f87171}
-.mui-tv-body{height:248px;overflow-y:auto;padding:12px 14px;font:12.5px/1.6 var(--mui-mono);scrollbar-width:thin;scrollbar-color:#333 transparent}
+.mui-tv-icon-wrap{display:inline-flex;align-items:center;justify-content:center}
+@media (max-width:460px){
+  .mui-tv-btn-label{display:none}
+  .mui-tv-btn{padding:0 5px}
+}
+.mui-tv-stage{position:relative}
+.mui-tv-body{height:248px;overflow-y:auto;padding:12px 14px;font:12.5px/1.62 var(--mui-mono);scrollbar-width:thin;scrollbar-color:#333 transparent}
 .mui-tv-body:focus-visible{outline:2px solid #5b9bff;outline-offset:-2px}
-.mui-tv-line{min-height:1.6em;white-space:pre-wrap;word-break:break-all;color:#a3a3a3;animation:mui-tv-line-in .18s ease-out both}
-@keyframes mui-tv-line-in{from{opacity:0}to{opacity:1}}
+.mui-tv-line{min-height:1.62em;white-space:pre-wrap;word-break:break-word;color:#a3a3a3}
 .mui-tv-line.command{color:#f5f5f5;margin-top:6px}
 .mui-tv-line.command:first-child{margin-top:0}
 .mui-tv-prompt{color:#4ade80;font-weight:700;margin-right:8px;user-select:none}
 .mui-tv-cmd{color:#f5f5f5}
-.mui-tv-cursor{display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;background:#e5e5e5;animation:mui-tv-blink 1.05s steps(1) infinite}
+.mui-tv-cursor{display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;border-radius:1px;background:#e5e5e5}
+@media (prefers-reduced-motion: no-preference){
+  .mui-tv-cursor{animation:mui-tv-blink 1.05s steps(1) infinite}
+}
 @keyframes mui-tv-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
 .mui-tv-idle-hint{margin-left:10px;color:#8a8a8a}
+.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .12s ease-out}
+.mui-tv-jump:hover{background:#2a2a2a;color:#ffffff;border-color:#525252}
+.mui-tv-jump:active{transform:scale(.97)}
+.mui-tv-jump:focus-visible{outline:2px solid #5b9bff;outline-offset:2px}
 `;

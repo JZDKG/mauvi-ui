@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useRef } from "react";
+import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 
 export interface CostBreakdownItem {
@@ -36,6 +38,8 @@ const BAR_COLORS = [
   "var(--mui-red)",
 ];
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
 export function CostCard({
   monthCost = 86.4,
   todayCost = 4.72,
@@ -44,48 +48,32 @@ export function CostCard({
   breakdown = DEFAULT_BREAKDOWN,
   currency = "$",
 }: CostCardProps) {
+  const reduceMotion = useReducedMotion();
   const safeMonth = Number.isFinite(monthCost) ? Math.max(0, monthCost) : 0;
   const safeToday = Number.isFinite(todayCost) ? Math.max(0, todayCost) : 0;
   const safeYesterday = Number.isFinite(yesterdayCost) ? Math.max(0, yesterdayCost) : 0;
   const safeBudget = Number.isFinite(budget) ? budget : 0;
 
-  const [display, setDisplay] = useState(0);
-  const [mounted, setMounted] = useState(false);
-  const rafRef = useRef<number>(0);
-  const displayRef = useRef(0);
+  const amountMv = useMotionValue(reduceMotion ? safeMonth : 0);
+  const amountRef = useRef<HTMLSpanElement>(null);
+  const initialAmountRef = useRef((reduceMotion ? safeMonth : 0).toFixed(2));
 
-  // 大数字滚动：mount 时从 0、monthCost 变化时从当前显示值缓动滚到目标值；reduced-motion 直接落位
   useEffect(() => {
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || displayRef.current === safeMonth) {
-      displayRef.current = safeMonth;
-      setDisplay(safeMonth);
+    const sync = (v: number) => {
+      if (amountRef.current) amountRef.current.textContent = v.toFixed(2);
+    };
+    sync(amountMv.get());
+    return amountMv.on("change", sync);
+  }, [amountMv]);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      amountMv.jump(safeMonth);
       return;
     }
-
-    const from = displayRef.current;
-    const duration = 850;
-    let start: number | null = null;
-    const tick = (t: number) => {
-      if (start === null) start = t;
-      const p = Math.min(1, (t - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      const next = from + (safeMonth - from) * eased;
-      displayRef.current = next;
-      setDisplay(next);
-      if (p < 1) rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [safeMonth]);
-
-  // 进度条 / 拆分条的入场生长
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+    const ctrl = animate(amountMv, safeMonth, { duration: 0.72, ease: EASE_OUT });
+    return () => ctrl.stop();
+  }, [safeMonth, reduceMotion, amountMv]);
 
   const delta =
     safeYesterday > 0 ? ((safeToday - safeYesterday) / safeYesterday) * 100 : null;
@@ -93,10 +81,12 @@ export function CostCard({
   const up = delta !== null && delta >= 0.05;
 
   const budgetPct = safeBudget > 0 ? (safeMonth / safeBudget) * 100 : 0;
+  const budgetRatio = Math.min(1, Math.max(0, budgetPct / 100));
+  const budgetState = budgetPct > 100 ? "over" : budgetPct > 80 ? "warn" : "ok";
   const budgetColor =
-    budgetPct > 100
+    budgetState === "over"
       ? "var(--mui-red)"
-      : budgetPct > 80
+      : budgetState === "warn"
         ? "var(--mui-amber)"
         : "var(--mui-blue)";
 
@@ -104,11 +94,17 @@ export function CostCard({
     ...b,
     cost: Number.isFinite(b.cost) ? Math.max(0, b.cost) : 0,
   }));
-  const maxCost = Math.max(...safeBreakdown.map((b) => b.cost), 0.01);
+  const maxCost = Math.max(...safeBreakdown.map((b) => b.cost), 0);
+  const totalBreakdown = safeBreakdown.reduce((sum, b) => sum + b.cost, 0);
   const fmt = (n: number) => `${currency}${(Number.isFinite(n) ? n : 0).toFixed(2)}`;
 
   return (
-    <div className="mui-anim mui-cost">
+    <motion.div
+      className="mui-anim mui-cost"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+    >
       <style>{muiTokens + css}</style>
       <div className="mui-cost-head">
         <span className="mui-cost-title">本月花费</span>
@@ -117,19 +113,23 @@ export function CostCard({
             className={`mui-cost-pill ${isFlat ? "flat" : up ? "up" : "down"}`}
             title="今日与昨日对比"
           >
-            {isFlat ? "0.0%" : `${up ? "↑" : "↓"} ${Math.abs(delta).toFixed(1)}%`}
+            <span className="mui-cost-pill-val">
+              {isFlat ? "0.0%" : `${up ? "↑" : "↓"} ${Math.abs(delta).toFixed(1)}%`}
+            </span>
             <span className="mui-cost-pill-note">较昨日</span>
           </span>
         )}
       </div>
 
       <div className="mui-cost-amount">
-        <span className="mui-cost-currency">{currency}</span>
-        {display.toFixed(2)}
+        <span className="mui-cost-sr">本月花费 {fmt(safeMonth)}</span>
+        <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
+        <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
       </div>
+
       <div className="mui-cost-today">
         今日花费 <strong>{fmt(safeToday)}</strong>
-        <span className="mui-cost-today-sep">·</span>
+        <span className="mui-cost-today-sep" aria-hidden="true">·</span>
         昨日 {fmt(safeYesterday)}
       </div>
 
@@ -144,18 +144,20 @@ export function CostCard({
             aria-valuetext={`已用 ${budgetPct.toFixed(0)}%${budgetPct > 100 ? `，已超支 ${fmt(safeMonth - safeBudget)}` : ""}`}
             aria-label="预算使用进度"
           >
-            <span
+            <motion.span
               className="mui-cost-budget-fill"
-              style={{
-                width: mounted ? `${Math.min(100, Math.max(0, budgetPct))}%` : "0%",
-                background: budgetColor,
-              }}
+              style={{ backgroundColor: budgetColor }}
+              initial={reduceMotion ? false : { scaleX: 0 }}
+              animate={{ scaleX: budgetRatio }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.65, ease: EASE_OUT }}
             />
           </div>
           <div className="mui-cost-budget-meta">
             <span>
-              已用 {budgetPct.toFixed(0)}%
-              {budgetPct > 100 && <span className="mui-cost-over"> · 已超支 {fmt(safeMonth - safeBudget)}</span>}
+              已用 <strong className={`mui-cost-budget-pct ${budgetState}`}>{budgetPct.toFixed(0)}%</strong>
+              {budgetState === "over" && (
+                <span className="mui-cost-over"> · 已超支 {fmt(safeMonth - safeBudget)}</span>
+              )}
             </span>
             <span>预算 {fmt(safeBudget)}</span>
           </div>
@@ -164,54 +166,206 @@ export function CostCard({
 
       {safeBreakdown.length > 0 && (
         <div className="mui-cost-breakdown">
-          <div className="mui-cost-breakdown-head">按模型拆分</div>
-          {safeBreakdown.map((item, i) => (
-            <div key={`${item.label}-${i}`} className="mui-cost-row">
-              <span className="mui-cost-row-label" title={item.label}>{item.label}</span>
-              <span className="mui-cost-row-track">
-                <span
-                  className="mui-cost-row-bar"
-                  style={{
-                    width: mounted ? `${Math.min(100, Math.max(0, (item.cost / maxCost) * 100))}%` : "0%",
-                    background: item.color ?? BAR_COLORS[i % BAR_COLORS.length],
-                    transitionDelay: `${i * 70}ms`,
-                  }}
-                />
-              </span>
-              <span className="mui-cost-row-cost">{fmt(item.cost)}</span>
-            </div>
-          ))}
+          <div className="mui-cost-breakdown-head">
+            <span>按模型拆分</span>
+            <span className="mui-cost-breakdown-total">{fmt(totalBreakdown)}</span>
+          </div>
+          <ul className="mui-cost-rows" role="list">
+            {safeBreakdown.map((item, i) => {
+              const barColor = item.color ?? BAR_COLORS[i % BAR_COLORS.length];
+              const ratio = maxCost > 0 ? Math.min(1, Math.max(0, item.cost / maxCost)) : 0;
+              const share = totalBreakdown > 0 ? (item.cost / totalBreakdown) * 100 : 0;
+              return (
+                <li
+                  key={`${item.label}-${i}`}
+                  className="mui-cost-row"
+                  title={`${item.label} · ${fmt(item.cost)} (${share.toFixed(1)}%)`}
+                >
+                  <span className="mui-cost-row-name">
+                    <span className="mui-cost-row-dot" style={{ background: barColor }} aria-hidden="true" />
+                    <span className="mui-cost-row-label">{item.label}</span>
+                  </span>
+                  <span className="mui-cost-row-track" aria-hidden="true">
+                    <motion.span
+                      className="mui-cost-row-bar"
+                      style={{ backgroundColor: barColor }}
+                      initial={reduceMotion ? false : { scaleX: 0 }}
+                      animate={{ scaleX: ratio }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.52, delay: i * 0.05, ease: EASE_OUT }
+                      }
+                    />
+                  </span>
+                  <span className="mui-cost-row-cost">{fmt(item.cost)}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
 
 const css = `
-.mui-cost{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-cost-in .25s ease-out both}
-@keyframes mui-cost-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-cost,.mui-cost *{box-sizing:border-box}
+.mui-cost{
+  --mui-cost-amber-text:#b45309;
+  border:1px solid var(--mui-border);
+  border-radius:16px;
+  background:var(--mui-panel);
+  box-shadow:var(--mui-shadow);
+  padding:16px 18px;
+  font:13.5px/1.5 var(--mui-font);
+  color:var(--mui-text);
+}
+[data-theme="dark"] .mui-cost{--mui-cost-amber-text:var(--mui-amber)}
 .mui-cost-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mui-cost-title{font-weight:600}
-.mui-cost-pill{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.mui-cost-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.mui-cost-title{font-size:14px;font-weight:600}
+.mui-cost-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 8px;
+  border-radius:99px;
+  font-size:11.5px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 .mui-cost-pill.up{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-cost-pill.down{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-cost-pill.flat{background:var(--mui-surface-2);color:var(--mui-muted)}
-.mui-cost-pill-note{font-weight:500;opacity:.75}
-.mui-cost-amount{margin-top:10px;font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.mui-cost-currency{font-size:18px;font-weight:600;color:var(--mui-muted);margin-right:1px}
-.mui-cost-today{margin-top:4px;font-size:12.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-cost-pill-val{letter-spacing:-.01em}
+.mui-cost-pill-note{font-weight:500;opacity:.8}
+.mui-cost-amount{
+  display:flex;
+  align-items:baseline;
+  gap:2px;
+  margin-top:10px;
+  font-size:30px;
+  line-height:1.12;
+  font-weight:700;
+  letter-spacing:-.025em;
+  font-variant-numeric:tabular-nums;
+}
+.mui-cost-currency{
+  font-size:18px;
+  font-weight:600;
+  color:var(--mui-muted);
+}
+.mui-cost-today{
+  margin-top:5px;
+  font-size:12.5px;
+  color:var(--mui-muted);
+  font-variant-numeric:tabular-nums;
+}
 .mui-cost-today strong{color:var(--mui-text);font-weight:600}
-.mui-cost-today-sep{margin:0 5px;color:var(--mui-faint)}
-.mui-cost-budget{margin-top:14px}
-.mui-cost-budget-track{height:6px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
-.mui-cost-budget-fill{display:block;height:100%;border-radius:99px;transition:width .7s ease-out}
-.mui-cost-budget-meta{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-cost-today-sep{margin:0 6px;color:var(--mui-faint)}
+.mui-cost-budget{margin-top:15px}
+.mui-cost-budget-track{
+  height:7px;
+  border-radius:99px;
+  background:var(--mui-surface-2);
+  overflow:hidden;
+}
+.mui-cost-budget-fill{
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:99px;
+  transform-origin:left center;
+  transition:background-color .22s ease-out;
+}
+.mui-cost-budget-meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:6px;
+  font-size:12px;
+  color:var(--mui-muted);
+  font-variant-numeric:tabular-nums;
+}
+.mui-cost-budget-pct{font-weight:600;color:var(--mui-text)}
+.mui-cost-budget-pct.warn{color:var(--mui-cost-amber-text)}
+.mui-cost-budget-pct.over{color:var(--mui-red)}
 .mui-cost-over{color:var(--mui-red);font-weight:600}
-.mui-cost-breakdown{margin-top:16px;padding-top:14px;border-top:1px solid var(--mui-border)}
-.mui-cost-breakdown-head{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mui-faint);margin-bottom:10px}
-.mui-cost-row{display:grid;grid-template-columns:96px 1fr 56px;align-items:center;gap:10px;padding:3px 0}
-.mui-cost-row-label{font-size:12.5px;color:var(--mui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mui-cost-row-track{height:6px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
-.mui-cost-row-bar{display:block;height:100%;border-radius:99px;transition:width .6s ease-out}
-.mui-cost-row-cost{font-size:12.5px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.mui-cost-breakdown{
+  margin-top:16px;
+  padding-top:14px;
+  border-top:1px solid var(--mui-border);
+}
+.mui-cost-breakdown-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.05em;
+  color:var(--mui-muted);
+  margin-bottom:8px;
+}
+.mui-cost-breakdown-total{
+  font-family:var(--mui-mono);
+  font-size:11.5px;
+  font-weight:500;
+  letter-spacing:0;
+  color:var(--mui-faint);
+  font-variant-numeric:tabular-nums;
+}
+.mui-cost-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.mui-cost-row{
+  display:grid;
+  grid-template-columns:minmax(84px,112px) 1fr auto;
+  align-items:center;
+  gap:10px;
+  padding:5px 8px;
+  margin:0 -8px;
+  border-radius:8px;
+  transition:background-color .15s ease-out;
+}
+.mui-cost-row:hover{background:var(--mui-surface)}
+.mui-cost-row-name{display:flex;align-items:center;gap:7px;min-width:0}
+.mui-cost-row-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.mui-cost-row-label{
+  min-width:0;
+  font-size:12.5px;
+  color:var(--mui-muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  transition:color .15s ease-out;
+}
+.mui-cost-row:hover .mui-cost-row-label{color:var(--mui-text)}
+.mui-cost-row-track{
+  height:6px;
+  border-radius:99px;
+  background:var(--mui-surface-2);
+  overflow:hidden;
+}
+.mui-cost-row-bar{
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:99px;
+  transform-origin:left center;
+}
+.mui-cost-row-cost{
+  min-width:56px;
+  font-family:var(--mui-mono);
+  font-size:12.5px;
+  font-weight:500;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+@media (prefers-reduced-motion: reduce){
+  .mui-cost-budget-fill{transition:background-color .15s ease-out!important}
+  .mui-cost-row,.mui-cost-row-label{transition:background-color .15s ease-out,color .15s ease-out!important}
+}
 `;

@@ -1,6 +1,8 @@
+// @dependency motion (motion/react)
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
-import { IconArrowUpRight, IconChevronDown, IconRefresh } from "./icons";
+import { IconArrowUpRight, IconCheck, IconChevronDown, IconRefresh } from "./icons";
 
 export type InboxStatus = "running" | "done" | "failed" | "waiting";
 export type InboxAction = "approve" | "reject" | "retry" | "open";
@@ -29,21 +31,40 @@ const TABS: { key: Filter; label: string }[] = [
 const STATUS_LABEL: Record<InboxStatus, string> = {
   running: "运行中", done: "已完成", failed: "失败", waiting: "待审批",
 };
+const ACTION_FEEDBACK: Record<Exclude<InboxAction, "open">, string> = {
+  approve: "已批准",
+  reject: "已拒绝",
+  retry: "已触发重试",
+};
+
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInboxProps) {
+  const reduceMotion = useReducedMotion();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
+  const [feedback, setFeedback] = useState<Record<string, { action: Exclude<InboxAction, "open">; label: string }>>({});
+  const [announce, setAnnounce] = useState("");
+
   const prevIds = useRef<Set<string> | null>(null);
   const newTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const triggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const baseId = useId();
+  const pillId = `${baseId}-tab-pill`;
 
-  useEffect(() => () => {
-    if (newTimerRef.current !== null) clearTimeout(newTimerRef.current);
+  useEffect(() => {
+    const fbTimers = feedbackTimersRef.current;
+    return () => {
+      if (newTimerRef.current !== null) clearTimeout(newTimerRef.current);
+      fbTimers.forEach(clearTimeout);
+      fbTimers.clear();
+    };
   }, []);
 
-  // props 新增的任务入场高亮（不因无关重渲染误取消定时器）
+  // props 新增的任务入场高亮，并清理已移除任务的状态
   useEffect(() => {
     const ids = new Set(tasks.map((t) => t.id));
     if (prevIds.current) {
@@ -62,13 +83,48 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
       }
     }
     prevIds.current = ids;
+    setExpandedId((cur) => (cur && !ids.has(cur) ? null : cur));
   }, [tasks]);
 
   const count = (f: Filter) => (f === "all" ? tasks.length : tasks.filter((t) => t.status === f).length);
   const visible = filter === "all" ? tasks : tasks.filter((t) => t.status === filter);
-  const act = (e: MouseEvent, id: string, action: InboxAction) => {
+
+  const act = (e: MouseEvent, task: InboxTask, action: InboxAction) => {
     e.stopPropagation();
-    onAction?.(id, action);
+    onAction?.(task.id, action);
+    if (action !== "open") {
+      const label = ACTION_FEEDBACK[action];
+      setFeedback((prev) => ({ ...prev, [task.id]: { action, label } }));
+      setAnnounce(`「${task.title}」${label}`);
+      const prevTimer = feedbackTimersRef.current.get(task.id);
+      if (prevTimer) clearTimeout(prevTimer);
+      const timer = setTimeout(() => {
+        feedbackTimersRef.current.delete(task.id);
+        setFeedback((prev) => {
+          if (!(task.id in prev)) return prev;
+          const next = { ...prev };
+          delete next[task.id];
+          return next;
+        });
+      }, 2200);
+      feedbackTimersRef.current.set(task.id, timer);
+    }
+  };
+
+  const selectTab = (nextKey: Filter, idx?: number) => {
+    setFilter(nextKey);
+    setExpandedId((cur) => {
+      if (!cur) return null;
+      const stillVisible = nextKey === "all"
+        ? tasks.some((t) => t.id === cur)
+        : tasks.some((t) => t.id === cur && t.status === nextKey);
+      return stillVisible ? cur : null;
+    });
+    if (typeof idx === "number") {
+      const btn = tabRefs.current[idx];
+      btn?.focus();
+      btn?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   };
 
   const onTabKeyDown = (e: KeyboardEvent, idx: number) => {
@@ -79,169 +135,298 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
     else if (e.key === "End") next = TABS.length - 1;
     else return;
     e.preventDefault();
-    setFilter(TABS[next].key);
-    tabRefs.current[next]?.focus();
+    selectTab(TABS[next].key, next);
   };
 
+  const onRowKeyDown = (e: KeyboardEvent, taskId: string, expanded: boolean) => {
+    if (e.key === "Escape" && expanded) {
+      e.preventDefault();
+      e.stopPropagation();
+      setExpandedId(null);
+      triggerRefs.current.get(taskId)?.focus();
+    }
+  };
+
+  const foldTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.22, ease: EASE_OUT };
+
+  const enterTransition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.2, ease: EASE_OUT };
+
   return (
-    <div className="mui-anim mui-ai">
-      <style>{muiTokens + css}</style>
-      <div className="mui-ai-head">
-        <span className="mui-ai-title">{title}</span>
-        <span className="mui-ai-count">{tasks.length}</span>
-      </div>
-      <div className="mui-ai-tabs" role="tablist" aria-label={`${title} 筛选`}>
-        {TABS.map((tab, idx) => (
-          <button
-            key={tab.key}
-            ref={(el) => { tabRefs.current[idx] = el; }}
-            id={`${baseId}-tab-${tab.key}`}
-            type="button"
-            role="tab"
-            aria-selected={filter === tab.key}
-            aria-controls={filter === tab.key ? `${baseId}-panel` : undefined}
-            tabIndex={filter === tab.key ? 0 : -1}
-            className={`mui-ai-tab ${filter === tab.key ? "active" : ""}`}
-            onClick={() => setFilter(tab.key)}
-            onKeyDown={(e) => onTabKeyDown(e, idx)}
-          >
-            {tab.label}
-            <span className="mui-ai-tab-badge">{count(tab.key)}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* key 随筛选变化，行重新淡入 */}
-      <div
-        id={`${baseId}-panel`}
-        className="mui-ai-list"
-        key={filter}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-${filter}`}
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className="mui-anim mui-ai"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={enterTransition}
       >
-        {visible.length === 0 && <div className="mui-ai-empty">没有符合筛选的任务</div>}
-        {visible.map((task, i) => {
-          const expanded = expandedId === task.id;
-          const panelId = `${baseId}-row-${i}`;
-          return (
-            <div
-              key={task.id}
-              className={`mui-ai-row ${newIds.has(task.id) ? "is-new" : ""}`}
-              style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
-            >
-              <button
-                type="button"
-                className="mui-ai-row-main"
-                aria-expanded={expanded}
-                aria-controls={panelId}
-                onClick={() => setExpandedId(expanded ? null : task.id)}
-              >
-                <span className={`mui-ai-pill status-${task.status}`}>
-                  {task.status === "running" && <i className="mui-ai-pulse" aria-hidden />}
-                  {STATUS_LABEL[task.status]}
-                </span>
-                <span className="mui-ai-task">
-                  <span className="mui-ai-task-title">{task.title}</span>
-                  {task.executor && <span className="mui-ai-executor">{task.executor}</span>}
-                </span>
-                <span className="mui-ai-time">{task.timeLabel}</span>
-                <IconChevronDown size={15} className={`mui-ai-chevron ${expanded ? "open" : ""}`} />
-              </button>
+        <style>{muiTokens + css}</style>
+        <div className="mui-ai-head">
+          <span className="mui-ai-title">{title}</span>
+          <span className="mui-ai-count" aria-label={`共 ${tasks.length} 项任务`}>{tasks.length}</span>
+        </div>
 
-              <div id={panelId} className={`mui-ai-fold ${expanded ? "open" : ""}`} inert={!expanded}>
-                <div className="mui-ai-fold-inner">
-                  <div className="mui-ai-detail">
-                    {task.steps && task.steps.length > 0 && (
-                      <ul className="mui-ai-steps">
-                        {task.steps.map((step, si) => (
-                          <li key={si} className="mui-ai-step">
-                            <i className="mui-ai-step-dot" aria-hidden />
-                            <span>{step}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mui-ai-actions">
-                      {task.status === "waiting" && (
-                        <>
-                          <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task.id, "approve")}>Approve</button>
-                          <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task.id, "reject")}>Reject</button>
-                        </>
-                      )}
-                      {task.status === "failed" && (
-                        <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task.id, "retry")}>
-                          <IconRefresh size={13} /> Retry
-                        </button>
-                      )}
-                      <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task.id, "open")}>
-                        Open <IconArrowUpRight size={13} />
-                      </button>
-                    </div>
-                  </div>
+        <div className="mui-ai-tabs" role="tablist" aria-label={`${title} 筛选`}>
+          {TABS.map((tab, idx) => {
+            const active = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                ref={(el) => { tabRefs.current[idx] = el; }}
+                id={`${baseId}-tab-${tab.key}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={active ? `${baseId}-panel` : undefined}
+                tabIndex={active ? 0 : -1}
+                className={`mui-ai-tab ${active ? "active" : ""}`}
+                onClick={() => selectTab(tab.key)}
+                onKeyDown={(e) => onTabKeyDown(e, idx)}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={pillId}
+                    className="mui-ai-tab-pill"
+                    aria-hidden="true"
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 520, damping: 38, mass: 0.8 }
+                    }
+                  />
+                )}
+                <span className="mui-ai-tab-label">{tab.label}</span>
+                <span className="mui-ai-tab-badge">{count(tab.key)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          id={`${baseId}-panel`}
+          className="mui-ai-list"
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-${filter}`}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={filter}
+              className="mui-ai-list-inner"
+              initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+            >
+              {visible.length === 0 ? (
+                <div className="mui-ai-empty">
+                  <span>没有符合「{TABS.find((t) => t.key === filter)?.label}」的任务</span>
+                  {filter !== "all" && (
+                    <button
+                      type="button"
+                      className="mui-ai-empty-reset"
+                      onClick={() => selectTab("all", 0)}
+                    >
+                      查看全部
+                    </button>
+                  )}
                 </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+              ) : (
+                visible.map((task, i) => {
+                  const expanded = expandedId === task.id;
+                  const panelId = `${baseId}-row-${task.id}`;
+                  const fb = feedback[task.id];
+                  const isNew = newIds.has(task.id);
+                  return (
+                    <motion.div
+                      key={task.id}
+                      layout={reduceMotion ? false : "position"}
+                      className={`mui-ai-row ${expanded ? "is-open" : ""} ${isNew ? "is-new" : ""}`}
+                      initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.18, delay: Math.min(i, 6) * 0.025, ease: EASE_OUT }
+                      }
+                      onKeyDown={(e) => onRowKeyDown(e, task.id, expanded)}
+                    >
+                      <button
+                        ref={(el) => {
+                          if (el) triggerRefs.current.set(task.id, el);
+                          else triggerRefs.current.delete(task.id);
+                        }}
+                        type="button"
+                        className="mui-ai-row-main"
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        onClick={() => setExpandedId(expanded ? null : task.id)}
+                      >
+                        <span className={`mui-ai-pill status-${task.status}`}>
+                          <i
+                            className={`mui-ai-dot ${task.status === "running" ? "pulse" : ""}`}
+                            aria-hidden="true"
+                          />
+                          {STATUS_LABEL[task.status]}
+                        </span>
+                        <span className="mui-ai-task">
+                          <span className="mui-ai-task-title">{task.title}</span>
+                          {task.executor && <span className="mui-ai-executor">{task.executor}</span>}
+                        </span>
+                        <span className="mui-ai-time">{task.timeLabel}</span>
+                        <IconChevronDown size={15} className={`mui-ai-chevron ${expanded ? "open" : ""}`} />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {expanded && (
+                          <motion.div
+                            key="fold"
+                            id={panelId}
+                            className="mui-ai-fold"
+                            inert={!expanded}
+                            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1, pointerEvents: "auto" }}
+                            exit={reduceMotion ? { opacity: 0, pointerEvents: "none" } : { height: 0, opacity: 0, pointerEvents: "none" }}
+                            transition={foldTransition}
+                            style={{ overflow: "hidden" }}
+                          >
+                            <div className="mui-ai-detail">
+                              {task.steps && task.steps.length > 0 && (
+                                <ul className="mui-ai-steps" aria-label="最近步骤">
+                                  {task.steps.map((step, si) => (
+                                    <li key={si} className="mui-ai-step">
+                                      <span className="mui-ai-step-rail" aria-hidden="true">
+                                        <i className="mui-ai-step-dot" />
+                                      </span>
+                                      <span className="mui-ai-step-text">{step}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              <div className="mui-ai-actions">
+                                {task.status === "waiting" && (
+                                  <>
+                                    <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "approve")}>Approve</button>
+                                    <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "reject")}>Reject</button>
+                                  </>
+                                )}
+                                {task.status === "failed" && (
+                                  <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "retry")}>
+                                    <IconRefresh size={13} /> Retry
+                                  </button>
+                                )}
+                                <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "open")}>
+                                  Open <IconArrowUpRight size={13} />
+                                </button>
+                                <AnimatePresence>
+                                  {fb && (
+                                    <motion.span
+                                      key={fb.action}
+                                      className={`mui-ai-feedback is-${fb.action}`}
+                                      role="status"
+                                      initial={reduceMotion ? false : { opacity: 0, y: 2, scale: 0.96 }}
+                                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                                      transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+                                    >
+                                      <IconCheck size={12} />
+                                      {fb.label}
+                                    </motion.span>
+                                  )}
+                                </AnimatePresence>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  );
+                })
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        <span className="mui-ai-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</span>
+      </motion.div>
+    </MotionConfig>
   );
 }
 
 const css = `
 .mui-ai,.mui-ai *{box-sizing:border-box}
-.mui-ai{--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ai-in .3s ease-out both}
+.mui-ai{--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-ai{--mui-ai-amber-text:var(--mui-amber)}
-@keyframes mui-ai-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-ai-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ai-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
-.mui-ai-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.mui-ai-count{flex:none;padding:1px 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-ai-tabs{display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:none}
+.mui-ai-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
+.mui-ai-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity}
 .mui-ai-tabs::-webkit-scrollbar{display:none}
-.mui-ai-tab{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .18s ease-out,color .18s,transform .15s}
+.mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color .16s ease-out,transform .14s ease-out}
 .mui-ai-tab:hover{color:var(--mui-text)}
 .mui-ai-tab:active{transform:scale(.97)}
 .mui-ai-tab:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ai-tab.active{background:var(--mui-surface-2);color:var(--mui-text);font-weight:600}
-.mui-ai-tab-badge{padding:0 6px;border-radius:99px;background:var(--mui-bg);border:1px solid var(--mui-border);font-size:11px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums;line-height:16px}
+.mui-ai-tab.active{color:var(--mui-text)}
+.mui-ai-tab-pill{position:absolute;inset:0;border-radius:99px;background:var(--mui-surface-2);border:1px solid var(--mui-border);z-index:0}
+@media (forced-colors: active){.mui-ai-tab-pill{border:2px solid Highlight}}
+.mui-ai-tab-label{position:relative;z-index:1}
+.mui-ai-tab-badge{position:relative;z-index:1;padding:0 6px;border-radius:99px;background:var(--mui-panel);border:1px solid var(--mui-border);font-size:11px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums;line-height:16px;transition:color .16s ease-out,border-color .16s ease-out}
 .mui-ai-tab.active .mui-ai-tab-badge{color:var(--mui-text)}
-.mui-ai-list{padding:8px 8px 10px}
-.mui-ai-empty{padding:18px 10px;color:var(--mui-muted);font-size:13px;animation:mui-ai-in .25s ease-out both}
-.mui-ai-row{border-radius:10px;animation:mui-ai-in .28s ease-out both}
+.mui-ai-list{padding:6px 8px 8px}
+.mui-ai-list-inner{display:flex;flex-direction:column;gap:2px}
+.mui-ai-empty{display:flex;align-items:center;justify-content:center;gap:10px;padding:22px 12px;color:var(--mui-muted);font-size:13px;flex-wrap:wrap}
+.mui-ai-empty-reset{height:26px;padding:0 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background .15s ease-out,transform .14s ease-out}
+.mui-ai-empty-reset:hover{background:var(--mui-surface-2)}
+.mui-ai-empty-reset:active{transform:scale(.97)}
+.mui-ai-empty-reset:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ai-row{border-radius:10px;border:1px solid transparent;transition:background .16s ease-out,border-color .16s ease-out}
+.mui-ai-row.is-open{background:var(--mui-surface);border-color:var(--mui-border)}
 .mui-ai-row.is-new{animation:mui-ai-new 1.8s ease-out both}
-@keyframes mui-ai-new{0%{opacity:0;transform:translateY(-6px);filter:blur(3px);background:var(--mui-blue-soft)}18%{opacity:1;transform:none;filter:none}100%{background:transparent}}
+@keyframes mui-ai-new{0%{background:var(--mui-blue-soft)}100%{background:transparent}}
 .mui-ai-row-main{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:background .15s ease-out}
-.mui-ai-row-main:hover{background:var(--mui-surface)}
+.mui-ai-row:not(.is-open) .mui-ai-row-main:hover{background:var(--mui-surface)}
+.mui-ai-row.is-open .mui-ai-row-main:hover{background:var(--mui-surface-2)}
 .mui-ai-row-main:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
-.mui-ai-pill{display:inline-flex;align-items:center;gap:5px;flex:none;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.mui-ai-pill{display:inline-flex;align-items:center;gap:6px;flex:none;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .mui-ai-pill.status-running{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-ai-pill.status-done{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-ai-pill.status-failed{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-ai-pill.status-waiting{background:var(--mui-amber-soft);color:var(--mui-ai-amber-text)}
-.mui-ai-pulse{width:6px;height:6px;border-radius:50%;background:var(--mui-blue);animation:mui-ai-pulse 1.3s ease-in-out infinite}
-@keyframes mui-ai-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.mui-ai-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+.mui-ai-dot.pulse{animation:mui-ai-pulse 1.3s ease-in-out infinite}
+@keyframes mui-ai-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.78)}}
 .mui-ai-task{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0}
 .mui-ai-task-title{min-width:0;flex:0 1 auto;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-ai-executor{flex:0 1 auto;max-width:35%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mui-muted);font-size:12.5px}
 .mui-ai-time{flex:none;color:var(--mui-faint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform .22s ease-out}
+.mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform .22s cubic-bezier(.22,1,.36,1)}
 .mui-ai-chevron.open{transform:rotate(180deg)}
-.mui-ai-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
-.mui-ai-fold.open{grid-template-rows:1fr}
-.mui-ai-fold-inner{overflow:hidden;min-height:0;min-width:0}
-.mui-ai-detail{padding:2px 10px 12px 10px}
-.mui-ai-steps{list-style:none;position:relative;margin:2px 0 10px;padding:0 0 0 2px}
-.mui-ai-step{position:relative;display:flex;gap:10px;padding:3px 0;color:var(--mui-muted);font-size:13px}
-.mui-ai-step span{min-width:0;overflow-wrap:anywhere}
-.mui-ai-step::before{content:"";position:absolute;left:2.5px;top:16px;bottom:-6px;width:1px;background:var(--mui-border-strong)}
-.mui-ai-step:last-child::before{display:none}
-.mui-ai-step-dot{flex:none;width:6px;height:6px;margin-top:7px;border-radius:50%;background:var(--mui-faint)}
-.mui-ai-step:last-child .mui-ai-step-dot{background:var(--mui-blue)}
-.mui-ai-actions{display:flex;flex-wrap:wrap;gap:8px}
-.mui-ai-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,opacity .15s,transform .15s}
+.mui-ai-fold{min-width:0}
+.mui-ai-detail{padding:2px 12px 12px 12px;border-top:1px solid var(--mui-border);margin:0 4px}
+.mui-ai-steps{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column}
+.mui-ai-step{position:relative;display:flex;align-items:stretch;gap:9px;color:var(--mui-muted);font-size:13px;line-height:1.5}
+.mui-ai-step-rail{position:relative;flex:none;width:12px;display:flex;justify-content:center}
+.mui-ai-step-rail::before{content:"";position:absolute;top:14px;bottom:-8px;left:50%;width:1px;transform:translateX(-50%);background:var(--mui-border-strong)}
+.mui-ai-step:last-child .mui-ai-step-rail::before{display:none}
+.mui-ai-step-dot{position:relative;z-index:1;width:6px;height:6px;margin-top:7px;border-radius:50%;background:var(--mui-faint)}
+.mui-ai-step:last-child .mui-ai-step-dot{background:var(--mui-blue);box-shadow:0 0 0 3px var(--mui-blue-soft)}
+.mui-ai-step-text{min-width:0;padding:1px 0 5px;overflow-wrap:anywhere}
+.mui-ai-step:last-child .mui-ai-step-text{color:var(--mui-text);padding-bottom:0}
+.mui-ai-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mui-ai-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,border-color .15s ease-out,opacity .15s ease-out,transform .14s ease-out}
 .mui-ai-btn:hover{background:var(--mui-surface-2)}
 .mui-ai-btn:active{transform:scale(.97)}
 .mui-ai-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-ai-btn.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-ai-btn.primary:hover{opacity:.88;background:var(--mui-primary)}
+.mui-ai-feedback{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.mui-ai-feedback.is-approve,.mui-ai-feedback.is-retry{background:var(--mui-green-soft);color:var(--mui-green-text)}
+.mui-ai-feedback.is-reject{background:var(--mui-red-soft);color:var(--mui-red)}
+@media (prefers-reduced-motion: reduce){
+  .mui-ai-dot.pulse,.mui-ai-row.is-new{animation:none}
+  .mui-ai-chevron,.mui-ai-tab,.mui-ai-btn,.mui-ai-row,.mui-ai-row-main,.mui-ai-empty-reset{transition:none}
+}
 `;

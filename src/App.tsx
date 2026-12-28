@@ -364,7 +364,7 @@ export default function App() {
           code={`<ChatComposer contextUsed={0.62}\n  generating={busy}\n  onSend={(text, model) => ask(text)}\n  onStop={stop} />`}
         >
           <ChatComposer contextUsed={0.62} generating={generating}
-            placeholder="让 Mauvi 做点什么？⌘Enter 发送"
+            placeholder="让 Mauvi 做点什么？Enter 发送，Shift+Enter 换行"
             onSend={() => { setGenerating(true); setTimeout(() => setGenerating(false), 4000); }}
             onStop={() => setGenerating(false)} />
         </Section>

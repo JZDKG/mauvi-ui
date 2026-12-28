@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
+import { IconCheck } from "./icons";
 
 export type QueuePriority = "high" | "normal" | "low";
 export type QueueWorkerStatus = "idle" | "busy";
@@ -58,10 +61,20 @@ const AVATAR_COLORS: CSSProperties[] = [
   { background: "var(--mui-amber-soft)", color: "var(--mui-aq-amber-text)" },
 ];
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const ROW_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.9 } as const;
+const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+
+const GripIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <circle cx="5.5" cy="3.5" r="1.15" />
+    <circle cx="10.5" cy="3.5" r="1.15" />
+    <circle cx="5.5" cy="8" r="1.15" />
+    <circle cx="10.5" cy="8" r="1.15" />
+    <circle cx="5.5" cy="12.5" r="1.15" />
+    <circle cx="10.5" cy="12.5" r="1.15" />
+  </svg>
+);
 
 const sameOrder = (a: QueueTask[], b: QueueTask[]) =>
   a.length === b.length && a.every((t, i) => t.id === b[i]?.id);
@@ -81,12 +94,13 @@ export function AgentQueue({
   onTogglePause,
   onAssign,
 }: AgentQueueProps) {
+  const uid = useId();
+  const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<QueueTask[]>(tasksProp);
   const [workers, setWorkers] = useState<QueueWorker[]>(workersProp);
   const [paused, setPaused] = useState(pausedProp);
   const [dragId, setDragId] = useState<string | null>(null);
   const [grabbedId, setGrabbedId] = useState<string | null>(null);
-  const [leavingId, setLeavingId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -150,7 +164,7 @@ export function AgentQueue({
   };
 
   const idleWorker = workers.find((w) => w.status === "idle");
-  const canClaim = !paused && !leavingId && queue.length > 0 && !!idleWorker;
+  const canClaim = !paused && queue.length > 0 && !!idleWorker;
 
   const togglePause = () => {
     const next = !paused;
@@ -165,28 +179,25 @@ export function AgentQueue({
     grabStartRef.current = null;
     const task = queue[0];
     const worker = idleWorker;
-    const leaveDelay = prefersReducedMotion() ? 0 : 280;
-    // 队首先滑出，再落入空闲槽位并高亮
-    setLeavingId(task.id);
+    // AnimatePresence mode="popLayout" handles smooth row exit while siblings glide up
+    setQueue((q) => q.filter((t) => t.id !== task.id));
+    setWorkers((ws) =>
+      ws.map((w) =>
+        w.id === worker.id
+          ? { ...w, status: "busy" as const, currentTask: task.title }
+          : w,
+      ),
+    );
+    setHighlightId(worker.id);
+    setAnnounce(`已将「${task.title}」分配给 ${worker.name}`);
+    onAssign?.(task, worker);
     schedule(() => {
-      setQueue((q) => q.filter((t) => t.id !== task.id));
-      setWorkers((ws) =>
-        ws.map((w) =>
-          w.id === worker.id
-            ? { ...w, status: "busy" as const, currentTask: task.title }
-            : w,
-        ),
-      );
-      setLeavingId(null);
       claimingRef.current = false;
-      setHighlightId(worker.id);
-      setAnnounce(`已将「${task.title}」分配给 ${worker.name}`);
-      onAssign?.(task, worker);
-      schedule(() => setHighlightId((cur) => (cur === worker.id ? null : cur)), 1400);
-    }, leaveDelay);
+    }, 120);
+    schedule(() => setHighlightId((cur) => (cur === worker.id ? null : cur)), 1400);
   };
 
-  const onDragStartRow = (e: DragEvent, taskId: string) => {
+  const onDragStartRow = (e: DragEvent<HTMLDivElement>, taskId: string) => {
     setGrabbedId(null);
     grabStartRef.current = null;
     setDragId(taskId);
@@ -197,7 +208,7 @@ export function AgentQueue({
   };
 
   const onDragOverRow = (e: DragEvent<HTMLDivElement>, overId: string) => {
-    if (!dragId || overId === leavingId) return;
+    if (!dragId) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (dragId === overId) return;
@@ -217,7 +228,7 @@ export function AgentQueue({
     });
   };
 
-  const onDrop = (e: DragEvent) => {
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
     if (!dragId) return;
     e.preventDefault();
     dragDroppedRef.current = true;
@@ -243,7 +254,6 @@ export function AgentQueue({
   };
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, task: QueueTask, index: number) => {
-    if (leavingId) return;
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (grabbedId === task.id) {
@@ -308,184 +318,257 @@ export function AgentQueue({
   };
 
   return (
-    <div className="mui-anim mui-aq">
-      <style>{muiTokens + css}</style>
-      <div className="mui-aq-head">
-        <span className="mui-aq-title">{title}</span>
-        <span className="mui-aq-count">{queue.length} 待处理</span>
-        <span className="mui-aq-spacer" />
-        <span className={`mui-aq-pause-label ${paused ? "on" : ""}`}>
-          {paused ? "已暂停" : "运行中"}
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={paused}
-          aria-label="暂停队列"
-          className={`mui-aq-switch ${paused ? "on" : ""}`}
-          onClick={togglePause}
-        >
-          <i aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="mui-aq-section">执行槽位</div>
-      <div className="mui-aq-workers">
-        {workers.map((w, i) => (
-          <div
-            key={w.id}
-            className={`mui-aq-worker ${highlightId === w.id ? "is-highlight" : ""}`}
+    <LayoutGroup id={uid}>
+      <motion.div
+        className="mui-anim mui-aq"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
+      >
+        <style>{muiTokens + css}</style>
+        <div className="mui-aq-head">
+          <span className="mui-aq-title">{title}</span>
+          <span className="mui-aq-count">{queue.length} 待处理</span>
+          <span className="mui-aq-spacer" />
+          <span className={`mui-aq-pause-label ${paused ? "on" : ""}`}>
+            {paused ? "已暂停" : "运行中"}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={paused}
+            aria-label="暂停队列"
+            className={`mui-aq-switch ${paused ? "on" : ""}`}
+            onClick={togglePause}
           >
-            <span
-              className="mui-aq-avatar"
-              style={AVATAR_COLORS[i % AVATAR_COLORS.length]}
-            >
-              {w.name.trim().slice(0, 1).toUpperCase() || "?"}
-              <i className={`mui-aq-dot ${w.status}`} aria-hidden="true" />
-            </span>
-            <span className="mui-aq-worker-main">
-              <span className="mui-aq-worker-name">{w.name}</span>
-              <span className="mui-aq-worker-task">
-                {w.status === "busy" ? w.currentTask ?? "执行中…" : "空闲，等待领取"}
-              </span>
-            </span>
-            <span className={`mui-aq-worker-status ${w.status}`}>
-              {w.status === "busy" ? "忙碌" : "空闲"}
-            </span>
-          </div>
-        ))}
-      </div>
+            <motion.i
+              aria-hidden="true"
+              animate={{ x: paused ? 16 : 0 }}
+              transition={reduceMotion ? { duration: 0 } : SWITCH_SPRING}
+            />
+          </button>
+        </div>
 
-      <div className="mui-aq-section mui-aq-section-row">
-        <span>等待队列</span>
-        <button
-          type="button"
-          className="mui-aq-claim"
-          disabled={!canClaim}
-          onClick={claimNext}
-          title={
-            paused
-              ? "队列已暂停"
-              : !idleWorker
-                ? "没有空闲槽位"
-                : queue.length === 0
-                  ? "队列为空"
-                  : undefined
-          }
-        >
-          领取下一个
-        </button>
-      </div>
-
-      <div className="mui-aq-list" onDragOver={(e) => { if (dragId) e.preventDefault(); }} onDrop={onDrop}>
-        {queue.length === 0 && (
-          <div className="mui-aq-empty">队列已清空，所有任务都已分配 🎉</div>
-        )}
-        {queue.map((task, i) => {
-          const isGrabbed = grabbedId === task.id;
-          return (
+        <div className="mui-aq-section">执行槽位</div>
+        <div className="mui-aq-workers">
+          {workers.map((w, i) => (
             <div
-              key={task.id}
-              draggable={!leavingId}
-              onDragStart={(e) => onDragStartRow(e, task.id)}
-              onDragOver={(e) => onDragOverRow(e, task.id)}
-              onDragEnd={onDragEnd}
-              className={`mui-aq-row ${dragId === task.id ? "is-dragging" : ""} ${
-                isGrabbed ? "is-grabbed" : ""
-              } ${leavingId === task.id ? "is-leaving" : ""}`}
-              style={{ animationDelay: `${Math.min(i, 6) * 35}ms` }}
+              key={w.id}
+              className={`mui-aq-worker ${highlightId === w.id ? "is-highlight" : ""}`}
             >
-              <button
-                ref={(el) => { handleRefs.current.set(task.id, el); }}
-                type="button"
-                className="mui-aq-grip"
-                aria-pressed={isGrabbed}
-                aria-label={`排序「${task.title}」（第 ${i + 1} 位）`}
-                disabled={!!leavingId}
-                onKeyDown={(e) => onHandleKey(e, task, i)}
-                onBlur={() => onHandleBlur(task)}
-              >⠿</button>
-              <span className="mui-aq-pos">{i + 1}</span>
-              <span className="mui-aq-task-main">
-                <span className="mui-aq-task-title">{task.title}</span>
-                <span className="mui-aq-task-meta">
-                  {task.agent ? `${task.agent} · ` : "任意 Agent · "}
-                  {task.eta}
-                </span>
+              <span
+                className="mui-aq-avatar"
+                style={AVATAR_COLORS[i % AVATAR_COLORS.length]}
+                aria-hidden="true"
+              >
+                {w.name.trim().slice(0, 1).toUpperCase() || "?"}
+                <i className={`mui-aq-dot ${w.status}`} aria-hidden="true" />
               </span>
-              <span className={`mui-aq-badge ${task.priority}`}>
-                {PRIORITY_LABEL[task.priority]}
+              <span className="mui-aq-worker-main">
+                <span className="mui-aq-worker-name">{w.name}</span>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={`${w.status}-${w.currentTask ?? ""}`}
+                    className="mui-aq-worker-task"
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
+                  >
+                    {w.status === "busy" ? w.currentTask ?? "执行中…" : "空闲，等待领取"}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+              <span className={`mui-aq-worker-status ${w.status}`}>
+                {w.status === "busy" ? "忙碌" : "空闲"}
               </span>
             </div>
-          );
-        })}
-      </div>
-      {paused && queue.length > 0 && (
-        <div className="mui-aq-paused-note">队列已暂停，恢复后可继续领取任务。</div>
-      )}
-      <div className="mui-aq-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</div>
-    </div>
+          ))}
+        </div>
+
+        <div className="mui-aq-section mui-aq-section-row">
+          <span>等待队列</span>
+          <button
+            type="button"
+            className="mui-aq-claim"
+            disabled={!canClaim}
+            onClick={claimNext}
+            title={
+              paused
+                ? "队列已暂停"
+                : !idleWorker
+                  ? "没有空闲槽位"
+                  : queue.length === 0
+                    ? "队列为空"
+                    : undefined
+            }
+          >
+            领取下一个
+          </button>
+        </div>
+
+        <div className="mui-aq-list" onDragOver={(e) => { if (dragId) e.preventDefault(); }} onDrop={onDrop}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            {queue.length === 0 ? (
+              <motion.div
+                key="aq-empty"
+                className="mui-aq-empty"
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
+              >
+                <span className="mui-aq-empty-icon" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
+                <span>队列已清空，所有任务都已分配</span>
+              </motion.div>
+            ) : (
+              queue.map((task, i) => {
+                const isGrabbed = grabbedId === task.id;
+                const isDragging = dragId === task.id;
+                return (
+                  <motion.div
+                    key={task.id}
+                    layout={reduceMotion ? false : "position"}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : {
+                            layout: ROW_SPRING,
+                            opacity: { duration: 0.18, ease: EASE_OUT },
+                            x: { duration: 0.2, ease: EASE_OUT },
+                            y: { duration: 0.2, ease: EASE_OUT },
+                          }
+                    }
+                    className="mui-aq-slot"
+                  >
+                    <div
+                      draggable
+                      onDragStart={(e) => onDragStartRow(e, task.id)}
+                      onDragOver={(e) => onDragOverRow(e, task.id)}
+                      onDragEnd={onDragEnd}
+                      className={`mui-aq-row ${isDragging ? "is-dragging" : ""} ${
+                        isGrabbed ? "is-grabbed" : ""
+                      }`}
+                    >
+                      <button
+                        ref={(el) => { handleRefs.current.set(task.id, el); }}
+                        type="button"
+                        className="mui-aq-grip"
+                        aria-pressed={isGrabbed}
+                        aria-label={`排序「${task.title}」（第 ${i + 1} 位）`}
+                        onKeyDown={(e) => onHandleKey(e, task, i)}
+                        onBlur={() => onHandleBlur(task)}
+                      >
+                        <GripIcon />
+                      </button>
+                      <span className="mui-aq-pos">{i + 1}</span>
+                      <span className="mui-aq-task-main">
+                        <span className="mui-aq-task-title">{task.title}</span>
+                        <span className="mui-aq-task-meta">
+                          {task.agent ? `${task.agent} · ` : "任意 Agent · "}
+                          {task.eta}
+                        </span>
+                      </span>
+                      <span className={`mui-aq-badge ${task.priority}`}>
+                        {PRIORITY_LABEL[task.priority]}
+                      </span>
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
+          </AnimatePresence>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {paused && queue.length > 0 && (
+            <motion.div
+              key="paused-note"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
+              style={{ overflow: "hidden" }}
+            >
+              <div className="mui-aq-paused-note">队列已暂停，恢复后可继续领取任务。</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="mui-aq-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</div>
+      </motion.div>
+    </LayoutGroup>
   );
 }
 
 const css = `
 .mui-aq,.mui-aq *{box-sizing:border-box}
-.mui-aq{--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-aq-in .3s ease-out both}
+.mui-aq{--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-aq{--mui-aq-amber-text:var(--mui-amber)}
-@keyframes mui-aq-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
-.mui-aq-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
-.mui-aq-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mui-aq-head{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
+.mui-aq-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--mui-text)}
 .mui-aq-count{flex:none;padding:1px 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .mui-aq-spacer{flex:1}
-.mui-aq-pause-label{flex:none;font-size:12.5px;color:var(--mui-muted);transition:color .18s}
+.mui-aq-pause-label{flex:none;font-size:12.5px;color:var(--mui-muted);transition:color .15s ease-out}
 .mui-aq-pause-label.on{color:var(--mui-aq-amber-text);font-weight:600}
-.mui-aq-switch{position:relative;width:36px;height:20px;padding:0;border:0;border-radius:99px;background:var(--mui-border-strong);cursor:pointer;transition:background .2s ease-out,transform .15s;flex:none}
+.mui-aq-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .15s ease-out;flex:none}
 .mui-aq-switch:active{transform:scale(.97)}
 .mui-aq-switch:focus-visible,.mui-aq-claim:focus-visible,.mui-aq-grip:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-aq-switch i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:var(--mui-shadow-sm);transition:transform .22s ease-out}
-.mui-aq-switch.on{background:var(--mui-amber)}
-.mui-aq-switch.on i{transform:translateX(16px)}
-.mui-aq-section{padding:12px 16px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mui-faint)}
+.mui-aq-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block}
+.mui-aq-switch.on{background:var(--mui-amber);box-shadow:inset 0 0 0 1px var(--mui-amber)}
+.mui-aq-switch.on i{background:#fff}
+.mui-aq-section{padding:12px 16px 6px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--mui-muted)}
 .mui-aq-section-row{display:flex;align-items:center;justify-content:space-between;padding-top:14px}
 .mui-aq-workers{padding:0 8px;display:flex;flex-direction:column;gap:2px}
-.mui-aq-worker{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;transition:background .3s ease-out}
-.mui-aq-worker.is-highlight{animation:mui-aq-highlight 1.4s ease-out both}
-@keyframes mui-aq-highlight{0%{background:var(--mui-blue-soft)}100%{background:transparent}}
-.mui-aq-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:9px;font-size:14px;font-weight:700}
-.mui-aq-dot{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;border:2px solid var(--mui-bg)}
+.mui-aq-worker{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid transparent;border-radius:10px;transition:background-color .22s ease-out,border-color .22s ease-out}
+.mui-aq-worker.is-highlight{background:var(--mui-blue-soft);border-color:color-mix(in srgb,var(--mui-blue) 28%,transparent)}
+.mui-aq-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:9px;font-size:13.5px;font-weight:700}
+.mui-aq-dot{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;border:2px solid var(--mui-panel)}
 .mui-aq-dot.idle{background:var(--mui-green)}
-.mui-aq-dot.busy{background:var(--mui-blue);animation:mui-aq-pulse 1.3s ease-in-out infinite}
+.mui-aq-dot.busy{background:var(--mui-blue);animation:mui-aq-pulse 1.6s ease-in-out infinite}
 @keyframes mui-aq-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
 .mui-aq-worker-main{display:flex;flex-direction:column;flex:1;min-width:0}
-.mui-aq-worker-name{font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-aq-worker-name{font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mui-text)}
 .mui-aq-worker-task{color:var(--mui-muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-aq-worker-status{flex:none;font-size:12px;font-weight:600}
 .mui-aq-worker-status.idle{color:var(--mui-green-text)}
 .mui-aq-worker-status.busy{color:var(--mui-blue)}
-.mui-aq-claim{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;letter-spacing:0;transition:opacity .15s ease-out,transform .15s}
-.mui-aq-claim:hover:not(:disabled){opacity:.88}
+.mui-aq-claim{min-height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;letter-spacing:0;transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-aq-claim:hover:not(:disabled){background:color-mix(in srgb,var(--mui-primary) 86%,var(--mui-bg));border-color:color-mix(in srgb,var(--mui-primary) 86%,var(--mui-bg))}
 .mui-aq-claim:active:not(:disabled){transform:scale(.97)}
-.mui-aq-claim:disabled{opacity:.35;cursor:not-allowed}
-.mui-aq-list{padding:2px 8px 12px}
-.mui-aq-empty{padding:20px 10px;text-align:center;color:var(--mui-muted);font-size:13px;animation:mui-aq-in .25s ease-out both}
-.mui-aq-row{display:flex;align-items:center;gap:9px;padding:9px 8px;border-radius:10px;cursor:grab;transition:background .15s ease-out,opacity .28s ease-out,transform .28s ease-out;animation:mui-aq-in .28s ease-out both}
+.mui-aq-claim:disabled{opacity:.38;cursor:not-allowed}
+.mui-aq-list{position:relative;display:flex;flex-direction:column;gap:2px;padding:2px 8px 12px}
+.mui-aq-slot{min-width:0}
+.mui-aq-empty{display:flex;align-items:center;justify-content:center;gap:7px;padding:22px 10px;text-align:center;color:var(--mui-muted);font-size:13px}
+.mui-aq-empty-icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);flex:none}
+.mui-aq-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid transparent;border-radius:10px;cursor:grab;transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out}
 .mui-aq-row:hover{background:var(--mui-surface)}
 .mui-aq-row:active{cursor:grabbing}
-.mui-aq-row.is-dragging{opacity:.45;background:var(--mui-blue-soft)}
-.mui-aq-row.is-grabbed{background:var(--mui-bg);box-shadow:var(--mui-shadow);outline:2px solid var(--mui-blue);outline-offset:-1px}
-.mui-aq-row.is-leaving{opacity:0;transform:translateX(28px);filter:blur(2px)}
-.mui-aq-grip{flex:none;display:grid;place-items:center;width:16px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-faint);cursor:grab;font:inherit;font-size:13px;line-height:1;touch-action:none;-webkit-user-select:none;user-select:none}
-.mui-aq-grip:hover{color:var(--mui-muted)}
-.mui-aq-grip:active{cursor:grabbing}
-.mui-aq-grip:disabled{cursor:not-allowed;opacity:.5}
+.mui-aq-row.is-dragging{opacity:.42;background:var(--mui-blue-soft);border-color:color-mix(in srgb,var(--mui-blue) 35%,transparent)}
+.mui-aq-row.is-grabbed{background:var(--mui-bg);box-shadow:var(--mui-shadow);border-color:var(--mui-blue)}
+.mui-aq-row:has(.mui-aq-grip:focus-visible){border-color:var(--mui-blue);background:var(--mui-surface)}
+.mui-aq-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-aq-grip:hover,.mui-aq-grip:focus-visible{background:var(--mui-surface-2);color:var(--mui-text)}
+.mui-aq-grip:active{cursor:grabbing;transform:scale(.95)}
+.mui-aq-grip[aria-pressed="true"]{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-aq-pos{flex:none;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
 .mui-aq-task-main{display:flex;flex-direction:column;flex:1;min-width:0}
-.mui-aq-task-title{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-aq-task-title{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mui-text)}
 .mui-aq-task-meta{color:var(--mui-muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-aq-badge{flex:none;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600}
 .mui-aq-badge.high{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-aq-badge.normal{background:var(--mui-amber-soft);color:var(--mui-aq-amber-text)}
 .mui-aq-badge.low{background:var(--mui-surface-2);color:var(--mui-muted)}
-.mui-aq-paused-note{margin:0 16px 14px;padding:8px 10px;border-radius:8px;background:var(--mui-amber-soft);color:var(--mui-aq-amber-text);font-size:12.5px;animation:mui-aq-in .25s ease-out both}
+.mui-aq-paused-note{margin:0 16px 14px;padding:8px 10px;border-radius:8px;background:var(--mui-amber-soft);color:var(--mui-aq-amber-text);font-size:12.5px}
 .mui-aq-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){
+  .mui-aq-dot.busy{animation:none!important}
+  .mui-aq-switch,.mui-aq-claim,.mui-aq-grip,.mui-aq-row,.mui-aq-worker{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-aq-switch:active,.mui-aq-claim:active:not(:disabled),.mui-aq-grip:active{transform:none}
+}
 `;

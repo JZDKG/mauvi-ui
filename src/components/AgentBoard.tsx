@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+// @dependency motion (motion/react)
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
+import { IconChevronLeft, IconChevronRight } from "./icons";
 
 export interface AgentBoardColumn {
   id: string;
@@ -50,6 +53,9 @@ const COLUMN_DOT: Record<string, string> = {
   done: "var(--mui-green)",
 };
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const CARD_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.9 } as const;
+
 const formatCost = (cost: string | number) => {
   if (typeof cost === "number") return Number.isFinite(cost) ? `$${cost.toFixed(2)}` : "—";
   return cost;
@@ -61,18 +67,35 @@ const isApprovalColumn = (col: AgentBoardColumn) =>
 const cardsSignature = (list: AgentBoardCard[]) =>
   JSON.stringify(list.map((c) => [c.id, c.title, c.agent, c.columnId, c.elapsedLabel, c.cost, c.priority]));
 
+type PendingFocus = {
+  cardId: string;
+  target: "card" | "prev" | "next";
+};
+
 export function AgentBoard({
   columns = DEFAULT_COLUMNS,
   cards: cardsProp = DEFAULT_CARDS,
   onMove,
 }: AgentBoardProps) {
+  const uid = useId();
+  const reduceMotion = useReducedMotion();
   const [cards, setCards] = useState<AgentBoardCard[]>(cardsProp);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const prevPropSigRef = useRef<string>(cardsSignature(cardsProp));
   const cardRefs = useRef(new Map<string, HTMLElement | null>());
-  const pendingFocusIdRef = useRef<string | null>(null);
+  const prevBtnRefs = useRef(new Map<string, HTMLButtonElement | null>());
+  const nextBtnRefs = useRef(new Map<string, HTMLButtonElement | null>());
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  const lastAnnounceRef = useRef("");
+  const announceRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (announceRafRef.current != null) cancelAnimationFrame(announceRafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const nextSig = cardsSignature(cardsProp);
@@ -83,10 +106,25 @@ export function AgentBoard({
   }, [cardsProp]);
 
   useEffect(() => {
-    const focusId = pendingFocusIdRef.current;
-    if (focusId) {
-      pendingFocusIdRef.current = null;
-      cardRefs.current.get(focusId)?.focus({ preventScroll: true });
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+    if (pending.target === "card") {
+      cardRefs.current.get(pending.cardId)?.focus({ preventScroll: true });
+      return;
+    }
+    const primary = pending.target === "prev"
+      ? prevBtnRefs.current.get(pending.cardId)
+      : nextBtnRefs.current.get(pending.cardId);
+    const fallback = pending.target === "prev"
+      ? nextBtnRefs.current.get(pending.cardId)
+      : prevBtnRefs.current.get(pending.cardId);
+    if (primary && !primary.disabled) {
+      primary.focus({ preventScroll: true });
+    } else if (fallback && !fallback.disabled) {
+      fallback.focus({ preventScroll: true });
+    } else {
+      cardRefs.current.get(pending.cardId)?.focus({ preventScroll: true });
     }
   }, [cards]);
 
@@ -99,27 +137,40 @@ export function AgentBoard({
     return map;
   }, [cards, columns]);
 
-  const moveCard = (cardId: string, toColumnId: string, viaKeyboard = false) => {
+  const pushAnnouncement = (message: string) => {
+    let msg = message;
+    if (msg === lastAnnounceRef.current) msg += "\u00A0";
+    lastAnnounceRef.current = msg;
+    if (announceRafRef.current != null) cancelAnimationFrame(announceRafRef.current);
+    setAnnounce("");
+    announceRafRef.current = requestAnimationFrame(() => setAnnounce(msg));
+  };
+
+  const moveCard = (
+    cardId: string,
+    toColumnId: string,
+    focusTarget?: PendingFocus["target"],
+  ) => {
     const card = cards.find((c) => c.id === cardId);
     if (!card || card.columnId === toColumnId) return;
     const fromColumnId = card.columnId;
-    if (viaKeyboard) {
-      pendingFocusIdRef.current = cardId;
-      const targetCol = columns.find((c) => c.id === toColumnId);
-      setAnnounce(`已将「${card.title}」移至「${targetCol?.label ?? toColumnId}」`);
+    if (focusTarget) {
+      pendingFocusRef.current = { cardId, target: focusTarget };
     }
+    const targetCol = columns.find((c) => c.id === toColumnId);
+    pushAnnouncement(`已将「${card.title}」移至「${targetCol?.label ?? toColumnId}」`);
     // 移到数组末尾，使其落在目标列底部
     setCards((prev) => [...prev.filter((c) => c.id !== cardId), { ...card, columnId: toColumnId }]);
     onMove?.(cardId, fromColumnId, toColumnId);
   };
 
-  const onDragStart = (e: DragEvent, cardId: string) => {
+  const onDragStart = (e: DragEvent<HTMLElement>, cardId: string) => {
     setDragId(cardId);
     e.dataTransfer.setData("text/plain", cardId);
     e.dataTransfer.effectAllowed = "move";
   };
 
-  const onDrop = (e: DragEvent, toColumnId: string) => {
+  const onDrop = (e: DragEvent<HTMLDivElement>, toColumnId: string) => {
     e.preventDefault();
     const cardId = dragId || e.dataTransfer.getData("text/plain");
     setOverColumnId(null);
@@ -129,116 +180,351 @@ export function AgentBoard({
   };
 
   const onCardKeyDown = (e: KeyboardEvent<HTMLElement>, card: AgentBoardCard) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     const colIdx = columns.findIndex((c) => c.id === card.columnId);
     if (colIdx < 0) return;
     const targetIdx = e.key === "ArrowLeft" ? colIdx - 1 : colIdx + 1;
     if (targetIdx < 0 || targetIdx >= columns.length) return;
     e.preventDefault();
-    moveCard(card.id, columns[targetIdx].id, true);
+    moveCard(card.id, columns[targetIdx].id, "card");
   };
 
   return (
-    <div className="mui-anim mui-ab">
-      <style>{muiTokens + css}</style>
-      {columns.map((col) => {
-        const colCards = cardsByCol.get(col.id) ?? [];
-        const approval = isApprovalColumn(col);
-        return (
-          <div
-            key={col.id}
-            role="group"
-            className={`mui-ab-col ${overColumnId === col.id ? "over" : ""}`}
-            aria-label={col.label}
-            onDragOver={(e) => {
-              if (!dragId) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              const dragged = cards.find((c) => c.id === dragId);
-              if (dragged && dragged.columnId !== col.id) setOverColumnId(col.id);
-            }}
-            onDragLeave={(e) => {
-              const rel = e.relatedTarget;
-              if (!(rel instanceof Node) || !e.currentTarget.contains(rel)) setOverColumnId(null);
-            }}
-            onDrop={(e) => onDrop(e, col.id)}
-          >
-            <header className="mui-ab-col-head">
-              <span
-                className={`mui-ab-col-dot ${col.id === "running" ? "pulse" : ""}`}
-                style={{ background: COLUMN_DOT[col.id] ?? "var(--mui-faint)" }}
-                aria-hidden="true"
-              />
-              <span className="mui-ab-col-label">{col.label}</span>
-              <span className="mui-ab-count">{colCards.length}</span>
-            </header>
-            <div className="mui-ab-cards">
-              {colCards.map((card, i) => (
-                <article
-                  key={card.id}
-                  ref={(el) => { cardRefs.current.set(card.id, el); }}
-                  className={`mui-ab-card ${approval ? "approval" : ""} ${dragId === card.id ? "dragging" : ""}`}
-                  style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
-                  tabIndex={0}
-                  draggable
-                  aria-label={`${card.title}，${card.agent}${card.priority === "high" ? "，高优先级" : ""}，当前列：${col.label}，按左右方向键跨列移动`}
-                  onKeyDown={(e) => onCardKeyDown(e, card)}
-                  onDragStart={(e) => onDragStart(e, card.id)}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setOverColumnId(null);
-                  }}
+    <LayoutGroup id={uid}>
+      <motion.div
+        className="mui-anim mui-ab"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+      >
+        <style>{muiTokens + css}</style>
+        {columns.map((col, colIdx) => {
+          const colCards = cardsByCol.get(col.id) ?? [];
+          const approval = isApprovalColumn(col);
+          const headingId = `${uid}-col-${colIdx}`;
+          const prevCol = colIdx > 0 ? columns[colIdx - 1] : null;
+          const nextCol = colIdx < columns.length - 1 ? columns[colIdx + 1] : null;
+          return (
+            <div
+              key={col.id}
+              role="group"
+              className={`mui-ab-col ${overColumnId === col.id ? "over" : ""}`}
+              aria-labelledby={headingId}
+              data-column={col.id}
+              onDragOver={(e) => {
+                if (!dragId) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const dragged = cards.find((c) => c.id === dragId);
+                if (dragged && dragged.columnId !== col.id) setOverColumnId(col.id);
+              }}
+              onDragLeave={(e) => {
+                const rel = e.relatedTarget;
+                if (!(rel instanceof Node) || !e.currentTarget.contains(rel)) setOverColumnId(null);
+              }}
+              onDrop={(e) => onDrop(e, col.id)}
+            >
+              <header className="mui-ab-col-head">
+                <span
+                  className={`mui-ab-col-dot ${col.id === "running" ? "pulse" : ""}`}
+                  style={{ background: COLUMN_DOT[col.id] ?? "var(--mui-faint)" }}
+                  aria-hidden="true"
+                />
+                <span id={headingId} className="mui-ab-col-label">{col.label}</span>
+                <motion.span
+                  key={colCards.length}
+                  className="mui-ab-count"
+                  aria-label={`${colCards.length} 项任务`}
+                  initial={reduceMotion ? false : { opacity: 0.6, scale: 0.86 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
                 >
-                  <div className="mui-ab-card-title">
-                    {card.priority === "high" && (
-                      <span className="mui-ab-priority" role="img" title="高优先级" aria-label="高优先级" />
-                    )}
-                    <span className="mui-ab-card-title-text">{card.title}</span>
-                  </div>
-                  <div className="mui-ab-agent">{card.agent}</div>
-                  {(card.elapsedLabel !== undefined || card.cost !== undefined) && (
-                    <div className="mui-ab-meta">
-                      <span>{card.elapsedLabel ?? ""}</span>
-                      {card.cost !== undefined && <span>{formatCost(card.cost)}</span>}
-                    </div>
+                  {colCards.length}
+                </motion.span>
+              </header>
+
+              <div className="mui-ab-cards">
+                {colCards.map((card) => (
+                  <motion.div
+                    key={card.id}
+                    className="mui-ab-card-slot"
+                    layoutId={`${uid}-card-${card.id}`}
+                    layout={!reduceMotion ? "position" : false}
+                    transition={reduceMotion ? { duration: 0 } : CARD_SPRING}
+                  >
+                    <article
+                      ref={(el) => {
+                        if (el) cardRefs.current.set(card.id, el);
+                        else cardRefs.current.delete(card.id);
+                      }}
+                      className={`mui-ab-card ${approval ? "approval" : ""} ${dragId === card.id ? "dragging" : ""}`}
+                      tabIndex={0}
+                      draggable
+                      aria-label={`${card.title}，${card.agent}${card.priority === "high" ? "，高优先级" : ""}，当前列：${col.label}${columns.length > 1 ? "，按左右方向键跨列移动" : ""}`}
+                      onKeyDown={(e) => onCardKeyDown(e, card)}
+                      onDragStart={(e) => onDragStart(e, card.id)}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setOverColumnId(null);
+                      }}
+                    >
+                      <div className="mui-ab-card-title">
+                        {card.priority === "high" && (
+                          <span className="mui-ab-priority" role="img" title="高优先级" aria-label="高优先级" />
+                        )}
+                        <span className="mui-ab-card-title-text">{card.title}</span>
+                      </div>
+                      <div className="mui-ab-agent-row">
+                        <span className="mui-ab-agent">{card.agent}</span>
+                        {columns.length > 1 && (
+                          <div className="mui-ab-move-btns">
+                            <button
+                              ref={(el) => {
+                                if (el) prevBtnRefs.current.set(card.id, el);
+                                else prevBtnRefs.current.delete(card.id);
+                              }}
+                              type="button"
+                              className="mui-ab-move-btn"
+                              disabled={!prevCol}
+                              draggable={false}
+                              aria-label={prevCol ? `将「${card.title}」移至「${prevCol.label}」` : `已在第一列「${col.label}」`}
+                              title={prevCol ? `移至「${prevCol.label}」` : undefined}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (prevCol) moveCard(card.id, prevCol.id, "prev");
+                              }}
+                            >
+                              <IconChevronLeft size={13} />
+                            </button>
+                            <button
+                              ref={(el) => {
+                                if (el) nextBtnRefs.current.set(card.id, el);
+                                else nextBtnRefs.current.delete(card.id);
+                              }}
+                              type="button"
+                              className="mui-ab-move-btn"
+                              disabled={!nextCol}
+                              draggable={false}
+                              aria-label={nextCol ? `将「${card.title}」移至「${nextCol.label}」` : `已在最后一列「${col.label}」`}
+                              title={nextCol ? `移至「${nextCol.label}」` : undefined}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (nextCol) moveCard(card.id, nextCol.id, "next");
+                              }}
+                            >
+                              <IconChevronRight size={13} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {(card.elapsedLabel !== undefined || card.cost !== undefined) && (
+                        <div className="mui-ab-meta">
+                          <span>{card.elapsedLabel ?? ""}</span>
+                          {card.cost !== undefined && <span className="mui-ab-cost">{formatCost(card.cost)}</span>}
+                        </div>
+                      )}
+                    </article>
+                  </motion.div>
+                ))}
+                <AnimatePresence initial={false}>
+                  {colCards.length === 0 && (
+                    <motion.div
+                      key="empty"
+                      className={`mui-ab-empty ${overColumnId === col.id ? "over" : ""}`}
+                      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
+                      transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                    >
+                      {overColumnId === col.id ? "松开以放入此列" : "拖到这里"}
+                    </motion.div>
                   )}
-                </article>
-              ))}
-              {colCards.length === 0 && <div className="mui-ab-empty">拖到这里</div>}
+                </AnimatePresence>
+              </div>
             </div>
-          </div>
-        );
-      })}
-      <div className="mui-ab-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</div>
-    </div>
+          );
+        })}
+        <div className="mui-ab-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</div>
+      </motion.div>
+    </LayoutGroup>
   );
 }
 
 const css = `
 .mui-ab,.mui-ab *{box-sizing:border-box}
-.mui-ab{display:flex;gap:10px;overflow-x:auto;padding:2px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ab-in .25s ease-out both;scrollbar-width:thin}
-@keyframes mui-ab-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-ab-col{flex:1 0 178px;min-width:178px;padding:8px;border:1px dashed transparent;border-radius:12px;background:var(--mui-surface-2);transition:border-color .15s ease-out,background .15s ease-out}
-.mui-ab-col.over{border-color:var(--mui-blue);background:var(--mui-blue-soft)}
-.mui-ab-col-head{display:flex;align-items:center;gap:6px;padding:2px 4px 8px}
+.mui-ab{
+  --mui-ab-col-bg:var(--mui-surface);
+  --mui-ab-card-bg:var(--mui-panel);
+  --mui-ab-amber-border:color-mix(in srgb,var(--mui-amber) 36%,transparent);
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding:4px 4px 6px;
+  font:13.5px/1.5 var(--mui-font);
+  color:var(--mui-text);
+  scrollbar-width:thin;
+  scrollbar-color:var(--mui-border-strong) transparent;
+}
+[data-theme="dark"] .mui-ab{
+  --mui-ab-col-bg:var(--mui-surface);
+  --mui-ab-card-bg:var(--mui-surface-2);
+  --mui-ab-amber-border:color-mix(in srgb,var(--mui-amber) 42%,transparent);
+}
+.mui-ab::-webkit-scrollbar{height:6px}
+.mui-ab::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
+.mui-ab-col{
+  flex:1 0 176px;
+  min-width:176px;
+  padding:9px;
+  border:1px solid var(--mui-border);
+  border-radius:14px;
+  background:var(--mui-ab-col-bg);
+  transition:border-color .16s ease-out,background-color .16s ease-out;
+}
+.mui-ab-col.over{
+  border-style:dashed;
+  border-color:var(--mui-blue);
+  background:var(--mui-blue-soft);
+}
+.mui-ab-col-head{display:flex;align-items:center;gap:6px;padding:1px 3px 9px}
 .mui-ab-col-dot{width:7px;height:7px;border-radius:50%;flex:none}
-.mui-ab-col-dot.pulse{animation:mui-ab-pulse 1.6s ease-out infinite}
-@keyframes mui-ab-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mui-blue) 45%,transparent)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
-.mui-ab-col-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--mui-muted)}
-.mui-ab-count{flex:none;padding:0 7px;border-radius:99px;background:var(--mui-bg);border:1px solid var(--mui-border);font-family:var(--mui-mono);font-size:11px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
-.mui-ab-cards{display:flex;flex-direction:column;gap:8px;min-height:44px}
-.mui-ab-card{padding:10px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);cursor:grab;animation:mui-ab-card-in .25s ease-out both;transition:border-color .15s ease-out,opacity .15s ease-out}
+.mui-ab-col-dot.pulse{animation:mui-ab-pulse 1.8s ease-out infinite}
+@keyframes mui-ab-pulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mui-blue) 45%,transparent)}
+  70%{box-shadow:0 0 0 6px transparent}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+.mui-ab-col-label{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--mui-text);
+}
+.mui-ab-count{
+  flex:none;
+  margin-left:auto;
+  min-width:20px;
+  height:19px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 6px;
+  border-radius:99px;
+  background:var(--mui-panel);
+  border:1px solid var(--mui-border);
+  font-family:var(--mui-mono);
+  font-size:11px;
+  font-weight:600;
+  color:var(--mui-muted);
+  font-variant-numeric:tabular-nums;
+}
+.mui-ab-cards{display:flex;flex-direction:column;gap:8px;min-height:54px}
+.mui-ab-card-slot{min-width:0}
+.mui-ab-card{
+  padding:10px 10px 9px;
+  border:1px solid var(--mui-border);
+  border-radius:11px;
+  background:var(--mui-ab-card-bg);
+  box-shadow:var(--mui-shadow-sm);
+  cursor:grab;
+  transition:border-color .15s ease-out,background-color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+}
 .mui-ab-card:hover{border-color:var(--mui-border-strong)}
 .mui-ab-card:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ab-card:active{cursor:grabbing}
-.mui-ab-card.dragging{opacity:.45}
-.mui-ab-card.approval{border-left:3px solid var(--mui-amber);background:var(--mui-amber-soft)}
-@keyframes mui-ab-card-in{from{opacity:0;transform:translateY(5px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-ab-card:active:not(.dragging){cursor:grabbing;transform:scale(.97)}
+.mui-ab-card.dragging{opacity:.42;cursor:grabbing}
+.mui-ab-card.approval{
+  border-color:var(--mui-ab-amber-border);
+  border-left:3px solid var(--mui-amber);
+  background:var(--mui-amber-soft);
+}
+.mui-ab-card.approval:hover{
+  border-color:var(--mui-amber);
+  border-left-color:var(--mui-amber);
+}
 .mui-ab-card-title{display:flex;align-items:flex-start;gap:6px;font-size:13px;font-weight:600;line-height:1.4}
 .mui-ab-card-title-text{min-width:0;overflow-wrap:anywhere}
 .mui-ab-priority{width:7px;height:7px;margin-top:5px;border-radius:50%;background:var(--mui-red);flex:none}
-.mui-ab-agent{margin-top:3px;font-size:12px;color:var(--mui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mui-ab-meta{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-ab-empty{padding:12px 8px;border:1px dashed var(--mui-border-strong);border-radius:10px;color:var(--mui-faint);font-size:12px;text-align:center}
+.mui-ab-agent-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  margin-top:5px;
+}
+.mui-ab-agent{
+  min-width:0;
+  font-size:12px;
+  color:var(--mui-muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.mui-ab-move-btns{display:inline-flex;align-items:center;gap:2px;flex:none}
+.mui-ab-move-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:24px;
+  min-height:24px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:6px;
+  background:transparent;
+  color:var(--mui-muted);
+  cursor:pointer;
+  opacity:.6;
+  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+}
+.mui-ab-card:hover .mui-ab-move-btn:not(:disabled),
+.mui-ab-card:focus-within .mui-ab-move-btn:not(:disabled){opacity:1}
+.mui-ab-move-btn:hover:not(:disabled){
+  background:var(--mui-surface-2);
+  border-color:var(--mui-border);
+  color:var(--mui-text);
+  opacity:1;
+}
+.mui-ab-move-btn:active:not(:disabled){transform:scale(.97)}
+.mui-ab-move-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px;opacity:1}
+.mui-ab-move-btn:disabled{opacity:.24;cursor:not-allowed}
+.mui-ab-meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:7px;
+  padding-top:6px;
+  border-top:1px solid color-mix(in srgb,var(--mui-border) 72%,transparent);
+  font-family:var(--mui-mono);
+  font-size:11.5px;
+  color:var(--mui-muted);
+  font-variant-numeric:tabular-nums;
+}
+.mui-ab-cost{margin-left:auto}
+.mui-ab-empty{
+  padding:14px 8px;
+  border:1px dashed var(--mui-border-strong);
+  border-radius:10px;
+  color:var(--mui-muted);
+  font-size:12px;
+  text-align:center;
+  transition:border-color .15s ease-out,color .15s ease-out,background-color .15s ease-out;
+}
+.mui-ab-empty.over{
+  border-color:var(--mui-blue);
+  color:var(--mui-blue);
+  background:color-mix(in srgb,var(--mui-panel) 60%,transparent);
+}
 .mui-ab-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){
+  .mui-ab-col-dot.pulse{animation:none!important}
+  .mui-ab-card,.mui-ab-move-btn{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ab-card:active:not(.dragging),.mui-ab-move-btn:active:not(:disabled){transform:none}
+}
 `;
