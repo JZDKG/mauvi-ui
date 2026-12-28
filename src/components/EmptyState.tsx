@@ -1,0 +1,167 @@
+import { useEffect, useState, type CSSProperties } from "react";
+import { muiTokens } from "./shared";
+
+export type EmptyStateVariant = "no-tasks" | "no-results" | "error";
+
+export interface EmptyStateProps {
+  variant?: EmptyStateVariant;
+  /** 不传用形态默认文案 */
+  title?: string;
+  desc?: string;
+  /** 行动按钮文案；传空字符串隐藏按钮 */
+  actionLabel?: string;
+  onAction?: () => void;
+  /** 显示形态切换演示小钮（展示页传 true），默认 false */
+  showSwitcher?: boolean;
+}
+
+const DEFAULTS: Record<EmptyStateVariant, { title: string; desc: string; action: string }> = {
+  "no-tasks": {
+    title: "暂无任务",
+    desc: "Mauvi 的队列是空的。派一个任务过来，执行器马上开工。",
+    action: "新建任务",
+  },
+  "no-results": {
+    title: "没有找到结果",
+    desc: "换个关键词，或放宽筛选条件再试一次。",
+    action: "清空筛选",
+  },
+  error: {
+    title: "出了点问题",
+    desc: "与执行器的连接中断了，你的数据没有丢失。",
+    action: "重新连接",
+  },
+};
+
+const SWITCHER: { key: EmptyStateVariant; label: string }[] = [
+  { key: "no-tasks", label: "无任务" },
+  { key: "no-results", label: "无结果" },
+  { key: "error", label: "出错" },
+];
+
+const draw = (delay: number): CSSProperties => ({ animationDelay: `${delay}ms` });
+
+/** 原创几何线稿插图：描边动画逐笔绘出 */
+function Illustration({ variant }: { variant: EmptyStateVariant }) {
+  const common = {
+    fill: "none",
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    pathLength: 100,
+  };
+  return (
+    <svg className="mui-es-art" viewBox="0 0 120 96" width="132" height="106" aria-hidden>
+      <circle
+        cx="60" cy="48" r="40"
+        className={`mui-es-halo mui-es-halo-${variant}`}
+      />
+      {variant === "no-tasks" && (
+        <g stroke="var(--mui-icon)" strokeWidth="2">
+          <circle cx="60" cy="30" r="12" className="mui-es-draw" style={draw(0)} {...common} />
+          <path d="M54 30h12" className="mui-es-draw mui-es-faint" style={draw(250)} {...common} />
+          <path
+            d="M26 52h17l6 9h22l6-9h17v24a7 7 0 0 1-7 7H33a7 7 0 0 1-7-7Z"
+            className="mui-es-draw" style={draw(120)} {...common}
+          />
+          <path d="M26 52v-4a7 7 0 0 1 7-7h54a7 7 0 0 1 7 7v4" className="mui-es-draw mui-es-faint" style={draw(320)} {...common} />
+          <circle cx="60" cy="30" r="2.4" fill="var(--mui-blue)" stroke="none" className="mui-es-pop" style={draw(550)} />
+        </g>
+      )}
+      {variant === "no-results" && (
+        <g stroke="var(--mui-icon)" strokeWidth="2">
+          <circle
+            cx="52" cy="42" r="23" strokeDasharray="5 6"
+            className="mui-es-dashed" style={draw(0)} {...common}
+          />
+          <path d="M69 59 88 78" strokeWidth="3.2" className="mui-es-draw" style={draw(200)} {...common} />
+          <path d="M44 42h16M52 34v16" className="mui-es-draw mui-es-faint" style={draw(350)} {...common} />
+          <path d="M92 24v10M87 29h10" stroke="var(--mui-purple)" className="mui-es-draw" style={draw(500)} {...common} />
+          <circle cx="28" cy="72" r="2.2" fill="var(--mui-purple)" stroke="none" className="mui-es-pop" style={draw(600)} />
+        </g>
+      )}
+      {variant === "error" && (
+        <g stroke="var(--mui-icon)" strokeWidth="2">
+          <path
+            d="M60 18 88 66a5 5 0 0 1-4.4 7.5H36.4A5 5 0 0 1 32 66Z"
+            className="mui-es-draw" style={draw(0)} {...common}
+          />
+          <path d="M60 40v14" stroke="var(--mui-amber)" strokeWidth="3" className="mui-es-draw" style={draw(300)} {...common} />
+          <circle cx="60" cy="62" r="2.6" fill="var(--mui-amber)" stroke="none" className="mui-es-pop" style={draw(550)} />
+          <path d="M24 86h22M74 86h22" className="mui-es-draw mui-es-faint" style={draw(420)} {...common} />
+          <path d="M52 82l5 8M68 82l-5 8" stroke="var(--mui-red)" className="mui-es-draw" style={draw(520)} {...common} />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function EmptyState({
+  variant: variantProp = "no-tasks",
+  title, desc, actionLabel, onAction, showSwitcher = false,
+}: EmptyStateProps) {
+  const [variant, setVariant] = useState<EmptyStateVariant>(variantProp);
+  useEffect(() => setVariant(variantProp), [variantProp]);
+  const d = DEFAULTS[variant];
+  const action = actionLabel ?? d.action;
+
+  return (
+    <div className="mui-anim mui-es">
+      <style>{muiTokens + css}</style>
+      {showSwitcher && (
+        <div className="mui-es-seg" role="group" aria-label="空状态形态">
+          {SWITCHER.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              className={`mui-es-seg-btn${variant === s.key ? " active" : ""}`}
+              aria-pressed={variant === s.key}
+              onClick={() => setVariant(s.key)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* key 变化触发交叉淡入 + 插图重绘 */}
+      <div key={variant} className="mui-es-content">
+        <Illustration variant={variant} />
+        <div className="mui-es-title">{title ?? d.title}</div>
+        <p className="mui-es-desc">{desc ?? d.desc}</p>
+        {action !== "" && (
+          <button type="button" className="mui-es-action" onClick={onAction}>
+            {action}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const css = `
+.mui-es{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:22px 20px 30px;font:13.5px/1.55 var(--mui-font);color:var(--mui-text);text-align:center;animation:mui-es-in .25s ease-out both}
+@keyframes mui-es-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-es-seg{display:inline-flex;padding:2px;margin-bottom:8px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface)}
+.mui-es-seg-btn{padding:3px 13px;border:0;border-radius:6px;background:none;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-es-seg-btn:hover{color:var(--mui-text)}
+.mui-es-seg-btn:active{transform:scale(.97)}
+.mui-es-seg-btn.active{background:var(--mui-bg);color:var(--mui-text);font-weight:600;box-shadow:var(--mui-shadow-sm)}
+.mui-es-content{animation:mui-es-content-in .3s ease-out both}
+@keyframes mui-es-content-in{from{opacity:0;transform:translateY(5px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-es-art{display:block;margin:4px auto 6px}
+.mui-es-halo{stroke:none;animation:mui-es-halo-in .45s ease-out both;transform-origin:60px 48px}
+@keyframes mui-es-halo-in{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.mui-es-halo-no-tasks{fill:var(--mui-blue-soft)}
+.mui-es-halo-no-results{fill:var(--mui-purple-soft)}
+.mui-es-halo-error{fill:var(--mui-amber-soft)}
+.mui-es-draw{stroke-dasharray:100;stroke-dashoffset:100;animation:mui-es-stroke .8s ease-out forwards}
+@keyframes mui-es-stroke{to{stroke-dashoffset:0}}
+.mui-es-dashed{opacity:0;animation:mui-es-pop-in .5s ease-out forwards}
+.mui-es-faint{stroke:var(--mui-faint)}
+.mui-es-pop{opacity:0;animation:mui-es-pop-in .3s ease-out forwards}
+@keyframes mui-es-pop-in{from{opacity:0}to{opacity:1}}
+.mui-es-title{margin-top:8px;font-size:15px;font-weight:650}
+.mui-es-desc{max-width:340px;margin:6px auto 0;font-size:13px;color:var(--mui-muted)}
+.mui-es-action{margin-top:16px;padding:7px 20px;border:1px solid var(--mui-primary);border-radius:8px;background:var(--mui-primary);font:13px var(--mui-font);font-weight:600;color:var(--mui-primary-text);cursor:pointer;transition:opacity .15s ease-out,transform .15s ease-out}
+.mui-es-action:hover{opacity:.85}
+.mui-es-action:active{transform:scale(.97)}
+`;

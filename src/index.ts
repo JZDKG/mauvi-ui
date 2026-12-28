@@ -22,3 +22,11 @@ export { CostCard, type CostCardProps, type CostBreakdownItem } from "./componen
 export { ModelPicker, type ModelPickerProps, type ModelOption } from "./components/ModelPicker";
 export { DiffView, type DiffViewProps, type DiffFile, type DiffLine } from "./components/DiffView";
 export { CommandMenu, type CommandMenuProps, type CommandItem } from "./components/CommandMenu";
+export { AgentQueue, type AgentQueueProps, type QueueTask, type QueueWorker, type QueuePriority, type QueueWorkerStatus } from "./components/AgentQueue";
+export { AgentHealthCard, type AgentHealthCardProps, type HealthRun, type HealthError, type HealthRunStatus } from "./components/AgentHealthCard";
+export { FileTree, type FileTreeProps, type FileNode, type GitStatus } from "./components/FileTree";
+export { TerminalView, type TerminalViewProps, type TerminalLine, type TerminalLineType } from "./components/TerminalView";
+export { StreamingText, type StreamingTextProps } from "./components/StreamingText";
+export { UsageChart, formatUsage, type UsageChartProps, type UsagePoint } from "./components/UsageChart";
+export { SettingsPanel, type SettingsPanelProps, type SettingGroup, type SettingItem, type SettingType, type SettingValue, type DangerAction } from "./components/SettingsPanel";
+export { EmptyState, type EmptyStateProps, type EmptyStateVariant } from "./components/EmptyState";

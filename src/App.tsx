@@ -6,6 +6,8 @@ import {
   AgentPlan, ChatComposer, AIAnswer, AutonomyDial,
   ContextUsage, AgentBoard, AgentCheckpoints, AgentHandoff,
   CostCard, ModelPicker, DiffView, CommandMenu,
+  AgentQueue, AgentHealthCard, FileTree, TerminalView,
+  StreamingText, UsageChart, SettingsPanel, EmptyState,
 } from "./index";
 
 const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
@@ -17,16 +19,21 @@ const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
     { id: "autonomy-dial", zh: "自主程度" }, { id: "agent-board", zh: "任务看板" },
     { id: "agent-checkpoints", zh: "检查点" }, { id: "agent-handoff", zh: "任务交接" },
     { id: "context-usage", zh: "上下文用量" }, { id: "cost-card", zh: "成本卡" },
+    { id: "agent-queue", zh: "任务队列" }, { id: "agent-health-card", zh: "健康卡" },
+    { id: "usage-chart", zh: "用量图表" },
   ]},
   { label: "对话", items: [
     { id: "thinking-loader", zh: "思考状态" }, { id: "ai-answer", zh: "流式回答" },
     { id: "message-actions", zh: "消息操作" }, { id: "chat-composer", zh: "输入框" },
     { id: "model-picker", zh: "模型选择" }, { id: "command-menu", zh: "命令面板" },
+    { id: "streaming-text", zh: "流式文本" },
   ]},
   { label: "基础", items: [
     { id: "code-block", zh: "代码块" }, { id: "diff-view", zh: "代码差异" },
     { id: "segmented-control", zh: "分段选择" },
-    { id: "notification-stack", zh: "通知堆叠" },
+    { id: "notification-stack", zh: "通知堆叠" }, { id: "file-tree", zh: "文件树" },
+    { id: "terminal-view", zh: "终端" }, { id: "settings-panel", zh: "设置面板" },
+    { id: "empty-state", zh: "空状态" },
   ]},
 ];
 
@@ -78,6 +85,11 @@ export default function App() {
   const [ckptKey, setCkptKey] = useState(0);
   const [handoffKey, setHandoffKey] = useState(0);
   const [costKey, setCostKey] = useState(0);
+  const [queueKey, setQueueKey] = useState(0);
+  const [termKey, setTermKey] = useState(0);
+  const [streamKey, setStreamKey] = useState(0);
+  const [usageKey, setUsageKey] = useState(0);
+  const [settingsKey, setSettingsKey] = useState(0);
   const replies = [
     "已把 Mauvi 的审批流程改成三档：只读、帮我批准、完全访问。完全访问只对当前对话生效，重启即失效。",
     "换个说法：三档权限里只有「完全访问」能碰工作区外的文件，而且必须你在本机确认，授权不落库、不跨对话。",
@@ -459,6 +471,84 @@ export default function App() {
           code={`<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`}
         >
           <CommandMenu />
+        </Section>
+
+
+        <Section
+          id="agent-queue" name="AgentQueue" zh="任务队列" width={560}
+          desc="等待中的任务排成一列：优先级徽章、预计耗时、排队位置，可拖拽调整顺序。顶部是 worker 槽位，点「领取下一个」看队首任务滑入空闲槽位；队列可暂停/恢复。"
+          props={[["tasks", "QueueTask[]", "等待任务（priority/eta）"], ["workers", "QueueWorker[]", "执行器槽位"], ["paused", "boolean", "暂停队列"], ["onReorder / onAssign", "回调", "排序与领取"]]}
+          code={`<AgentQueue\n  onAssign={(task, worker) =>\n    dispatch(task, worker)} />`}
+          onReset={() => setQueueKey((k) => k + 1)}
+        >
+          <AgentQueue key={queueKey} />
+        </Section>
+
+        <Section
+          id="agent-health-card" name="AgentHealthCard" zh="Agent 健康卡" width={520}
+          desc="一个执行器靠不靠谱：成功率、平均响应、错误率三指标，近 14 次运行条形带（绿成功/红失败/琥珀重试，hover 看详情），总评色点，展开看最近错误。"
+          props={[["name", "string", "执行器名"], ["successRate / errorRate", "number", "成功率/错误率 %"], ["avgResponse", "string", "平均响应"], ["runs", "HealthRun[]", "近 N 次运行"], ["errors", "HealthError[]", "最近错误"]]}
+          code={`<AgentHealthCard name="claude-code"\n  successRate={94.6}\n  avgResponse="1.8s" errorRate={3.2} />`}
+        >
+          <AgentHealthCard />
+        </Section>
+
+        <Section
+          id="file-tree" name="FileTree" zh="文件树" width={440}
+          desc="工作区文件一览：文件夹展开折叠动画、扩展名着色图标、git 状态标记（M 琥珀/A 绿/D 红）。支持键盘上下左右导航，顶部搜索过滤并高亮匹配。"
+          props={[["nodes", "FileNode[]", "文件树（children/git）"], ["searchable", "boolean", "显示搜索框"], ["onSelect", "(path, node) => void", "选中回调"]]}
+          code={`<FileTree\n  onSelect={(path) => open(path)} />`}
+        >
+          <FileTree />
+        </Section>
+
+        <Section
+          id="terminal-view" name="TerminalView" zh="终端视图" width={620}
+          desc="深色终端窗：命令逐字打字、输出逐行出现、ANSI 颜色、运行光标闪烁。可停止、可重播、可复制全部输出。"
+          props={[["title", "string", "窗口标题"], ["lines", "TerminalLine[]", "命令/输出脚本"], ["autoPlay", "boolean", "自动播放"], ["onStop", "() => void", "停止回调"]]}
+          code={`<TerminalView title="mauvi — zsh"\n  lines={[\n    { type: "command",\n      text: "pnpm build" },\n    { type: "output",\n      text: "✓ built in 1.2s" },\n  ]} />`}
+          onReset={() => setTermKey((k) => k + 1)}
+        >
+          <TerminalView key={termKey} />
+        </Section>
+
+        <Section
+          id="streaming-text" name="StreamingText" zh="流式文本" width={560}
+          desc="逐词淡入加 blur 凝实的流式文本：中文逐字、英文逐词，支持 **粗体** 与 `内联代码`。速度三档可调，可暂停/继续/重播，完成有回调。"
+          props={[["text", "string", "文本（**粗体**/`代码`）"], ["speed", "number", "初始词速/秒"], ["autoStart", "boolean", "自动开始"], ["onDone", "() => void", "完成回调"]]}
+          code={`<StreamingText speed={20}\n  text="已把 **审批流程** 改成三档，\n    完全访问只对当前对话生效。"\n  onDone={() => setDone(true)} />`}
+          onReset={() => setStreamKey((k) => k + 1)}
+        >
+          <StreamingText key={streamKey} />
+        </Section>
+
+        <Section
+          id="usage-chart" name="UsageChart" zh="用量图表" width={620}
+          desc="7/30 天用量柱状图：柱生长动画、hover tooltip、紫色折线叠加可开关、峰值标注、总计数字滚动。传空数组显示空状态。"
+          props={[["data7 / data30", "UsagePoint[]", "7/30 天数据"], ["unit", "string", "单位"], ["showLine", "boolean", "初始显示折线"]]}
+          code={`<UsageChart unit="tokens" />`}
+          onReset={() => setUsageKey((k) => k + 1)}
+        >
+          <UsageChart key={usageKey} />
+        </Section>
+
+        <Section
+          id="settings-panel" name="SettingsPanel" zh="设置面板" width={560}
+          desc="分组设置行：开关、选择、滑杆、文本，改动即时保存指示（保存中转已保存）。可搜索过滤设置，危险区红色边框加确认弹窗。"
+          props={[["groups", "SettingGroup[]", "设置分组"], ["onChange", "(id, value) => void", "改动回调"], ["onDanger", "(action) => void", "危险操作回调"]]}
+          code={`<SettingsPanel\n  onChange={(id, v) => save(id, v)} />`}
+          onReset={() => setSettingsKey((k) => k + 1)}
+        >
+          <SettingsPanel key={settingsKey} />
+        </Section>
+
+        <Section
+          id="empty-state" name="EmptyState" zh="空状态" width={440}
+          desc="三种空状态：无任务、无结果、出错。原创 SVG 几何线稿逐笔描边入场，标题加说明加行动按钮。点上方小钮切换形态。"
+          props={[["variant", '"no-tasks"|"no-results"|"error"', "形态"], ["title / desc", "string", "标题与说明"], ["actionLabel", "string", "按钮文案，空隐藏"], ["showSwitcher", "boolean", "显示形态切换钮"], ["onAction", "() => void", "按钮回调"]]}
+          code={`<EmptyState variant="no-tasks"\n  onAction={() => newTask()} />`}
+        >
+          <EmptyState showSwitcher />
         </Section>
 
         <footer className="footer">
