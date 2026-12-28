@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { muiTokens } from "./shared";
 import { IconCheck, IconChevronDown, IconSearch } from "./icons";
 
@@ -45,15 +45,15 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
-  const [selected, setSelected] = useState<string>(
+  const [innerSelected, setInnerSelected] = useState<string>(
     value ?? models.find((m) => m.recommended)?.id ?? models[0]?.id ?? "",
   );
+  const selected = value ?? innerSelected;
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  // 受控 value 同步
-  useEffect(() => { if (value !== undefined) setSelected(value); }, [value]);
+  const listboxId = useId();
 
   const current = models.find((m) => m.id === selected) ?? models[0];
 
@@ -69,69 +69,128 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
     ];
   }, [models, query]);
 
-  // 打开时聚焦搜索框，并把高亮定位到当前选中行
+  const activeIndex = rows.length === 0 ? -1 : Math.min(Math.max(highlight, 0), rows.length - 1);
+
+  const openPanel = () => {
+    setQuery("");
+    const initialRows: Row[] = [
+      ...models.filter((m) => m.recommended).map((model) => ({ model, group: "推荐" })),
+      ...models.map((model) => ({ model, group: "全部模型" })),
+    ];
+    const idx = initialRows.findIndex((r) => r.model.id === selected);
+    setHighlight(idx >= 0 ? idx : 0);
+    setOpen(true);
+  };
+
+  // 打开时聚焦搜索框
   useEffect(() => {
     if (!open) return;
-    setQuery("");
-    const idx = rows.findIndex((r) => r.model.id === selected);
-    setHighlight(idx >= 0 ? idx : 0);
     searchRef.current?.focus();
-    // 仅在打开瞬间执行
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // 高亮行滚动进可视区
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeIndex < 0) return;
     panelRef.current
-      ?.querySelector(`[data-row="${highlight}"]`)
+      ?.querySelector(`[data-row="${activeIndex}"]`)
       ?.scrollIntoView({ block: "nearest" });
-  }, [highlight, open]);
+  }, [activeIndex, open]);
 
-  // 外部点击关闭
+  // 外部点击 / 全局 Escape 关闭
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      if (e.target instanceof Node && rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onDocKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onDocKey);
+    };
   }, [open]);
 
-  const pick = (id: string) => {
-    setSelected(id);
-    onChange?.(id);
+  const closePanel = () => {
     setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const pick = (id: string) => {
+    if (value === undefined) setInnerSelected(id);
+    onChange?.(id);
+    closePanel();
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlight((h) => Math.min(rows.length - 1, h + 1));
+      if (rows.length === 0) return;
+      setHighlight((h) => Math.min(rows.length - 1, Math.max(0, h) + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlight((h) => Math.max(0, h - 1));
+      if (rows.length === 0) return;
+      setHighlight((h) => Math.max(0, Math.min(rows.length - 1, h) - 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      if (rows.length > 0) setHighlight(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      if (rows.length > 0) setHighlight(rows.length - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const row = rows[highlight];
+      const row = activeIndex >= 0 ? rows[activeIndex] : undefined;
       if (row) pick(row.model.id);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      setOpen(false);
+      closePanel();
     }
   };
 
-  let lastGroup = "";
+  const groupedRows = useMemo(() => {
+    const out: { group: string; id: string; items: { row: Row; index: number }[] }[] = [];
+    rows.forEach((row, index) => {
+      const last = out[out.length - 1];
+      if (!last || last.group !== row.group) {
+        out.push({ group: row.group, id: `${listboxId}-grp-${out.length}`, items: [{ row, index }] });
+      } else {
+        last.items.push({ row, index });
+      }
+    });
+    return out;
+  }, [rows, listboxId]);
+
+  const activeOptId = activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined;
 
   return (
-    <div className="mui-anim mui-mp" ref={rootRef}>
+    <div
+      className="mui-anim mui-mp"
+      ref={rootRef}
+      onBlur={(e) => {
+        if (open && e.relatedTarget instanceof Node && !rootRef.current?.contains(e.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       <style>{muiTokens + css}</style>
       <button
+        ref={triggerRef}
         type="button"
         className="mui-mp-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-controls={open ? listboxId : undefined}
+        onClick={() => (open ? setOpen(false) : openPanel())}
       >
         <span className="mui-mp-current">{current?.name ?? "选择模型"}</span>
         {current?.speed && (
@@ -142,11 +201,17 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
       </button>
 
       {open && (
-        <div className="mui-mp-panel" ref={panelRef} role="listbox" aria-label="选择模型">
+        <div className="mui-mp-panel" ref={panelRef}>
           <div className="mui-mp-search">
             <IconSearch size={14} className="mui-mp-search-icon" />
             <input
               ref={searchRef}
+              role="combobox"
+              aria-label="搜索模型"
+              aria-expanded={open}
+              aria-controls={listboxId}
+              aria-autocomplete="list"
+              aria-activedescendant={activeOptId}
               className="mui-mp-input"
               value={query}
               placeholder="搜索模型…"
@@ -154,37 +219,40 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
               onKeyDown={onKey}
             />
           </div>
-          <div className="mui-mp-list">
+          <div id={listboxId} className="mui-mp-list" role="listbox" aria-label="选择模型">
             {rows.length === 0 && <div className="mui-mp-empty">无匹配模型</div>}
-            {rows.map((row, i) => {
-              const showGroup = row.group !== lastGroup;
-              lastGroup = row.group;
-              const isSelected = row.model.id === selected;
-              return (
-                <div key={`${row.group}-${row.model.id}`}>
-                  {showGroup && <div className="mui-mp-group">{row.group}</div>}
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    data-row={i}
-                    className={`mui-mp-row ${isSelected ? "selected" : ""} ${i === highlight ? "highlight" : ""}`}
-                    onMouseEnter={() => setHighlight(i)}
-                    onClick={() => pick(row.model.id)}
-                  >
-                    <span className="mui-mp-row-main">
-                      <span className="mui-mp-row-name">{row.model.name}</span>
-                      {row.model.desc && <span className="mui-mp-row-desc">{row.model.desc}</span>}
-                    </span>
-                    {row.model.speed && (
-                      <span className={`mui-mp-speed ${speedClass(row.model.speed)}`}>{row.model.speed}</span>
-                    )}
-                    {row.model.price && <span className="mui-mp-row-price">{row.model.price}</span>}
-                    <span className="mui-mp-row-check">{isSelected && <IconCheck size={15} />}</span>
-                  </button>
-                </div>
-              );
-            })}
+            {groupedRows.map((g) => (
+              <div key={g.group} role="group" aria-labelledby={g.id}>
+                <div id={g.id} className="mui-mp-group" role="presentation">{g.group}</div>
+                {g.items.map(({ row, index: i }) => {
+                  const isSelected = row.model.id === selected;
+                  return (
+                    <button
+                      key={`${row.group}-${row.model.id}`}
+                      id={`${listboxId}-opt-${i}`}
+                      type="button"
+                      tabIndex={-1}
+                      role="option"
+                      aria-selected={isSelected}
+                      data-row={i}
+                      className={`mui-mp-row ${isSelected ? "selected" : ""} ${i === activeIndex ? "highlight" : ""}`}
+                      onMouseEnter={() => setHighlight(i)}
+                      onClick={() => pick(row.model.id)}
+                    >
+                      <span className="mui-mp-row-main">
+                        <span className="mui-mp-row-name">{row.model.name}</span>
+                        {row.model.desc && <span className="mui-mp-row-desc">{row.model.desc}</span>}
+                      </span>
+                      {row.model.speed && (
+                        <span className={`mui-mp-speed ${speedClass(row.model.speed)}`}>{row.model.speed}</span>
+                      )}
+                      {row.model.price && <span className="mui-mp-row-price">{row.model.price}</span>}
+                      <span className="mui-mp-row-check">{isSelected && <IconCheck size={15} />}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -210,7 +278,9 @@ const css = `
 .mui-mp-speed.plain{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-mp-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:50;width:min(360px,92vw);border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-bg);box-shadow:0 8px 32px rgba(0,0,0,.12),var(--mui-shadow);overflow:hidden;animation:mui-mp-panel-in .2s ease-out both}
 @keyframes mui-mp-panel-in{from{opacity:0;transform:translateY(-4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-mp-search{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--mui-border)}
+.mui-mp-search{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--mui-border);transition:box-shadow .15s ease-out}
+.mui-mp-search:focus-within{box-shadow:inset 0 -2px 0 var(--mui-blue)}
+@media (forced-colors: active){.mui-mp-search:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
 .mui-mp-search-icon{color:var(--mui-faint);flex:none}
 .mui-mp-input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--mui-text);font:inherit;font-size:13.5px}
 .mui-mp-input::placeholder{color:var(--mui-faint)}

@@ -127,7 +127,7 @@ export function EmptyState({
         <Illustration variant={variant} />
         <div className="mui-es-title">{title ?? d.title}</div>
         <p className="mui-es-desc">{desc ?? d.desc}</p>
-        {action !== "" && (
+        {action.trim() !== "" && (
           <button type="button" className="mui-es-action" onClick={onAction}>
             {action}
           </button>
@@ -144,6 +144,7 @@ const css = `
 .mui-es-seg-btn{padding:3px 13px;border:0;border-radius:6px;background:none;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-es-seg-btn:hover{color:var(--mui-text)}
 .mui-es-seg-btn:active{transform:scale(.97)}
+.mui-es-seg-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-es-seg-btn.active{background:var(--mui-bg);color:var(--mui-text);font-weight:600;box-shadow:var(--mui-shadow-sm)}
 .mui-es-content{animation:mui-es-content-in .3s ease-out both}
 @keyframes mui-es-content-in{from{opacity:0;transform:translateY(5px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
@@ -153,15 +154,20 @@ const css = `
 .mui-es-halo-no-tasks{fill:var(--mui-blue-soft)}
 .mui-es-halo-no-results{fill:var(--mui-purple-soft)}
 .mui-es-halo-error{fill:var(--mui-amber-soft)}
-.mui-es-draw{stroke-dasharray:100;stroke-dashoffset:100;animation:mui-es-stroke .8s ease-out forwards}
-@keyframes mui-es-stroke{to{stroke-dashoffset:0}}
-.mui-es-dashed{opacity:0;animation:mui-es-pop-in .5s ease-out forwards}
+.mui-es-draw{stroke-dasharray:100;stroke-dashoffset:0}
+.mui-es-dashed,.mui-es-pop{opacity:1}
 .mui-es-faint{stroke:var(--mui-faint)}
-.mui-es-pop{opacity:0;animation:mui-es-pop-in .3s ease-out forwards}
+@media (prefers-reduced-motion: no-preference){
+  .mui-es-draw{animation:mui-es-stroke .8s ease-out both}
+  .mui-es-dashed{animation:mui-es-pop-in .5s ease-out both}
+  .mui-es-pop{animation:mui-es-pop-in .3s ease-out both}
+}
+@keyframes mui-es-stroke{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @keyframes mui-es-pop-in{from{opacity:0}to{opacity:1}}
 .mui-es-title{margin-top:8px;font-size:15px;font-weight:650}
 .mui-es-desc{max-width:340px;margin:6px auto 0;font-size:13px;color:var(--mui-muted)}
 .mui-es-action{margin-top:16px;padding:7px 20px;border:1px solid var(--mui-primary);border-radius:8px;background:var(--mui-primary);font:13px var(--mui-font);font-weight:600;color:var(--mui-primary-text);cursor:pointer;transition:opacity .15s ease-out,transform .15s ease-out}
 .mui-es-action:hover{opacity:.85}
 .mui-es-action:active{transform:scale(.97)}
+.mui-es-action:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 `;

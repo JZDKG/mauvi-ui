@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { muiTokens } from "./shared";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
@@ -63,14 +63,23 @@ export function AgentHandoff({
   onAccept,
 }: AgentHandoffProps) {
   const [status, setStatus] = useState<HandoffStatus>(statusProp ?? "pending");
+  const statusRef = useRef<HandoffStatus>(status);
+  statusRef.current = status;
+  const acceptedTextRef = useRef<HTMLSpanElement>(null);
   // 父级改 status 时同步；内部推进不被静态 prop 覆盖
   useEffect(() => {
-    if (statusProp !== undefined) setStatus(statusProp);
+    if (statusProp !== undefined) {
+      statusRef.current = statusProp;
+      setStatus(statusProp);
+    }
   }, [statusProp]);
 
   const accept = () => {
+    if (statusRef.current === "accepted") return;
+    statusRef.current = "accepted";
     setStatus("accepted");
     onAccept?.();
+    requestAnimationFrame(() => acceptedTextRef.current?.focus());
   };
 
   return (
@@ -79,9 +88,9 @@ export function AgentHandoff({
 
       <div className="mui-ah-flow">
         <AgentSide agent={from} fallbackColor="var(--mui-purple)" />
-        <span className={`mui-ah-arrow ${status === "accepted" ? "done" : ""}`} aria-hidden>
-          <span className="mui-ah-arrow-line" />
-          <span className="mui-ah-arrow-head" />
+        <span className={`mui-ah-arrow ${status === "accepted" ? "done" : ""}`} role="img" aria-label="交接给">
+          <span className="mui-ah-arrow-line" aria-hidden />
+          <span className="mui-ah-arrow-head" aria-hidden />
         </span>
         <AgentSide agent={to} fallbackColor="var(--mui-blue)" />
       </div>
@@ -109,8 +118,8 @@ export function AgentHandoff({
         <div className="mui-ah-section">
           <div className="mui-ah-section-title">交接文件</div>
           <div className="mui-ah-files">
-            {files.map((f) => (
-              <span key={f} className="mui-ah-file">
+            {files.map((f, i) => (
+              <span key={`${f}-${i}`} className="mui-ah-file">
                 <IconFile size={13} />
                 {f}
               </span>
@@ -133,20 +142,30 @@ export function AgentHandoff({
         </div>
       )}
 
-      <div className="mui-ah-footer" key={status} role="status">
-        {status === "pending" ? (
-          <>
-            <IconArcSpinner size={16} className="mui-ah-spinner" />
-            <span className="mui-ah-status-text">等待接收…</span>
-            <button type="button" className="mui-ah-accept" onClick={accept}>
-              模拟接收
-            </button>
-          </>
-        ) : (
-          <>
-            <span className="mui-ah-accepted-check"><IconCheck size={13} /></span>
-            <span className="mui-ah-status-text accepted">已接收，开始执行</span>
-          </>
+      <div className="mui-ah-footer">
+        <div className="mui-ah-status-wrap" role="status" aria-live="polite">
+          {status === "pending" ? (
+            <span className="mui-ah-status-inner" key="pending">
+              <IconArcSpinner size={16} className="mui-ah-spinner" />
+              <span className="mui-ah-status-text">等待接收…</span>
+            </span>
+          ) : (
+            <span className="mui-ah-status-inner" key="accepted">
+              <span className="mui-ah-accepted-check" aria-hidden><IconCheck size={13} /></span>
+              <span
+                ref={acceptedTextRef}
+                tabIndex={-1}
+                className="mui-ah-status-text accepted"
+              >
+                已接收，开始执行
+              </span>
+            </span>
+          )}
+        </div>
+        {status === "pending" && (
+          <button type="button" className="mui-ah-accept" onClick={accept}>
+            模拟接收
+          </button>
         )}
       </div>
     </div>
@@ -158,7 +177,7 @@ const css = `
 .mui-ah{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ah-in .25s ease-out both}
 @keyframes mui-ah-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-ah-flow{display:flex;align-items:center;gap:12px}
-.mui-ah-agent{display:flex;align-items:center;gap:9px;min-width:0}
+.mui-ah-agent{display:flex;align-items:center;gap:9px;flex:0 1 auto;min-width:0}
 .mui-ah-avatar{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;color:#fff;font-size:15px;font-weight:700;flex:none}
 .mui-ah-agent-text{display:flex;flex-direction:column;min-width:0}
 .mui-ah-agent-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -172,27 +191,32 @@ const css = `
 .mui-ah-arrow.done .mui-ah-arrow-head{animation:none;border-color:var(--mui-green)}
 .mui-ah-section{margin-top:14px}
 .mui-ah-section-title{font-size:12px;font-weight:600;color:var(--mui-muted);margin-bottom:6px}
-.mui-ah-goal{margin:0;font-size:13.5px;line-height:1.6}
+.mui-ah-goal{margin:0;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
 .mui-ah-context{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .mui-ah-context li{display:flex;align-items:flex-start;gap:8px;font-size:13px;animation:mui-ah-in .22s ease-out both}
+.mui-ah-context li span:last-child{min-width:0;overflow-wrap:anywhere}
 .mui-ah-check{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-top:1px;border-radius:50%;background:var(--mui-green-soft);color:var(--mui-green);flex:none}
 .mui-ah-files{display:flex;flex-wrap:wrap;gap:6px}
-.mui-ah-file{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font-family:var(--mui-mono);font-size:12px;transition:border-color .15s ease-out}
+.mui-ah-file{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 9px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font-family:var(--mui-mono);font-size:12px;overflow-wrap:anywhere;transition:border-color .15s ease-out}
 .mui-ah-file:hover{border-color:var(--mui-border-strong)}
 .mui-ah-file svg{color:var(--mui-icon);flex:none}
 .mui-ah-missing{display:flex;gap:9px;margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--mui-amber-soft);font-size:13px}
+.mui-ah-missing > div{min-width:0;overflow-wrap:anywhere}
 .mui-ah-missing svg{flex:none;margin-top:1px}
 .mui-ah-missing-title{font-weight:600}
 .mui-ah-missing ul{margin:2px 0 0;padding-left:16px;color:var(--mui-muted)}
-.mui-ah-footer{display:flex;align-items:center;gap:9px;margin-top:16px;padding-top:13px;border-top:1px solid var(--mui-border);animation:mui-ah-in .22s ease-out both}
+.mui-ah-footer{display:flex;align-items:center;gap:9px;margin-top:16px;padding-top:13px;border-top:1px solid var(--mui-border)}
+.mui-ah-status-wrap{flex:1;min-width:0}
+.mui-ah-status-inner{display:flex;align-items:center;gap:9px;min-width:0;animation:mui-ah-in .22s ease-out both}
 .mui-ah-spinner{animation:mui-ah-spin .8s linear infinite;flex:none}
 @keyframes mui-ah-spin{to{transform:rotate(360deg)}}
-.mui-ah-status-text{flex:1;font-size:13px;color:var(--mui-muted)}
-.mui-ah-status-text.accepted{color:var(--mui-green-text);font-weight:600}
-.mui-ah-accept{height:30px;padding:0 12px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:border-color .15s ease-out,transform .15s ease-out}
+.mui-ah-status-text{min-width:0;font-size:13px;color:var(--mui-muted);overflow-wrap:anywhere}
+.mui-ah-status-text.accepted{color:var(--mui-green-text);font-weight:600;border-radius:4px}
+.mui-ah-status-text.accepted:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ah-accept{flex:none;white-space:nowrap;height:30px;padding:0 12px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:border-color .15s ease-out,transform .15s ease-out}
 .mui-ah-accept:hover{border-color:var(--mui-border-strong)}
 .mui-ah-accept:active{transform:scale(.97)}
 .mui-ah-accept:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ah-accepted-check{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green);color:#fff;flex:none;animation:mui-ah-pop .3s ease-out both}
+.mui-ah-accepted-check{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--mui-green);color:var(--mui-primary-text);flex:none;animation:mui-ah-pop .3s ease-out both}
 @keyframes mui-ah-pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
 `;

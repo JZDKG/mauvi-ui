@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { muiTokens } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 
@@ -43,9 +43,13 @@ export function ChatComposer({
   const [focused, setFocused] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const listboxId = useId();
 
   const model = models.find((m) => m.id === modelId) ?? models[0];
-  const used = Math.min(1, Math.max(0, contextUsed));
+  const safeContextUsed = Number.isFinite(contextUsed) ? contextUsed : 0;
+  const used = Math.min(1, Math.max(0, safeContextUsed));
   const pct = Math.round(used * 100);
   const ringColor = used > 0.95 ? "var(--mui-red)" : used > 0.8 ? "var(--mui-amber)" : "var(--mui-blue)";
   const circ = 2 * Math.PI * 8;
@@ -58,13 +62,25 @@ export function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 126)}px`;
   }, [text]);
 
-  // 点击外部 / Esc 关闭模型菜单
+  const activeIdxRef = useRef(0);
+  activeIdxRef.current = Math.max(0, models.findIndex((m) => m.id === model?.id));
+
+  // 点击外部 / Esc 关闭模型菜单，并在打开时聚焦当前选项
   useEffect(() => {
     if (!menuOpen) return;
+    optionRefs.current[activeIdxRef.current]?.focus();
     const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+      if (e.target instanceof Node && !menuRef.current?.contains(e.target)) {
+        setMenuOpen(false);
+      }
     };
-    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
@@ -77,8 +93,25 @@ export function ChatComposer({
     setText("");
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
     // Enter 默认换行
+  };
+  const onOptionKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (models.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      optionRefs.current[(idx + 1) % models.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      optionRefs.current[(idx - 1 + models.length) % models.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      optionRefs.current[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      optionRefs.current[models.length - 1]?.focus();
+    }
   };
 
   return (
@@ -100,28 +133,45 @@ export function ChatComposer({
         <button type="button" className="mui-cc-icon" aria-label="添加附件" title="添加附件" onClick={onAttach}>
           <Paperclip />
         </button>
-        <div className="mui-cc-model-wrap" ref={menuRef}>
+        <div
+          className="mui-cc-model-wrap"
+          ref={menuRef}
+          onBlur={(e) => {
+            if (menuOpen && e.relatedTarget instanceof Node && !menuRef.current?.contains(e.relatedTarget)) {
+              setMenuOpen(false);
+            }
+          }}
+        >
           <button
+            ref={triggerRef}
             type="button"
             className="mui-cc-model"
+            disabled={models.length === 0}
             aria-haspopup="listbox"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen && models.length > 0}
+            aria-controls={menuOpen && models.length > 0 ? listboxId : undefined}
+            onClick={() => { if (models.length > 0) setMenuOpen((o) => !o); }}
           >
-            <span>{model?.name ?? "模型"}</span>
+            <span className="mui-cc-model-name">{model?.name ?? "模型"}</span>
             {model?.tag && <span className="mui-cc-tag">{model.tag}</span>}
-            <IconChevronDown size={13} className={`mui-cc-chev ${menuOpen ? "open" : ""}`} />
+            <IconChevronDown size={13} className={`mui-cc-chev ${menuOpen && models.length > 0 ? "open" : ""}`} />
           </button>
-          {menuOpen && (
-            <div className="mui-cc-menu" role="listbox" aria-label="选择模型">
-              {models.map((m) => (
+          {menuOpen && models.length > 0 && (
+            <div id={listboxId} className="mui-cc-menu" role="listbox" aria-label="选择模型">
+              {models.map((m, idx) => (
                 <button
                   key={m.id}
+                  ref={(el) => { optionRefs.current[idx] = el; }}
                   type="button"
                   role="option"
                   aria-selected={m.id === model?.id}
                   className={`mui-cc-opt ${m.id === model?.id ? "on" : ""}`}
-                  onClick={() => { setModelId(m.id); setMenuOpen(false); }}
+                  onKeyDown={(e) => onOptionKeyDown(e, idx)}
+                  onClick={() => {
+                    setModelId(m.id);
+                    setMenuOpen(false);
+                    triggerRef.current?.focus();
+                  }}
                 >
                   <span className="mui-cc-opt-name">{m.name}</span>
                   {m.tag && <span className="mui-cc-tag">{m.tag}</span>}
@@ -164,38 +214,47 @@ export function ChatComposer({
 }
 
 const css = `
+.mui-cc,.mui-cc *{box-sizing:border-box}
 .mui-cc{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:border-color .2s ease-out,box-shadow .2s ease-out;animation:mui-cc-in .25s ease-out both}
-.mui-cc.focused{border-color:var(--mui-border-strong);box-shadow:0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.07)}
+.mui-cc.focused{border-color:var(--mui-blue);box-shadow:0 0 0 2px var(--mui-blue-soft),0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.07)}
+@media (forced-colors: active){.mui-cc.focused{outline:2px solid Highlight;outline-offset:2px}}
 @keyframes mui-cc-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-cc-area{display:block;width:100%;box-sizing:border-box;max-height:126px;padding:2px 4px;border:0;outline:none;resize:none;background:none;color:var(--mui-text);font:inherit;line-height:1.55;overflow-y:auto}
 .mui-cc-area::placeholder{color:var(--mui-faint)}
 .mui-cc-row{display:flex;align-items:center;gap:6px;margin-top:8px}
 .mui-cc-spacer{flex:1}
-.mui-cc-icon{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cc-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-cc-icon:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-icon:active{transform:scale(.97)}
-.mui-cc-model-wrap{position:relative}
-.mui-cc-model{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,transform .15s ease-out}
-.mui-cc-model:hover{background:var(--mui-surface-2)}
-.mui-cc-model:active{transform:scale(.97)}
-.mui-cc-tag{padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;line-height:1.5}
-.mui-cc-chev{color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-cc-icon:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cc-model-wrap{position:relative;min-width:0}
+.mui-cc-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,transform .15s ease-out}
+.mui-cc-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mui-cc-model:hover:not(:disabled){background:var(--mui-surface-2)}
+.mui-cc-model:active:not(:disabled){transform:scale(.97)}
+.mui-cc-model:disabled{opacity:.5;cursor:default}
+.mui-cc-model:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap}
+.mui-cc-chev{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
 .mui-cc-chev.open{transform:rotate(180deg)}
 .mui-cc-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:20;min-width:196px;padding:5px;border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-cc-menu-in .18s ease-out both}
 @keyframes mui-cc-menu-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-cc-opt{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:7px 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;text-align:left;transition:background .15s ease-out}
 .mui-cc-opt:hover{background:var(--mui-surface-2)}
+.mui-cc-opt:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px;background:var(--mui-surface-2)}
 .mui-cc-opt-name{flex:1;font-weight:500}
 .mui-cc-opt-check{display:grid;place-items:center;width:16px;color:var(--mui-blue)}
-.mui-cc-count{font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-cc-ring{display:inline-flex;align-items:center;gap:5px;margin:0 2px}
+.mui-cc-count{flex:none;font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
+.mui-cc-ring{flex:none;display:inline-flex;align-items:center;gap:5px;margin:0 2px}
 .mui-cc-ring-arc{transition:stroke-dashoffset .3s ease-out,stroke .2s ease-out}
 .mui-cc-pct{font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
-.mui-cc-send{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .15s ease-out}
+.mui-cc-send{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .15s ease-out}
 .mui-cc-send:hover:not(:disabled){opacity:.88}
 .mui-cc-send:active:not(:disabled){transform:scale(.97)}
+.mui-cc-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-cc-send:disabled{background:var(--mui-surface-2);color:var(--mui-faint);cursor:default}
 .mui-cc-send.stop{background:var(--mui-primary)}
 .mui-cc-send.stop:hover{background:var(--mui-red);color:#fff;opacity:1}
+[data-theme="dark"] .mui-cc-send.stop:hover{background:#dc2626;color:#fff}
 .mui-cc-square{width:10px;height:10px;border-radius:2.5px;background:currentColor}
 `;

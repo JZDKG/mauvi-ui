@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { muiTokens } from "./shared";
 import { IconChevronDown } from "./icons";
 
@@ -63,6 +63,8 @@ const LEVEL_LABEL: Record<HealthLevel, string> = {
   critical: "异常",
 };
 
+const clampPct = (v: number) => (Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
+
 function healthLevel(successRate: number, errorRate: number): HealthLevel {
   if (successRate >= 95 && errorRate < 2) return "healthy";
   if (successRate >= 85 && errorRate < 8) return "degraded";
@@ -78,80 +80,93 @@ export function AgentHealthCard({
   errors = DEFAULT_ERRORS,
 }: AgentHealthCardProps) {
   const [open, setOpen] = useState(false);
-  const level = healthLevel(successRate, errorRate);
+  const errorsPanelId = useId();
+  const safeSuccess = clampPct(successRate);
+  const safeError = clampPct(errorRate);
+  const level = healthLevel(safeSuccess, safeError);
 
   const metrics = [
-    { label: "成功率", value: `${successRate.toFixed(1)}%` },
+    { label: "成功率", value: `${safeSuccess.toFixed(1)}%` },
     { label: "平均响应", value: avgResponse },
-    { label: "错误率", value: `${errorRate.toFixed(1)}%` },
+    { label: "错误率", value: `${safeError.toFixed(1)}%` },
   ];
 
   return (
-    <div className="mui-anim mui-ah">
+    <div className="mui-anim mui-ahc">
       <style>{muiTokens + css}</style>
-      <div className="mui-ah-head">
-        <span className="mui-ah-name">{name}</span>
-        <span className={`mui-ah-level ${level}`}>
-          <i className="mui-ah-level-dot" />
+      <div className="mui-ahc-head">
+        <span className="mui-ahc-name">{name}</span>
+        <span className={`mui-ahc-level ${level}`}>
+          <i className="mui-ahc-level-dot" aria-hidden />
           {LEVEL_LABEL[level]}
         </span>
       </div>
 
-      <div className="mui-ah-metrics">
+      <div className="mui-ahc-metrics">
         {metrics.map((m) => (
-          <div key={m.label} className="mui-ah-metric">
-            <div className="mui-ah-metric-value">{m.value}</div>
-            <div className="mui-ah-metric-label">{m.label}</div>
+          <div key={m.label} className="mui-ahc-metric">
+            <div className="mui-ahc-metric-value">{m.value}</div>
+            <div className="mui-ahc-metric-label">{m.label}</div>
           </div>
         ))}
       </div>
 
-      <div className="mui-ah-runs-head">
+      <div className="mui-ahc-runs-head">
         <span>近 {runs.length} 次运行</span>
-        <span className="mui-ah-legend">
-          <i className="success" />成功 <i className="retry" />重试 <i className="failed" />失败
+        <span className="mui-ahc-legend">
+          <i className="success" aria-hidden />成功 <i className="retry" aria-hidden />重试 <i className="failed" aria-hidden />失败
         </span>
       </div>
-      <div className="mui-ah-bars">
-        {runs.map((run, i) => (
-          <button
-            key={i}
-            type="button"
-            className={`mui-ah-bar ${run.status}`}
-            style={{ animationDelay: `${i * 30}ms` }}
-            aria-label={`${run.label ?? `第 ${i + 1} 次`} ${RUN_LABEL[run.status]}${run.detail ? `，${run.detail}` : ""}`}
-          >
-            <span className="mui-ah-tooltip">
-              <strong>
-                {run.label ? `${run.label} · ` : ""}
-                {RUN_LABEL[run.status]}
-              </strong>
-              {run.detail && <span>{run.detail}</span>}
-            </span>
-          </button>
-        ))}
-      </div>
+      {runs.length === 0 ? (
+        <div className="mui-ahc-empty">暂无运行记录</div>
+      ) : (
+        <div className="mui-ahc-bars">
+          {runs.map((run, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`mui-ahc-bar ${run.status}`}
+              style={{ animationDelay: `${i * 30}ms` }}
+              aria-label={`${run.label ?? `第 ${i + 1} 次`} ${RUN_LABEL[run.status]}${run.detail ? `，${run.detail}` : ""}`}
+            >
+              <span className="mui-ahc-tooltip" aria-hidden>
+                <strong>
+                  {run.label ? `${run.label} · ` : ""}
+                  {RUN_LABEL[run.status]}
+                </strong>
+                {run.detail && <span>{run.detail}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {errors.length > 0 && (
         <>
           <button
             type="button"
-            className="mui-ah-errors-toggle"
+            className="mui-ahc-errors-toggle"
             aria-expanded={open}
+            aria-controls={errorsPanelId}
             onClick={() => setOpen((v) => !v)}
           >
             <span>最近错误</span>
-            <span className="mui-ah-errors-count">{errors.length}</span>
-            <IconChevronDown size={15} className={`mui-ah-chevron ${open ? "open" : ""}`} />
+            <span className="mui-ahc-errors-count">{errors.length}</span>
+            <IconChevronDown size={15} className={`mui-ahc-chevron ${open ? "open" : ""}`} />
           </button>
-          <div className={`mui-ah-fold ${open ? "open" : ""}`}>
-            <div className="mui-ah-fold-inner">
-              <div className="mui-ah-errors">
+          <div
+            id={errorsPanelId}
+            className={`mui-ahc-fold ${open ? "open" : ""}`}
+            aria-hidden={!open || undefined}
+            inert={!open}
+          >
+            <div className="mui-ahc-fold-inner">
+              <div className="mui-ahc-errors">
                 {errors.map((err, i) => (
-                  <div key={i} className="mui-ah-error">
-                    <i className="mui-ah-error-dot" />
-                    <span className="mui-ah-error-title">{err.title}</span>
-                    <span className="mui-ah-error-time">{err.time}</span>
+                  <div key={i} className="mui-ahc-error">
+                    <i className="mui-ahc-error-dot" aria-hidden />
+                    <span className="mui-ahc-error-title">{err.title}</span>
+                    <span className="mui-ahc-error-time">{err.time}</span>
                   </div>
                 ))}
               </div>
@@ -164,54 +179,57 @@ export function AgentHealthCard({
 }
 
 const css = `
-.mui-ah{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ah-in .3s ease-out both}
-@keyframes mui-ah-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
-.mui-ah-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mui-ah-name{font-weight:600}
-.mui-ah-level{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
-.mui-ah-level-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-.mui-ah-level.healthy{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-ah-level.degraded{background:var(--mui-amber-soft);color:var(--mui-amber)}
-.mui-ah-level.critical{background:var(--mui-red-soft);color:var(--mui-red)}
-.mui-ah-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border);border-bottom:1px solid var(--mui-border)}
-.mui-ah-metric{padding:0 14px}
-.mui-ah-metric:first-child{padding-left:0}
-.mui-ah-metric + .mui-ah-metric{border-left:1px solid var(--mui-border)}
-.mui-ah-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.mui-ah-metric-label{margin-top:2px;font-size:12px;color:var(--mui-muted)}
-.mui-ah-runs-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:12.5px;font-weight:600}
-.mui-ah-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted)}
-.mui-ah-legend i{width:7px;height:7px;border-radius:2px;margin-left:7px}
-.mui-ah-legend i:first-child{margin-left:0}
-.mui-ah-legend i.success{background:var(--mui-green)}
-.mui-ah-legend i.retry{background:var(--mui-amber)}
-.mui-ah-legend i.failed{background:var(--mui-red)}
-.mui-ah-bars{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:8px;padding-top:16px}
-.mui-ah-bar{position:relative;flex:1;min-width:0;height:28px;padding:0;border:0;border-radius:4px;cursor:pointer;transform-origin:bottom;transition:transform .18s ease-out,opacity .18s;animation:mui-ah-bar-in .3s ease-out both}
-@keyframes mui-ah-bar-in{from{opacity:0;transform:scaleY(.3)}to{opacity:1;transform:scaleY(1)}}
-.mui-ah-bar.success{background:var(--mui-green)}
-.mui-ah-bar.retry{background:var(--mui-amber);height:20px}
-.mui-ah-bar.failed{background:var(--mui-red);height:14px}
-.mui-ah-bar:hover,.mui-ah-bar:focus-visible{transform:scaleY(1.18) scaleX(1.12);outline:none}
-.mui-ah-tooltip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,3px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:200px;padding:6px 9px;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .16s ease-out,transform .16s ease-out;z-index:2;box-shadow:var(--mui-shadow)}
-.mui-ah-tooltip span{opacity:.75}
-.mui-ah-bar:hover .mui-ah-tooltip,.mui-ah-bar:focus-visible .mui-ah-tooltip{opacity:1;transform:translate(-50%,0)}
-.mui-ah-bar:first-child .mui-ah-tooltip{left:0;transform:translate(0,3px)}
-.mui-ah-bar:first-child:hover .mui-ah-tooltip,.mui-ah-bar:first-child:focus-visible .mui-ah-tooltip{transform:translate(0,0)}
-.mui-ah-bar:last-child .mui-ah-tooltip{left:auto;right:0;transform:translate(0,3px)}
-.mui-ah-bar:last-child:hover .mui-ah-tooltip,.mui-ah-bar:last-child:focus-visible .mui-ah-tooltip{transform:translate(0,0)}
-.mui-ah-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s}
-.mui-ah-errors-toggle:hover{color:var(--mui-muted)}
-.mui-ah-errors-toggle:active{transform:scale(.995)}
-.mui-ah-errors-count{padding:0 6px;border-radius:99px;background:var(--mui-red-soft);color:var(--mui-red);font-size:11px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
-.mui-ah-chevron{margin-left:auto;color:var(--mui-faint);transition:transform .22s ease-out}
-.mui-ah-chevron.open{transform:rotate(180deg)}
-.mui-ah-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
-.mui-ah-fold.open{grid-template-rows:1fr}
-.mui-ah-fold-inner{overflow:hidden;min-height:0}
-.mui-ah-errors{padding:8px 2px 2px;display:flex;flex-direction:column}
-.mui-ah-error{display:flex;align-items:baseline;gap:9px;padding:5px 0;font-size:13px}
-.mui-ah-error-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--mui-red);transform:translateY(-1px)}
-.mui-ah-error-title{flex:1;min-width:0;color:var(--mui-muted)}
-.mui-ah-error-time{flex:none;color:var(--mui-faint);font-size:12px;font-variant-numeric:tabular-nums}
+.mui-ahc{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ahc-in .3s ease-out both}
+@keyframes mui-ahc-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-ahc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mui-ahc-name{font-weight:600}
+.mui-ahc-level{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.mui-ahc-level-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.mui-ahc-level.healthy{background:var(--mui-green-soft);color:var(--mui-green-text)}
+.mui-ahc-level.degraded{background:var(--mui-amber-soft);color:var(--mui-amber)}
+.mui-ahc-level.critical{background:var(--mui-red-soft);color:var(--mui-red)}
+.mui-ahc-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border);border-bottom:1px solid var(--mui-border)}
+.mui-ahc-metric{padding:0 14px}
+.mui-ahc-metric:first-child{padding-left:0}
+.mui-ahc-metric + .mui-ahc-metric{border-left:1px solid var(--mui-border)}
+.mui-ahc-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mui-ahc-metric-label{margin-top:2px;font-size:12px;color:var(--mui-muted)}
+.mui-ahc-runs-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:12.5px;font-weight:600}
+.mui-ahc-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted)}
+.mui-ahc-legend i{width:7px;height:7px;border-radius:2px;margin-left:7px}
+.mui-ahc-legend i:first-child{margin-left:0}
+.mui-ahc-legend i.success{background:var(--mui-green)}
+.mui-ahc-legend i.retry{background:var(--mui-amber)}
+.mui-ahc-legend i.failed{background:var(--mui-red)}
+.mui-ahc-empty{margin-top:8px;padding:10px 12px;border:1px dashed var(--mui-border-strong);border-radius:8px;font-size:12.5px;color:var(--mui-muted);text-align:center}
+.mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:8px;padding-top:16px}
+.mui-ahc-bar{position:relative;flex:1;min-width:0;height:28px;padding:0;border:0;border-radius:4px;font:inherit;cursor:pointer;transform-origin:bottom;transition:transform .18s ease-out,opacity .18s;animation:mui-ahc-bar-in .3s ease-out both}
+@keyframes mui-ahc-bar-in{from{opacity:0;transform:scaleY(.3)}to{opacity:1;transform:scaleY(1)}}
+.mui-ahc-bar.success{background:var(--mui-green)}
+.mui-ahc-bar.retry{background:var(--mui-amber);height:20px}
+.mui-ahc-bar.failed{background:var(--mui-red);height:14px}
+.mui-ahc-bar:hover,.mui-ahc-bar:focus-visible{transform:scaleY(1.18) scaleX(1.12);z-index:10}
+.mui-ahc-bar:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,3px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:200px;padding:6px 9px;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .16s ease-out,transform .16s ease-out;z-index:2;box-shadow:var(--mui-shadow)}
+.mui-ahc-tooltip span{opacity:.75}
+.mui-ahc-bar:hover .mui-ahc-tooltip,.mui-ahc-bar:focus-visible .mui-ahc-tooltip{opacity:1;transform:translate(-50%,0)}
+.mui-ahc-bar:first-child .mui-ahc-tooltip{left:0;transform:translate(0,3px)}
+.mui-ahc-bar:first-child:hover .mui-ahc-tooltip,.mui-ahc-bar:first-child:focus-visible .mui-ahc-tooltip{transform:translate(0,0)}
+.mui-ahc-bar:last-child .mui-ahc-tooltip{left:auto;right:0;transform:translate(0,3px)}
+.mui-ahc-bar:last-child:hover .mui-ahc-tooltip,.mui-ahc-bar:last-child:focus-visible .mui-ahc-tooltip{transform:translate(0,0)}
+.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s}
+.mui-ahc-errors-toggle:hover{color:var(--mui-muted)}
+.mui-ahc-errors-toggle:active{transform:scale(.995)}
+.mui-ahc-errors-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:6px}
+.mui-ahc-errors-count{padding:0 6px;border-radius:99px;background:var(--mui-red-soft);color:var(--mui-red);font-size:11px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+.mui-ahc-chevron{margin-left:auto;color:var(--mui-faint);transition:transform .22s ease-out}
+.mui-ahc-chevron.open{transform:rotate(180deg)}
+.mui-ahc-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
+.mui-ahc-fold.open{grid-template-rows:1fr}
+.mui-ahc-fold-inner{overflow:hidden;min-height:0}
+.mui-ahc-errors{padding:8px 2px 2px;display:flex;flex-direction:column}
+.mui-ahc-error{display:flex;align-items:baseline;gap:9px;padding:5px 0;font-size:13px}
+.mui-ahc-error-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--mui-red);transform:translateY(-1px)}
+.mui-ahc-error-title{flex:1;min-width:0;color:var(--mui-muted)}
+.mui-ahc-error-time{flex:none;color:var(--mui-faint);font-size:12px;font-variant-numeric:tabular-nums}
 `;

@@ -17,13 +17,16 @@ export function ThinkingLoader({
   const [idx, setIdx] = useState(0);
   const [width, setWidth] = useState<number | undefined>(undefined);
   const measureRef = useRef<HTMLSpanElement>(null);
-  const label = done ? doneText : phases[idx % phases.length];
+  const safeIdx = phases.length > 0 ? idx % phases.length : 0;
+  const label = done ? doneText : phases.length > 0 ? phases[safeIdx] : "";
+  const trackKey = done ? "done" : `${safeIdx}-${label}`;
+  const safeInterval = Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 1800;
 
   useEffect(() => {
     if (done || phases.length < 2) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % phases.length), intervalMs);
+    const t = setInterval(() => setIdx((i) => (i + 1) % phases.length), safeInterval);
     return () => clearInterval(t);
-  }, [done, phases.length, intervalMs]);
+  }, [done, phases.length, safeInterval]);
 
   useLayoutEffect(() => {
     if (measureRef.current) setWidth(measureRef.current.offsetWidth);
@@ -46,7 +49,7 @@ export function ThinkingLoader({
         )}
       </span>
       <span className="mui-think-viewport" style={{ width }}>
-        <span className="mui-think-track" key={label}>
+        <span className="mui-think-track" key={trackKey}>
           <span className="mui-think-text">{label}</span>
         </span>
       </span>
@@ -63,13 +66,22 @@ const css = `
 .mui-think.done .mui-think-icon{color:var(--mui-green)}
 .mui-think-spin{animation:mui-rot .9s linear infinite}
 @keyframes mui-rot{to{transform:rotate(360deg)}}
-.mui-think-tick{stroke-dasharray:16;stroke-dashoffset:16;animation:mui-tick .35s ease-out forwards}
+.mui-think-tick{stroke-dasharray:16;stroke-dashoffset:0}
+@media (prefers-reduced-motion: no-preference){
+  .mui-think-tick{stroke-dashoffset:16;animation:mui-tick .35s ease-out forwards}
+}
 @keyframes mui-tick{to{stroke-dashoffset:0}}
 .mui-think-viewport{display:inline-block;height:18px;overflow:hidden;transition:width .2s ease-out}
 .mui-think-track{display:block;animation:mui-think-roll .28s ease-out both}
 @keyframes mui-think-roll{from{opacity:0;transform:translateY(10px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-think-text{display:block;white-space:nowrap;background:linear-gradient(90deg,var(--mui-muted) 35%,var(--mui-text) 50%,var(--mui-muted) 65%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:mui-shine 1.8s linear infinite}
-.mui-think.done .mui-think-text{background:none;color:var(--mui-green-text);-webkit-background-clip:initial;animation:none}
+.mui-think.done .mui-think-text{background:none;color:var(--mui-green-text);-webkit-background-clip:initial;background-clip:initial;animation:none}
+@media (prefers-reduced-motion: reduce){
+  .mui-think-text{background:none;color:var(--mui-muted);-webkit-background-clip:initial;background-clip:initial;animation:none}
+}
+@media (forced-colors: active){
+  .mui-think-text{background:none;color:CanvasText;-webkit-background-clip:initial;background-clip:initial;animation:none}
+}
 @keyframes mui-shine{from{background-position:200% 0}to{background-position:-200% 0}}
 .mui-think-measure{position:absolute;visibility:hidden;white-space:nowrap;font:inherit;pointer-events:none}
 `;

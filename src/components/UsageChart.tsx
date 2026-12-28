@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { muiTokens } from "./shared";
 
 export interface UsagePoint { label: string; value: number }
@@ -26,6 +26,7 @@ const DEFAULT_30: UsagePoint[] = [
 
 /** 数值格式化：1234 → 1.2k，1234567 → 1.23M */
 export function formatUsage(n: number): string {
+  if (!Number.isFinite(n)) return "0";
   if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")}M`;
   if (Math.abs(n) >= 1e4) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}k`;
   return Math.round(n).toLocaleString("zh-CN");
@@ -33,7 +34,7 @@ export function formatUsage(n: number): string {
 
 /** 向上取整到 1/2/2.5/5×10^n 的「好看」上限 */
 function niceMax(v: number): number {
-  if (v <= 0) return 1;
+  if (!Number.isFinite(v) || v <= 0) return 4;
   const pow = Math.pow(10, Math.floor(Math.log10(v)));
   for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * pow) return m * pow;
   return 10 * pow;
@@ -45,36 +46,71 @@ export function UsageChart({
   const [range, setRange] = useState<7 | 30>(initialRange);
   const [lineOn, setLineOn] = useState(initialLine);
   const [hover, setHover] = useState<number | null>(null);
+  const tipIdBase = useId();
+
+  useEffect(() => {
+    setRange(initialRange);
+    setHover(null);
+  }, [initialRange]);
+
+  useEffect(() => {
+    setLineOn(initialLine);
+  }, [initialLine]);
 
   const points = useMemo<UsagePoint[]>(() => {
-    if (range === 7) return data7 ?? data?.slice(-7) ?? DEFAULT_30.slice(-7);
-    return data30 ?? data?.slice(-30) ?? DEFAULT_30;
+    const raw = range === 7
+      ? (data7 ?? data?.slice(-7) ?? DEFAULT_30.slice(-7))
+      : (data30 ?? data?.slice(-30) ?? DEFAULT_30);
+    return raw.map((p) => ({
+      ...p,
+      value: Number.isFinite(p.value) && p.value > 0 ? p.value : 0,
+    }));
   }, [range, data7, data30, data]);
+
+  useEffect(() => {
+    setHover((cur) => (cur !== null && cur >= points.length ? null : cur));
+  }, [points.length]);
 
   const total = points.reduce((s, p) => s + p.value, 0);
   const max = Math.max(...points.map((p) => p.value), 0);
   const peakIdx = points.findIndex((p) => p.value === max && max > 0);
   const axisMax = niceMax(max);
-  const barH = (v: number) => (v / axisMax) * 78; // 顶部留白给峰值标签/tooltip
+  const barH = (v: number) => (axisMax > 0 ? (v / axisMax) * 78 : 0); // 顶部留白给峰值标签/tooltip
 
-  // 总计数字滚动（rAF 缓动，切换范围时重滚）
+  // 总计数字滚动（rAF 缓动，切换范围时重滚；reduced-motion 直接落位）
   const [displayTotal, setDisplayTotal] = useState(0);
   const rafRef = useRef<number>(0);
+  const displayTotalRef = useRef(0);
   useEffect(() => {
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || displayTotalRef.current === total) {
+      displayTotalRef.current = total;
+      setDisplayTotal(total);
+      return;
+    }
+
+    const from = displayTotalRef.current;
     let start: number | null = null;
     const tick = (t: number) => {
       if (start === null) start = t;
       const p = Math.min(1, (t - start) / 750);
-      setDisplayTotal(total * (1 - Math.pow(1 - p, 3)));
+      const next = from + (total - from) * (1 - Math.pow(1 - p, 3));
+      displayTotalRef.current = next;
+      setDisplayTotal(next);
       if (p < 1) rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
   }, [total]);
 
-  const linePoints = points
-    .map((p, i) => `${((i + 0.5) / points.length) * 100},${100 - barH(p.value)}`)
-    .join(" ");
+  const linePoints =
+    points.length > 1
+      ? points
+          .map((p, i) => `${((i + 0.5) / points.length) * 100},${100 - barH(p.value)}`)
+          .join(" ")
+      : "";
   const gap = range === 7 ? 10 : 4;
 
   return (
@@ -128,12 +164,12 @@ export function UsageChart({
         <>
           <div
             className="mui-uc-plot"
-            role="img"
+            role="group"
             aria-label={`近 ${range} 天用量柱状图，总计 ${formatUsage(total)} ${unit}，峰值 ${formatUsage(max)}`}
             onMouseLeave={() => setHover(null)}
           >
             {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-              <div key={f} className="mui-uc-grid" style={{ bottom: `${f * 78}%` }}>
+              <div key={f} className="mui-uc-grid" style={{ bottom: `${f * 78}%` }} aria-hidden>
                 <span className="mui-uc-grid-label">{formatUsage(axisMax * f)}</span>
               </div>
             ))}
@@ -141,28 +177,40 @@ export function UsageChart({
               {points.map((p, i) => {
                 const h = barH(p.value);
                 const isPeak = i === peakIdx;
+                const tipId = `${tipIdBase}-tip-${i}`;
+                const tipShift =
+                  points.length === 1
+                    ? "-50%"
+                    : i === 0
+                      ? "-12%"
+                      : i === points.length - 1
+                        ? "-88%"
+                        : "-50%";
                 return (
                   <div
                     key={`${p.label}-${i}`}
                     className="mui-uc-col"
+                    role="img"
                     tabIndex={0}
                     aria-label={`${p.label}：${p.value.toLocaleString("zh-CN")} ${unit}`}
+                    aria-describedby={hover === i ? tipId : undefined}
                     onMouseEnter={() => setHover(i)}
                     onFocus={() => setHover(i)}
-                    onBlur={() => setHover(null)}
+                    onBlur={() => setHover((cur) => (cur === i ? null : cur))}
                   >
                     {isPeak && hover !== i && (
-                      <span className="mui-uc-peak" style={{ bottom: `calc(${h}% + 5px)` }}>
+                      <span className="mui-uc-peak" style={{ bottom: `calc(${h}% + 5px)` }} aria-hidden>
                         {formatUsage(p.value)}
                       </span>
                     )}
                     {hover === i && (
                       <span
+                        id={tipId}
                         className="mui-uc-tip"
                         role="tooltip"
                         style={{
                           bottom: `calc(${h}% + 8px)`,
-                          transform: `translateX(${i === 0 ? "-12%" : i === points.length - 1 ? "-88%" : "-50%"})`,
+                          transform: `translateX(${tipShift})`,
                         }}
                       >
                         <span className="mui-uc-tip-label">{p.label}</span>
@@ -172,6 +220,7 @@ export function UsageChart({
                     <span
                       className={`mui-uc-bar${isPeak ? " peak" : ""}${hover === i ? " hover" : ""}`}
                       style={{ height: `${Math.max(h, p.value > 0 ? 1.2 : 0)}%`, animationDelay: `${i * 22}ms` }}
+                      aria-hidden
                     />
                   </div>
                 );
@@ -224,17 +273,20 @@ const css = `
 .mui-uc-line-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-uc-line-btn:hover{color:var(--mui-text);border-color:var(--mui-border-strong)}
 .mui-uc-line-btn:active{transform:scale(.97)}
+.mui-uc-line-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-uc-line-btn.active{background:var(--mui-purple-soft);border-color:transparent;color:var(--mui-purple)}
 .mui-uc-seg{display:inline-flex;padding:2px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface)}
 .mui-uc-seg-btn{padding:3px 12px;border:0;border-radius:6px;background:none;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-uc-seg-btn:hover{color:var(--mui-text)}
 .mui-uc-seg-btn:active{transform:scale(.97)}
+.mui-uc-seg-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-uc-seg-btn.active{background:var(--mui-bg);color:var(--mui-text);font-weight:600;box-shadow:var(--mui-shadow-sm)}
 .mui-uc-plot{position:relative;height:176px;margin:14px 0 0 38px}
 .mui-uc-grid{position:absolute;left:0;right:0;border-top:1px dashed var(--mui-border);pointer-events:none}
 .mui-uc-grid-label{position:absolute;right:calc(100% + 8px);top:0;transform:translateY(-50%);font-size:10.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-uc-bars{position:absolute;inset:0;display:flex;align-items:stretch}
-.mui-uc-col{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;min-width:0;outline:none}
+.mui-uc-col{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;min-width:0;border-radius:6px}
+.mui-uc-col:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:4}
 .mui-uc-bar{display:block;width:100%;max-width:38px;border-radius:5px 5px 2px 2px;background:var(--mui-rail);opacity:.65;transition:background .15s ease-out,opacity .15s ease-out;animation:mui-uc-grow .55s ease-out both}
 @keyframes mui-uc-grow{from{height:0}}
 .mui-uc-bar.peak{background:var(--mui-blue);opacity:1}
@@ -244,8 +296,11 @@ const css = `
 @keyframes mui-uc-tip-in{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
 .mui-uc-tip-label{font-size:11px;font-weight:500;color:var(--mui-muted)}
 .mui-uc-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.mui-uc-line-path{stroke-dasharray:100;stroke-dashoffset:100;animation:mui-uc-draw .8s ease-out .15s forwards}
-@keyframes mui-uc-draw{to{stroke-dashoffset:0}}
+.mui-uc-line-path{stroke-dasharray:100;stroke-dashoffset:0}
+@media (prefers-reduced-motion: no-preference){
+  .mui-uc-line-path{animation:mui-uc-draw .8s ease-out .15s both}
+}
+@keyframes mui-uc-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 .mui-uc-xlabels{display:flex;margin:7px 0 0 38px}
 .mui-uc-xlabel{flex:1;min-width:0;text-align:center;font-size:10.5px;color:var(--mui-faint);white-space:nowrap;font-variant-numeric:tabular-nums;transition:color .15s ease-out}
 .mui-uc-xlabel.hover{color:var(--mui-text);font-weight:600}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { muiTokens } from "./shared";
 import { IconChevronRight, IconSearch, IconX } from "./icons";
 
@@ -70,17 +70,46 @@ const EXT_BADGE: Record<string, { label: string; cls: string }> = {
   svg: { label: "▦", cls: "img" },
 };
 
-function highlight(text: string, query: string) {
-  if (!query) return text;
-  const idx = text.toLowerCase().indexOf(query.toLowerCase());
-  if (idx < 0) return text;
-  return (
-    <>
-      {text.slice(0, idx)}
-      <mark className="mui-ft-mark">{text.slice(idx, idx + query.length)}</mark>
-      {text.slice(idx + query.length)}
-    </>
-  );
+function getMatchRanges(text: string, query: string): [number, number][] {
+  if (!query) return [];
+  const lowerText = text.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  const ranges: [number, number][] = [];
+  let pos = 0;
+  while (pos < lowerText.length) {
+    const idx = lowerText.indexOf(lowerQuery, pos);
+    if (idx < 0) break;
+    ranges.push([idx, idx + lowerQuery.length]);
+    pos = idx + Math.max(1, lowerQuery.length);
+  }
+  return ranges;
+}
+
+function renderHighlightedSlice(
+  text: string,
+  startOffset: number,
+  ranges: [number, number][],
+): React.ReactNode {
+  if (ranges.length === 0 || !text) return text;
+  const endOffset = startOffset + text.length;
+  const parts: React.ReactNode[] = [];
+  let cursor = startOffset;
+  for (let i = 0; i < ranges.length; i++) {
+    const [rStart, rEnd] = ranges[i];
+    if (rEnd <= cursor) continue;
+    if (rStart >= endOffset) break;
+    const s = Math.max(rStart, cursor);
+    const e = Math.min(rEnd, endOffset);
+    if (s > cursor) parts.push(text.slice(cursor - startOffset, s - startOffset));
+    parts.push(
+      <mark key={`${i}-${s}`} className="mui-ft-mark">
+        {text.slice(s - startOffset, e - startOffset)}
+      </mark>,
+    );
+    cursor = e;
+  }
+  if (cursor < endOffset) parts.push(text.slice(cursor - startOffset));
+  return parts;
 }
 
 function FolderIcon() {
@@ -97,21 +126,24 @@ export function FileTree({
   searchable = true,
   onSelect,
 }: FileTreeProps) {
+  const uid = useId();
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(["src", "src/components"]),
   );
   const [selected, setSelected] = useState<string | null>("src/components/AgentQueue.tsx");
   const [query, setQuery] = useState("");
   const [focusIdx, setFocusIdx] = useState(0);
-  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const rowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const searching = query.trim().length > 0;
+  const trimmedQuery = query.trim();
+  const searching = trimmedQuery.length > 0;
 
   // 搜索时扁平列出匹配路径；否则按展开状态展开可见行
   const rows = useMemo<FlatRow[]>(() => {
     const out: FlatRow[] = [];
     if (searching) {
-      const q = query.trim().toLowerCase();
+      const q = trimmedQuery.toLowerCase();
       const walk = (list: FileNode[], prefix: string) => {
         for (const node of list) {
           const path = prefix ? `${prefix}/${node.name}` : node.name;
@@ -134,7 +166,14 @@ export function FileTree({
     };
     walk(nodes, "", 0);
     return out;
-  }, [nodes, expanded, query, searching]);
+  }, [nodes, expanded, trimmedQuery, searching]);
+
+  const rowIndexMap = useMemo(
+    () => new Map(rows.map((r, i) => [r.path, i])),
+    [rows],
+  );
+
+  const safeFocusIdx = rows.length === 0 ? -1 : Math.min(Math.max(0, focusIdx), rows.length - 1);
 
   const toggle = (path: string) =>
     setExpanded((prev) => {
@@ -154,9 +193,10 @@ export function FileTree({
   };
 
   const focusRow = (idx: number) => {
+    if (rows.length === 0) return;
     const clamped = Math.max(0, Math.min(rows.length - 1, idx));
     setFocusIdx(clamped);
-    rowRefs.current[clamped]?.focus();
+    rowRefs.current.get(rows[clamped].path)?.focus();
   };
 
   const onKeyDown = (e: React.KeyboardEvent, row: FlatRow, idx: number) => {
@@ -169,11 +209,19 @@ export function FileTree({
         e.preventDefault();
         focusRow(idx - 1);
         break;
+      case "Home":
+        e.preventDefault();
+        focusRow(0);
+        break;
+      case "End":
+        e.preventDefault();
+        focusRow(rows.length - 1);
+        break;
       case "ArrowRight":
         if (row.isFolder && !expanded.has(row.path)) {
           e.preventDefault();
           toggle(row.path);
-        } else if (row.isFolder) {
+        } else if (row.isFolder && row.node.children && row.node.children.length > 0) {
           e.preventDefault();
           focusRow(idx + 1);
         }
@@ -182,6 +230,15 @@ export function FileTree({
         if (row.isFolder && expanded.has(row.path)) {
           e.preventDefault();
           toggle(row.path);
+        } else if (!searching && row.depth > 0) {
+          const slash = row.path.lastIndexOf("/");
+          if (slash > 0) {
+            const parentIdx = rowIndexMap.get(row.path.slice(0, slash));
+            if (parentIdx != null) {
+              e.preventDefault();
+              focusRow(parentIdx);
+            }
+          }
         }
         break;
       case "Enter":
@@ -192,31 +249,39 @@ export function FileTree({
     }
   };
 
-  const renderRow = (row: FlatRow, idx: number) => {
+  const renderRow = (row: FlatRow, idx: number, groupId?: string) => {
     const { node, path, depth, isFolder } = row;
     const badge = EXT_BADGE[extOf(node.name)];
     const isOpen = expanded.has(path);
+    const dirLen = path.length - node.name.length;
+    const ranges = searching ? getMatchRanges(path, trimmedQuery) : [];
     return (
       <div
         key={path}
         ref={(el) => {
-          if (idx >= 0) rowRefs.current[idx] = el;
+          if (el) rowRefs.current.set(path, el);
+          else rowRefs.current.delete(path);
         }}
         role="treeitem"
         aria-level={depth + 1}
         aria-expanded={isFolder ? isOpen : undefined}
+        aria-owns={!searching && isFolder && isOpen ? groupId : undefined}
         aria-selected={selected === path}
-        tabIndex={idx >= 0 && idx === Math.min(focusIdx, rows.length - 1) ? 0 : -1}
+        tabIndex={idx >= 0 && idx === safeFocusIdx ? 0 : -1}
         className={`mui-ft-row ${selected === path ? "is-selected" : ""} ${
           node.git === "D" ? "is-deleted" : ""
         }`}
         style={{ paddingLeft: 8 + depth * 16 }}
         onClick={() => {
-          setFocusIdx(idx);
+          if (idx >= 0) setFocusIdx(idx);
           activate(row);
         }}
-        onFocus={() => setFocusIdx(idx)}
-        onKeyDown={(e) => onKeyDown(e, row, idx)}
+        onFocus={() => {
+          if (idx >= 0) setFocusIdx(idx);
+        }}
+        onKeyDown={(e) => {
+          if (idx >= 0) onKeyDown(e, row, idx);
+        }}
       >
         {isFolder ? (
           <IconChevronRight size={13} className={`mui-ft-chevron ${isOpen ? "open" : ""}`} />
@@ -236,9 +301,9 @@ export function FileTree({
           {searching ? (
             <>
               <span className="mui-ft-path-dir">
-                {highlight(path.slice(0, path.length - node.name.length), query.trim())}
+                {renderHighlightedSlice(path.slice(0, dirLen), 0, ranges)}
               </span>
-              {highlight(node.name, query.trim())}
+              {renderHighlightedSlice(node.name, dirLen, ranges)}
             </>
           ) : (
             node.name
@@ -253,22 +318,24 @@ export function FileTree({
     );
   };
 
-  // 树形模式下用嵌套 grid-rows 做展开动画；搜索模式直接扁平渲染
+  // 树形模式下用嵌套 grid-rows 做展开动画；折叠区加 inert 移除焦点与读屏树
   const renderTree = (list: FileNode[], prefix: string, depth: number): React.ReactNode =>
-    list.map((node) => {
+    list.map((node, ni) => {
       const path = prefix ? `${prefix}/${node.name}` : node.name;
-      const idx = rows.findIndex((r) => r.path === path);
+      const idx = rowIndexMap.get(path) ?? -1;
       const isFolder = !!node.children;
       const isOpen = expanded.has(path);
+      const groupId = isFolder ? `${uid}-g-${depth}-${ni}-${encodeURIComponent(path).replace(/%/g, "_")}` : undefined;
       return (
-        <div key={path}>
+        <div key={path} role="none">
           {renderRow(
             idx >= 0 ? rows[idx] : { node, path, depth, isFolder },
             idx,
+            groupId,
           )}
           {isFolder && (
-            <div className={`mui-ft-fold ${isOpen ? "open" : ""}`}>
-              <div className="mui-ft-fold-inner">
+            <div className={`mui-ft-fold ${isOpen ? "open" : ""}`} inert={!isOpen}>
+              <div id={groupId} role="group" className="mui-ft-fold-inner">
                 {renderTree(node.children!, path, depth + 1)}
               </div>
             </div>
@@ -286,6 +353,7 @@ export function FileTree({
           <span className="mui-ft-search">
             <IconSearch size={13} className="mui-ft-search-icon" />
             <input
+              ref={searchInputRef}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -299,7 +367,11 @@ export function FileTree({
                 type="button"
                 className="mui-ft-clear"
                 aria-label="清空搜索"
-                onClick={() => setQuery("")}
+                onClick={() => {
+                  setQuery("");
+                  setFocusIdx(0);
+                  searchInputRef.current?.focus();
+                }}
               >
                 <IconX size={12} />
               </button>
@@ -308,9 +380,11 @@ export function FileTree({
         )}
       </div>
       <div className="mui-ft-body" role="tree" aria-label={`${title} 文件树`}>
-        {searching ? (
+        {nodes.length === 0 ? (
+          <div className="mui-ft-empty">暂无文件</div>
+        ) : searching ? (
           rows.length === 0 ? (
-            <div className="mui-ft-empty">未找到匹配「{query.trim()}」的文件</div>
+            <div className="mui-ft-empty">未找到匹配「{trimmedQuery}」的文件</div>
           ) : (
             rows.map((row, i) => renderRow(row, i))
           )
@@ -323,26 +397,30 @@ export function FileTree({
 }
 
 const css = `
+.mui-ft,.mui-ft *{box-sizing:border-box}
 .mui-ft{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ft-in .3s ease-out both}
 @keyframes mui-ft-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .mui-ft-head{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px 0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-ft-title{font-weight:600;white-space:nowrap}
 .mui-ft-search{position:relative;display:flex;align-items:center;flex:1;min-width:0;max-width:220px;margin-left:auto}
 .mui-ft-search-icon{position:absolute;left:8px;color:var(--mui-faint);pointer-events:none}
-.mui-ft-search input{width:100%;height:28px;padding:0 26px 0 27px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-text);font:inherit;font-size:13px;outline:none;transition:border-color .15s ease-out,background .15s}
+.mui-ft-search input{width:100%;height:28px;padding:0 26px 0 27px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-text);font:inherit;font-size:13px;transition:border-color .15s ease-out,background .15s}
 .mui-ft-search input:focus{border-color:var(--mui-blue);background:var(--mui-bg)}
+.mui-ft-search input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ft-search input::placeholder{color:var(--mui-faint)}
-.mui-ft-clear{position:absolute;right:4px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.mui-ft-clear{position:absolute;right:4px;display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background .15s,color .15s,transform .15s}
 .mui-ft-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-ft-clear:active{transform:scale(.97)}
+.mui-ft-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ft-body{padding:8px;max-height:360px;overflow-y:auto}
 .mui-ft-empty{padding:20px 10px;text-align:center;color:var(--mui-muted);font-size:13px;animation:mui-ft-in .25s ease-out both}
 .mui-ft-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s ease-out}
 .mui-ft-fold.open{grid-template-rows:1fr}
 .mui-ft-fold-inner{overflow:hidden;min-height:0}
-.mui-ft-row{display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;outline:none;transition:background .15s ease-out;user-select:none}
+.mui-ft-row{display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
 .mui-ft-row:hover{background:var(--mui-surface)}
-.mui-ft-row:focus-visible{box-shadow:inset 0 0 0 1.5px var(--mui-blue)}
+.mui-ft-row:focus{outline:none}
+.mui-ft-row:focus-visible{outline:1.5px solid var(--mui-blue);outline-offset:-1.5px}
 .mui-ft-row.is-selected{background:var(--mui-blue-soft)}
 .mui-ft-row.is-selected .mui-ft-name{color:var(--mui-blue);font-weight:600}
 .mui-ft-row.is-deleted .mui-ft-name{color:var(--mui-faint);text-decoration:line-through}
@@ -355,6 +433,8 @@ const css = `
 .mui-ft-badge.tsx{background:rgba(20,184,166,.14);color:#0d9488}
 .mui-ft-badge.js{background:rgba(245,158,11,.16);color:#d97706}
 .mui-ft-badge.jsx{background:rgba(20,184,166,.14);color:#0d9488}
+[data-theme="dark"] .mui-ft-badge.tsx,[data-theme="dark"] .mui-ft-badge.jsx{color:#2dd4bf}
+[data-theme="dark"] .mui-ft-badge.js{color:#fbbf24}
 .mui-ft-badge.css{background:var(--mui-purple-soft);color:var(--mui-purple)}
 .mui-ft-badge.json{background:var(--mui-amber-soft);color:var(--mui-amber)}
 .mui-ft-badge.md{background:var(--mui-surface-2);color:var(--mui-muted)}

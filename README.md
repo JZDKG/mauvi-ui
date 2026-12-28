@@ -14,7 +14,7 @@
 npm install mauvi-ui
 ```
 
-> 包名 `mauvi-ui` 为预留占位，正式发布前可直接复制 `src/components/` 下的组件文件到你的项目。
+> 包名 `mauvi-ui` 为预留占位，正式发布前可直接复制 `src/components/` 下的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx` 一起复制）。
 
 ## 组件清单
 

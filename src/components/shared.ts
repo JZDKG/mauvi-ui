@@ -28,11 +28,14 @@ export const muiTokens = `
   --mui-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 16px rgba(0,0,0,.3);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.35);
 }
+.mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{box-sizing:border-box}
 @media (prefers-reduced-motion: reduce){
-  .mui-anim,.mui-anim *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
 }
 `;
 export function formatMs(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
+  const safe = !Number.isFinite(ms) || ms < 0 ? 0 : ms;
+  const rounded = Math.round(safe);
+  if (rounded < 1000) return `${rounded}ms`;
+  return `${(safe / 1000).toFixed(1)}s`;
 }

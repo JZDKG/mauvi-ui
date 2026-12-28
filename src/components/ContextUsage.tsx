@@ -37,9 +37,21 @@ const DEFAULT_SEGMENTS: ContextSegment[] = [
 ];
 
 function formatTokens(n: number): string {
-  if (n < 1000) return `${Math.round(n)}`;
-  const k = n / 1000;
+  const safe = Number.isFinite(n) && n > 0 ? n : 0;
+  if (safe < 1000) return `${Math.round(safe)}`;
+  const k = safe / 1000;
   return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+}
+
+function sanitizeSegments(list: ContextSegment[]): ContextSegment[] {
+  return list.map((s) => ({
+    ...s,
+    tokens: Number.isFinite(s.tokens) && s.tokens > 0 ? s.tokens : 0,
+  }));
+}
+
+function segmentsSignature(list: ContextSegment[]): string {
+  return list.map((s) => `${s.id}\0${s.label}\0${s.tokens}\0${s.color ?? ""}`).join("\n");
 }
 
 const isCompressible = (s: ContextSegment) =>
@@ -51,12 +63,15 @@ export function ContextUsage({
   title = "上下文用量",
   onCompress,
 }: ContextUsageProps) {
-  const [segments, setSegments] = useState<ContextSegment[]>(segmentsProp);
+  const propSig = segmentsSignature(segmentsProp);
+  const [segments, setSegments] = useState<ContextSegment[]>(() => sanitizeSegments(segmentsProp));
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [compressed, setCompressed] = useState(false);
   const [compressing, setCompressing] = useState(false);
+  const [compressedKind, setCompressedKind] = useState<"targets" | "fallback">("targets");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevPropSig = useRef(propSig);
 
   useEffect(() => {
     const t = requestAnimationFrame(() => setMounted(true));
@@ -66,52 +81,97 @@ export function ContextUsage({
     };
   }, []);
 
+  useEffect(() => {
+    if (prevPropSig.current === propSig) return;
+    prevPropSig.current = propSig;
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setSegments(sanitizeSegments(segmentsProp));
+    setCompressed(false);
+    setCompressing(false);
+    setHoverId(null);
+  }, [propSig, segmentsProp]);
+
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 0;
   const used = segments.reduce((sum, s) => sum + s.tokens, 0);
-  const pct = limit > 0 ? (used / limit) * 100 : 0;
+  const pct = safeLimit > 0 ? (used / safeLimit) * 100 : 0;
+  const barBase = Math.max(safeLimit, used);
   const level = pct >= 95 ? "danger" : pct >= 80 ? "warn" : "ok";
   const colorOf = (s: ContextSegment, i: number) => s.color ?? PALETTE[i % PALETTE.length];
 
   const compress = () => {
     if (compressed || compressing) return;
-    const targets = segments.filter(isCompressible);
+    const targets = segments.filter((s) => isCompressible(s) && s.tokens > 0);
     // 无对话/工具段时，压缩最大的一段兜底
     const pool = targets.length
       ? targets
-      : [segments.reduce((a, b) => (b.tokens > a.tokens ? b : a), segments[0])].filter(Boolean);
-    if (!pool.length) return;
+      : segments.length > 0
+        ? [segments.reduce((a, b) => (b.tokens > a.tokens ? b : a), segments[0])]
+        : [];
     const poolTokens = pool.reduce((sum, s) => sum + s.tokens, 0);
+    if (!pool.length || poolTokens <= 0) return;
+
+    const poolIds = new Set(pool.map((p) => p.id));
+    const keptIds = new Set(segments.filter((s) => !poolIds.has(s.id)).map((s) => s.id));
+    let summaryId = "summary";
+    let suffix = 2;
+    while (keptIds.has(summaryId)) {
+      summaryId = `summary-${suffix++}`;
+    }
+
+    const summaryTokens = Math.min(poolTokens, Math.max(2000, Math.round(poolTokens * 0.15)));
     const summary: ContextSegment = {
-      id: "summary",
+      id: summaryId,
       label: "摘要",
-      tokens: Math.max(2000, Math.round(poolTokens * 0.15)),
+      tokens: summaryTokens,
       color: "var(--mui-purple)",
     };
+
+    const mergeIntoSummary = (prev: ContextSegment[]) => {
+      const next: ContextSegment[] = [];
+      let inserted = false;
+      for (const s of prev) {
+        if (poolIds.has(s.id)) {
+          if (!inserted) {
+            next.push(summary);
+            inserted = true;
+          }
+        } else {
+          next.push(s);
+        }
+      }
+      return next;
+    };
+
+    setCompressedKind(targets.length > 0 ? "targets" : "fallback");
+    setHoverId(null);
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (timer.current) clearTimeout(timer.current);
+
+    if (reducedMotion) {
+      setSegments(mergeIntoSummary);
+      setCompressed(true);
+      onCompress?.();
+      return;
+    }
+
     // 先把目标段按比例收缩（段宽 transition），再合并为单个「摘要」段
     setCompressing(true);
-    setHoverId(null);
     setSegments(
       segments.map((s) =>
-        pool.includes(s)
+        poolIds.has(s.id)
           ? { ...s, tokens: Math.round((s.tokens / poolTokens) * summary.tokens) }
           : s,
       ),
     );
     timer.current = setTimeout(() => {
-      setSegments((prev) => {
-        const next: ContextSegment[] = [];
-        let inserted = false;
-        for (const s of prev) {
-          if (pool.some((p) => p.id === s.id)) {
-            if (!inserted) {
-              next.push(summary);
-              inserted = true;
-            }
-          } else {
-            next.push(s);
-          }
-        }
-        return next;
-      });
+      timer.current = null;
+      setSegments(mergeIntoSummary);
       setCompressing(false);
       setCompressed(true);
       onCompress?.();
@@ -124,42 +184,53 @@ export function ContextUsage({
       <div className="mui-cu-head">
         <span className="mui-cu-title">{title}</span>
         <span className="mui-cu-usage">
-          {formatTokens(used)} / {formatTokens(limit)}
+          {formatTokens(used)} / {formatTokens(safeLimit)}
           <span className={`mui-cu-pct ${level}`}>{pct.toFixed(0)}%</span>
         </span>
       </div>
 
       <div
         className="mui-cu-bar"
-        role="img"
-        aria-label={`已用 ${formatTokens(used)}，共 ${formatTokens(limit)}，占 ${pct.toFixed(0)}%`}
+        role="progressbar"
+        aria-valuenow={Math.min(100, Math.max(0, Math.round(pct)))}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`已用 ${formatTokens(used)}，共 ${formatTokens(safeLimit)}，占 ${pct.toFixed(0)}%`}
+        aria-label={`${title}用量`}
         onMouseLeave={() => setHoverId(null)}
       >
-        {segments.map((s, i) => (
-          <span
-            key={s.id}
-            className={`mui-cu-seg ${hoverId && hoverId !== s.id ? "dim" : ""}`}
-            style={{
-              width: mounted ? `${Math.min(100, (s.tokens / limit) * 100)}%` : "0%",
-              background: colorOf(s, i),
-            }}
-            onMouseEnter={() => setHoverId(s.id)}
-          />
-        ))}
+        {segments.map((s, i) => {
+          const widthPct = barBase > 0 ? Math.min(100, Math.max(0, (s.tokens / barBase) * 100)) : 0;
+          return (
+            <span
+              key={s.id}
+              aria-hidden
+              className={`mui-cu-seg ${hoverId && hoverId !== s.id ? "dim" : ""}`}
+              style={{
+                width: mounted ? `${widthPct}%` : "0%",
+                background: colorOf(s, i),
+              }}
+              onMouseEnter={() => setHoverId(s.id)}
+            />
+          );
+        })}
       </div>
 
-      <ul className="mui-cu-legend" onMouseLeave={() => setHoverId(null)}>
+      <ul className="mui-cu-legend" role="list" onMouseLeave={() => setHoverId(null)}>
         {segments.map((s, i) => (
           <li
             key={s.id}
+            tabIndex={0}
             className={`mui-cu-row ${hoverId === s.id ? "active" : ""} ${hoverId && hoverId !== s.id ? "dim" : ""}`}
             onMouseEnter={() => setHoverId(s.id)}
+            onFocus={() => setHoverId(s.id)}
+            onBlur={() => setHoverId((cur) => (cur === s.id ? null : cur))}
           >
             <span className="mui-cu-dot" style={{ background: colorOf(s, i) }} aria-hidden />
             <span className="mui-cu-label">{s.label}</span>
             <span className="mui-cu-num">{formatTokens(s.tokens)}</span>
             <span className="mui-cu-num mui-cu-row-pct">
-              {limit > 0 ? ((s.tokens / limit) * 100).toFixed(1) : "0.0"}%
+              {safeLimit > 0 ? ((s.tokens / safeLimit) * 100).toFixed(1) : "0.0"}%
             </span>
           </li>
         ))}
@@ -168,7 +239,9 @@ export function ContextUsage({
       {compressed ? (
         <div className="mui-cu-done" role="status">
           <span className="mui-cu-done-check"><IconCheck size={12} /></span>
-          已压缩，对话与工具结果已合并为摘要
+          {compressedKind === "targets"
+            ? "已压缩，对话与工具结果已合并为摘要"
+            : "已压缩，最大分段已合并为摘要"}
         </div>
       ) : level !== "ok" ? (
         <div className={`mui-cu-warn ${level}`} role="alert">
@@ -205,6 +278,7 @@ const css = `
 .mui-cu-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:13px;transition:background .15s ease-out,opacity .15s ease-out}
 .mui-cu-row.active{background:var(--mui-surface-2)}
 .mui-cu-row.dim{opacity:.45}
+.mui-cu-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-cu-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .mui-cu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cu-num{font-family:var(--mui-mono);font-size:12.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;text-align:right;min-width:44px}

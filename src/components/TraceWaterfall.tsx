@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { muiTokens, formatMs } from "./shared";
 
 export type TraceSpanType = "llm" | "tool" | "agent";
@@ -18,30 +18,69 @@ export interface TraceWaterfallProps {
 }
 
 const TYPE_META: Record<TraceSpanType, { label: string; color: string }> = {
-  llm: { label: "LLM", color: "#8b5cf6" },
-  tool: { label: "Tool", color: "#2f7cf6" },
-  agent: { label: "Agent", color: "#16a34a" },
+  llm: { label: "LLM", color: "var(--mui-purple)" },
+  tool: { label: "Tool", color: "var(--mui-blue)" },
+  agent: { label: "Agent", color: "var(--mui-green)" },
 };
+
+function safeNonNeg(n?: number): number {
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 /** 取 1/2/5×10^n 的整档步长，生成 4–5 档刻度 */
 function ticks(total: number): number[] {
-  const raw = total / 4;
+  const safeTotal = Number.isFinite(total) && total > 0 ? total : 1;
+  const raw = safeTotal / 4;
   const mag = 10 ** Math.floor(Math.log10(Math.max(raw, 1)));
   const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
   const out: number[] = [];
-  for (let t = 0; t <= total; t += step) out.push(t);
+  for (let t = 0; t <= safeTotal && out.length < 16; t += step) out.push(t);
   return out;
 }
 
 function fmtTokens(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
+  const safe = safeNonNeg(n);
+  return safe >= 1000 ? `${(safe / 1000).toFixed(1)}k` : `${Math.round(safe)}`;
+}
+
+function fmtCost(n: number): string {
+  const safe = safeNonNeg(n);
+  return `$${safe.toFixed(safe > 0 && safe < 0.1 ? 4 : 2)}`;
 }
 
 export function TraceWaterfall({ spans, totalLabel }: TraceWaterfallProps) {
-  const [hoverId, setHoverId] = useState<string | null>(null);
-  const total = Math.max(1, ...spans.map((s) => s.startMs + s.durationMs));
-  const totalCost = spans.reduce((sum, s) => sum + (s.cost ?? 0), 0);
-  const marks = useMemo(() => ticks(total), [total]);
+  const idPrefix = useId();
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const { displayTotal, scaleTotal, totalCost, marks } = useMemo(() => {
+    let maxEnd = 0;
+    let costSum = 0;
+    for (const s of spans) {
+      const end = safeNonNeg(s.startMs) + safeNonNeg(s.durationMs);
+      if (end > maxEnd) maxEnd = end;
+      costSum += safeNonNeg(s.cost);
+    }
+    const scale = maxEnd > 0 ? maxEnd : 1;
+    return {
+      displayTotal: maxEnd,
+      scaleTotal: scale,
+      totalCost: Number(costSum.toFixed(6)),
+      marks: ticks(scale),
+    };
+  }, [spans]);
+
+  // WCAG 1.4.13：允许用户按 Esc 关闭悬停/聚焦提示而不移动指针或焦点
+  useEffect(() => {
+    if (!activeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setActiveId(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activeId]);
 
   return (
     <div className="mui-anim mui-tw">
@@ -49,64 +88,89 @@ export function TraceWaterfall({ spans, totalLabel }: TraceWaterfallProps) {
       <div className="mui-tw-head">
         <span className="mui-tw-title">Trace</span>
         <span className="mui-tw-head-meta">
-          {totalLabel ?? formatMs(total)}
-          {totalCost > 0 && <span className="mui-tw-head-cost">${totalCost.toFixed(totalCost < 0.1 ? 4 : 2)}</span>}
+          {totalLabel ?? formatMs(displayTotal)}
+          {totalCost > 0 && <span className="mui-tw-head-cost">{fmtCost(totalCost)}</span>}
         </span>
       </div>
 
       <div className="mui-tw-body">
-        {/* 虚线网格（覆盖轨道区） */}
-        <div className="mui-tw-grid" aria-hidden>
-          {marks.map((t) => (
-            <i key={t} style={{ left: `${(t / total) * 100}%` }} />
-          ))}
-        </div>
+        {spans.length > 0 && (
+          <>
+            {/* 虚线网格（覆盖轨道区） */}
+            <div className="mui-tw-grid" aria-hidden="true">
+              {marks.map((t) => (
+                <i key={t} style={{ left: `${(t / scaleTotal) * 100}%` }} />
+              ))}
+            </div>
 
-        <div className="mui-tw-row mui-tw-axis">
-          <span />
-          <span className="mui-tw-track">
-            {marks.map((t) => (
-              <span
-                key={t}
-                className="mui-tw-tick"
-                style={{
-                  left: `${(t / total) * 100}%`,
-                  transform: t === 0 ? "none" : "translateX(-50%)",
-                }}
-              >
-                {formatMs(t)}
+            <div className="mui-tw-row mui-tw-axis" aria-hidden="true">
+              <span />
+              <span className="mui-tw-track">
+                {marks.map((t) => (
+                  <span
+                    key={t}
+                    className="mui-tw-tick"
+                    style={{
+                      left: `${(t / scaleTotal) * 100}%`,
+                      transform: t === 0 ? "none" : "translateX(-50%)",
+                    }}
+                  >
+                    {formatMs(t)}
+                  </span>
+                ))}
               </span>
-            ))}
-          </span>
-        </div>
+            </div>
+          </>
+        )}
 
         {spans.map((span, i) => {
-          const left = (span.startMs / total) * 100;
-          const width = Math.max((span.durationMs / total) * 100, 0.6);
+          const start = safeNonNeg(span.startMs);
+          const duration = safeNonNeg(span.durationMs);
+          const rawLeft = (start / scaleTotal) * 100;
+          const rawWidth = Math.max((duration / scaleTotal) * 100, 0.6);
+          const left = Math.min(Math.max(rawLeft, 0), 99.4);
+          const width = Math.min(rawWidth, 100 - left);
           const end = left + width;
           const labelInside = width > 14;
           const labelLeft = !labelInside && end > 85;
-          const hovered = hoverId === span.id;
+          const active = activeId === span.id;
+          const meta = TYPE_META[span.type];
+          const tipId = `${idPrefix}-tip-${span.id}`;
+          const tipBelow = i === 0;
+          const descParts = [
+            meta.label,
+            formatMs(duration),
+            span.tokens !== undefined ? `${fmtTokens(span.tokens)} tokens` : null,
+            span.cost !== undefined ? fmtCost(span.cost) : null,
+          ].filter(Boolean);
+
           return (
             <div className="mui-tw-row" key={span.id}>
               <span className="mui-tw-label" title={span.label}>
-                <i className="mui-tw-type-dot" style={{ background: TYPE_META[span.type].color }} />
+                <i className="mui-tw-type-dot" style={{ background: meta.color }} aria-hidden="true" />
                 <span className="mui-tw-label-text">{span.label}</span>
               </span>
-              <span className="mui-tw-track">
-                <span
-                  className={`mui-tw-bar ${hovered ? "hovered" : ""}`}
+              <span
+                className="mui-tw-track"
+                onMouseEnter={() => setActiveId(span.id)}
+                onMouseLeave={() => setActiveId((cur) => (cur === span.id ? null : cur))}
+              >
+                <button
+                  type="button"
+                  className={`mui-tw-bar ${active ? "hovered" : ""}`}
                   style={{
                     left: `${left}%`,
                     width: `${width}%`,
-                    background: TYPE_META[span.type].color,
+                    background: meta.color,
                     animationDelay: `${Math.min(i, 14) * 40}ms`,
                   }}
-                  onMouseEnter={() => setHoverId(span.id)}
-                  onMouseLeave={() => setHoverId(null)}
+                  aria-label={`${span.label}，${descParts.join("，")}`}
+                  aria-describedby={active ? tipId : undefined}
+                  onFocus={() => setActiveId(span.id)}
+                  onBlur={() => setActiveId((cur) => (cur === span.id ? null : cur))}
                 >
-                  {labelInside && <span className="mui-tw-bar-label">{formatMs(span.durationMs)}</span>}
-                </span>
+                  {labelInside && <span className="mui-tw-bar-label">{formatMs(duration)}</span>}
+                </button>
                 {!labelInside && (
                   <span
                     className="mui-tw-out-label"
@@ -114,20 +178,18 @@ export function TraceWaterfall({ spans, totalLabel }: TraceWaterfallProps) {
                       ? { right: `calc(${100 - left}% + 6px)` }
                       : { left: `calc(${end}% + 6px)` }}
                   >
-                    {formatMs(span.durationMs)}
+                    {formatMs(duration)}
                   </span>
                 )}
-                {hovered && (
+                {active && (
                   <span
-                    className="mui-tw-tooltip"
-                    style={{ left: `${Math.min(Math.max(left + width / 2, 10), 90)}%` }}
+                    id={tipId}
+                    role="tooltip"
+                    className={`mui-tw-tooltip ${tipBelow ? "below" : ""}`}
+                    style={{ left: `${Math.min(Math.max(left + width / 2, 12), 88)}%` }}
                   >
                     <strong>{span.label}</strong>
-                    <span>
-                      {TYPE_META[span.type].label} · {formatMs(span.durationMs)}
-                      {span.tokens !== undefined && ` · ${fmtTokens(span.tokens)} tokens`}
-                      {span.cost !== undefined && ` · $${span.cost.toFixed(span.cost < 0.1 ? 4 : 2)}`}
-                    </span>
+                    <span>{descParts.join(" · ")}</span>
                   </span>
                 )}
               </span>
@@ -140,7 +202,7 @@ export function TraceWaterfall({ spans, totalLabel }: TraceWaterfallProps) {
       <div className="mui-tw-legend">
         {(Object.keys(TYPE_META) as TraceSpanType[]).map((type) => (
           <span key={type} className="mui-tw-legend-item">
-            <i className="mui-tw-type-dot" style={{ background: TYPE_META[type].color }} />
+            <i className="mui-tw-type-dot" style={{ background: TYPE_META[type].color }} aria-hidden="true" />
             {TYPE_META[type].label}
           </span>
         ))}
@@ -150,6 +212,7 @@ export function TraceWaterfall({ spans, totalLabel }: TraceWaterfallProps) {
 }
 
 const css = `
+.mui-tw,.mui-tw *{box-sizing:border-box}
 .mui-tw{border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-tw-in .3s ease-out both}
 @keyframes mui-tw-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .mui-tw-head{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
@@ -166,16 +229,22 @@ const css = `
 .mui-tw-label{display:flex;align-items:center;gap:7px;min-width:0}
 .mui-tw-type-dot{flex:none;width:7px;height:7px;border-radius:50%}
 .mui-tw-label-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted)}
-.mui-tw-bar{position:absolute;top:50%;height:18px;min-width:3px;border-radius:5px;opacity:.82;transform:translateY(-50%);transform-origin:left center;cursor:default;animation:mui-tw-grow .45s ease-out both;transition:opacity .15s ease-out,filter .15s ease-out}
+.mui-tw-bar{position:absolute;top:50%;height:18px;min-width:3px;padding:0;border:0;border-radius:5px;opacity:.85;transform:translateY(-50%);transform-origin:left center;cursor:pointer;font:inherit;animation:mui-tw-grow .45s ease-out both;transition:opacity .15s ease-out,filter .15s ease-out}
 @keyframes mui-tw-grow{from{scale:0 1}to{scale:1 1}}
-.mui-tw-bar.hovered{opacity:1;filter:brightness(1.12)}
-.mui-tw-bar-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
-.mui-tw-out-label{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.mui-tw-tooltip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);box-shadow:var(--mui-shadow);font-size:12px;line-height:1.45;white-space:nowrap;pointer-events:none;animation:mui-tw-tip .15s ease-out both}
+.mui-tw-bar.hovered,.mui-tw-bar:focus-visible{opacity:1;filter:brightness(1.08)}
+.mui-tw-bar:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
+.mui-tw-bar-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mui-primary-text);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.mui-tw-out-label{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.mui-tw-tooltip{position:absolute;bottom:calc(100% + 4px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);box-shadow:var(--mui-shadow);font-size:12px;line-height:1.45;white-space:nowrap;animation:mui-tw-tip .15s ease-out both}
+.mui-tw-tooltip::after{content:"";position:absolute;left:0;right:0;top:100%;height:6px}
+.mui-tw-tooltip.below{bottom:auto;top:calc(100% + 4px)}
+.mui-tw-tooltip.below::after{top:auto;bottom:100%}
 @keyframes mui-tw-tip{from{opacity:0;transform:translate(-50%,3px)}to{opacity:1;transform:translate(-50%,0)}}
+.mui-tw-tooltip.below{animation-name:mui-tw-tip-below}
+@keyframes mui-tw-tip-below{from{opacity:0;transform:translate(-50%,-3px)}to{opacity:1;transform:translate(-50%,0)}}
 .mui-tw-tooltip strong{font-weight:600}
-.mui-tw-tooltip span{opacity:.75;font-variant-numeric:tabular-nums}
-.mui-tw-empty{padding:10px 0;color:var(--mui-muted);font-size:13px}
+.mui-tw-tooltip span{opacity:.8;font-variant-numeric:tabular-nums}
+.mui-tw-empty{padding:10px 0;color:var(--mui-muted);font-size:13px;text-align:center}
 .mui-tw-legend{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--mui-border)}
 .mui-tw-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mui-muted)}
 @media (max-width:560px){

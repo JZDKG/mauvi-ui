@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { muiTokens } from "./shared";
 import { IconCheck, IconCopy, IconRefresh, IconX } from "./icons";
 
@@ -40,37 +40,91 @@ const ANSI_COLORS: Record<number, string> = {
   94: "#93c5fd", 95: "#d8b4fe", 96: "#67e8f9", 97: "#ffffff",
 };
 
-const ANSI_RE = /(?:\x1b)?\[([0-9;]*)m/g;
+const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
+const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
 
-/** 把含 ANSI 转义的文本解析成带颜色的 span 序列 */
-function renderAnsi(text: string): React.ReactNode {
-  const parts: React.ReactNode[] = [];
+let lastTermCopyMsg = "";
+
+function legacyCopy(text: string): boolean {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+/** 把含 ANSI 转义的文本解析成带颜色的 span 序列，同时剔除非 SGR 控制码 */
+function renderAnsi(raw: string): ReactNode {
+  const text = raw.replace(NON_SGR_RE, "");
+  const parts: ReactNode[] = [];
   let color: string | undefined;
   let bold = false;
+  let dim = false;
+  let italic = false;
+  let underline = false;
   let last = 0;
   let key = 0;
-  for (const m of text.matchAll(ANSI_RE)) {
-    if (m.index > last) {
+  for (const m of text.matchAll(SGR_RE)) {
+    const start = m.index ?? 0;
+    if (start > last) {
       parts.push(
-        <span key={key++} style={{ color, fontWeight: bold ? 700 : undefined }}>
-          {text.slice(last, m.index)}
+        <span
+          key={key++}
+          style={{
+            color,
+            fontWeight: bold ? 700 : undefined,
+            opacity: dim ? 0.65 : undefined,
+            fontStyle: italic ? "italic" : undefined,
+            textDecoration: underline ? "underline" : undefined,
+          }}
+        >
+          {text.slice(last, start)}
         </span>,
       );
     }
-    for (const codeStr of (m[1] || "0").split(";")) {
+    const params = m[1] ?? m[2] ?? "0";
+    for (const codeStr of (params || "0").split(";")) {
       const code = Number(codeStr);
       if (code === 0) {
         color = undefined;
         bold = false;
+        dim = false;
+        italic = false;
+        underline = false;
       } else if (code === 1) bold = true;
+      else if (code === 2) dim = true;
+      else if (code === 3) italic = true;
+      else if (code === 4) underline = true;
+      else if (code === 22) { bold = false; dim = false; }
+      else if (code === 23) italic = false;
+      else if (code === 24) underline = false;
       else if (code === 39) color = undefined;
       else if (ANSI_COLORS[code]) color = ANSI_COLORS[code];
     }
-    last = m.index + m[0].length;
+    last = start + m[0].length;
   }
   if (last < text.length) {
     parts.push(
-      <span key={key++} style={{ color, fontWeight: bold ? 700 : undefined }}>
+      <span
+        key={key++}
+        style={{
+          color,
+          fontWeight: bold ? 700 : undefined,
+          opacity: dim ? 0.65 : undefined,
+          fontStyle: italic ? "italic" : undefined,
+          textDecoration: underline ? "underline" : undefined,
+        }}
+      >
         {text.slice(last)}
       </span>,
     );
@@ -78,7 +132,7 @@ function renderAnsi(text: string): React.ReactNode {
   return parts;
 }
 
-const stripAnsi = (text: string) => text.replace(ANSI_RE, "");
+const stripAnsi = (text: string) => text.replace(NON_SGR_RE, "").replace(SGR_RE, "");
 
 type Phase = "idle" | "running" | "done" | "stopped";
 
@@ -90,41 +144,87 @@ export function TerminalView({
   onStop,
 }: TerminalViewProps) {
   const source = lines ?? script ?? DEFAULT_LINES;
+  const sourceRef = useRef(source);
+
   const [shown, setShown] = useState<TerminalLine[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const [statusMsg, setStatusMsg] = useState("");
   const [runId, setRunId] = useState(0);
+
+  const mountedRef = useRef(true);
   const tokenRef = useRef(0);
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  // 播放：命令逐字打字，输出逐行出现；token 变化即取消
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
+
+  const clearPlayTimers = () => {
+    for (const id of timersRef.current) clearTimeout(id);
+    timersRef.current.clear();
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      tokenRef.current++;
+      clearPlayTimers();
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  // 播放：命令逐字打字，输出逐行出现；token 变化即取消并清理所有定时器
   useEffect(() => {
     if (!autoPlay && runId === 0) return;
     const token = ++tokenRef.current;
+    clearPlayTimers();
     const alive = () => tokenRef.current === token;
-    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const sleep = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const id = setTimeout(() => {
+          timersRef.current.delete(id);
+          resolve();
+        }, ms);
+        timersRef.current.add(id);
+      });
 
+    const currentLines = sourceRef.current;
     setShown([]);
+    if (currentLines.length === 0) {
+      setPhase("done");
+      return;
+    }
+
     setPhase("running");
-    (async () => {
+    void (async () => {
       await sleep(350);
-      for (const line of source) {
+      for (const line of currentLines) {
         if (!alive()) return;
         if (line.type === "command") {
-          const plain = stripAnsi(line.text);
-          for (let i = 1; i <= plain.length; i++) {
-            if (!alive()) return;
-            const partial = plain.slice(0, i);
-            setShown((prev) => {
-              const next = [...prev];
-              if (next.length && next[next.length - 1].type === "command" && i > 1) {
-                next[next.length - 1] = { type: "command", text: partial };
-              } else if (i === 1) {
-                next.push({ type: "command", text: partial });
-              }
-              return next;
-            });
-            await sleep(26);
+          const chars = Array.from(stripAnsi(line.text));
+          if (chars.length === 0) {
+            setShown((prev) => [...prev, { type: "command", text: "" }]);
+          } else {
+            for (let i = 1; i <= chars.length; i++) {
+              if (!alive()) return;
+              const partial = chars.slice(0, i).join("");
+              setShown((prev) => {
+                const next = [...prev];
+                if (next.length && next[next.length - 1].type === "command" && i > 1) {
+                  next[next.length - 1] = { type: "command", text: partial };
+                } else if (i === 1) {
+                  next.push({ type: "command", text: partial });
+                }
+                return next;
+              });
+              await sleep(26);
+            }
           }
           await sleep(320);
         } else {
@@ -138,9 +238,8 @@ export function TerminalView({
 
     return () => {
       tokenRef.current++;
+      clearPlayTimers();
     };
-    // source 引用变化不重播，仅 runId / autoPlay 触发
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId, autoPlay]);
 
   // 自动滚到底
@@ -152,6 +251,7 @@ export function TerminalView({
   const stop = () => {
     if (phase !== "running") return;
     tokenRef.current++;
+    clearPlayTimers();
     setPhase("stopped");
     setShown((prev) => [
       ...prev,
@@ -163,21 +263,29 @@ export function TerminalView({
   const replay = () => setRunId((id) => id + 1);
 
   const copyAll = async () => {
-    const text = source
+    const text = sourceRef.current
       .map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text)))
       .join("\n");
+    let ok = false;
     try {
       await navigator.clipboard.writeText(text);
+      ok = true;
     } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
+      ok = legacyCopy(text);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    if (!mountedRef.current) return;
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    setCopyState(ok ? "ok" : "fail");
+    let msg = ok ? "已复制全部输出" : "复制失败";
+    if (msg === lastTermCopyMsg) msg += "\u00A0";
+    lastTermCopyMsg = msg;
+    setStatusMsg("");
+    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
+    copyTimerRef.current = setTimeout(() => {
+      setCopyState("idle");
+      setStatusMsg("");
+    }, 1600);
   };
 
   return (
@@ -197,24 +305,37 @@ export function TerminalView({
               <span>停止</span>
             </button>
           )}
-          <button type="button" className="mui-tv-btn" onClick={replay} title="重播" aria-label="重播">
+          <button
+            type="button"
+            className="mui-tv-btn"
+            onClick={replay}
+            title={phase === "idle" ? "运行" : "重播"}
+            aria-label={phase === "idle" ? "运行" : "重播"}
+          >
             <IconRefresh size={13} />
             <span>{phase === "idle" ? "运行" : "重播"}</span>
           </button>
           <button
             type="button"
-            className={`mui-tv-btn ${copied ? "is-copied" : ""}`}
-            onClick={copyAll}
-            title="复制全部输出"
-            aria-label="复制全部输出"
+            className={`mui-tv-btn ${copyState === "ok" ? "is-copied" : copyState === "fail" ? "is-failed" : ""}`}
+            onClick={() => void copyAll()}
+            title={copyState === "fail" ? "复制失败" : copyState === "ok" ? "已复制" : "复制全部输出"}
+            aria-label={copyState === "ok" ? "已复制全部输出" : copyState === "fail" ? "复制失败" : "复制全部输出"}
           >
-            {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-            <span>{copied ? "已复制" : "复制"}</span>
+            {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
+            <span>{copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}</span>
           </button>
+          <span className="mui-tv-sr" role="status">{statusMsg}</span>
         </span>
       </div>
 
-      <div className="mui-tv-body" ref={bodyRef}>
+      <div
+        className="mui-tv-body"
+        ref={bodyRef}
+        role="region"
+        aria-label={`${title} 终端输出`}
+        tabIndex={0}
+      >
         {phase === "idle" && shown.length === 0 && (
           <div className="mui-tv-line mui-tv-idle">
             <span className="mui-tv-prompt">$</span>
@@ -251,6 +372,7 @@ export function TerminalView({
 const css = `
 .mui-tv{border:1px solid #262626;border-radius:16px;background:#111111;box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:#e5e5e5;animation:mui-tv-in .3s ease-out both}
 @keyframes mui-tv-in{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.mui-tv-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-tv-head{position:relative;display:flex;align-items:center;height:40px;padding:0 12px;background:#1a1a1a;border-bottom:1px solid #262626}
 .mui-tv-dots{display:inline-flex;gap:7px;flex:none}
 .mui-tv-dots i{width:11px;height:11px;border-radius:50%}
@@ -258,13 +380,16 @@ const css = `
 .mui-tv-dots i.y{background:#febc2e}
 .mui-tv-dots i.g{background:#28c840}
 .mui-tv-title{position:absolute;left:50%;transform:translateX(-50%);font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap;pointer-events:none}
-.mui-tv-actions{display:inline-flex;gap:4px;margin-left:auto;flex:none}
-.mui-tv-btn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-tv-actions{position:relative;display:inline-flex;gap:4px;margin-left:auto;flex:none}
+.mui-tv-btn{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background .15s ease-out,color .15s,transform .15s}
 .mui-tv-btn:hover{background:#262626;color:#f5f5f5}
 .mui-tv-btn:active{transform:scale(.97)}
+.mui-tv-btn:focus-visible{outline:2px solid #5b9bff;outline-offset:1px}
 .mui-tv-btn.is-copied{color:#4ade80}
+.mui-tv-btn.is-failed{color:#f87171}
 .mui-tv-body{height:248px;overflow-y:auto;padding:12px 14px;font:12.5px/1.6 var(--mui-mono);scrollbar-width:thin;scrollbar-color:#333 transparent}
-.mui-tv-line{white-space:pre-wrap;word-break:break-all;color:#a3a3a3;animation:mui-tv-line-in .18s ease-out both}
+.mui-tv-body:focus-visible{outline:2px solid #5b9bff;outline-offset:-2px}
+.mui-tv-line{min-height:1.6em;white-space:pre-wrap;word-break:break-all;color:#a3a3a3;animation:mui-tv-line-in .18s ease-out both}
 @keyframes mui-tv-line-in{from{opacity:0}to{opacity:1}}
 .mui-tv-line.command{color:#f5f5f5;margin-top:6px}
 .mui-tv-line.command:first-child{margin-top:0}
@@ -272,5 +397,5 @@ const css = `
 .mui-tv-cmd{color:#f5f5f5}
 .mui-tv-cursor{display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;background:#e5e5e5;animation:mui-tv-blink 1.05s steps(1) infinite}
 @keyframes mui-tv-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
-.mui-tv-idle-hint{margin-left:10px;color:#525252}
+.mui-tv-idle-hint{margin-left:10px;color:#8a8a8a}
 `;

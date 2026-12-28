@@ -77,7 +77,7 @@ export const IconXCircle = ({ size = 16, style, className }: P) => (
 );
 export const IconArcSpinner = ({ size = 16, style, className }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" style={style} className={className} aria-hidden>
-    <circle cx="12" cy="12" r="9" fill="none" stroke="#dbeafe" strokeWidth="2.6" />
-    <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="#2f7cf6" strokeWidth="2.6" strokeLinecap="round" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--mui-blue-soft, #dbeafe)" strokeWidth="2.6" />
+    <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="var(--mui-blue, #2f7cf6)" strokeWidth="2.6" strokeLinecap="round" />
   </svg>
 );

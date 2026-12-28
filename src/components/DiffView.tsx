@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { muiTokens } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconFile } from "./icons";
 
@@ -112,12 +112,32 @@ function segmentLines(lines: DiffLine[]): Segment[] {
   return segs;
 }
 
+let lastDiffCopyMsg = "";
+
+function legacyCopy(text: string): boolean {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
 function DiffRow({ line, animate }: { line: DiffLine; animate?: boolean }) {
   const sign = line.type === "add" ? "+" : line.type === "del" ? "−" : " ";
   return (
     <div className={`mui-dv-row ${line.type} ${animate ? "reveal" : ""}`}>
-      <span className="mui-dv-no">{line.oldNo ?? ""}</span>
-      <span className="mui-dv-no">{line.newNo ?? ""}</span>
+      <span className="mui-dv-no" aria-hidden>{line.oldNo ?? ""}</span>
+      <span className="mui-dv-no" aria-hidden>{line.newNo ?? ""}</span>
       <span className="mui-dv-sign">{sign}</span>
       <code className="mui-dv-code">{line.text || " "}</code>
     </div>
@@ -125,87 +145,163 @@ function DiffRow({ line, animate }: { line: DiffLine; animate?: boolean }) {
 }
 
 export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
+  const uid = useId();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<{ key: string; ok: boolean } | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
+  const mountedRef = useRef(true);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const scrollRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
-  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
-  const copy = async (file: DiffFile) => {
+  const prepared = useMemo(() => {
+    const seen = new Set<string>();
+    return files.map((file, fi) => {
+      const key = seen.has(file.path) ? `${file.path}#${fi}` : file.path;
+      seen.add(key);
+      return { file, key, segments: segmentLines(file.lines) };
+    });
+  }, [files]);
+
+  const copy = async (file: DiffFile, key: string) => {
     const diff = toDiffText(file);
+    let ok = false;
     try {
       await navigator.clipboard.writeText(diff);
+      ok = true;
     } catch {
-      // 剪贴板不可用时静默，不打扰用户
+      ok = legacyCopy(diff);
     }
     onCopy?.(file.path, diff);
-    setCopied(file.path);
+    if (!mountedRef.current) return;
+    setCopyState({ key, ok });
+    let msg = ok ? `已复制 ${file.path} 的 diff` : "复制失败";
+    if (msg === lastDiffCopyMsg) msg += "\u00A0";
+    lastDiffCopyMsg = msg;
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setCopied(null), 1600);
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    setStatusMsg("");
+    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
+    timerRef.current = setTimeout(() => {
+      setCopyState(null);
+      setStatusMsg("");
+    }, 1600);
   };
+
+  if (prepared.length === 0) {
+    return (
+      <div className="mui-anim mui-dv">
+        <style>{muiTokens + css}</style>
+        <div className="mui-dv-empty">暂无代码变更</div>
+      </div>
+    );
+  }
 
   return (
     <div className="mui-anim mui-dv">
       <style>{muiTokens + css}</style>
-      {files.map((file) => {
-        const isCollapsed = !!collapsed[file.path];
+      <span className="mui-dv-sr" role="status">{statusMsg}</span>
+      {prepared.map(({ file, key, segments }, fi) => {
+        const isCollapsed = !!collapsed[key];
+        const bodyId = `${uid}-body-${fi}`;
+        const isCopied = copyState?.key === key && copyState.ok;
+        const isFailed = copyState?.key === key && !copyState.ok;
         return (
-          <section key={file.path} className={`mui-dv-file ${isCollapsed ? "collapsed" : ""}`}>
+          <section key={key} className={`mui-dv-file ${isCollapsed ? "collapsed" : ""}`}>
             <header className="mui-dv-head">
               <button
                 type="button"
                 className="mui-dv-toggle"
                 aria-expanded={!isCollapsed}
-                onClick={() => setCollapsed((s) => ({ ...s, [file.path]: !s[file.path] }))}
+                aria-controls={isCollapsed ? undefined : bodyId}
+                onClick={() => setCollapsed((s) => ({ ...s, [key]: !s[key] }))}
               >
                 <IconChevronDown size={14} className={`mui-dv-chevron ${isCollapsed ? "closed" : ""}`} />
                 <IconFile size={14} className="mui-dv-file-icon" />
                 <span className="mui-dv-path">{file.path}</span>
               </button>
-              <span className="mui-dv-counts">
+              <span className="mui-dv-counts" aria-label={`新增 ${file.additions} 行，删除 ${file.deletions} 行`}>
                 <span className="mui-dv-add-count">+{file.additions}</span>
                 <span className="mui-dv-del-count">−{file.deletions}</span>
               </span>
               <button
                 type="button"
-                className={`mui-dv-copy ${copied === file.path ? "done" : ""}`}
-                aria-label={`复制 ${file.path} 的 diff`}
-                title="复制 diff"
-                onClick={() => void copy(file)}
+                className={`mui-dv-copy ${isCopied ? "done" : isFailed ? "fail" : ""}`}
+                aria-label={
+                  isCopied
+                    ? `已复制 ${file.path} 的 diff`
+                    : isFailed
+                      ? `复制 ${file.path} 的 diff 失败`
+                      : `复制 ${file.path} 的 diff`
+                }
+                title={isFailed ? "复制失败" : isCopied ? "已复制" : "复制 diff"}
+                onClick={() => void copy(file, key)}
               >
-                {copied === file.path ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                {isCopied ? <IconCheck size={14} /> : <IconCopy size={14} />}
               </button>
             </header>
 
             {!isCollapsed && (
-              <div className="mui-dv-body">
-                <div className="mui-dv-scroll">
-                  {segmentLines(file.lines).map((seg) => {
-                    const foldKey = `${file.path}:${seg.key}`;
-                    if (seg.kind === "fold" && !expanded[foldKey]) {
-                      return (
-                        <button
-                          key={seg.key}
-                          type="button"
-                          className="mui-dv-fold"
-                          onClick={() => setExpanded((s) => ({ ...s, [foldKey]: true }))}
-                        >
-                          <span className="mui-dv-fold-dots">···</span>
-                          展开 {seg.hidden.length} 行未变更
-                        </button>
-                      );
-                    }
-                    const lines = seg.kind === "fold" ? seg.hidden : seg.lines;
-                    return lines.map((line, li) => (
-                      <DiffRow
-                        key={`${seg.key}-${li}`}
-                        line={line}
-                        animate={seg.kind === "fold"}
-                      />
-                    ));
-                  })}
-                </div>
+              <div id={bodyId} className="mui-dv-body">
+                {file.lines.length === 0 ? (
+                  <div className="mui-dv-empty-file">无行级变更</div>
+                ) : (
+                  <div
+                    ref={(el) => {
+                      if (el) scrollRefs.current.set(key, el);
+                      else scrollRefs.current.delete(key);
+                    }}
+                    className="mui-dv-scroll"
+                    role="region"
+                    aria-label={`${file.path} 差异内容`}
+                    tabIndex={0}
+                  >
+                    <div className="mui-dv-inner">
+                      {segments.map((seg) => {
+                        const foldKey = `${key}:${seg.key}`;
+                        if (seg.kind === "fold" && !expanded[foldKey]) {
+                          return (
+                            <button
+                              key={seg.key}
+                              type="button"
+                              className="mui-dv-fold"
+                              onClick={(e) => {
+                                const hadFocus = document.activeElement === e.currentTarget;
+                                setExpanded((s) => ({ ...s, [foldKey]: true }));
+                                if (hadFocus) {
+                                  requestAnimationFrame(() => {
+                                    scrollRefs.current.get(key)?.focus({ preventScroll: true });
+                                  });
+                                }
+                              }}
+                            >
+                              <span className="mui-dv-fold-dots" aria-hidden>···</span>
+                              展开 {seg.hidden.length} 行未变更
+                            </button>
+                          );
+                        }
+                        const lines = seg.kind === "fold" ? seg.hidden : seg.lines;
+                        return lines.map((line, li) => (
+                          <DiffRow
+                            key={`${seg.key}-${li}`}
+                            line={line}
+                            animate={seg.kind === "fold"}
+                          />
+                        ));
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -218,6 +314,9 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
 const css = `
 .mui-dv{display:flex;flex-direction:column;gap:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-dv-in .25s ease-out both}
 @keyframes mui-dv-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.mui-dv-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.mui-dv-empty{padding:24px 16px;text-align:center;color:var(--mui-muted);font-size:13px;border:1px dashed var(--mui-border-strong);border-radius:14px}
+.mui-dv-empty-file{padding:16px;text-align:center;color:var(--mui-muted);font-size:12.5px}
 .mui-dv-file{border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden}
 .mui-dv-head{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--mui-surface);border-bottom:1px solid var(--mui-border)}
 .mui-dv-file.collapsed .mui-dv-head{border-bottom:0}
@@ -232,15 +331,18 @@ const css = `
 .mui-dv-counts{margin-left:auto;display:inline-flex;gap:8px;font-family:var(--mui-mono);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
 .mui-dv-add-count{color:var(--mui-green-text)}
 .mui-dv-del-count{color:var(--mui-red)}
-.mui-dv-copy{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid transparent;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;flex:none;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-dv-copy{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;border:1px solid transparent;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;flex:none;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-dv-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-dv-copy:active{transform:scale(.97)}
 .mui-dv-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-dv-copy.done{color:var(--mui-green-text);background:var(--mui-green-soft)}
+.mui-dv-copy.fail{color:var(--mui-red);background:var(--mui-red-soft)}
 .mui-dv-body{animation:mui-dv-body-in .22s ease-out both}
 @keyframes mui-dv-body-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .mui-dv-scroll{overflow-x:auto;padding:6px 0}
-.mui-dv-row{display:grid;grid-template-columns:38px 38px 18px 1fr;align-items:baseline;min-width:max-content;padding-right:16px;line-height:1.65}
+.mui-dv-scroll:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-dv-inner{min-width:100%;width:max-content}
+.mui-dv-row{display:grid;grid-template-columns:38px 38px 18px 1fr;align-items:baseline;padding-right:16px;line-height:1.65}
 .mui-dv-row.add{background:var(--mui-green-soft)}
 .mui-dv-row.del{background:var(--mui-red-soft)}
 .mui-dv-row.reveal{animation:mui-dv-in .22s ease-out both}
@@ -250,7 +352,7 @@ const css = `
 .mui-dv-row.del .mui-dv-sign{color:var(--mui-red);font-weight:600}
 .mui-dv-code{font-family:var(--mui-mono);font-size:12.5px;white-space:pre;color:var(--mui-text)}
 .mui-dv-row.ctx .mui-dv-code{color:var(--mui-muted)}
-.mui-dv-fold{display:flex;align-items:center;gap:8px;width:100%;min-width:max-content;padding:3px 16px 3px 94px;border:0;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12px;text-align:left;transition:background .15s ease-out,color .15s ease-out}
+.mui-dv-fold{display:flex;align-items:center;gap:8px;width:100%;padding:3px 16px 3px 94px;border:0;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12px;text-align:left;transition:background .15s ease-out,color .15s ease-out}
 .mui-dv-fold:hover{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-dv-fold:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
 .mui-dv-fold-dots{letter-spacing:2px;color:var(--mui-faint)}

@@ -466,7 +466,7 @@ export default function App() {
 
         <Section
           id="command-menu" name="CommandMenu" zh="命令面板" width={460}
-          desc="按 ⌘K（或点下方搜索框）唤起：模糊搜索、分组命令、键盘上下加 Enter 执行，执行后有绿色确认反馈。试试搜「审批」或「push」。"
+          desc="按 ⌘K（或点下方搜索框）唤起：模糊搜索、分组命令、键盘上下加 Enter 执行，执行后有绿色确认反馈。试试搜「新建」或「设置」。"
           props={[["commands", "CommandItem[]", "命令列表"], ["onRun", "(id) => void", "执行回调"], ["open / onOpenChange", "boolean/回调", "受控开关"]]}
           code={`<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`}
         >

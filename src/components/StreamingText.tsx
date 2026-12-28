@@ -24,31 +24,40 @@ const SPEEDS = [
 
 interface Token { text: string; bold: boolean; code: boolean }
 
+function normalizeSpeed(speed: number): number {
+  return Number.isFinite(speed) && speed > 0 ? Math.max(1, speed) : 20;
+}
+
 /** 切分 markdown 段，再逐词分词：中文逐字、英文逐词、标点与空白随前一词 */
 function tokenize(text: string): Token[] {
   const segments = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
   const tokens: Token[] = [];
   const push = (t: Token) => {
+    if (t.text === "\n") {
+      tokens.push(t);
+      return;
+    }
     const prev = tokens[tokens.length - 1];
+    const prevIsNewline = prev?.text === "\n";
     const punct = /^[，。！？；：、,.!?;:%)）」』…—·]+$/.test(t.text);
-    const space = /^\s+$/.test(t.text);
-    const afterOpen = prev !== undefined && /[（「『]$/.test(prev.text);
-    if (prev && prev.bold === t.bold && prev.code === t.code && (punct || space || afterOpen)) {
+    const space = /^[ \t]+$/.test(t.text);
+    const afterOpen = prev !== undefined && !prevIsNewline && /[（「『]$/.test(prev.text);
+    if (prev && !prevIsNewline && prev.bold === t.bold && prev.code === t.code && (punct || space || afterOpen)) {
       prev.text += t.text;
-    } else if (!space || prev) {
+    } else if (!space || (prev && !prevIsNewline)) {
       tokens.push(t);
     }
   };
   for (const seg of segments) {
-    if (seg.startsWith("`") && seg.endsWith("`")) {
+    if (seg.length >= 3 && seg.startsWith("`") && seg.endsWith("`")) {
       // 内联代码整体出现，避免逐字底色断裂
       tokens.push({ text: seg.slice(1, -1), bold: false, code: true });
       continue;
     }
-    const bold = seg.startsWith("**") && seg.endsWith("**");
+    const bold = seg.length >= 5 && seg.startsWith("**") && seg.endsWith("**");
     const body = bold ? seg.slice(2, -2) : seg;
-    for (const w of body.match(/[A-Za-z0-9]+(?:[-_./][A-Za-z0-9]+)*|\s+|./gsu) ?? []) {
-      push({ text: w, bold, code: false });
+    for (const w of body.match(/\r?\n|[A-Za-z0-9]+(?:[-_./][A-Za-z0-9]+)*|[ \t]+|./gsu) ?? []) {
+      push({ text: w === "\r\n" ? "\n" : w, bold, code: false });
     }
   }
   return tokens;
@@ -64,42 +73,55 @@ export function StreamingText({
   const [count, setCount] = useState(0);
   const [started, setStarted] = useState(autoStart);
   const [playing, setPlaying] = useState(autoStart);
-  const [rate, setRate] = useState(speed);
-  const doneRef = useRef(false);
+  const [rate, setRate] = useState(() => normalizeSpeed(speed));
+  const [runId, setRunId] = useState(0);
+  const [prevSync, setPrevSync] = useState({ text, autoStart });
+  const doneRunIdRef = useRef(-1);
   const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
 
-  // text 变化时重置
-  useEffect(() => {
+  // text / autoStart 变化时在渲染期同步重置，避免旧 count 触发提前完成
+  if (prevSync.text !== text || prevSync.autoStart !== autoStart) {
+    setPrevSync({ text, autoStart });
     setCount(0);
     setStarted(autoStart);
     setPlaying(autoStart);
-    doneRef.current = false;
-  }, [text, autoStart]);
+    setRunId((r) => r + 1);
+  }
 
   useEffect(() => {
-    if (!playing || count >= tokens.length) return;
-    const iv = setInterval(
-      () => setCount((c) => Math.min(tokens.length, c + 1)),
-      Math.max(12, 1000 / rate),
-    );
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    setRate(normalizeSpeed(speed));
+  }, [speed]);
+
+  useEffect(() => {
+    if (!playing || tokens.length === 0) return;
+    const iv = setInterval(() => {
+      setCount((c) => {
+        const next = Math.min(tokens.length, c + 1);
+        if (next >= tokens.length) clearInterval(iv);
+        return next;
+      });
+    }, Math.max(12, 1000 / rate));
     return () => clearInterval(iv);
-  }, [playing, rate, count, tokens.length]);
+  }, [playing, rate, tokens.length]);
 
-  const done = tokens.length > 0 && count >= tokens.length;
+  const done = count >= tokens.length && (tokens.length > 0 || started);
   useEffect(() => {
-    if (done && started && !doneRef.current) {
-      doneRef.current = true;
+    if (done && started && doneRunIdRef.current !== runId) {
+      doneRunIdRef.current = runId;
       setPlaying(false);
       onDoneRef.current?.();
     }
-  }, [done, started]);
+  }, [done, started, runId]);
 
   const replay = () => {
-    doneRef.current = false;
     setCount(0);
     setStarted(true);
     setPlaying(true);
+    setRunId((r) => r + 1);
   };
   const toggle = () => {
     if (!started) { setStarted(true); setPlaying(true); return; }
@@ -111,15 +133,17 @@ export function StreamingText({
       <style>{muiTokens + css}</style>
       <div className="mui-st-head">
         <span className="mui-st-model"><span className="mui-st-dot" />Mauvi · 流式输出</span>
-        <span className="mui-st-progress" aria-label={`已输出 ${count} / ${tokens.length}`}>
+        <span className="mui-st-progress">
           {done ? <span className="mui-st-done"><IconCheck size={12} />已完成</span> : null}
           {count} / {tokens.length}
         </span>
       </div>
 
-      <div className="mui-st-body" aria-label={text.replace(/\*\*|`/g, "")}>
+      <div className="mui-st-body">
         {tokens.slice(0, count).map((t, i) =>
-          t.code ? (
+          t.text === "\n" ? (
+            <br key={i} />
+          ) : t.code ? (
             <code key={i} className="mui-st-w mui-st-code">{t.text}</code>
           ) : (
             <span key={i} className={`mui-st-w${t.bold ? " mui-st-bold" : ""}`}>{t.text}</span>
@@ -177,12 +201,14 @@ const css = `
 .mui-st-seg-btn{padding:3px 12px;border:0;border-radius:6px;background:none;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-st-seg-btn:hover{color:var(--mui-text)}
 .mui-st-seg-btn:active{transform:scale(.97)}
+.mui-st-seg-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-st-seg-btn.active{background:var(--mui-bg);color:var(--mui-text);font-weight:600;box-shadow:var(--mui-shadow-sm)}
 .mui-st-rate{font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
 .mui-st-spacer{flex:1}
 .mui-st-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-st-btn:hover:not(:disabled){background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-st-btn:active:not(:disabled){transform:scale(.97)}
+.mui-st-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-st-btn:disabled{color:var(--mui-faint);cursor:default}
 .mui-st-btn-primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-st-btn-primary:hover:not(:disabled){background:var(--mui-primary);border-color:var(--mui-primary);opacity:.85}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { muiTokens } from "./shared";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
@@ -66,16 +66,53 @@ const DANGER: { action: DangerAction; label: string; desc: string; confirm: stri
 
 type SaveState = "idle" | "saving" | "saved";
 
+function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
+  return Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i.value])));
+}
+
 export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: SettingsPanelProps) {
-  const [values, setValues] = useState<Record<string, SettingValue>>(() =>
-    Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i.value]))),
-  );
+  const baseId = useId();
+  const modalTitleId = `${baseId}-danger-title`;
+  const modalDescId = `${baseId}-danger-desc`;
+
+  const [values, setValues] = useState<Record<string, SettingValue>>(() => flattenValues(groups));
+  const prevPropValuesRef = useRef<Record<string, SettingValue>>(values);
   const [query, setQuery] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [confirming, setConfirming] = useState<(typeof DANGER)[number] | null>(null);
   const [executed, setExecuted] = useState<string | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const saveTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const executedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dangerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingRef = useRef(false);
+  const overlayPressedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      saveTimers.current.forEach(clearTimeout);
+      if (executedTimer.current) clearTimeout(executedTimer.current);
+    };
+  }, []);
+
+  // 同步外部 props 更新（仅同步发生变化的项，避免内联数组重渲染覆盖本地编辑）
+  useEffect(() => {
+    const nextPropValues = flattenValues(groups);
+    const prevPropValues = prevPropValuesRef.current;
+    const patch: Record<string, SettingValue> = {};
+    let changed = false;
+    for (const [id, val] of Object.entries(nextPropValues)) {
+      if (!(id in prevPropValues) || !Object.is(prevPropValues[id], val)) {
+        patch[id] = val;
+        changed = true;
+      }
+    }
+    prevPropValuesRef.current = nextPropValues;
+    if (changed) {
+      setValues((cur) => ({ ...cur, ...patch }));
+    }
+  }, [groups]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -94,11 +131,11 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
     setValues((v) => ({ ...v, [id]: value }));
     onChange?.(id, value);
     // 模拟即时保存：保存中 spinner → 已保存对勾 → 淡出
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
+    saveTimers.current.forEach(clearTimeout);
+    saveTimers.current = [];
     setSaveState("saving");
-    timers.current.push(setTimeout(() => setSaveState("saved"), 600));
-    timers.current.push(setTimeout(() => setSaveState("idle"), 2300));
+    saveTimers.current.push(setTimeout(() => setSaveState("saved"), 600));
+    saveTimers.current.push(setTimeout(() => setSaveState("idle"), 2300));
   };
 
   const runDanger = () => {
@@ -106,31 +143,66 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
     onDanger?.(confirming.action);
     setExecuted(confirming.label);
     setConfirming(null);
-    timers.current.push(setTimeout(() => setExecuted(null), 2800));
+    if (executedTimer.current) clearTimeout(executedTimer.current);
+    executedTimer.current = setTimeout(() => {
+      executedTimer.current = null;
+      setExecuted(null);
+    }, 2800);
   };
 
   useEffect(() => {
-    if (!confirming) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setConfirming(null); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    if (confirming) {
+      wasConfirmingRef.current = true;
+      cancelBtnRef.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setConfirming(null);
+          return;
+        }
+        if (e.key === "Tab" && modalRef.current) {
+          const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          );
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          if (e.shiftKey && (active === first || !modalRef.current.contains(active))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (active === last || !modalRef.current.contains(active))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }
+    if (wasConfirmingRef.current) {
+      wasConfirmingRef.current = false;
+      if (dangerTriggerRef.current?.isConnected) dangerTriggerRef.current.focus();
+    }
   }, [confirming]);
 
-  const renderControl = (item: SettingItem) => {
+  const renderControl = (item: SettingItem, controlId: string, labelId: string, descId?: string) => {
     const value = values[item.id] ?? item.value;
     switch (item.type) {
       case "switch": {
         const on = value === true;
         return (
           <button
+            id={controlId}
             type="button"
             role="switch"
             aria-checked={on}
-            aria-label={item.label}
+            aria-labelledby={labelId}
+            aria-describedby={descId}
             className={`mui-sp-switch${on ? " on" : ""}`}
             onClick={() => update(item.id, !on)}
           >
-            <span className="mui-sp-knob" />
+            <span className="mui-sp-knob" aria-hidden />
           </button>
         );
       }
@@ -138,8 +210,10 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         return (
           <span className="mui-sp-select-wrap">
             <select
+              id={controlId}
               className="mui-sp-select"
-              aria-label={item.label}
+              aria-labelledby={labelId}
+              aria-describedby={descId}
               value={String(value)}
               onChange={(e) => update(item.id, e.target.value)}
             >
@@ -149,22 +223,28 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
           </span>
         );
       case "slider": {
-        const num = typeof value === "number" ? value : Number(value) || 0;
-        const step = item.step ?? 1;
+        const min = Number.isFinite(item.min) ? item.min! : 0;
+        const max = Math.max(min, Number.isFinite(item.max) ? item.max! : 100);
+        const safeStep = item.step && Number.isFinite(item.step) && item.step > 0 ? item.step : 1;
+        const rawNum = typeof value === "number" ? value : Number(value);
+        const safeNum = Math.min(max, Math.max(min, Number.isFinite(rawNum) ? rawNum : min));
+        const decimals = safeStep < 1 ? Math.max(1, (String(safeStep).split(".")[1] ?? "").length) : 0;
         return (
           <span className="mui-sp-slider-wrap">
             <input
+              id={controlId}
               type="range"
               className="mui-sp-slider"
-              aria-label={item.label}
-              min={item.min ?? 0}
-              max={item.max ?? 100}
-              step={step}
-              value={num}
+              aria-labelledby={labelId}
+              aria-describedby={descId}
+              min={min}
+              max={max}
+              step={safeStep}
+              value={safeNum}
               onChange={(e) => update(item.id, Number(e.target.value))}
             />
             <span className="mui-sp-slider-value">
-              {step < 1 ? num.toFixed(1) : Math.round(num)}{item.unit ?? ""}
+              {decimals > 0 ? safeNum.toFixed(decimals) : Math.round(safeNum)}{item.unit ?? ""}
             </span>
           </span>
         );
@@ -172,9 +252,11 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
       case "text":
         return (
           <input
+            id={controlId}
             type="text"
             className="mui-sp-text"
-            aria-label={item.label}
+            aria-labelledby={labelId}
+            aria-describedby={descId}
             value={String(value)}
             onChange={(e) => update(item.id, e.target.value)}
           />
@@ -187,9 +269,9 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
       <style>{muiTokens + css}</style>
       <div className="mui-sp-head">
         <span className="mui-sp-title">设置</span>
-        <span className={`mui-sp-save ${saveState}`} aria-live="polite">
+        <span className={`mui-sp-save ${saveState}`} role="status" aria-live="polite">
           {saveState === "saving" && <><IconArcSpinner size={13} className="mui-sp-spin" />保存中…</>}
-          {saveState === "saved" && <><span className="mui-sp-save-check"><IconCheck size={11} /></span>已保存</>}
+          {saveState === "saved" && <><span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已保存</>}
         </span>
       </div>
 
@@ -219,15 +301,24 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         filtered.map((group) => (
           <section key={group.title} className="mui-sp-group">
             <h3 className="mui-sp-group-title">{group.title}</h3>
-            {group.items.map((item) => (
-              <div key={item.id} className="mui-sp-row">
-                <div className="mui-sp-row-text">
-                  <div className="mui-sp-row-label">{item.label}</div>
-                  {item.desc && <div className="mui-sp-row-desc">{item.desc}</div>}
+            {group.items.map((item) => {
+              const controlId = `${baseId}-${item.id}`;
+              const labelId = `${controlId}-label`;
+              const descId = item.desc ? `${controlId}-desc` : undefined;
+              return (
+                <div key={item.id} className="mui-sp-row">
+                  <div className="mui-sp-row-text">
+                    <label id={labelId} htmlFor={controlId} className="mui-sp-row-label">
+                      {item.label}
+                    </label>
+                    {item.desc && <div id={descId} className="mui-sp-row-desc">{item.desc}</div>}
+                  </div>
+                  <div className="mui-sp-row-control">
+                    {renderControl(item, controlId, labelId, descId)}
+                  </div>
                 </div>
-                <div className="mui-sp-row-control">{renderControl(item)}</div>
-              </div>
-            ))}
+              );
+            })}
           </section>
         ))
       )}
@@ -236,7 +327,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         <h3 className="mui-sp-danger-title">危险区</h3>
         {executed && (
           <div className="mui-sp-executed" role="status">
-            <span className="mui-sp-save-check"><IconCheck size={11} /></span>已执行：{executed}
+            <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已执行：{executed}
           </div>
         )}
         {DANGER.map((d) => (
@@ -248,7 +339,10 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
             <button
               type="button"
               className={`mui-sp-danger-btn${d.action === "delete" ? " solid" : ""}`}
-              onClick={() => setConfirming(d)}
+              onClick={(e) => {
+                dangerTriggerRef.current = e.currentTarget;
+                setConfirming(d);
+              }}
             >
               {d.label}
             </button>
@@ -257,18 +351,37 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
       </section>
 
       {confirming && (
-        <div className="mui-sp-overlay" onClick={() => setConfirming(null)}>
+        <div
+          className="mui-sp-overlay"
+          onMouseDown={(e) => {
+            overlayPressedRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (overlayPressedRef.current && e.target === e.currentTarget) {
+              setConfirming(null);
+            }
+            overlayPressedRef.current = false;
+          }}
+        >
           <div
+            ref={modalRef}
             className="mui-sp-modal"
-            role="alertdialog"
+            role="dialog"
             aria-modal="true"
-            aria-label={confirming.label}
-            onClick={(e) => e.stopPropagation()}
+            aria-labelledby={modalTitleId}
+            aria-describedby={modalDescId}
           >
-            <div className="mui-sp-modal-title">{confirming.label}？</div>
-            <p className="mui-sp-modal-desc">{confirming.desc}此操作无法撤销，请确认。</p>
+            <h2 id={modalTitleId} className="mui-sp-modal-title">{confirming.label}？</h2>
+            <p id={modalDescId} className="mui-sp-modal-desc">{confirming.desc}此操作无法撤销，请确认。</p>
             <div className="mui-sp-modal-actions">
-              <button type="button" className="mui-sp-btn" onClick={() => setConfirming(null)}>取消</button>
+              <button
+                ref={cancelBtnRef}
+                type="button"
+                className="mui-sp-btn"
+                onClick={() => setConfirming(null)}
+              >
+                取消
+              </button>
               <button type="button" className="mui-sp-danger-btn solid" onClick={runDanger}>
                 {confirming.confirm}
               </button>
@@ -282,6 +395,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
 
 const css = `
 .mui-sp{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-sp-in .25s ease-out both}
+[data-theme="dark"] .mui-sp{color-scheme:dark}
 @keyframes mui-sp-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
 .mui-sp-title{font-size:15px;font-weight:650}
@@ -293,42 +407,51 @@ const css = `
 @keyframes mui-sp-rot{to{transform:rotate(360deg)}}
 .mui-sp-search{position:relative;display:flex;align-items:center;margin-top:12px}
 .mui-sp-search-icon{position:absolute;left:10px;color:var(--mui-faint);pointer-events:none}
-.mui-sp-search input{width:100%;box-sizing:border-box;padding:8px 32px 8px 32px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);outline:none;transition:border-color .15s ease-out,background .15s ease-out}
+.mui-sp-search input{width:100%;box-sizing:border-box;padding:8px 32px 8px 32px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background .15s ease-out}
 .mui-sp-search input:focus{border-color:var(--mui-border-strong);background:var(--mui-bg)}
+.mui-sp-search input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-search input::placeholder{color:var(--mui-faint)}
+.mui-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .mui-sp-search-clear{position:absolute;right:6px;display:grid;place-items:center;padding:4px;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;transition:color .15s ease-out,transform .15s ease-out}
 .mui-sp-search-clear:hover{color:var(--mui-text)}
 .mui-sp-search-clear:active{transform:scale(.97)}
+.mui-sp-search-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-group{margin-top:18px}
 .mui-sp-group-title{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mui-faint)}
 .mui-sp-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--mui-border)}
 .mui-sp-row:last-child{border-bottom:0}
 .mui-sp-row-text{min-width:0}
-.mui-sp-row-label{font-weight:500}
+.mui-sp-row-label{display:block;font-weight:500}
+label.mui-sp-row-label{cursor:pointer}
 .mui-sp-row-desc{margin-top:1px;font-size:12.5px;color:var(--mui-muted)}
 .mui-sp-row-control{flex:none}
 .mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background .2s ease-out,box-shadow .2s ease-out,transform .15s ease-out}
 .mui-sp-switch:active{transform:scale(.97)}
+.mui-sp-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-switch.on{background:var(--mui-primary);box-shadow:inset 0 0 0 1px var(--mui-primary)}
 .mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);transition:transform .2s ease-out,background .2s ease-out}
 .mui-sp-switch.on .mui-sp-knob{transform:translateX(16px);background:var(--mui-primary-text)}
 .mui-sp-select-wrap{position:relative;display:inline-block}
-.mui-sp-select{appearance:none;-webkit-appearance:none;padding:6px 30px 6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;outline:none;transition:border-color .15s ease-out,background .15s ease-out}
+.mui-sp-select{appearance:none;-webkit-appearance:none;padding:6px 30px 6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color .15s ease-out,background .15s ease-out}
 .mui-sp-select:hover{border-color:var(--mui-border-strong)}
 .mui-sp-select:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
+.mui-sp-select:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-select-icon{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--mui-muted);pointer-events:none}
 .mui-sp-slider-wrap{display:inline-flex;align-items:center;gap:10px}
 .mui-sp-slider{width:140px;accent-color:var(--mui-primary);cursor:pointer}
+.mui-sp-slider:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:4px}
 .mui-sp-slider-value{min-width:34px;text-align:right;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-sp-text{width:180px;box-sizing:border-box;padding:6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);outline:none;transition:border-color .15s ease-out,background .15s ease-out}
+.mui-sp-text{width:180px;box-sizing:border-box;padding:6px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background .15s ease-out}
 .mui-sp-text:hover{border-color:var(--mui-border-strong)}
 .mui-sp-text:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
+.mui-sp-text:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-noresult{margin-top:16px;padding:30px 16px;border:1px dashed var(--mui-border-strong);border-radius:12px;text-align:center;animation:mui-sp-in .25s ease-out both}
 .mui-sp-noresult-title{font-weight:600}
 .mui-sp-noresult-desc{margin:4px 0 12px;font-size:12.5px;color:var(--mui-muted)}
 .mui-sp-btn{padding:5px 14px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
 .mui-sp-btn:hover{background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-sp-btn:active{transform:scale(.97)}
+.mui-sp-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-danger{margin-top:20px;padding:4px 14px 6px;border:1px solid color-mix(in srgb,var(--mui-red) 38%,transparent);border-radius:14px;background:var(--mui-red-soft)}
 .mui-sp-danger-title{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--mui-red)}
 .mui-sp-danger .mui-sp-row{border-bottom-color:color-mix(in srgb,var(--mui-red) 18%,transparent)}
@@ -336,13 +459,17 @@ const css = `
 .mui-sp-danger-btn{flex:none;padding:5px 14px;border:1px solid color-mix(in srgb,var(--mui-red) 45%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .15s ease-out}
 .mui-sp-danger-btn:hover{background:var(--mui-red-soft)}
 .mui-sp-danger-btn:active{transform:scale(.97)}
+.mui-sp-danger-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-danger-btn.solid{background:var(--mui-red);border-color:var(--mui-red);color:#fff}
+[data-theme="dark"] .mui-sp-danger-btn.solid{background:#dc2626;border-color:#dc2626;color:#fff}
 .mui-sp-danger-btn.solid:hover{background:var(--mui-red);opacity:.88}
+[data-theme="dark"] .mui-sp-danger-btn.solid:hover{background:#dc2626;opacity:.88}
 .mui-sp-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.42);backdrop-filter:blur(2px);animation:mui-sp-fade .2s ease-out both}
+[data-theme="dark"] .mui-sp-overlay{background:rgba(0,0,0,.6)}
 @keyframes mui-sp-fade{from{opacity:0}to{opacity:1}}
 .mui-sp-modal{width:100%;max-width:360px;box-sizing:border-box;padding:20px;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-sp-modal-in .22s ease-out both}
 @keyframes mui-sp-modal-in{from{opacity:0;transform:translateY(6px) scale(.97);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-sp-modal-title{font-size:15px;font-weight:650}
+.mui-sp-modal-title{margin:0;font-size:15px;font-weight:650}
 .mui-sp-modal-desc{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--mui-muted)}
 .mui-sp-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 `;

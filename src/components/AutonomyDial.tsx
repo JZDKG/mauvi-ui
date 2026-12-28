@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { muiTokens } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
@@ -46,15 +46,32 @@ const Lock = () => (
   </svg>
 );
 
-export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title = "自主程度" }: AutonomyDialProps) {
-  const [level, setLevel] = useState<AutonomyLevel>(value ?? 1);
-  // 父级改 value 时同步；内部切换不被静态 prop 覆盖
-  useEffect(() => { if (value !== undefined) setLevel(value); }, [value]);
+function normalizeLevel(v: number): AutonomyLevel {
+  if (v === 0 || v === 1 || v === 2) return v;
+  return 1;
+}
 
-  const select = (l: AutonomyLevel) => { setLevel(l); onChange?.(l); };
+export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title = "自主程度" }: AutonomyDialProps) {
+  const [level, setLevel] = useState<AutonomyLevel>(() => normalizeLevel(value ?? 1));
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // 父级改 value 时同步；内部切换不被静态 prop 覆盖
+  useEffect(() => { if (value !== undefined) setLevel(normalizeLevel(value)); }, [value]);
+
+  const select = (l: AutonomyLevel) => {
+    if (l === level) return;
+    setLevel(l);
+    onChange?.(l);
+  };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowRight") select(Math.min(2, level + 1) as AutonomyLevel);
-    if (e.key === "ArrowLeft") select(Math.max(0, level - 1) as AutonomyLevel);
+    let next: AutonomyLevel;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = ((level + 1) % 3) as AutonomyLevel;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = ((level + 2) % 3) as AutonomyLevel;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = 2;
+    else return;
+    e.preventDefault();
+    select(next);
+    btnRefs.current[next]?.focus();
   };
 
   const isAuto = (a: AutonomyAction) => !a.locked && level <= a.autoFrom;
@@ -84,6 +101,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
         {LEVELS.map((l, i) => (
           <button
             key={l.label}
+            ref={(el) => { btnRefs.current[i] = el; }}
             type="button"
             role="radio"
             aria-checked={level === i}
@@ -99,13 +117,13 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
       <p key={level} className="mui-ad-desc">{LEVELS[level].desc}</p>
       <div className="mui-ad-cols">
         <div className="mui-ad-col">
-          <div className="mui-ad-col-head"><span className="mui-ad-dot green" />自动运行<span className="mui-ad-col-count">{auto.length}</span></div>
+          <div className="mui-ad-col-head"><span className="mui-ad-dot green" aria-hidden />自动运行<span className="mui-ad-col-count">{auto.length}</span></div>
           <div className="mui-ad-chips">
             {auto.length ? auto.map(chip) : <span className="mui-ad-empty">无</span>}
           </div>
         </div>
         <div className="mui-ad-col">
-          <div className="mui-ad-col-head"><span className="mui-ad-dot amber" />先问我<span className="mui-ad-col-count">{ask.length}</span></div>
+          <div className="mui-ad-col-head"><span className="mui-ad-dot amber" aria-hidden />先问我<span className="mui-ad-col-count">{ask.length}</span></div>
           <div className="mui-ad-chips">
             {ask.length ? ask.map(chip) : <span className="mui-ad-empty">无</span>}
           </div>
@@ -118,29 +136,31 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
 const css = `
 .mui-ad{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ad-in .25s ease-out both}
 @keyframes mui-ad-in{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
-.mui-ad-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.mui-ad-title{font-weight:600}
-.mui-ad-current{padding:1px 8px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11.5px;font-weight:600}
+.mui-ad-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.mui-ad-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mui-ad-current{flex:none;white-space:nowrap;padding:1px 8px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11.5px;font-weight:600}
 .mui-ad-track{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:10px;background:var(--mui-surface-2)}
 .mui-ad-thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:8px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm),0 0 0 1px var(--mui-border);transition:transform .25s ease-out;pointer-events:none}
-.mui-ad-seg{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;transition:color .15s ease-out,transform .15s ease-out}
+.mui-ad-seg{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:32px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .15s ease-out,transform .15s ease-out}
 .mui-ad-seg:hover{color:var(--mui-text)}
 .mui-ad-seg:active{transform:scale(.97)}
 .mui-ad-seg.active{color:var(--mui-text);font-weight:600}
 .mui-ad-seg:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ad-tick{width:5px;height:5px;border-radius:50%;background:var(--mui-border-strong);transition:background .15s ease-out}
+.mui-ad-tick{flex:none;width:5px;height:5px;border-radius:50%;background:var(--mui-border-strong);transition:background .15s ease-out}
 .mui-ad-seg.active .mui-ad-tick{background:var(--mui-blue)}
 .mui-ad-desc{margin:10px 2px 0;font-size:13px;color:var(--mui-muted);line-height:1.55;animation:mui-ad-in .22s ease-out both}
 .mui-ad-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mui-ad-col{min-width:0}
 .mui-ad-col-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mui-muted);margin-bottom:8px}
 .mui-ad-dot{width:7px;height:7px;border-radius:50%;flex:none}
 .mui-ad-dot.green{background:var(--mui-green)}
 .mui-ad-dot.amber{background:var(--mui-amber)}
 .mui-ad-col-count{font-family:var(--mui-mono);font-weight:500;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-ad-chips{display:flex;flex-direction:column;gap:6px}
-.mui-ad-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font-size:12.5px;font-weight:500;animation:mui-ad-chip-in .22s ease-out both;transition:border-color .15s ease-out}
+.mui-ad-chips{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mui-ad-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:7px 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);font-size:12.5px;font-weight:500;overflow-wrap:anywhere;animation:mui-ad-chip-in .22s ease-out both;transition:border-color .15s ease-out}
+.mui-ad-chip svg{flex:none}
 .mui-ad-chip:hover{border-color:var(--mui-border-strong)}
-.mui-ad-chip.locked{color:var(--mui-faint);background:var(--mui-surface-2)}
+.mui-ad-chip.locked{color:var(--mui-muted);background:var(--mui-surface-2)}
 @keyframes mui-ad-chip-in{from{opacity:0;transform:translateY(5px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-ad-empty{padding:7px 10px;border:1px dashed var(--mui-border);border-radius:8px;color:var(--mui-faint);font-size:12.5px;text-align:center}
 `;
