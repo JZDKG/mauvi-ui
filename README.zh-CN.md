@@ -10,17 +10,9 @@
 
 ## 安装
 
-```bash
-npm install mauvi-ui
-```
+尚未发布到 npm——直接复制 `src/components/` 下需要的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。
 
 需要 React 19。带丰富动效的组件使用 [Motion](https://motion.dev) 库，用到时另行安装：`npm install motion`。
-
-```tsx
-import { ToolCallCard, ApprovalCard, AgentActivityLog } from "mauvi-ui";
-```
-
-也可以直接复制 `src/components/` 下的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx`）。
 
 ## 组件清单
 
