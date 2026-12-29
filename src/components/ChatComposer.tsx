@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 
 export interface ComposerModel { id: string; name: string; tag?: string }
@@ -17,6 +17,36 @@ export interface ComposerMcpServer {
   tools?: string[];
   /** 是否启用，默认 true */
   enabled?: boolean;
+}
+
+export interface ChatComposerLabels {
+  placeholder?: string;
+  inputAria?: string;
+  attachAria?: string;
+  modelFallback?: string;
+  selectModelAria?: string;
+  mcpButtonAria?: (enabledCount: number) => string;
+  mcpTitle?: string;
+  mcpMeta?: (enabledCount: number, totalCount: number, toolCount: number) => string;
+  mcpEmpty?: string;
+  mcpStatusOff?: string;
+  mcpStatusConnected?: string;
+  mcpStatusConnecting?: string;
+  mcpStatusError?: string;
+  mcpStatusDisconnected?: string;
+  mcpSwitchAria?: (name: string, statusLabel: string) => string;
+  ringCritical?: string;
+  ringWarning?: string;
+  ringNormal?: string;
+  contextUsedAria?: (pct: number, hint: string) => string;
+  contextUsedTooltip?: (pct: number) => string;
+  voiceStartAria?: string;
+  voiceStopAria?: string;
+  voiceStartTitle?: string;
+  voiceStopTitle?: string;
+  stopGenerating?: string;
+  send?: string;
+  sendTitle?: string;
 }
 
 export interface ChatComposerProps {
@@ -38,12 +68,44 @@ export interface ChatComposerProps {
   mcpServers?: ComposerMcpServer[];
   /** MCP 服务开关切换回调 */
   onMcpToggle?: (serverId: string, enabled: boolean) => void;
+  labels?: ChatComposerLabels;
 }
 
+const DEFAULT_LABELS: Required<ChatComposerLabels> = {
+  placeholder: "Message Mauvi… (Enter to send, Shift+Enter for newline)",
+  inputAria: "Message input",
+  attachAria: "Add attachment",
+  modelFallback: "Model",
+  selectModelAria: "Select model",
+  mcpButtonAria: (enabledCount) => `MCP servers (${enabledCount} enabled)`,
+  mcpTitle: "MCP Servers",
+  mcpMeta: (enabledCount, totalCount, toolCount) =>
+    `${enabledCount}/${totalCount} enabled${toolCount > 0 ? ` · ${toolCount} ${toolCount === 1 ? "tool" : "tools"}` : ""}`,
+  mcpEmpty: "No MCP servers configured",
+  mcpStatusOff: "Off",
+  mcpStatusConnected: "Connected",
+  mcpStatusConnecting: "Connecting",
+  mcpStatusError: "Error",
+  mcpStatusDisconnected: "Disconnected",
+  mcpSwitchAria: (name, statusLabel) => `${name} (${statusLabel})`,
+  ringCritical: "Nearly full",
+  ringWarning: "Approaching limit",
+  ringNormal: "Plenty left",
+  contextUsedAria: (pct, hint) => `Context ${pct}% used (${hint})`,
+  contextUsedTooltip: (pct) => `Context ${pct}% used`,
+  voiceStartAria: "Start voice input",
+  voiceStopAria: "Stop voice input",
+  voiceStartTitle: "Voice input",
+  voiceStopTitle: "Click again to stop recording",
+  stopGenerating: "Stop generating",
+  send: "Send",
+  sendTitle: "Send (Enter)",
+};
+
 const DEFAULT_MODELS: ComposerModel[] = [
-  { id: "mauvi-pro", name: "Mauvi Pro", tag: "快速" },
-  { id: "mauvi-max", name: "Mauvi Max", tag: "深度" },
-  { id: "mauvi-lite", name: "Mauvi Lite", tag: "轻量" },
+  { id: "mauvi-pro", name: "Mauvi Pro", tag: "Fast" },
+  { id: "mauvi-max", name: "Mauvi Max", tag: "Deep" },
+  { id: "mauvi-lite", name: "Mauvi Lite", tag: "Light" },
 ];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -89,12 +151,15 @@ export function ChatComposer({
   onStop,
   onAttach,
   contextUsed = 0,
-  placeholder = "给 Mauvi 发消息…（Enter 发送，Shift+Enter 换行）",
+  placeholder: placeholderProp,
   onVoiceInput,
   voiceRecording,
   mcpServers,
   onMcpToggle,
+  labels,
 }: ChatComposerProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const placeholder = placeholderProp ?? L.placeholder;
   const reduceMotion = useReducedMotion();
   const [text, setText] = useState(value ?? "");
   const [modelId, setModelId] = useState(models[0]?.id ?? "");
@@ -134,7 +199,7 @@ export function ChatComposer({
   const pct = Math.round(used * 100);
   const ringState = used >= 0.95 ? "critical" : used >= 0.8 ? "warning" : "normal";
   const ringColor = ringState === "critical" ? "var(--mui-red)" : ringState === "warning" ? "var(--mui-amber)" : "var(--mui-blue)";
-  const ringHint = ringState === "critical" ? "即将满载" : ringState === "warning" ? "接近上限" : "充足";
+  const ringHint = ringState === "critical" ? L.ringCritical : ringState === "warning" ? L.ringWarning : L.ringNormal;
   const circ = 2 * Math.PI * 8;
 
   // 外部动态更新 value 时同步到输入框（不影响内部输入与发送清空）
@@ -395,7 +460,7 @@ export function ChatComposer({
           value={text}
           rows={1}
           placeholder={placeholder}
-          aria-label="输入消息"
+          aria-label={L.inputAria}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           onFocus={() => setFocused(true)}
@@ -405,8 +470,8 @@ export function ChatComposer({
           <button
             type="button"
             className="mui-cc-icon"
-            aria-label="添加附件"
-            title="添加附件"
+            aria-label={L.attachAria}
+            title={L.attachAria}
             onClick={onAttach}
           >
             <Paperclip />
@@ -437,7 +502,7 @@ export function ChatComposer({
               }}
               onKeyDown={onTriggerKeyDown}
             >
-              <span className="mui-cc-model-name">{model?.name ?? "模型"}</span>
+              <span className="mui-cc-model-name">{model?.name ?? L.modelFallback}</span>
               {model?.tag && <span className="mui-cc-tag">{model.tag}</span>}
               <IconChevronDown size={13} className={`mui-cc-chev ${menuOpen && models.length > 0 ? "open" : ""}`} />
             </button>
@@ -449,7 +514,7 @@ export function ChatComposer({
                   id={listboxId}
                   className="mui-cc-menu"
                   role="listbox"
-                  aria-label="选择模型"
+                  aria-label={L.selectModelAria}
                   initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
@@ -498,7 +563,7 @@ export function ChatComposer({
                 aria-haspopup="dialog"
                 aria-expanded={mcpOpen}
                 aria-controls={mcpOpen ? mcpPanelId : undefined}
-                aria-label={`MCP 服务（已启用 ${enabledMcpCount} 个）`}
+                aria-label={L.mcpButtonAria(enabledMcpCount)}
                 onClick={() => {
                   setMenuOpen(false);
                   setMcpOpen((o) => !o);
@@ -523,7 +588,7 @@ export function ChatComposer({
                     ref={mcpPanelRef}
                     id={mcpPanelId}
                     role="dialog"
-                    aria-label="MCP 服务"
+                    aria-label={L.mcpTitle}
                     className="mui-cc-mcp-panel"
                     initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -532,29 +597,28 @@ export function ChatComposer({
                     style={{ transformOrigin: "bottom left" }}
                   >
                     <div className="mui-cc-mcp-head">
-                      <span className="mui-cc-mcp-title">MCP 服务</span>
+                      <span className="mui-cc-mcp-title">{L.mcpTitle}</span>
                       <span className="mui-cc-mcp-meta">
-                        {enabledMcpCount}/{mcpServers.length} 启用
-                        {activeToolCount > 0 ? ` · ${activeToolCount} 工具` : ""}
+                        {L.mcpMeta(enabledMcpCount, mcpServers.length, activeToolCount)}
                       </span>
                     </div>
 
                     {mcpServers.length === 0 ? (
-                      <div className="mui-cc-mcp-empty">暂无已配置的 MCP 服务</div>
+                      <div className="mui-cc-mcp-empty">{L.mcpEmpty}</div>
                     ) : (
                       <div className="mui-cc-mcp-list">
                         {mcpServers.map((server, idx) => {
                           const on = isServerEnabled(server);
                           const status = resolveServerStatus(server, on);
                           const statusLabel = !on
-                            ? "已关闭"
+                            ? L.mcpStatusOff
                             : status === "connected"
-                              ? "已连接"
+                              ? L.mcpStatusConnected
                               : status === "connecting"
-                                ? "连接中"
+                                ? L.mcpStatusConnecting
                                 : status === "error"
-                                  ? "连接异常"
-                                  : "未连接";
+                                  ? L.mcpStatusError
+                                  : L.mcpStatusDisconnected;
                           return (
                             <div
                               key={server.id}
@@ -575,7 +639,7 @@ export function ChatComposer({
                                   type="button"
                                   role="switch"
                                   aria-checked={on}
-                                  aria-label={`${server.name}（${statusLabel}）`}
+                                  aria-label={L.mcpSwitchAria(server.name, statusLabel)}
                                   className={`mui-cc-switch ${on ? "on" : ""}`}
                                   onClick={() => toggleMcpServer(server.id, !on)}
                                 >
@@ -615,7 +679,7 @@ export function ChatComposer({
             className={`mui-cc-ring is-${ringState}`}
             tabIndex={0}
             role="img"
-            aria-label={`上下文已用 ${pct}%（${ringHint}）`}
+            aria-label={L.contextUsedAria(pct, ringHint)}
             aria-describedby={ringTipOpen ? ringTipId : undefined}
             onMouseEnter={() => setRingTipOpen(true)}
             onMouseLeave={() => setRingTipOpen(false)}
@@ -654,7 +718,7 @@ export function ChatComposer({
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3, scale: 0.96 }}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
                 >
-                  上下文已用 {pct}%
+                  {L.contextUsedTooltip(pct)}
                   <span className={`mui-cc-ring-tip-state is-${ringState}`}>{ringHint}</span>
                 </motion.span>
               )}
@@ -666,8 +730,8 @@ export function ChatComposer({
               type="button"
               className={`mui-cc-mic ${recording ? "is-recording" : ""}`}
               aria-pressed={recording}
-              aria-label={recording ? "停止语音输入" : "开始语音输入"}
-              title={recording ? "再次点击停止录音" : "语音输入"}
+              aria-label={recording ? L.voiceStopAria : L.voiceStartAria}
+              title={recording ? L.voiceStopTitle : L.voiceStartTitle}
               onClick={toggleVoice}
             >
               {recording ? (
@@ -688,8 +752,8 @@ export function ChatComposer({
           <button
             type="button"
             className={`mui-cc-send ${generating ? "stop" : ""}`}
-            aria-label={generating ? "停止生成" : "发送"}
-            title={generating ? "停止生成" : "发送（Enter）"}
+            aria-label={generating ? L.stopGenerating : L.send}
+            title={generating ? L.stopGenerating : L.sendTitle}
             disabled={!generating && !canSend}
             onClick={generating ? onStop : send}
           >

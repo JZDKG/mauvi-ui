@@ -1,25 +1,45 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export interface NotificationItem {
   id: string;
-  /** 顶部大写微标签，如「额度到账」 */
+  /** 顶部大写微标签，如「Credits」 */
   badge?: string;
   title: string;
   detail?: string;
   kind?: "info" | "success" | "warning" | "error";
   actionLabel?: string;
 }
+
+export interface NotificationStackLabels {
+  regionAria?: string;
+  empty?: string;
+  countAria?: (total: number) => string;
+  closeAria?: (title: string) => string;
+  dismissedNextAnnouncement?: (dismissedTitle: string, nextTitle: string) => string;
+  dismissedEmptyAnnouncement?: (dismissedTitle: string) => string;
+}
+
 export interface NotificationStackProps {
   items: NotificationItem[];
   /** 自动消失毫秒；0 表示不自动消失（默认 0，与演示一致靠手动关闭） */
   autoDismissMs?: number;
   onDismiss?: (id: string) => void;
   onAction?: (id: string) => void;
+  labels?: NotificationStackLabels;
 }
+
+const DEFAULT_LABELS: Required<NotificationStackLabels> = {
+  regionAria: "Notifications",
+  empty: "No new notifications",
+  countAria: (total) => `${total} ${total === 1 ? "notification" : "notifications"} total`,
+  closeAria: (title) => `Dismiss notification: ${title}`,
+  dismissedNextAnnouncement: (cur, next) => `Dismissed notification: ${cur}. Next: ${next}`,
+  dismissedEmptyAnnouncement: (cur) => `Dismissed notification: ${cur}. No new notifications`,
+};
 
 const KIND_COLORS: Record<NonNullable<NotificationItem["kind"]>, string> = {
   info: "var(--mui-blue)",
@@ -31,7 +51,10 @@ const KIND_COLORS: Record<NonNullable<NotificationItem["kind"]>, string> = {
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const STACK_SPRING = { type: "spring", stiffness: 380, damping: 32, mass: 0.85 } as const;
 
-export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction }: NotificationStackProps) {
+export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction, labels }: NotificationStackProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const labelsRef = useRef(L);
+  labelsRef.current = L;
   const reduceMotion = useReducedMotion();
   const safeAutoDismiss = Number.isFinite(autoDismissMs) && autoDismissMs > 0 ? autoDismissMs : 0;
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
@@ -103,8 +126,8 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
       const next = remaining[0];
       setAnnounceMsg(
         next
-          ? `已关闭通知：${target.title}。下一条：${next.title}`
-          : `已关闭通知：${target.title}。没有新通知`,
+          ? labelsRef.current.dismissedNextAnnouncement(target.title, next.title)
+          : labelsRef.current.dismissedEmptyAnnouncement(target.title),
       );
     }
     onDismissRef.current?.(id);
@@ -173,7 +196,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
       ref={rootRef}
       className="mui-anim mui-ns-wrap"
       role="region"
-      aria-label="通知"
+      aria-label={L.regionAria}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -202,7 +225,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
               transition={reduceMotion ? { duration: 0.12 } : { duration: 0.22, ease: EASE_OUT }}
             >
               <span className="mui-ns-empty-check" aria-hidden="true"><IconCheck size={12} /></span>
-              <span>没有新通知</span>
+              <span>{L.empty}</span>
             </motion.div>
           ) : (
             visibleItems.map((item, i) => {
@@ -249,7 +272,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
                       </span>
                     )}
                     {isFront && items.length > 1 && (
-                      <span className="mui-ns-count" aria-label={`共 ${items.length} 条通知`}>
+                      <span className="mui-ns-count" aria-label={L.countAria(items.length)}>
                         1/{items.length}
                       </span>
                     )}
@@ -272,7 +295,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
                       type="button"
                       className="mui-ns-close"
                       onClick={() => dismiss(item.id)}
-                      aria-label={`关闭通知：${item.title}`}
+                      aria-label={L.closeAria(item.title)}
                     >
                       <IconX size={14} />
                     </button>

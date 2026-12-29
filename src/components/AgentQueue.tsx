@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type QueuePriority = "high" | "normal" | "low";
@@ -24,6 +24,40 @@ export interface QueueWorker {
   currentTask?: string;
 }
 
+export interface AgentQueueLabels {
+  title?: string;
+  pendingCount?: (count: number) => string;
+  pausedState?: string;
+  runningState?: string;
+  pauseSwitchAria?: string;
+  workersHeading?: string;
+  workerBusyFallback?: string;
+  workerIdleText?: string;
+  workerBusyBadge?: string;
+  workerIdleBadge?: string;
+  queueHeading?: string;
+  claimNext?: string;
+  claimDisabledPaused?: string;
+  claimDisabledNoIdle?: string;
+  claimDisabledEmpty?: string;
+  emptyQueue?: string;
+  anyAgentPrefix?: string;
+  priorityHigh?: string;
+  priorityNormal?: string;
+  priorityLow?: string;
+  reorderAria?: (taskTitle: string, position: number) => string;
+  removeTaskAria?: (taskTitle: string) => string;
+  removeTaskTitle?: string;
+  pausedNote?: string;
+  assignedAnnouncement?: (taskTitle: string, workerName: string) => string;
+  removedAnnouncement?: (taskTitle: string) => string;
+  droppedAtAnnouncement?: (taskTitle: string, position: number) => string;
+  droppedUnchangedAnnouncement?: (taskTitle: string) => string;
+  grabbedAnnouncement?: (taskTitle: string, position: number) => string;
+  moveCancelledAnnouncement?: (taskTitle: string) => string;
+  movedToAnnouncement?: (taskTitle: string, position: number, total: number) => string;
+}
+
 export interface AgentQueueProps {
   tasks?: QueueTask[];
   workers?: QueueWorker[];
@@ -34,27 +68,58 @@ export interface AgentQueueProps {
   onAssign?: (task: QueueTask, worker: QueueWorker) => void;
   /** 移除等待队列中的单条任务时回调，参数为任务 id */
   onRemove?: (id: string) => void;
+  labels?: AgentQueueLabels;
 }
 
+const DEFAULT_LABELS: Required<AgentQueueLabels> = {
+  title: "Dispatch Queue",
+  pendingCount: (count) => `${count} pending`,
+  pausedState: "Paused",
+  runningState: "Running",
+  pauseSwitchAria: "Pause queue",
+  workersHeading: "Worker Slots",
+  workerBusyFallback: "Running…",
+  workerIdleText: "Idle, ready for tasks",
+  workerBusyBadge: "Busy",
+  workerIdleBadge: "Idle",
+  queueHeading: "Waiting Queue",
+  claimNext: "Claim next",
+  claimDisabledPaused: "Queue is paused",
+  claimDisabledNoIdle: "No idle worker slots",
+  claimDisabledEmpty: "Queue is empty",
+  emptyQueue: "Queue is clear — all tasks have been dispatched",
+  anyAgentPrefix: "Any agent · ",
+  priorityHigh: "High",
+  priorityNormal: "Normal",
+  priorityLow: "Low",
+  reorderAria: (taskTitle, position) => `Reorder "${taskTitle}" (position ${position})`,
+  removeTaskAria: (taskTitle) => `Remove "${taskTitle}"`,
+  removeTaskTitle: "Remove task",
+  pausedNote: "Queue is paused. Resume to dispatch waiting tasks.",
+  assignedAnnouncement: (taskTitle, workerName) => `Assigned "${taskTitle}" to ${workerName}`,
+  removedAnnouncement: (taskTitle) => `Removed "${taskTitle}" from queue`,
+  droppedAtAnnouncement: (taskTitle, position) => `Placed "${taskTitle}" at position ${position}`,
+  droppedUnchangedAnnouncement: (taskTitle) => `Dropped "${taskTitle}"`,
+  grabbedAnnouncement: (taskTitle, position) =>
+    `Grabbed "${taskTitle}", position ${position}. Use Up and Down arrow keys to move, Space or Enter to drop, Escape to cancel`,
+  moveCancelledAnnouncement: (taskTitle) => `Cancelled moving "${taskTitle}"`,
+  movedToAnnouncement: (taskTitle, position, total) =>
+    `Moved "${taskTitle}" to position ${position} of ${total}`,
+};
+
 const DEFAULT_TASKS: QueueTask[] = [
-  { id: "q1", title: "修复 Mauvi 终端输出乱码", priority: "high", eta: "约 4 分钟", agent: "Codex" },
-  { id: "q2", title: "为组件库补 TerminalView 演示", priority: "normal", eta: "约 6 分钟", agent: "Claude" },
-  { id: "q3", title: "整理昨晚的会话摘要并归档", priority: "normal", eta: "约 2 分钟" },
-  { id: "q4", title: "检查 OpenHands 额度是否到账", priority: "low", eta: "约 1 分钟", agent: "Gemini" },
-  { id: "q5", title: "给 mauvi-ui 写发布说明草稿", priority: "low", eta: "约 5 分钟" },
+  { id: "q1", title: "Fix UTF-8 encoding in terminal stream", priority: "high", eta: "~4 min", agent: "Codex" },
+  { id: "q2", title: "Add TerminalView interactive showcase", priority: "normal", eta: "~6 min", agent: "Claude" },
+  { id: "q3", title: "Summarize and archive overnight sessions", priority: "normal", eta: "~2 min" },
+  { id: "q4", title: "Verify OpenHands credit balance", priority: "low", eta: "~1 min", agent: "Gemini" },
+  { id: "q5", title: "Draft v0.2 release notes for mauvi-ui", priority: "low", eta: "~5 min" },
 ];
 
 const DEFAULT_WORKERS: QueueWorker[] = [
-  { id: "w1", name: "Claude", status: "busy", currentTask: "重构 AgentInbox 筛选逻辑" },
-  { id: "w2", name: "Codex", status: "busy", currentTask: "跑 mauvi-ui 类型检查" },
+  { id: "w1", name: "Claude", status: "busy", currentTask: "Refactoring AgentInbox filter tabs" },
+  { id: "w2", name: "Codex", status: "busy", currentTask: "Running mauvi-ui typecheck" },
   { id: "w3", name: "Gemini", status: "idle" },
 ];
-
-const PRIORITY_LABEL: Record<QueuePriority, string> = {
-  high: "高优先级",
-  normal: "中优先级",
-  low: "低优先级",
-};
 
 const AVATAR_COLORS: CSSProperties[] = [
   { background: "var(--mui-purple-soft)", color: "var(--mui-purple)" },
@@ -91,12 +156,20 @@ export function AgentQueue({
   tasks: tasksProp = DEFAULT_TASKS,
   workers: workersProp = DEFAULT_WORKERS,
   paused: pausedProp = false,
-  title = "任务队列",
+  title: titleProp,
   onReorder,
   onTogglePause,
   onAssign,
   onRemove,
+  labels,
 }: AgentQueueProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
+  const priorityLabels: Record<QueuePriority, string> = {
+    high: L.priorityHigh,
+    normal: L.priorityNormal,
+    low: L.priorityLow,
+  };
   const uid = useId();
   const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<QueueTask[]>(tasksProp);
@@ -205,7 +278,7 @@ export function AgentQueue({
       ),
     );
     setHighlightId(worker.id);
-    setAnnounce(`已将「${task.title}」分配给 ${worker.name}`);
+    setAnnounce(L.assignedAnnouncement(task.title, worker.name));
     onAssign?.(task, worker);
     schedule(() => {
       claimingRef.current = false;
@@ -235,7 +308,7 @@ export function AgentQueue({
     }
     queueRef.current = next;
     setQueue(next);
-    setAnnounce(`已从队列移除「${task.title}」`);
+    setAnnounce(L.removedAnnouncement(task.title));
     onRemove?.(task.id);
   };
 
@@ -305,14 +378,14 @@ export function AgentQueue({
         const current = queueRef.current;
         if (start && !sameOrder(start, current)) {
           onReorder?.(current);
-          setAnnounce(`已将「${task.title}」放到第 ${index + 1} 位`);
+          setAnnounce(L.droppedAtAnnouncement(task.title, index + 1));
         } else {
-          setAnnounce(`已放下「${task.title}」`);
+          setAnnounce(L.droppedUnchangedAnnouncement(task.title));
         }
       } else {
         grabStartRef.current = queueRef.current;
         setGrabbedId(task.id);
-        setAnnounce(`已抓取「${task.title}」，当前第 ${index + 1} 位，按上下方向键移动，按空格或回车放下，按 Esc 取消`);
+        setAnnounce(L.grabbedAnnouncement(task.title, index + 1));
       }
       return;
     }
@@ -328,7 +401,7 @@ export function AgentQueue({
         queueRef.current = start;
         setQueue(start);
       }
-      setAnnounce(`已取消移动「${task.title}」`);
+      setAnnounce(L.moveCancelledAnnouncement(task.title));
       return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -344,7 +417,7 @@ export function AgentQueue({
       pendingFocusIdRef.current = task.id;
       queueRef.current = next;
       setQueue(next);
-      setAnnounce(`「${task.title}」已移至第 ${to + 1} 位，共 ${next.length} 项`);
+      setAnnounce(L.movedToAnnouncement(task.title, to + 1, next.length));
     }
   };
 
@@ -371,17 +444,17 @@ export function AgentQueue({
           <style>{muiTokens + css}</style>
           <div className="mui-aq-head">
             <span className="mui-aq-title">{title}</span>
-            <span className="mui-aq-count">{queue.length} 待处理</span>
+            <span className="mui-aq-count">{L.pendingCount(queue.length)}</span>
             <span className="mui-aq-spacer" />
             <span className={`mui-aq-pause-label ${paused ? "on" : ""}`}>
-              {paused ? "已暂停" : "运行中"}
+              {paused ? L.pausedState : L.runningState}
             </span>
             <button
               ref={pauseSwitchRef}
               type="button"
               role="switch"
               aria-checked={paused}
-              aria-label="暂停队列"
+              aria-label={L.pauseSwitchAria}
               className={`mui-aq-switch ${paused ? "on" : ""}`}
               onClick={togglePause}
             >
@@ -393,7 +466,7 @@ export function AgentQueue({
           </button>
         </div>
 
-        <div className="mui-aq-section">执行槽位</div>
+        <div className="mui-aq-section">{L.workersHeading}</div>
         <div className="mui-aq-workers">
           {workers.map((w, i) => (
             <div
@@ -419,19 +492,19 @@ export function AgentQueue({
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
                     transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
                   >
-                    {w.status === "busy" ? w.currentTask ?? "执行中…" : "空闲，等待领取"}
+                    {w.status === "busy" ? w.currentTask ?? L.workerBusyFallback : L.workerIdleText}
                   </motion.span>
                 </AnimatePresence>
               </span>
               <span className={`mui-aq-worker-status ${w.status}`}>
-                {w.status === "busy" ? "忙碌" : "空闲"}
+                {w.status === "busy" ? L.workerBusyBadge : L.workerIdleBadge}
               </span>
             </div>
           ))}
         </div>
 
         <div className="mui-aq-section mui-aq-section-row">
-          <span>等待队列</span>
+          <span>{L.queueHeading}</span>
           <button
             type="button"
             className="mui-aq-claim"
@@ -439,15 +512,15 @@ export function AgentQueue({
             onClick={claimNext}
             title={
               paused
-                ? "队列已暂停"
+                ? L.claimDisabledPaused
                 : !idleWorker
-                  ? "没有空闲槽位"
+                  ? L.claimDisabledNoIdle
                   : queue.length === 0
-                    ? "队列为空"
+                    ? L.claimDisabledEmpty
                     : undefined
             }
           >
-            领取下一个
+            {L.claimNext}
           </button>
         </div>
 
@@ -465,7 +538,7 @@ export function AgentQueue({
                 <span className="mui-aq-empty-icon" aria-hidden="true">
                   <IconCheck size={14} />
                 </span>
-                <span>队列已清空，所有任务都已分配</span>
+                <span>{L.emptyQueue}</span>
               </motion.div>
             ) : (
               queue.map((task, i) => {
@@ -505,7 +578,7 @@ export function AgentQueue({
                         type="button"
                         className="mui-aq-grip"
                         aria-pressed={isGrabbed}
-                        aria-label={`排序「${task.title}」（第 ${i + 1} 位）`}
+                        aria-label={L.reorderAria(task.title, i + 1)}
                         onKeyDown={(e) => onHandleKey(e, task, i)}
                         onBlur={() => onHandleBlur(task)}
                       >
@@ -515,12 +588,12 @@ export function AgentQueue({
                       <span className="mui-aq-task-main">
                         <span className="mui-aq-task-title">{task.title}</span>
                         <span className="mui-aq-task-meta">
-                          {task.agent ? `${task.agent} · ` : "任意 Agent · "}
+                          {task.agent ? `${task.agent} · ` : L.anyAgentPrefix}
                           {task.eta}
                         </span>
                       </span>
                       <span className={`mui-aq-badge ${task.priority}`}>
-                        {PRIORITY_LABEL[task.priority]}
+                        {priorityLabels[task.priority]}
                       </span>
                       <button
                         ref={(el) => {
@@ -530,8 +603,8 @@ export function AgentQueue({
                         type="button"
                         draggable={false}
                         className="mui-aq-remove"
-                        aria-label={`移除「${task.title}」`}
-                        title="移除任务"
+                        aria-label={L.removeTaskAria(task.title)}
+                        title={L.removeTaskTitle}
                         onDragStart={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -561,7 +634,7 @@ export function AgentQueue({
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               style={{ overflow: "hidden" }}
             >
-              <div className="mui-aq-paused-note">队列已暂停，恢复后可继续领取任务。</div>
+              <div className="mui-aq-paused-note">{L.pausedNote}</div>
             </motion.div>
           )}
         </AnimatePresence>

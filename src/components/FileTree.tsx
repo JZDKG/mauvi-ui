@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconChevronRight, IconSearch, IconX } from "./icons";
 
 export type GitStatus = "M" | "A" | "D";
@@ -10,12 +10,31 @@ export interface FileNode {
   git?: GitStatus;
 }
 
+export interface FileTreeLabels {
+  searchPlaceholder?: string;
+  searchAria?: string;
+  clearSearchAria?: string;
+  treeAria?: (title: string) => string;
+  empty?: string;
+  noMatch?: (query: string) => string;
+}
+
 export interface FileTreeProps {
   nodes?: FileNode[];
   title?: string;
   searchable?: boolean;
   onSelect?: (path: string, node: FileNode) => void;
+  labels?: FileTreeLabels;
 }
+
+const DEFAULT_LABELS: Required<FileTreeLabels> = {
+  searchPlaceholder: "Search files…",
+  searchAria: "Search files",
+  clearSearchAria: "Clear search",
+  treeAria: (title) => `${title} file tree`,
+  empty: "No files",
+  noMatch: (query) => `No files matching "${query}"`,
+};
 
 const DEFAULT_NODES: FileNode[] = [
   {
@@ -125,7 +144,9 @@ export function FileTree({
   title = "mauvi-ui",
   searchable = true,
   onSelect,
+  labels,
 }: FileTreeProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(["src", "src/components"]),
@@ -371,14 +392,14 @@ export function FileTree({
                   setFocusIdx(0);
                 }
               }}
-              placeholder="搜索文件…"
-              aria-label="搜索文件"
+              placeholder={L.searchPlaceholder}
+              aria-label={L.searchAria}
             />
             {query && (
               <button
                 type="button"
                 className="mui-ft-clear"
-                aria-label="清空搜索"
+                aria-label={L.clearSearchAria}
                 onClick={() => {
                   setQuery("");
                   setFocusIdx(0);
@@ -391,12 +412,12 @@ export function FileTree({
           </span>
         )}
       </div>
-      <div className="mui-ft-body" role="tree" aria-label={`${title} 文件树`}>
+      <div className="mui-ft-body" role="tree" aria-label={L.treeAria(title)}>
         {nodes.length === 0 ? (
-          <div className="mui-ft-empty">暂无文件</div>
+          <div className="mui-ft-empty">{L.empty}</div>
         ) : searching ? (
           rows.length === 0 ? (
-            <div className="mui-ft-empty">未找到匹配「{trimmedQuery}」的文件</div>
+            <div className="mui-ft-empty">{L.noMatch(trimmedQuery)}</div>
           ) : (
             rows.map((row, i) => renderRow(row, i))
           )

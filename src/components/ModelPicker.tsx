@@ -1,18 +1,33 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export interface ModelOption {
   id: string;
   name: string;
   desc?: string;
-  /** 速度标签，如「快速」「均衡」「最强」 */
+  /** 速度标签，如「Fast」「Balanced」「Frontier」 */
   speed?: string;
   /** 价格文案，如「$3 / 1M」 */
   price?: string;
   recommended?: boolean;
+}
+
+export interface ModelPickerLabels {
+  placeholder?: string;
+  searchPlaceholder?: string;
+  searchAria?: string;
+  clearSearchAria?: string;
+  listboxAria?: string;
+  groupSearchResults?: string;
+  groupRecommended?: string;
+  groupAll?: string;
+  emptyModels?: string;
+  noMatch?: string;
+  clearFilter?: string;
+  foundAnnouncement?: (count: number) => string;
 }
 
 export interface ModelPickerProps {
@@ -20,23 +35,41 @@ export interface ModelPickerProps {
   /** 受控选中模型 id */
   value?: string;
   onChange?: (id: string) => void;
+  labels?: ModelPickerLabels;
 }
 
+const DEFAULT_LABELS: Required<ModelPickerLabels> = {
+  placeholder: "Select model",
+  searchPlaceholder: "Search models…",
+  searchAria: "Search models",
+  clearSearchAria: "Clear search",
+  listboxAria: "Select model",
+  groupSearchResults: "Search results",
+  groupRecommended: "Recommended",
+  groupAll: "All models",
+  emptyModels: "No models available",
+  noMatch: "No matching models",
+  clearFilter: "Clear filter",
+  foundAnnouncement: (count) => `Found ${count} matching ${count === 1 ? "model" : "models"}`,
+};
+
 const DEFAULT_MODELS: ModelOption[] = [
-  { id: "claude-sonnet", name: "Claude Sonnet", desc: "编码与日常任务的主力，速度与质量均衡", speed: "均衡", price: "$3 / 1M", recommended: true },
-  { id: "claude-opus", name: "Claude Opus", desc: "复杂推理与大型重构，质量上限最高", speed: "最强", price: "$15 / 1M", recommended: true },
-  { id: "gpt-5", name: "GPT-5", desc: "通用能力强，工具调用稳定", speed: "均衡", price: "$1.25 / 1M" },
-  { id: "gemini-flash", name: "Gemini Flash", desc: "响应极快，适合批量与轻量任务", speed: "快速", price: "$0.30 / 1M" },
-  { id: "deepseek", name: "DeepSeek", desc: "性价比高，中文理解出色", speed: "快速", price: "$0.27 / 1M" },
-  { id: "qwen-local", name: "Qwen 本地", desc: "本地运行，数据不出机器，零边际成本", speed: "快速", price: "免费" },
+  { id: "claude-sonnet", name: "Claude Sonnet", desc: "Balanced speed and code quality for everyday engineering", speed: "Balanced", price: "$3 / 1M", recommended: true },
+  { id: "claude-opus", name: "Claude Opus", desc: "Frontier reasoning for complex architecture and large refactors", speed: "Frontier", price: "$15 / 1M", recommended: true },
+  { id: "gpt-5", name: "GPT-5", desc: "Strong general reasoning with reliable tool calling", speed: "Balanced", price: "$1.25 / 1M" },
+  { id: "gemini-flash", name: "Gemini Flash", desc: "Ultra-low latency for high-volume and lightweight tasks", speed: "Fast", price: "$0.30 / 1M" },
+  { id: "deepseek", name: "DeepSeek", desc: "Cost-efficient coding and bilingual comprehension", speed: "Fast", price: "$0.27 / 1M" },
+  { id: "qwen-local", name: "Qwen Local", desc: "Runs on-device — data stays local with zero marginal cost", speed: "Fast", price: "Free" },
 ];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 function speedClass(speed?: string): string {
-  if (speed === "快速") return "fast";
-  if (speed === "最强") return "strong";
-  if (speed === "均衡") return "balanced";
+  if (!speed) return "plain";
+  const s = speed.trim().toLowerCase();
+  if (speed === "快速" || s === "fast" || s === "instant" || s === "turbo") return "fast";
+  if (speed === "最强" || s === "frontier" || s === "strong" || s === "best" || s === "max") return "strong";
+  if (speed === "均衡" || s === "balanced" || s === "standard") return "balanced";
   return "plain";
 }
 
@@ -45,7 +78,10 @@ interface Row {
   group: string;
 }
 
-export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelPickerProps) {
+export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }: ModelPickerProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const labelsRef = useRef(L);
+  labelsRef.current = L;
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -69,20 +105,20 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
     const match = (m: ModelOption) =>
       !q || m.name.toLowerCase().includes(q) || (m.desc ?? "").toLowerCase().includes(q);
     const filtered = models.filter(match);
-    if (q) return filtered.map((model) => ({ model, group: "搜索结果" }));
+    if (q) return filtered.map((model) => ({ model, group: L.groupSearchResults }));
     return [
-      ...filtered.filter((m) => m.recommended).map((model) => ({ model, group: "推荐" })),
-      ...filtered.map((model) => ({ model, group: "全部模型" })),
+      ...filtered.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
+      ...filtered.map((model) => ({ model, group: L.groupAll })),
     ];
-  }, [models, query]);
+  }, [models, query, L]);
 
   const activeIndex = rows.length === 0 ? -1 : Math.min(Math.max(highlight, 0), rows.length - 1);
 
   const openPanel = (initialOffset?: "start" | "end") => {
     setQuery("");
     const initialRows: Row[] = [
-      ...models.filter((m) => m.recommended).map((model) => ({ model, group: "推荐" })),
-      ...models.map((model) => ({ model, group: "全部模型" })),
+      ...models.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
+      ...models.map((model) => ({ model, group: L.groupAll })),
     ];
     if (initialOffset === "end" && initialRows.length > 0) {
       setHighlight(initialRows.length - 1);
@@ -110,8 +146,8 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
     }
     if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     statusTimerRef.current = setTimeout(() => {
-      if (models.length === 0) setStatusMsg("暂无可用模型");
-      else if (query.trim()) setStatusMsg(`找到 ${rows.length} 个匹配模型`);
+      if (models.length === 0) setStatusMsg(labelsRef.current.emptyModels);
+      else if (query.trim()) setStatusMsg(labelsRef.current.foundAnnouncement(rows.length));
       else setStatusMsg("");
     }, 180);
     return () => {
@@ -250,7 +286,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
         onClick={() => (open ? setOpen(false) : openPanel())}
         onKeyDown={onTriggerKey}
       >
-        <span className="mui-mp-current">{current?.name ?? "选择模型"}</span>
+        <span className="mui-mp-current">{current?.name ?? L.placeholder}</span>
         {current?.speed && (
           <span className={`mui-mp-speed ${speedClass(current.speed)}`}>{current.speed}</span>
         )}
@@ -275,14 +311,14 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
               <input
                 ref={searchRef}
                 role="combobox"
-                aria-label="搜索模型"
+                aria-label={L.searchAria}
                 aria-expanded={open}
                 aria-controls={listboxId}
                 aria-autocomplete="list"
                 aria-activedescendant={activeOptId}
                 className="mui-mp-input"
                 value={query}
-                placeholder="搜索模型…"
+                placeholder={L.searchPlaceholder}
                 onChange={(e) => { setQuery(e.target.value); setHighlight(0); }}
                 onKeyDown={onKey}
               />
@@ -292,7 +328,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
                     key="clear"
                     type="button"
                     className="mui-mp-clear"
-                    aria-label="清除搜索"
+                    aria-label={L.clearSearchAria}
                     onClick={clearSearch}
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -309,7 +345,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
               id={listboxId}
               className="mui-mp-list"
               role="listbox"
-              aria-label="选择模型"
+              aria-label={L.listboxAria}
               layoutScroll
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -322,10 +358,10 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange }: ModelP
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                     transition={reduceMotion ? { duration: 0.08 } : { duration: 0.15, ease: EASE_OUT }}
                   >
-                    <span>{models.length === 0 ? "暂无可用模型" : "无匹配模型"}</span>
+                    <span>{models.length === 0 ? L.emptyModels : L.noMatch}</span>
                     {query.trim() && (
                       <button type="button" className="mui-mp-empty-reset" onClick={clearSearch}>
-                        清除筛选
+                        {L.clearFilter}
                       </button>
                     )}
                   </motion.div>

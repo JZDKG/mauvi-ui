@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
 export interface HandoffAgent {
@@ -13,6 +13,19 @@ export interface HandoffAgent {
 
 export type HandoffStatus = "pending" | "accepted";
 
+export interface AgentHandoffLabels {
+  groupAria?: (from: string, to: string) => string;
+  arrowAcceptedAria?: string;
+  arrowPendingAria?: string;
+  goalHeading?: string;
+  contextHeading?: string;
+  filesHeading?: string;
+  missingHeading?: string;
+  waitingStatus?: string;
+  acceptedStatus?: string;
+  simulateAccept?: string;
+}
+
 export interface AgentHandoffProps {
   from?: HandoffAgent;
   to?: HandoffAgent;
@@ -23,18 +36,32 @@ export interface AgentHandoffProps {
   missing?: string[];
   status?: HandoffStatus;
   onAccept?: () => void;
+  labels?: AgentHandoffLabels;
 }
 
-const DEFAULT_FROM: HandoffAgent = { name: "研究 Agent", role: "调研与规划", color: "var(--mui-purple)" };
-const DEFAULT_TO: HandoffAgent = { name: "编码 Agent", role: "实现与测试", color: "var(--mui-blue)" };
-const DEFAULT_GOAL = "按调研结论实现四个新组件，并保证类型检查通过后交付展示页。";
+const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
+  groupAria: (from, to) => `Handoff from ${from} to ${to}`,
+  arrowAcceptedAria: "Handed off to",
+  arrowPendingAria: "Handing off to",
+  goalHeading: "Handoff goal",
+  contextHeading: "Transferred context",
+  filesHeading: "Files",
+  missingHeading: "Not included in handoff",
+  waitingStatus: "Awaiting acceptance…",
+  acceptedStatus: "Accepted — starting execution",
+  simulateAccept: "Simulate accept",
+};
+
+const DEFAULT_FROM: HandoffAgent = { name: "Researcher", role: "Discovery & spec", color: "var(--mui-purple)" };
+const DEFAULT_TO: HandoffAgent = { name: "Coder", role: "Implementation & tests", color: "var(--mui-blue)" };
+const DEFAULT_GOAL = "Implement the four workflow components per architecture notes and verify clean TypeScript compilation.";
 const DEFAULT_CONTEXT = [
-  "已确认组件风格：白卡发丝边、状态色走 token",
-  "目标目录 src/components/，不改 App.tsx 与 index.ts",
-  "文案使用中文，交互需有入场与状态动画",
+  "Visual language: crisp 1px hairline cards with token-based status accents",
+  "Scope: write modules in src/components/ without altering public exports",
+  "Include reduced-motion fallbacks and keyboard navigation",
 ];
 const DEFAULT_FILES = ["ContextUsage.tsx", "AgentBoard.tsx", "AgentCheckpoints.tsx", "AgentHandoff.tsx"];
-const DEFAULT_MISSING = ["调研阶段的原始对话记录", "用户对配色的口头偏好"];
+const DEFAULT_MISSING = ["Raw exploratory chat transcript", "Verbal palette notes from kickoff call"];
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColor: string }) {
@@ -64,7 +91,9 @@ export function AgentHandoff({
   missing = DEFAULT_MISSING,
   status: statusProp,
   onAccept,
+  labels,
 }: AgentHandoffProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useReducedMotion();
   const [status, setStatus] = useState<HandoffStatus>(statusProp ?? "pending");
   const statusRef = useRef<HandoffStatus>(status);
@@ -110,7 +139,7 @@ export function AgentHandoff({
       className={`mui-anim mui-ah ${status === "accepted" ? "is-accepted" : ""}`}
       data-status={status}
       role="group"
-      aria-label={`从 ${from.name} 交接给 ${to.name}`}
+      aria-label={L.groupAria(from.name, to.name)}
       initial={reduceMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
@@ -122,7 +151,7 @@ export function AgentHandoff({
         <span
           className={`mui-ah-arrow ${status === "accepted" ? "done" : ""}`}
           role="img"
-          aria-label={status === "accepted" ? "已交接给" : "正在交接给"}
+          aria-label={status === "accepted" ? L.arrowAcceptedAria : L.arrowPendingAria}
         >
           <span className="mui-ah-arrow-track" aria-hidden="true">
             <span className="mui-ah-arrow-line" />
@@ -140,7 +169,7 @@ export function AgentHandoff({
 
       {goal?.trim() && (
         <div className="mui-ah-section">
-          <div className="mui-ah-section-title">交接目标</div>
+          <div className="mui-ah-section-title">{L.goalHeading}</div>
           <p className="mui-ah-goal">{goal}</p>
         </div>
       )}
@@ -148,7 +177,7 @@ export function AgentHandoff({
       {contextItems.length > 0 && (
         <div className="mui-ah-section">
           <div className="mui-ah-section-title">
-            <span>已传递上下文</span>
+            <span>{L.contextHeading}</span>
             <span className="mui-ah-section-count">{contextItems.length}</span>
           </div>
           <ul className="mui-ah-context">
@@ -170,7 +199,7 @@ export function AgentHandoff({
       {files.length > 0 && (
         <div className="mui-ah-section">
           <div className="mui-ah-section-title">
-            <span>交接文件</span>
+            <span>{L.filesHeading}</span>
             <span className="mui-ah-section-count">{files.length}</span>
           </div>
           <div className="mui-ah-files">
@@ -188,7 +217,7 @@ export function AgentHandoff({
         <div className="mui-ah-missing" role="note">
           <IconAlert size={15} />
           <div>
-            <div className="mui-ah-missing-title">以下内容未能传递</div>
+            <div className="mui-ah-missing-title">{L.missingHeading}</div>
             <ul>
               {missing.map((m, i) => (
                 <li key={`${m}-${i}`}>{m}</li>
@@ -211,7 +240,7 @@ export function AgentHandoff({
                 transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
               >
                 <IconArcSpinner size={16} className="mui-ah-spinner" />
-                <span className="mui-ah-status-text">等待接收…</span>
+                <span className="mui-ah-status-text">{L.waitingStatus}</span>
               </motion.span>
             ) : (
               <motion.span
@@ -243,7 +272,7 @@ export function AgentHandoff({
                   tabIndex={-1}
                   className="mui-ah-status-text accepted"
                 >
-                  已接收，开始执行
+                  {L.acceptedStatus}
                 </span>
               </motion.span>
             )}
@@ -262,7 +291,7 @@ export function AgentHandoff({
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
             >
-              模拟接收
+              {L.simulateAccept}
             </motion.button>
           )}
         </AnimatePresence>

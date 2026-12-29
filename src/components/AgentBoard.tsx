@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 
 export interface AgentBoardColumn {
@@ -22,28 +22,62 @@ export interface AgentBoardCard {
   priority?: AgentBoardPriority;
 }
 
+export interface AgentBoardLabels {
+  columnCountAria?: (count: number) => string;
+  highPriority?: string;
+  cardAria?: (info: {
+    title: string;
+    agent: string;
+    highPriority: boolean;
+    column: string;
+    movable: boolean;
+  }) => string;
+  moveToTitle?: (column: string) => string;
+  moveToAria?: (cardTitle: string, column: string) => string;
+  atFirstColumnAria?: (column: string) => string;
+  atLastColumnAria?: (column: string) => string;
+  dropHereActive?: string;
+  dropHereIdle?: string;
+  movedAnnouncement?: (cardTitle: string, column: string) => string;
+}
+
 export interface AgentBoardProps {
   columns?: AgentBoardColumn[];
   cards?: AgentBoardCard[];
   onMove?: (cardId: string, fromColumnId: string, toColumnId: string) => void;
+  labels?: AgentBoardLabels;
 }
 
+const DEFAULT_LABELS: Required<AgentBoardLabels> = {
+  columnCountAria: (count) => `${count} ${count === 1 ? "task" : "tasks"}`,
+  highPriority: "High priority",
+  cardAria: ({ title, agent, highPriority, column, movable }) =>
+    `${title}, ${agent}${highPriority ? ", high priority" : ""}, column: ${column}${movable ? ", use Left and Right arrow keys to move across columns" : ""}`,
+  moveToTitle: (column) => `Move to "${column}"`,
+  moveToAria: (cardTitle, column) => `Move "${cardTitle}" to "${column}"`,
+  atFirstColumnAria: (column) => `Already in first column "${column}"`,
+  atLastColumnAria: (column) => `Already in last column "${column}"`,
+  dropHereActive: "Release to drop here",
+  dropHereIdle: "Drop here",
+  movedAnnouncement: (cardTitle, column) => `Moved "${cardTitle}" to "${column}"`,
+};
+
 const DEFAULT_COLUMNS: AgentBoardColumn[] = [
-  { id: "queued", label: "排队" },
-  { id: "running", label: "运行中" },
-  { id: "approval", label: "待审批" },
-  { id: "done", label: "已完成" },
+  { id: "queued", label: "Queued" },
+  { id: "running", label: "Running" },
+  { id: "approval", label: "Needs approval" },
+  { id: "done", label: "Done" },
 ];
 
 const DEFAULT_CARDS: AgentBoardCard[] = [
-  { id: "c1", title: "梳理 Mauvi 路由结构", agent: "研究 Agent", columnId: "queued", elapsedLabel: "—", cost: 0 },
-  { id: "c2", title: "为组件库补暗色主题", agent: "设计 Agent", columnId: "queued", elapsedLabel: "—", cost: 0, priority: "low" },
-  { id: "c3", title: "实现 AgentBoard 拖拽", agent: "编码 Agent", columnId: "running", elapsedLabel: "6m 12s", cost: 0.42, priority: "high" },
-  { id: "c4", title: "跑全量类型检查", agent: "测试 Agent", columnId: "running", elapsedLabel: "1m 48s", cost: 0.08 },
-  { id: "c5", title: "推送 mauvi-ui 到 GitHub", agent: "编码 Agent", columnId: "approval", elapsedLabel: "12m 03s", cost: 0.67, priority: "high" },
-  { id: "c6", title: "删除旧版构建产物", agent: "运维 Agent", columnId: "approval", elapsedLabel: "3m 20s", cost: 0.11 },
-  { id: "c7", title: "生成组件落地展示页", agent: "设计 Agent", columnId: "done", elapsedLabel: "18m 41s", cost: 1.24 },
-  { id: "c8", title: "修复 AutonomyDial 键盘导航", agent: "编码 Agent", columnId: "done", elapsedLabel: "9m 07s", cost: 0.53 },
+  { id: "c1", title: "Audit Mauvi routing graph", agent: "Researcher", columnId: "queued", elapsedLabel: "—", cost: 0 },
+  { id: "c2", title: "Add dark theme tokens", agent: "Designer", columnId: "queued", elapsedLabel: "—", cost: 0, priority: "low" },
+  { id: "c3", title: "Implement AgentBoard drag & drop", agent: "Coder", columnId: "running", elapsedLabel: "6m 12s", cost: 0.42, priority: "high" },
+  { id: "c4", title: "Run full TypeScript check", agent: "Tester", columnId: "running", elapsedLabel: "1m 48s", cost: 0.08 },
+  { id: "c5", title: "Push mauvi-ui release tag", agent: "Coder", columnId: "approval", elapsedLabel: "12m 03s", cost: 0.67, priority: "high" },
+  { id: "c6", title: "Prune legacy build artifacts", agent: "Ops", columnId: "approval", elapsedLabel: "3m 20s", cost: 0.11 },
+  { id: "c7", title: "Build interactive component showcase", agent: "Designer", columnId: "done", elapsedLabel: "18m 41s", cost: 1.24 },
+  { id: "c8", title: "Fix AutonomyDial arrow-key roving focus", agent: "Coder", columnId: "done", elapsedLabel: "9m 07s", cost: 0.53 },
 ];
 
 const COLUMN_DOT: Record<string, string> = {
@@ -62,7 +96,7 @@ const formatCost = (cost: string | number) => {
 };
 
 const isApprovalColumn = (col: AgentBoardColumn) =>
-  col.id === "approval" || col.label.includes("待审批");
+  col.id === "approval" || /approval/i.test(col.label) || col.label.includes("待审批");
 
 const cardsSignature = (list: AgentBoardCard[]) =>
   JSON.stringify(list.map((c) => [c.id, c.title, c.agent, c.columnId, c.elapsedLabel, c.cost, c.priority]));
@@ -76,7 +110,9 @@ export function AgentBoard({
   columns = DEFAULT_COLUMNS,
   cards: cardsProp = DEFAULT_CARDS,
   onMove,
+  labels,
 }: AgentBoardProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
   const reduceMotion = useReducedMotion();
   const [cards, setCards] = useState<AgentBoardCard[]>(cardsProp);
@@ -158,7 +194,7 @@ export function AgentBoard({
       pendingFocusRef.current = { cardId, target: focusTarget };
     }
     const targetCol = columns.find((c) => c.id === toColumnId);
-    pushAnnouncement(`已将「${card.title}」移至「${targetCol?.label ?? toColumnId}」`);
+    pushAnnouncement(L.movedAnnouncement(card.title, targetCol?.label ?? toColumnId));
     // 移到数组末尾，使其落在目标列底部
     setCards((prev) => [...prev.filter((c) => c.id !== cardId), { ...card, columnId: toColumnId }]);
     onMove?.(cardId, fromColumnId, toColumnId);
@@ -235,7 +271,7 @@ export function AgentBoard({
                 <motion.span
                   key={colCards.length}
                   className="mui-ab-count"
-                  aria-label={`${colCards.length} 项任务`}
+                  aria-label={L.columnCountAria(colCards.length)}
                   initial={reduceMotion ? false : { opacity: 0.6, scale: 0.86 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
@@ -261,7 +297,13 @@ export function AgentBoard({
                       className={`mui-ab-card ${approval ? "approval" : ""} ${dragId === card.id ? "dragging" : ""}`}
                       tabIndex={0}
                       draggable
-                      aria-label={`${card.title}，${card.agent}${card.priority === "high" ? "，高优先级" : ""}，当前列：${col.label}${columns.length > 1 ? "，按左右方向键跨列移动" : ""}`}
+                      aria-label={L.cardAria({
+                        title: card.title,
+                        agent: card.agent,
+                        highPriority: card.priority === "high",
+                        column: col.label,
+                        movable: columns.length > 1,
+                      })}
                       onKeyDown={(e) => onCardKeyDown(e, card)}
                       onDragStart={(e) => onDragStart(e, card.id)}
                       onDragEnd={() => {
@@ -271,7 +313,7 @@ export function AgentBoard({
                     >
                       <div className="mui-ab-card-title">
                         {card.priority === "high" && (
-                          <span className="mui-ab-priority" role="img" title="高优先级" aria-label="高优先级" />
+                          <span className="mui-ab-priority" role="img" title={L.highPriority} aria-label={L.highPriority} />
                         )}
                         <span className="mui-ab-card-title-text">{card.title}</span>
                       </div>
@@ -288,8 +330,8 @@ export function AgentBoard({
                               className="mui-ab-move-btn"
                               disabled={!prevCol}
                               draggable={false}
-                              aria-label={prevCol ? `将「${card.title}」移至「${prevCol.label}」` : `已在第一列「${col.label}」`}
-                              title={prevCol ? `移至「${prevCol.label}」` : undefined}
+                              aria-label={prevCol ? L.moveToAria(card.title, prevCol.label) : L.atFirstColumnAria(col.label)}
+                              title={prevCol ? L.moveToTitle(prevCol.label) : undefined}
                               onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -307,8 +349,8 @@ export function AgentBoard({
                               className="mui-ab-move-btn"
                               disabled={!nextCol}
                               draggable={false}
-                              aria-label={nextCol ? `将「${card.title}」移至「${nextCol.label}」` : `已在最后一列「${col.label}」`}
-                              title={nextCol ? `移至「${nextCol.label}」` : undefined}
+                              aria-label={nextCol ? L.moveToAria(card.title, nextCol.label) : L.atLastColumnAria(col.label)}
+                              title={nextCol ? L.moveToTitle(nextCol.label) : undefined}
                               onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -339,7 +381,7 @@ export function AgentBoard({
                       exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
                       transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
                     >
-                      {overColumnId === col.id ? "松开以放入此列" : "拖到这里"}
+                      {overColumnId === col.id ? L.dropHereActive : L.dropHereIdle}
                     </motion.div>
                   )}
                 </AnimatePresence>

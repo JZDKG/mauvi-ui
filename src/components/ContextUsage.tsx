@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconAlert, IconCheck } from "./icons";
 
 export interface ContextSegment {
@@ -12,6 +12,19 @@ export interface ContextSegment {
   color?: string;
 }
 
+export interface ContextUsageLabels {
+  title?: string;
+  summaryLabel?: string;
+  usageValueText?: (used: string, limit: string, pct: string) => string;
+  progressAria?: (title: string) => string;
+  compressedTargetsDone?: string;
+  compressedFallbackDone?: string;
+  warnDanger?: string;
+  warnHigh?: string;
+  compressing?: string;
+  compress?: string;
+}
+
 export interface ContextUsageProps {
   segments?: ContextSegment[];
   /** 上下文上限（tokens），默认 200000 */
@@ -19,7 +32,21 @@ export interface ContextUsageProps {
   title?: string;
   /** 点击「压缩上下文」完成内部合并后回调 */
   onCompress?: () => void;
+  labels?: ContextUsageLabels;
 }
+
+const DEFAULT_LABELS: Required<ContextUsageLabels> = {
+  title: "Context Window",
+  summaryLabel: "Summary",
+  usageValueText: (used, limit, pct) => `${used} of ${limit} used (${pct}%)`,
+  progressAria: (title) => `${title} usage`,
+  compressedTargetsDone: "Compressed — conversation and tool outputs merged into summary",
+  compressedFallbackDone: "Compressed — largest segment merged into summary",
+  warnDanger: "Context window is almost full — continuing may truncate earlier turns.",
+  warnHigh: "Context usage is high — consider compacting before continuing.",
+  compressing: "Compacting…",
+  compress: "Compact context",
+};
 
 const PALETTE = [
   "var(--mui-purple)",
@@ -31,11 +58,11 @@ const PALETTE = [
 ];
 
 const DEFAULT_SEGMENTS: ContextSegment[] = [
-  { id: "system", label: "系统提示", tokens: 18000 },
-  { id: "memory", label: "记忆", tokens: 12000 },
-  { id: "files", label: "文件", tokens: 46000 },
-  { id: "conversation", label: "对话", tokens: 62000 },
-  { id: "tools", label: "工具结果", tokens: 38000 },
+  { id: "system", label: "System prompt", tokens: 18000 },
+  { id: "memory", label: "Memory", tokens: 12000 },
+  { id: "files", label: "Files", tokens: 46000 },
+  { id: "conversation", label: "Conversation", tokens: 62000 },
+  { id: "tools", label: "Tool outputs", tokens: 38000 },
 ];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -59,14 +86,19 @@ function segmentsSignature(list: ContextSegment[]): string {
 }
 
 const isCompressible = (s: ContextSegment) =>
-  /conversation|dialog|chat|tool/i.test(s.id) || /对话|工具/.test(s.label);
+  /conversation|dialog|chat|message|tool/i.test(s.id) ||
+  /conversation|dialog|chat|message|tool/i.test(s.label) ||
+  /对话|工具/.test(s.label);
 
 export function ContextUsage({
   segments: segmentsProp = DEFAULT_SEGMENTS,
   limit = 200000,
-  title = "上下文用量",
+  title: titleProp,
   onCompress,
+  labels,
 }: ContextUsageProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
   const reduceMotion = useReducedMotion();
   const propSig = segmentsSignature(segmentsProp);
   const [segments, setSegments] = useState<ContextSegment[]>(() => sanitizeSegments(segmentsProp));
@@ -174,7 +206,7 @@ export function ContextUsage({
     const summaryTokens = Math.min(poolTokens, Math.max(2000, Math.round(poolTokens * 0.15)));
     const summary: ContextSegment = {
       id: summaryId,
-      label: "摘要",
+      label: L.summaryLabel,
       tokens: summaryTokens,
       color: "var(--mui-purple)",
     };
@@ -239,7 +271,7 @@ export function ContextUsage({
         <span className="mui-cu-title">{title}</span>
         <span className="mui-cu-usage">
           <span className="mui-cu-sr">
-            已用 {formatTokens(used)}，共 {formatTokens(safeLimit)}，占 {pct.toFixed(0)}%
+            {L.usageValueText(formatTokens(used), formatTokens(safeLimit), pct.toFixed(0))}
           </span>
           <span className="mui-cu-used-pair" aria-hidden="true">
             <span ref={usedTextRef}>{initialUsedTextRef.current}</span> / {formatTokens(safeLimit)}
@@ -256,8 +288,8 @@ export function ContextUsage({
         aria-valuenow={Math.min(100, Math.max(0, Math.round(pct)))}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuetext={`已用 ${formatTokens(used)}，共 ${formatTokens(safeLimit)}，占 ${pct.toFixed(0)}%`}
-        aria-label={`${title}用量`}
+        aria-valuetext={L.usageValueText(formatTokens(used), formatTokens(safeLimit), pct.toFixed(0))}
+        aria-label={L.progressAria(title)}
         onMouseLeave={() => setHoverId(null)}
       >
         {segments.map((s, i) => {
@@ -325,8 +357,8 @@ export function ContextUsage({
               </span>
               <span>
                 {compressedKind === "targets"
-                  ? "已压缩，对话与工具结果已合并为摘要"
-                  : "已压缩，最大分段已合并为摘要"}
+                  ? L.compressedTargetsDone
+                  : L.compressedFallbackDone}
               </span>
             </div>
           </motion.div>
@@ -345,8 +377,8 @@ export function ContextUsage({
               </span>
               <span className="mui-cu-warn-text">
                 {level === "danger"
-                  ? "上下文即将用满，再继续可能截断早期内容。"
-                  : "上下文占用偏高，建议压缩后再继续。"}
+                  ? L.warnDanger
+                  : L.warnHigh}
               </span>
               <button
                 type="button"
@@ -355,7 +387,7 @@ export function ContextUsage({
                 disabled={compressing}
                 aria-busy={compressing || undefined}
               >
-                {compressing ? "压缩中…" : "压缩上下文"}
+                {compressing ? L.compressing : L.compress}
               </button>
             </div>
           </motion.div>

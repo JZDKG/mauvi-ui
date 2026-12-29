@@ -1,8 +1,24 @@
 // Pure CSS transitions (no motion dependency required for static empty state / simple variant fade)
-import { useEffect, useState, type CSSProperties } from "react";
-import { muiTokens } from "./shared";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { muiTokens, resolveLabels } from "./shared";
 
 export type EmptyStateVariant = "no-tasks" | "no-results" | "error";
+
+export interface EmptyStateLabels {
+  switcherAria?: string;
+  switcherNoTasks?: string;
+  switcherNoResults?: string;
+  switcherError?: string;
+  noTasksTitle?: string;
+  noTasksDesc?: string;
+  noTasksAction?: string;
+  noResultsTitle?: string;
+  noResultsDesc?: string;
+  noResultsAction?: string;
+  errorTitle?: string;
+  errorDesc?: string;
+  errorAction?: string;
+}
 
 export interface EmptyStateProps {
   variant?: EmptyStateVariant;
@@ -14,31 +30,24 @@ export interface EmptyStateProps {
   onAction?: () => void;
   /** 显示形态切换演示小钮（展示页传 true），默认 false */
   showSwitcher?: boolean;
+  labels?: EmptyStateLabels;
 }
 
-const DEFAULTS: Record<EmptyStateVariant, { title: string; desc: string; action: string }> = {
-  "no-tasks": {
-    title: "暂无任务",
-    desc: "Mauvi 的队列是空的。派一个任务过来，执行器马上开工。",
-    action: "新建任务",
-  },
-  "no-results": {
-    title: "没有找到结果",
-    desc: "换个关键词，或放宽筛选条件再试一次。",
-    action: "清空筛选",
-  },
-  error: {
-    title: "出了点问题",
-    desc: "与执行器的连接中断了，你的数据没有丢失。",
-    action: "重新连接",
-  },
+const DEFAULT_LABELS: Required<EmptyStateLabels> = {
+  switcherAria: "Empty state preset",
+  switcherNoTasks: "No tasks",
+  switcherNoResults: "No results",
+  switcherError: "Error",
+  noTasksTitle: "No active tasks",
+  noTasksDesc: "The queue is clear. Assign a task and an available executor will pick it up right away.",
+  noTasksAction: "New task",
+  noResultsTitle: "No matching results",
+  noResultsDesc: "Try a different keyword or broaden your active filters.",
+  noResultsAction: "Clear filters",
+  errorTitle: "Connection interrupted",
+  errorDesc: "Lost connection to the local executor daemon. Your workspace state is safe.",
+  errorAction: "Reconnect",
 };
-
-const SWITCHER: { key: EmptyStateVariant; label: string }[] = [
-  { key: "no-tasks", label: "无任务" },
-  { key: "no-results", label: "无结果" },
-  { key: "error", label: "出错" },
-];
 
 const draw = (delay: number): CSSProperties => ({ animationDelay: `${delay}ms` });
 
@@ -98,19 +107,30 @@ function Illustration({ variant }: { variant: EmptyStateVariant }) {
 
 export function EmptyState({
   variant: variantProp = "no-tasks",
-  title, desc, actionLabel, onAction, showSwitcher = false,
+  title, desc, actionLabel, onAction, showSwitcher = false, labels,
 }: EmptyStateProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const [variant, setVariant] = useState<EmptyStateVariant>(variantProp);
   useEffect(() => setVariant(variantProp), [variantProp]);
-  const d = DEFAULTS[variant];
+  const presets: Record<EmptyStateVariant, { title: string; desc: string; action: string }> = {
+    "no-tasks": { title: L.noTasksTitle, desc: L.noTasksDesc, action: L.noTasksAction },
+    "no-results": { title: L.noResultsTitle, desc: L.noResultsDesc, action: L.noResultsAction },
+    error: { title: L.errorTitle, desc: L.errorDesc, action: L.errorAction },
+  };
+  const switcher: { key: EmptyStateVariant; label: string }[] = [
+    { key: "no-tasks", label: L.switcherNoTasks },
+    { key: "no-results", label: L.switcherNoResults },
+    { key: "error", label: L.switcherError },
+  ];
+  const d = presets[variant];
   const action = actionLabel ?? d.action;
 
   return (
     <div className="mui-anim mui-es">
       <style>{muiTokens + css}</style>
       {showSwitcher && (
-        <div className="mui-es-seg" role="group" aria-label="空状态形态">
-          {SWITCHER.map((s) => (
+        <div className="mui-es-seg" role="group" aria-label={L.switcherAria}>
+          {switcher.map((s) => (
             <button
               key={s.key}
               type="button"

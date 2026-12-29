@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -17,29 +17,63 @@ export interface AutonomyAction {
    */
   autoFrom: AutonomyLevel;
 }
+
+export interface AutonomyDialLabels {
+  title?: string;
+  levelFullLabel?: string;
+  levelFullDesc?: string;
+  levelApproveLabel?: string;
+  levelApproveDesc?: string;
+  levelStepLabel?: string;
+  levelStepDesc?: string;
+  autoColumnHeading?: string;
+  askColumnHeading?: string;
+  emptyColumn?: string;
+  alwaysAskTag?: string;
+  lockedActionAria?: (actionLabel: string) => string;
+  levelChangedAnnouncement?: (dialTitle: string, levelLabel: string) => string;
+  lockedNudgeAnnouncement?: (actionLabel: string) => string;
+}
+
 export interface AutonomyDialProps {
   value?: AutonomyLevel;
   onChange?: (level: AutonomyLevel) => void;
   actions?: AutonomyAction[];
   title?: string;
+  labels?: AutonomyDialLabels;
 }
 
-const LEVELS: { label: string; desc: string }[] = [
-  { label: "全自动", desc: "Mauvi 直接执行大多数动作，只在付款、删除等不可逆操作前停下来问你。" },
-  { label: "帮我批准", desc: "日常读写自动进行；执行 Shell、推送代码等有副作用的动作先经你批准。" },
-  { label: "每步确认", desc: "除只读查看外，每一步都先问你，确认后才继续。" },
-];
+const DEFAULT_LABELS: Required<AutonomyDialLabels> = {
+  title: "Autonomy Level",
+  levelFullLabel: "Full auto",
+  levelFullDesc:
+    "Mauvi runs most actions directly, stopping only before irreversible steps like payments or deletions.",
+  levelApproveLabel: "Ask on impact",
+  levelApproveDesc:
+    "Routine reads and edits proceed automatically; side-effect actions like shell commands or git push require your approval.",
+  levelStepLabel: "Confirm every step",
+  levelStepDesc:
+    "Except for read-only inspection, every action pauses for your confirmation before continuing.",
+  autoColumnHeading: "Runs automatically",
+  askColumnHeading: "Asks first",
+  emptyColumn: "None",
+  alwaysAskTag: "Always ask",
+  lockedActionAria: (actionLabel) => `${actionLabel}, locked, always asks first`,
+  levelChangedAnnouncement: (dialTitle, levelLabel) => `${dialTitle} switched to ${levelLabel}`,
+  lockedNudgeAnnouncement: (actionLabel) =>
+    `"${actionLabel}" is locked and always asks for confirmation regardless of autonomy level`,
+};
 
 // 默认动作按 autoFrom 语义设计：档位 <= autoFrom 时自动
 const DEFAULT_ACTIONS: AutonomyAction[] = [
-  { id: "read", label: "读取文件", autoFrom: 2 },
-  { id: "search", label: "搜索代码", autoFrom: 2 },
-  { id: "edit", label: "编辑文件", autoFrom: 1 },
-  { id: "test", label: "运行测试", autoFrom: 1 },
-  { id: "shell", label: "执行 Shell", autoFrom: 0 },
+  { id: "read", label: "Read files", autoFrom: 2 },
+  { id: "search", label: "Search code", autoFrom: 2 },
+  { id: "edit", label: "Edit files", autoFrom: 1 },
+  { id: "test", label: "Run tests", autoFrom: 1 },
+  { id: "shell", label: "Run shell", autoFrom: 0 },
   { id: "push", label: "git push", autoFrom: 0 },
-  { id: "delete", label: "删除文件", autoFrom: 0, locked: true },
-  { id: "pay", label: "付款", autoFrom: 0, locked: true },
+  { id: "delete", label: "Delete files", autoFrom: 0, locked: true },
+  { id: "pay", label: "Payments", autoFrom: 0, locked: true },
 ];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -57,7 +91,14 @@ function normalizeLevel(v: number): AutonomyLevel {
   return 1;
 }
 
-export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title = "自主程度" }: AutonomyDialProps) {
+export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title: titleProp, labels }: AutonomyDialProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
+  const levels: { label: string; desc: string }[] = [
+    { label: L.levelFullLabel, desc: L.levelFullDesc },
+    { label: L.levelApproveLabel, desc: L.levelApproveDesc },
+    { label: L.levelStepLabel, desc: L.levelStepDesc },
+  ];
   const reduceMotion = useReducedMotion();
   const groupId = useId();
   const [level, setLevel] = useState<AutonomyLevel>(() => normalizeLevel(value ?? 1));
@@ -80,7 +121,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
   const select = (l: AutonomyLevel) => {
     if (l === level) return;
     setLevel(l);
-    setStatusMsg(`${title}已切换为${LEVELS[l].label}`);
+    setStatusMsg(L.levelChangedAnnouncement(title, levels[l].label));
     onChange?.(l);
   };
 
@@ -98,7 +139,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
 
   const onLockedClick = (a: AutonomyAction) => {
     setNudgedId(a.id);
-    setStatusMsg(`「${a.label}」已锁定，永远先问你，不受自主档位影响`);
+    setStatusMsg(L.lockedNudgeAnnouncement(a.label));
     if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
     nudgeTimerRef.current = setTimeout(() => {
       nudgeTimerRef.current = null;
@@ -139,14 +180,14 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
               : { x: 0 }
           }
           className={`mui-ad-chip locked${isNudged ? " nudged" : ""}`}
-          aria-label={`${a.label}，已锁定，永远先问你`}
+          aria-label={L.lockedActionAria(a.label)}
           onClick={() => onLockedClick(a)}
         >
           <span className="mui-ad-chip-lock" aria-hidden="true">
             <Lock />
           </span>
           <span className="mui-ad-chip-label">{a.label}</span>
-          <span className="mui-ad-lock-tag">永远先问</span>
+          <span className="mui-ad-lock-tag">{L.alwaysAskTag}</span>
         </motion.button>
       );
     }
@@ -176,16 +217,16 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
 
       <div className="mui-ad-head">
         <span className="mui-ad-title">{title}</span>
-        <span className="mui-ad-current">{LEVELS[level].label}</span>
+        <span className="mui-ad-current">{levels[level].label}</span>
       </div>
 
       <LayoutGroup id={groupId}>
         <div className="mui-ad-track" role="radiogroup" aria-label={title} onKeyDown={onKey}>
-          {LEVELS.map((l, i) => {
+          {levels.map((l, i) => {
             const active = level === i;
             return (
               <button
-                key={l.label}
+                key={i}
                 ref={(el) => { btnRefs.current[i] = el; }}
                 type="button"
                 role="radio"
@@ -221,7 +262,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
               transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
             >
-              {LEVELS[level].desc}
+              {levels[level].desc}
             </motion.p>
           </AnimatePresence>
         </div>
@@ -230,7 +271,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
           <div className="mui-ad-col">
             <div className="mui-ad-col-head">
               <span className="mui-ad-dot green" aria-hidden="true" />
-              <span>自动运行</span>
+              <span>{L.autoColumnHeading}</span>
               <span className="mui-ad-col-count">{auto.length}</span>
             </div>
             <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
@@ -244,7 +285,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
                   transition={{ duration: 0.16 }}
                   className="mui-ad-empty"
                 >
-                  无
+                  {L.emptyColumn}
                 </motion.span>
               )}
             </div>
@@ -253,7 +294,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
           <div className="mui-ad-col">
             <div className="mui-ad-col-head">
               <span className="mui-ad-dot amber" aria-hidden="true" />
-              <span>先问我</span>
+              <span>{L.askColumnHeading}</span>
               <span className="mui-ad-col-count">{ask.length}</span>
             </div>
             <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
@@ -267,7 +308,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
                   transition={{ duration: 0.16 }}
                   className="mui-ad-empty"
                 >
-                  无
+                  {L.emptyColumn}
                 </motion.span>
               )}
             </div>

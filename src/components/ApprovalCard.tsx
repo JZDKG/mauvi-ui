@@ -1,10 +1,32 @@
 // @dependency motion (motion/react)
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type ApprovalRisk = "low" | "medium" | "high";
+
+export interface ApprovalCardLabels {
+  riskLow?: string;
+  riskMedium?: string;
+  riskHigh?: string;
+  agentRequest?: (agent: string) => string;
+  previewAria?: (previewLabel?: string) => string;
+  approve?: string;
+  deny?: string;
+  keyApprove?: string;
+  keyDeny?: string;
+  expired?: string;
+  pausedSuffix?: string;
+  approved?: string;
+  denied?: string;
+  undo?: string;
+  approvedAnnouncement?: (title: string) => string;
+  deniedAnnouncement?: (title: string) => string;
+  undoneAnnouncement?: (title: string) => string;
+  expiredAnnouncement?: (title: string) => string;
+}
+
 export interface ApprovalCardProps {
   title: string;
   agent?: string;
@@ -16,9 +38,30 @@ export interface ApprovalCardProps {
   timeoutSec?: number;
   onDecide?: (approved: boolean) => void;
   onUndo?: () => void;
+  labels?: ApprovalCardLabels;
 }
 
-const RISK_LABEL: Record<ApprovalRisk, string> = { low: "低风险", medium: "中风险", high: "高风险" };
+const DEFAULT_LABELS: Required<ApprovalCardLabels> = {
+  riskLow: "Low risk",
+  riskMedium: "Medium risk",
+  riskHigh: "High risk",
+  agentRequest: (agent) => `${agent} requests approval`,
+  previewAria: (previewLabel) => (previewLabel ? `${previewLabel} preview` : "Action preview"),
+  approve: "Approve",
+  deny: "Deny",
+  keyApprove: "approve",
+  keyDeny: "deny",
+  expired: "Timed out — awaiting decision",
+  pausedSuffix: " · Paused",
+  approved: "Approved",
+  denied: "Denied",
+  undo: "Undo",
+  approvedAnnouncement: (title) => `Approved: ${title}`,
+  deniedAnnouncement: (title) => `Denied: ${title}`,
+  undoneAnnouncement: (title) => `Decision undone: ${title}`,
+  expiredAnnouncement: (title) => `Timed out, awaiting decision: ${title}`,
+};
+
 const RISK_DOT: Record<ApprovalRisk, string> = {
   low: "var(--mui-green)",
   medium: "var(--mui-amber)",
@@ -40,7 +83,12 @@ export function ApprovalCard({
   timeoutSec = 30,
   onDecide,
   onUndo,
+  labels,
 }: ApprovalCardProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const labelsRef = useRef(L);
+  labelsRef.current = L;
+  const riskLabel = risk === "low" ? L.riskLow : risk === "medium" ? L.riskMedium : L.riskHigh;
   const reduceMotion = useReducedMotion();
   const safeTimeoutSec = Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : 0;
   const [decided, setDecided] = useState<boolean | null>(null);
@@ -84,7 +132,7 @@ export function ApprovalCard({
     const hadFocus = !!rootRef.current?.contains(document.activeElement);
     pendingFocusRef.current = hadFocus ? "undo" : null;
     setDecided(approved);
-    setStatusMsg(approved ? `已批准：${title}` : `已拒绝：${title}`);
+    setStatusMsg(approved ? labelsRef.current.approvedAnnouncement(title) : labelsRef.current.deniedAnnouncement(title));
     onDecideRef.current?.(approved);
   };
 
@@ -95,7 +143,7 @@ export function ApprovalCard({
     expiredAnnouncedRef.current = false;
     setDecided(null);
     setRemainMs(safeTimeoutSec * 1000);
-    setStatusMsg(`已撤销决定：${title}`);
+    setStatusMsg(labelsRef.current.undoneAnnouncement(title));
     onUndo?.();
   };
 
@@ -128,7 +176,7 @@ export function ApprovalCard({
   useEffect(() => {
     if (isExpired && decided === null && !expiredAnnouncedRef.current) {
       expiredAnnouncedRef.current = true;
-      setStatusMsg(`已超时，等待处理：${title}`);
+      setStatusMsg(labelsRef.current.expiredAnnouncement(title));
     }
   }, [isExpired, decided, title]);
 
@@ -217,33 +265,33 @@ export function ApprovalCard({
                 <span className="mui-ac-title">{title}</span>
                 <span className={`mui-ac-risk risk-${risk}`}>
                   <span className="mui-ac-risk-dot" style={{ background: RISK_DOT[risk] }} aria-hidden="true" />
-                  {RISK_LABEL[risk]}
+                  {riskLabel}
                 </span>
               </div>
-              {agent && <div className="mui-ac-agent">{agent} 请求批准</div>}
+              {agent && <div className="mui-ac-agent">{L.agentRequest(agent)}</div>}
               {preview && (
                 <>
                   {previewLabel && <div className="mui-ac-preview-label">{previewLabel}</div>}
-                  <pre className="mui-ac-preview" tabIndex={0} aria-label={previewLabel ? `${previewLabel} 预览` : "操作预览"}>{preview}</pre>
+                  <pre className="mui-ac-preview" tabIndex={0} aria-label={L.previewAria(previewLabel)}>{preview}</pre>
                 </>
               )}
               <div className="mui-ac-actions">
                 <button ref={approveBtnRef} type="button" className="mui-ac-btn primary" onClick={() => decide(true)}>
-                  Approve
+                  {L.approve}
                 </button>
                 <button type="button" className="mui-ac-btn" onClick={() => decide(false)}>
-                  Deny
+                  {L.deny}
                 </button>
                 <span className="mui-ac-keys" aria-hidden="true">
                   <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
                   <kbd>⏎</kbd>
-                  <span>批准</span>
+                  <span>{L.keyApprove}</span>
                   <kbd>Esc</kbd>
-                  <span>拒绝</span>
+                  <span>{L.keyDeny}</span>
                 </span>
                 {safeTimeoutSec > 0 && (
                   <span className={`mui-ac-timer ${barState}`}>
-                    {expired ? "已超时，等待处理" : `${Math.ceil(remainMs / 1000)}s${paused ? " · 已暂停" : ""}`}
+                    {expired ? L.expired : `${Math.ceil(remainMs / 1000)}s${paused ? L.pausedSuffix : ""}`}
                   </span>
                 )}
               </div>
@@ -269,10 +317,10 @@ export function ApprovalCard({
               >
                 {decided ? <IconCheck size={12} /> : <IconX size={12} />}
               </motion.span>
-              <span className="mui-ac-resolved-text">{decided ? "已批准" : "已拒绝"}</span>
+              <span className="mui-ac-resolved-text">{decided ? L.approved : L.denied}</span>
               <span className="mui-ac-resolved-title">{title}</span>
               <button ref={undoBtnRef} type="button" className="mui-ac-undo" onClick={undo}>
-                撤销
+                {L.undo}
               </button>
             </div>
           </motion.div>

@@ -39,3 +39,15 @@ export function formatMs(ms: number): string {
   if (rounded < 1000) return `${rounded}ms`;
   return `${(safe / 1000).toFixed(1)}s`;
 }
+
+export function resolveLabels<T extends object>(defaults: T, overrides?: Partial<T>): T {
+  if (!overrides) return defaults;
+  const out = { ...defaults };
+  for (const key of Object.keys(overrides) as (keyof T)[]) {
+    const val = overrides[key];
+    if (val !== undefined) {
+      out[key] = val as T[keyof T];
+    }
+  }
+  return out;
+}

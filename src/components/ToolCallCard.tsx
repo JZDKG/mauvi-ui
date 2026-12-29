@@ -1,11 +1,27 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { muiTokens, formatMs } from "./shared";
+import { muiTokens, formatMs, resolveLabels } from "./shared";
 import {
   IconArcSpinner, IconCheck, IconCheckCircle, IconChevronDown, IconCopy,
   IconFile, IconPencil, IconRefresh, IconSearch, IconTerminal, IconWrench, IconXCircle,
 } from "./icons";
 
 export type ToolCallStatus = "running" | "done" | "error";
+
+export interface ToolCallCardLabels {
+  statusRunning?: string;
+  statusDone?: string;
+  statusError?: string;
+  arguments?: string;
+  result?: string;
+  error?: string;
+  showAll?: string;
+  showLess?: string;
+  retry?: string;
+  copySection?: (section: string) => string;
+  copiedSection?: (section: string) => string;
+  copySectionFailed?: (section: string) => string;
+}
+
 export interface ToolCallCardProps {
   /** 工具名，如 shell / read_file */
   name: string;
@@ -21,12 +37,22 @@ export interface ToolCallCardProps {
   defaultOpen?: boolean;
   /** 左侧图标；不传按工具名推断 */
   icon?: ReactNode;
+  labels?: ToolCallCardLabels;
 }
 
-const STATUS_LABEL: Record<ToolCallStatus, string> = {
-  running: "运行中",
-  done: "已完成",
-  error: "失败",
+const DEFAULT_LABELS: Required<ToolCallCardLabels> = {
+  statusRunning: "Running",
+  statusDone: "Completed",
+  statusError: "Failed",
+  arguments: "Arguments",
+  result: "Result",
+  error: "Error",
+  showAll: "Show all",
+  showLess: "Show less",
+  retry: "Retry",
+  copySection: (section) => `Copy ${section}`,
+  copiedSection: (section) => `Copied ${section}`,
+  copySectionFailed: (section) => `Failed to copy ${section}`,
 };
 
 function sanitizeDuration(ms?: number): number {
@@ -84,7 +110,15 @@ const JsonView = memo(function JsonView({ text }: { text: string }) {
   );
 });
 
-const DetailBlock = memo(function DetailBlock({ label, value }: { label: string; value: unknown }) {
+const DetailBlock = memo(function DetailBlock({
+  label,
+  value,
+  labels,
+}: {
+  label: string;
+  value: unknown;
+  labels: Required<ToolCallCardLabels>;
+}) {
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [showAll, setShowAll] = useState(false);
   const mountedRef = useRef(true);
@@ -117,7 +151,11 @@ const DetailBlock = memo(function DetailBlock({ label, value }: { label: string;
     }, 1500);
   };
   const copyLabel =
-    copyState === "ok" ? `已复制 ${label}` : copyState === "fail" ? `复制 ${label} 失败` : `复制 ${label}`;
+    copyState === "ok"
+      ? labels.copiedSection(label)
+      : copyState === "fail"
+        ? labels.copySectionFailed(label)
+        : labels.copySection(label);
   return (
     <div className="mui-tcc-block">
       <div className="mui-tcc-labelrow">
@@ -131,7 +169,7 @@ const DetailBlock = memo(function DetailBlock({ label, value }: { label: string;
           {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
         </button>
         <span className="mui-tcc-sr" role="status" aria-live="polite">
-          {copyState === "ok" ? `已复制 ${label}` : copyState === "fail" ? `复制 ${label} 失败` : ""}
+          {copyState === "ok" ? labels.copiedSection(label) : copyState === "fail" ? labels.copySectionFailed(label) : ""}
         </span>
       </div>
       <div className={`mui-tcc-codewrap ${long && !showAll ? "clamped" : ""}`}>
@@ -145,7 +183,7 @@ const DetailBlock = memo(function DetailBlock({ label, value }: { label: string;
           aria-expanded={showAll}
           onClick={() => setShowAll((s) => !s)}
         >
-          {showAll ? "Show less" : "Show all"}
+          {showAll ? labels.showLess : labels.showAll}
         </button>
       )}
     </div>
@@ -153,7 +191,9 @@ const DetailBlock = memo(function DetailBlock({ label, value }: { label: string;
 });
 
 export function ToolCallCard(props: ToolCallCardProps) {
-  const { name, summary, status = "done", durationMs, args, result, error, onRetry, defaultOpen = false, icon } = props;
+  const { name, summary, status = "done", durationMs, args, result, error, onRetry, defaultOpen = false, icon, labels } = props;
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const statusLabel = status === "running" ? L.statusRunning : status === "error" ? L.statusError : L.statusDone;
   const [open, setOpen] = useState(defaultOpen);
   const [elapsed, setElapsed] = useState(() => sanitizeDuration(durationMs));
   const startRef = useRef(Date.now());
@@ -179,7 +219,7 @@ export function ToolCallCard(props: ToolCallCardProps) {
       <span className="mui-tcc-icon" aria-hidden>{icon ?? inferIcon(name)}</span>
       <span className="mui-tcc-name">{name}</span>
       <span className="mui-tcc-summary">{summary}</span>
-      <span className="mui-tcc-status" role="img" aria-label={STATUS_LABEL[status]}>
+      <span className="mui-tcc-status" role="img" aria-label={statusLabel}>
         {status === "running" && <IconArcSpinner size={16} className="mui-tcc-spin" />}
         {status === "done" && <IconCheckCircle size={16} />}
         {status === "error" && <IconXCircle size={16} />}
@@ -208,17 +248,17 @@ export function ToolCallCard(props: ToolCallCardProps) {
       <div id={panelId} className="mui-tcc-body" inert={!isOpen}>
         <div className="mui-tcc-body-inner">
           <div className="mui-tcc-detail">
-            {args !== undefined && <DetailBlock label="Arguments" value={args} />}
-            {result !== undefined && <DetailBlock label="Result" value={result} />}
+            {args !== undefined && <DetailBlock label={L.arguments} value={args} labels={L} />}
+            {result !== undefined && <DetailBlock label={L.result} value={result} labels={L} />}
             {error && (
               <div className="mui-tcc-block">
-                <div className="mui-tcc-labelrow"><span className="mui-tcc-label err">Error</span></div>
+                <div className="mui-tcc-labelrow"><span className="mui-tcc-label err">{L.error}</span></div>
                 <div className="mui-tcc-error">{error}</div>
               </div>
             )}
             {status === "error" && onRetry && (
               <button type="button" className="mui-tcc-retry" onClick={onRetry}>
-                <IconRefresh size={13} /> 重试
+                <IconRefresh size={13} /> {L.retry}
               </button>
             )}
           </div>

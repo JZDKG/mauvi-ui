@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck } from "./icons";
 
 export interface AgentCheckpoint {
@@ -11,11 +11,27 @@ export interface AgentCheckpoint {
   detail?: string;
 }
 
+export interface AgentCheckpointsLabels {
+  title?: string;
+  hint?: string;
+  empty?: string;
+  currentTag?: string;
+  abandonedTag?: string;
+  runningTag?: string;
+  rewindHere?: string;
+  newBranchLabel?: string;
+  justNow?: string;
+  newBranchDetail?: (fromLabel: string) => string;
+  abandonedListAria?: string;
+  activeBranchAria?: string;
+}
+
 export interface AgentCheckpointsProps {
   checkpoints?: AgentCheckpoint[];
   title?: string;
   /** 点击「回退到此处」后回调，参数为目标节点 id */
   onRewind?: (checkpointId: string) => void;
+  labels?: AgentCheckpointsLabels;
 }
 
 type NodeStatus = "done" | "current" | "abandoned" | "running";
@@ -24,12 +40,27 @@ interface Node extends AgentCheckpoint {
   status: NodeStatus;
 }
 
+const DEFAULT_LABELS: Required<AgentCheckpointsLabels> = {
+  title: "Checkpoints",
+  hint: "Select a node to rewind and branch like git",
+  empty: "No checkpoints yet",
+  currentTag: "Current",
+  abandonedTag: "Abandoned branch",
+  runningTag: "Running",
+  rewindHere: "Rewind to here",
+  newBranchLabel: "New branch · Retry from here",
+  justNow: "Just now",
+  newBranchDetail: (fromLabel) => `Restarting from "${fromLabel}" — subsequent steps will regenerate`,
+  abandonedListAria: "Abandoned branch",
+  activeBranchAria: "New branch",
+};
+
 const DEFAULT_CHECKPOINTS: AgentCheckpoint[] = [
-  { id: "start", label: "开始", timeLabel: "09:41", detail: "接收任务：为 Mauvi 新增四个 Agent 组件" },
-  { id: "read", label: "读取需求", timeLabel: "09:42", detail: "已读 shared.ts、icons.tsx 与现有组件风格" },
-  { id: "code", label: "生成代码", timeLabel: "09:47", detail: "四个组件文件已写入 src/components/" },
-  { id: "test", label: "测试通过", timeLabel: "09:49", detail: "tsc --noEmit 无类型错误" },
-  { id: "deploy", label: "部署", timeLabel: "09:52", detail: "已发布到展示页，等待确认" },
+  { id: "start", label: "Initialized", timeLabel: "09:41", detail: "Accepted task: build four new agent workflow primitives" },
+  { id: "read", label: "Read spec", timeLabel: "09:42", detail: "Inspected shared.ts, icons.tsx, and existing motion tokens" },
+  { id: "code", label: "Generated code", timeLabel: "09:47", detail: "Wrote four self-contained component modules under src/components/" },
+  { id: "test", label: "Checks passed", timeLabel: "09:49", detail: "tsc --noEmit completed with 0 errors" },
+  { id: "deploy", label: "Staged preview", timeLabel: "09:52", detail: "Mounted on showcase page awaiting final sign-off" },
 ];
 
 // 主轴与分叉轴像素几何（全部采用整数中心 X/Y，避免 DPR 缩放偏移）
@@ -47,9 +78,12 @@ const checkpointsSignature = (list: AgentCheckpoint[]) =>
 
 export function AgentCheckpoints({
   checkpoints = DEFAULT_CHECKPOINTS,
-  title = "检查点",
+  title: titleProp,
   onRewind,
+  labels,
 }: AgentCheckpointsProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
   const idPrefix = useId();
   const shouldReduce = useReducedMotion();
   const [nodes, setNodes] = useState<Node[]>(() => toNodes(checkpoints));
@@ -122,9 +156,9 @@ export function AgentCheckpoints({
 
     const branch: Node = {
       id: branchId,
-      label: "新分支 · 从此处重试",
-      timeLabel: "刚刚",
-      detail: `从「${nodes[idx].label}」重新执行，后续步骤将重新生成`,
+      label: L.newBranchLabel,
+      timeLabel: L.justNow,
+      detail: L.newBranchDetail(nodes[idx].label),
       status: "running",
     };
     setNodes((prev) => {
@@ -161,7 +195,7 @@ export function AgentCheckpoints({
           >
             <span className="mui-ack-row">
               <span className="mui-ack-label">{n.label}</span>
-              {n.status === "current" && <span className="mui-ack-tag current">当前</span>}
+              {n.status === "current" && <span className="mui-ack-tag current">{L.currentTag}</span>}
               <span className="mui-ack-time">{n.timeLabel}</span>
             </span>
             {n.detail && <span className="mui-ack-detail">{n.detail}</span>}
@@ -170,8 +204,8 @@ export function AgentCheckpoints({
           <div className="mui-ack-static">
             <div className="mui-ack-row">
               <span className="mui-ack-label">{n.label}</span>
-              {n.status === "abandoned" && <span className="mui-ack-tag">已放弃分支</span>}
-              {n.status === "running" && <span className="mui-ack-tag running">运行中</span>}
+              {n.status === "abandoned" && <span className="mui-ack-tag">{L.abandonedTag}</span>}
+              {n.status === "running" && <span className="mui-ack-tag running">{L.runningTag}</span>}
               <span className="mui-ack-time">{n.timeLabel}</span>
             </div>
             {n.detail && <p className="mui-ack-detail">{n.detail}</p>}
@@ -195,7 +229,7 @@ export function AgentCheckpoints({
                   className="mui-ack-rewind"
                   onClick={() => rewind(n.id)}
                 >
-                  回退到此处
+                  {L.rewindHere}
                 </button>
               </div>
             </motion.div>
@@ -224,10 +258,10 @@ export function AgentCheckpoints({
       <style>{muiTokens + css}</style>
       <div className="mui-ack-head">
         <span className="mui-ack-title">{title}</span>
-        <span className="mui-ack-hint">点击节点可回退，像 git 一样分支重试</span>
+        <span className="mui-ack-hint">{L.hint}</span>
       </div>
       {nodes.length === 0 ? (
-        <div className="mui-ack-empty">暂无检查点</div>
+        <div className="mui-ack-empty">{L.empty}</div>
       ) : !hasBranch ? (
         <ol className="mui-ack-list" aria-label={title}>
           {nodes.map((n, i) => {
@@ -345,7 +379,7 @@ export function AgentCheckpoints({
               );
             })()}
 
-            <ol className="mui-ack-list mui-ack-ab-list" aria-label="已放弃分支">
+            <ol className="mui-ack-list mui-ack-ab-list" aria-label={L.abandonedListAria}>
               {abandonedNodes.map((n, i) => {
                 const isLastAb = i === abandonedNodes.length - 1;
                 const actionId = `${idPrefix}-action-${n.id}`;
@@ -366,7 +400,7 @@ export function AgentCheckpoints({
           </div>
 
           {branchNodes.length > 0 && (
-            <ol className="mui-ack-list mui-ack-active-list" aria-label="新分支">
+            <ol className="mui-ack-list mui-ack-active-list" aria-label={L.activeBranchAria}>
               {branchNodes.map((n, i) => {
                 const isLastBr = i === branchNodes.length - 1;
                 const actionId = `${idPrefix}-action-${n.id}`;

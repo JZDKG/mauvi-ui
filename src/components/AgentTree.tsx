@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type AgentNodeStatus = "running" | "done" | "failed" | "waiting" | "idle";
@@ -14,14 +14,38 @@ export interface AgentNode {
   cost?: number;
   children?: AgentNode[];
 }
+
+export interface AgentTreeLabels {
+  statusRunning?: string;
+  statusDone?: string;
+  statusFailed?: string;
+  statusWaiting?: string;
+  statusIdle?: string;
+  subtotalCost?: (formattedCost: string) => string;
+  toggleChildrenAria?: (agentName: string) => string;
+  collapsedCount?: (count: number) => string;
+  totalCost?: (formattedCost: string) => string;
+}
+
 export interface AgentTreeProps {
   root: AgentNode;
   onToggle?: (id: string, collapsed: boolean) => void;
+  labels?: AgentTreeLabels;
 }
 
-const STATUS_LABEL: Record<AgentNodeStatus, string> = {
-  running: "运行中", done: "已完成", failed: "失败", waiting: "等待中", idle: "空闲",
+const DEFAULT_LABELS: Required<AgentTreeLabels> = {
+  statusRunning: "Running",
+  statusDone: "Done",
+  statusFailed: "Failed",
+  statusWaiting: "Waiting",
+  statusIdle: "Idle",
+  subtotalCost: (formattedCost) => `Subtotal ${formattedCost}`,
+  toggleChildrenAria: (agentName) => `${agentName} sub-agents`,
+  collapsedCount: (count) => `${count} ${count === 1 ? "sub-agent" : "sub-agents"}`,
+  totalCost: (formattedCost) => `Total ${formattedCost}`,
 };
+
+const STATUS_KEYS: AgentNodeStatus[] = ["running", "done", "failed", "waiting", "idle"];
 
 function safeCost(n?: number): number {
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0;
@@ -42,7 +66,7 @@ function analyzeTree(root: AgentNode): TreeMeta {
   const order = new Map<string, number>();
   const totals = new Map<string, number>();
   const descStats = new Map<string, { s: AgentNodeStatus; n: number }[]>();
-  const statusKeys = Object.keys(STATUS_LABEL) as AgentNodeStatus[];
+  const statusKeys = STATUS_KEYS;
   let idx = 0;
 
   const walk = (node: AgentNode, ancestors: Set<AgentNode>): { total: number; counts: Record<AgentNodeStatus, number> } => {
@@ -85,11 +109,13 @@ interface NodeViewProps {
   onToggle: (id: string) => void;
   idPrefix: string;
   ancestors: Set<AgentNode>;
+  L: Required<AgentTreeLabels>;
+  statusLabels: Record<AgentNodeStatus, string>;
   isChild?: boolean;
   isLast?: boolean;
 }
 
-function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChild, isLast }: NodeViewProps) {
+function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, L, statusLabels, isChild, isLast }: NodeViewProps) {
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
   const nextAncestors = new Set(ancestors);
   nextAncestors.add(node);
@@ -114,7 +140,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
           className="mui-at-card"
           style={{ animationDelay: `${Math.min(meta.order.get(node.id) ?? 0, 12) * 40}ms` }}
         >
-          <span className={`mui-at-dot status-${node.status}`} role="img" aria-label={STATUS_LABEL[node.status]} />
+          <span className={`mui-at-dot status-${node.status}`} role="img" aria-label={statusLabels[node.status]} />
           <span className="mui-at-main">
             <span className="mui-at-name">{node.name}</span>
             {node.action && <span className="mui-at-action">{node.action}</span>}
@@ -124,7 +150,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
               {node.elapsedLabel && <span className="mui-at-elapsed">{node.elapsedLabel}</span>}
               {node.cost !== undefined && <span className="mui-at-cost">{fmtCost(node.cost)}</span>}
             </span>
-            {hasChildren && total > 0 && <span className="mui-at-subcost">含子级 {fmtCost(total)}</span>}
+            {hasChildren && total > 0 && <span className="mui-at-subcost">{L.subtotalCost(fmtCost(total))}</span>}
           </span>
           {hasChildren && (
             <button
@@ -133,7 +159,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
               className="mui-at-toggle"
               aria-expanded={!isCollapsed}
               aria-controls={panelId}
-              aria-label={`${node.name} 子 Agent`}
+              aria-label={L.toggleChildrenAria(node.name)}
               onClick={() => onToggle(node.id)}
             >
               <IconChevronDown size={15} className={isCollapsed ? "" : "open"} />
@@ -156,6 +182,8 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
                     onToggle={onToggle}
                     idPrefix={idPrefix}
                     ancestors={nextAncestors}
+                    L={L}
+                    statusLabels={statusLabels}
                     isChild
                     isLast={i === children.length - 1}
                   />
@@ -170,14 +198,14 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
                 <div className="mui-at-node is-child is-last">
                   <div className="mui-at-card-slot">
                     <button type="button" className="mui-at-summary" onClick={expandFromSummary}>
-                      {children.length} 个子 Agent
+                      {L.collapsedCount(children.length)}
                       {stats.map(({ s, n }) => (
                         <span key={s} className="mui-at-summary-stat">
                           <i className={`mui-at-dot small status-${s}`} aria-hidden="true" />
-                          {STATUS_LABEL[s]} {n}
+                          {statusLabels[s]} {n}
                         </span>
                       ))}
-                      {total > 0 && <span className="mui-at-summary-cost">总成本 {fmtCost(total)}</span>}
+                      {total > 0 && <span className="mui-at-summary-cost">{L.totalCost(fmtCost(total))}</span>}
                     </button>
                   </div>
                 </div>
@@ -190,7 +218,18 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, isChil
   );
 }
 
-export function AgentTree({ root, onToggle }: AgentTreeProps) {
+export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const statusLabels = useMemo<Record<AgentNodeStatus, string>>(
+    () => ({
+      running: L.statusRunning,
+      done: L.statusDone,
+      failed: L.statusFailed,
+      waiting: L.statusWaiting,
+      idle: L.statusIdle,
+    }),
+    [L],
+  );
   const idPrefix = useId();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const collapsedRef = useRef(collapsed);
@@ -209,7 +248,16 @@ export function AgentTree({ root, onToggle }: AgentTreeProps) {
   return (
     <div className="mui-anim mui-at">
       <style>{muiTokens + css}</style>
-      <NodeView node={root} meta={meta} collapsed={collapsed} onToggle={toggle} idPrefix={idPrefix} ancestors={new Set()} />
+      <NodeView
+        node={root}
+        meta={meta}
+        collapsed={collapsed}
+        onToggle={toggle}
+        idPrefix={idPrefix}
+        ancestors={new Set()}
+        L={L}
+        statusLabels={statusLabels}
+      />
     </div>
   );
 }

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconCopy, IconX } from "./icons";
+
+export interface CodeBlockLabels {
+  copied?: string;
+  copyFailed?: string;
+  codeAria?: (target?: string) => string;
+  copyAria?: (filename?: string, language?: string) => string;
+}
 
 export interface CodeBlockProps {
   code: string;
@@ -11,7 +18,16 @@ export interface CodeBlockProps {
   highlightLines?: number[];
   /** shell 裸形态：无头栏、无行号 */
   variant?: "card" | "shell";
+  labels?: CodeBlockLabels;
 }
+
+const DEFAULT_LABELS: Required<CodeBlockLabels> = {
+  copied: "Copied",
+  copyFailed: "Copy failed",
+  codeAria: (target) => (target ? `${target} code` : "Code"),
+  copyAria: (filename, language) =>
+    filename ? `Copy code from ${filename}` : language ? `Copy ${language} code` : "Copy code",
+};
 
 const KEYWORDS = /\b(const|let|var|function|return|import|from|export|default|if|else|for|while|new|await|async|class|extends|type|interface|def|None|True|False|in|of|typeof|true|false|null)\b/;
 const BUILTINS = /\b(console|print|require|process|Promise|JSON|Math|Object|Array|String|Number)\b/;
@@ -86,7 +102,9 @@ export function CodeBlock({
   showLineNumbers = true,
   highlightLines = EMPTY_HIGHLIGHT_LINES,
   variant = "card",
+  labels,
 }: CodeBlockProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [statusMsg, setStatusMsg] = useState("");
   const mountedRef = useRef(true);
@@ -128,7 +146,7 @@ export function CodeBlock({
     if (timerRef.current) clearTimeout(timerRef.current);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? "已复制" : "复制失败";
+    let msg = ok ? L.copied : L.copyFailed;
     if (msg === lastCopyAnnouncement) msg += "\u00A0";
     lastCopyAnnouncement = msg;
     setStatusMsg("");
@@ -139,8 +157,8 @@ export function CodeBlock({
     }, 1600);
   };
 
-  const preLabel = filename ? `${filename} 代码` : language ? `${language} 代码` : "代码";
-  const copyLabel = filename ? `复制 ${filename} 的代码` : language ? `复制 ${language} 代码` : "复制代码";
+  const preLabel = L.codeAria(filename ?? language);
+  const copyLabel = L.copyAria(filename, language);
   const rootStyle = showNums ? ({ "--mui-cb-gutter": `${gutterCh}ch` } as CSSProperties) : undefined;
 
   return (

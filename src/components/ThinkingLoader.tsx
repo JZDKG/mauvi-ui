@@ -1,23 +1,38 @@
 // @dependency motion (motion/react)
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
+
+export interface ThinkingLoaderLabels {
+  phases?: string[];
+  doneText?: string;
+}
 
 export interface ThinkingLoaderProps {
   phases?: string[];
   done?: boolean;
   doneText?: string;
   intervalMs?: number;
+  labels?: ThinkingLoaderLabels;
 }
+
+const DEFAULT_LABELS: Required<ThinkingLoaderLabels> = {
+  phases: ["Thinking", "Reading context", "Planning next step", "Calling tools"],
+  doneText: "Done",
+};
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 export function ThinkingLoader({
-  phases = ["正在思考", "读取上下文", "规划下一步", "调用工具"],
+  phases: phasesProp,
   done = false,
-  doneText = "完成",
+  doneText: doneTextProp,
   intervalMs = 1800,
+  labels,
 }: ThinkingLoaderProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const phases = phasesProp ?? L.phases;
+  const doneText = doneTextProp ?? L.doneText;
   const reduceMotion = useReducedMotion();
   const [idx, setIdx] = useState(0);
   const [width, setWidth] = useState<number | undefined>(undefined);

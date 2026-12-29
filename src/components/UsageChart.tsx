@@ -1,9 +1,21 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 
 export interface UsagePoint { label: string; value: number }
+
+export interface UsageChartLabels {
+  title?: (range: number) => string;
+  dailyAvg?: (formattedAvg: string) => string;
+  trendLine?: string;
+  rangeGroupAria?: string;
+  rangeOption?: (days: number) => string;
+  emptyTitle?: string;
+  emptyDesc?: (unit: string) => string;
+  plotAria?: (range: number, total: string, unit: string, peak: string) => string;
+  barAria?: (label: string, formattedValue: string, unit: string) => string;
+}
 
 export interface UsageChartProps {
   /** 近 7 天数据；传空数组显示空状态 */
@@ -18,7 +30,21 @@ export interface UsageChartProps {
   unit?: string;
   /** 初始是否叠加折线，默认 true；面板内可开关 */
   showLine?: boolean;
+  labels?: UsageChartLabels;
 }
+
+const DEFAULT_LABELS: Required<UsageChartLabels> = {
+  title: (range) => `Usage · Last ${range} days`,
+  dailyAvg: (formattedAvg) => `Avg ${formattedAvg}/day`,
+  trendLine: "Trend",
+  rangeGroupAria: "Time range",
+  rangeOption: (days) => `${days}d`,
+  emptyTitle: "No usage data yet",
+  emptyDesc: (unit) => `Daily ${unit} consumption will appear here once Mauvi starts running tasks.`,
+  plotAria: (range, total, unit, peak) =>
+    `Usage bar chart for the last ${range} days, total ${total} ${unit}, peak ${peak}. Use Left and Right arrow keys to browse`,
+  barAria: (label, formattedValue, unit) => `${label}: ${formattedValue} ${unit}`,
+};
 
 const DEFAULT_30: UsagePoint[] = [
   38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
@@ -34,7 +60,7 @@ export function formatUsage(n: number): string {
   if (!Number.isFinite(n)) return "0";
   if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")}M`;
   if (Math.abs(n) >= 1e4) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}k`;
-  return Math.round(n).toLocaleString("zh-CN");
+  return Math.round(n).toLocaleString("en-US");
 }
 
 /** 向上取整到 1/2/2.5/5×10^n 的「好看」上限 */
@@ -46,8 +72,9 @@ function niceMax(v: number): number {
 }
 
 export function UsageChart({
-  data7, data30, data, range: initialRange = 7, unit = "tokens", showLine: initialLine = true,
+  data7, data30, data, range: initialRange = 7, unit = "tokens", showLine: initialLine = true, labels,
 }: UsageChartProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useReducedMotion();
   const groupId = useId();
   const tipIdBase = useId();
@@ -208,13 +235,13 @@ export function UsageChart({
           <style>{muiTokens + css}</style>
           <div className="mui-uc-head">
             <div>
-              <div className="mui-uc-title">用量 · 近 {range} 天</div>
+              <div className="mui-uc-title">{L.title(range)}</div>
               <div className="mui-uc-total">
                 <span className="mui-uc-sr">{formatUsage(total)} {unit}</span>
                 <span ref={totalTextRef} aria-hidden="true">{initialTotalRef.current}</span>
                 <span className="mui-uc-unit">{unit}</span>
                 {points.length > 0 && (
-                  <span className="mui-uc-avg">日均 {formatUsage(total / points.length)}</span>
+                  <span className="mui-uc-avg">{L.dailyAvg(formatUsage(total / points.length))}</span>
                 )}
               </div>
             </div>
@@ -228,9 +255,9 @@ export function UsageChart({
                 <svg width="16" height="10" viewBox="0 0 16 10" fill="none" aria-hidden="true">
                   <polyline points="1,8 5,3 9,6 15,1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                折线
+                {L.trendLine}
               </button>
-              <div className="mui-uc-seg" role="group" aria-label="时间范围">
+              <div className="mui-uc-seg" role="group" aria-label={L.rangeGroupAria}>
                 {([7, 30] as const).map((r) => {
                   const active = range === r;
                   return (
@@ -249,7 +276,7 @@ export function UsageChart({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="mui-uc-seg-label">{r} 天</span>
+                      <span className="mui-uc-seg-label">{L.rangeOption(r)}</span>
                     </button>
                   );
                 })}
@@ -259,15 +286,15 @@ export function UsageChart({
 
           {points.length === 0 ? (
             <div className="mui-uc-empty">
-              <div className="mui-uc-empty-title">暂无用量数据</div>
-              <div className="mui-uc-empty-desc">Mauvi 开始执行任务后，这里会按天汇总 {unit} 消耗。</div>
+              <div className="mui-uc-empty-title">{L.emptyTitle}</div>
+              <div className="mui-uc-empty-desc">{L.emptyDesc(unit)}</div>
             </div>
           ) : (
             <>
               <div
                 className="mui-uc-plot"
                 role="group"
-                aria-label={`近 ${range} 天用量柱状图，总计 ${formatUsage(total)} ${unit}，峰值 ${formatUsage(max)}，可用左右方向键浏览`}
+                aria-label={L.plotAria(range, formatUsage(total), unit, formatUsage(max))}
                 onMouseLeave={() => {
                   if (hover !== null) scheduleHide(hover);
                 }}
@@ -291,7 +318,7 @@ export function UsageChart({
                         className="mui-uc-col"
                         role="img"
                         tabIndex={i === focusedIdx ? 0 : -1}
-                        aria-label={`${p.label}：${p.value.toLocaleString("zh-CN")} ${unit}`}
+                        aria-label={L.barAria(p.label, p.value.toLocaleString("en-US"), unit)}
                         aria-describedby={isActive ? activeTipId : undefined}
                         onMouseEnter={() => { cancelHide(); setHover(i); }}
                         onMouseLeave={() => scheduleHide(i)}
@@ -356,7 +383,7 @@ export function UsageChart({
                       onMouseLeave={() => scheduleHide(hover)}
                     >
                       <span className="mui-uc-tip-label">{activePoint.label}</span>
-                      {activePoint.value.toLocaleString("zh-CN")} {unit}
+                      {activePoint.value.toLocaleString("en-US")} {unit}
                     </motion.span>
                   )}
                 </AnimatePresence>

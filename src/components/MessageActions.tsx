@@ -1,9 +1,28 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
-import { muiTokens } from "./shared";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { muiTokens, resolveLabels } from "./shared";
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh,
   IconShare, IconThumbDown, IconThumbUp,
 } from "./icons";
+
+export interface MessageActionsLabels {
+  toolbarAria?: string;
+  copy?: string;
+  copied?: string;
+  copyFailed?: string;
+  regenerate?: string;
+  helpful?: string;
+  notHelpful?: string;
+  share?: string;
+  prevVersion?: string;
+  nextVersion?: string;
+  sendFeedback?: string;
+  feedbackSent?: string;
+  feedbackOptions?: string[];
+  regeneratingAnnouncement?: string;
+  regeneratedAnnouncement?: (current: number, total: number) => string;
+  versionAnnouncement?: (current: number, total: number) => string;
+}
 
 export interface MessageActionsProps {
   text?: string;
@@ -17,7 +36,27 @@ export interface MessageActionsProps {
   onShare?: () => void;
   /** 重生成时父级可据此淡出正文 */
   onRegeneratingChange?: (busy: boolean) => void;
+  labels?: MessageActionsLabels;
 }
+
+const DEFAULT_LABELS: Required<MessageActionsLabels> = {
+  toolbarAria: "Message actions",
+  copy: "Copy",
+  copied: "Copied",
+  copyFailed: "Copy failed",
+  regenerate: "Regenerate",
+  helpful: "Helpful",
+  notHelpful: "Not helpful",
+  share: "Share",
+  prevVersion: "Previous version",
+  nextVersion: "Next version",
+  sendFeedback: "Send",
+  feedbackSent: "Thanks for the feedback",
+  feedbackOptions: ["Inaccurate", "Too verbose", "Missed the point", "Formatting issue"],
+  regeneratingAnnouncement: "Regenerating response",
+  regeneratedAnnouncement: (current, total) => `Generated version ${current} of ${total}`,
+  versionAnnouncement: (current, total) => `Version ${current} of ${total}`,
+};
 
 function ActionBtn({
   tip, onClick, active, ok, fail, pressed, busy, expanded, controls, children, label, btnRef, tipHidden, onTipReset, onTipDismiss,
@@ -66,9 +105,12 @@ function ActionBtn({
 
 export function MessageActions({
   text = "", versions = 1,
-  feedbackOptions = ["不准确", "太啰嗦", "没答到点上", "格式不好"],
+  feedbackOptions: feedbackOptionsProp,
   onRegenerate, onFeedback, onFeedbackSubmit, onVersionChange, onShare, onRegeneratingChange,
+  labels,
 }: MessageActionsProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const feedbackOptions = feedbackOptionsProp ?? L.feedbackOptions;
   const safeVersions = Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [busy, setBusy] = useState(false);
@@ -115,7 +157,7 @@ export function MessageActions({
     }
     if (!mountedRef.current) return;
     setCopyState(ok ? "ok" : "fail");
-    setStatusMsg(ok ? "已复制" : "复制失败");
+    setStatusMsg(ok ? L.copied : L.copyFailed);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => {
       copyTimerRef.current = null;
@@ -128,7 +170,7 @@ export function MessageActions({
   const regen = () => {
     if (busy) return;
     setBusy(true);
-    setStatusMsg("正在重新生成");
+    setStatusMsg(L.regeneratingAnnouncement);
     onRegeneratingChange?.(true);
     onRegenerate?.();
     if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
@@ -140,7 +182,7 @@ export function MessageActions({
       setBusy(false);
       setTotal(nextVer + 1);
       setVer(nextVer);
-      setStatusMsg(`已生成第 ${nextVer + 1} 版，共 ${nextVer + 1} 版`);
+      setStatusMsg(L.regeneratedAnnouncement(nextVer + 1, nextVer + 1));
       onRegeneratingChange?.(false);
       onVersionChange?.(nextVer);
     }, 1100);
@@ -160,7 +202,7 @@ export function MessageActions({
     const next = Math.min(total - 1, Math.max(0, ver + d));
     if (next === ver) return;
     setVer(next);
-    setStatusMsg(`第 ${next + 1} 版，共 ${total} 版`);
+    setStatusMsg(L.versionAnnouncement(next + 1, total));
     onVersionChange?.(next);
   };
   const toggleReason = (r: string) =>
@@ -169,7 +211,7 @@ export function MessageActions({
     const hadFocus = !!chipsRef.current?.contains(document.activeElement);
     onFeedbackSubmit?.(reasons);
     setSent(true);
-    setStatusMsg("谢谢反馈");
+    setStatusMsg(L.feedbackSent);
     if (hadFocus) downBtnRef.current?.focus();
     if (sentTimerRef.current) clearTimeout(sentTimerRef.current);
     sentTimerRef.current = setTimeout(() => {
@@ -181,7 +223,7 @@ export function MessageActions({
     }, 1200);
   };
 
-  const copyTip = copyState === "ok" ? "已复制" : copyState === "fail" ? "复制失败" : "复制";
+  const copyTip = copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy;
   const tipProps = {
     tipHidden,
     onTipReset: () => setTipHidden(false),
@@ -191,23 +233,23 @@ export function MessageActions({
   return (
     <div className="mui-anim mui-ma-wrap">
       <style>{muiTokens + css}</style>
-      <div className="mui-ma" role="toolbar" aria-label="消息操作">
-        <ActionBtn tip={copyTip} label="复制" ok={copyState === "ok"} fail={copyState === "fail"} onClick={copy} {...tipProps}>
+      <div className="mui-ma" role="toolbar" aria-label={L.toolbarAria}>
+        <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "ok"} fail={copyState === "fail"} onClick={copy} {...tipProps}>
           {copyState === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}
         </ActionBtn>
         <span className="mui-ma-sr" role="status" aria-live="polite">
           {statusMsg}
         </span>
-        <ActionBtn tip="重新生成" label="重新生成" busy={busy} onClick={regen} {...tipProps}>
+        <ActionBtn tip={L.regenerate} label={L.regenerate} busy={busy} onClick={regen} {...tipProps}>
           <IconRefresh size={14} className={busy ? "mui-ma-spin" : ""} />
         </ActionBtn>
-        <ActionBtn tip="有帮助" label="有帮助" active={feedback === "up"} pressed={feedback === "up"} onClick={() => vote("up")} {...tipProps}>
+        <ActionBtn tip={L.helpful} label={L.helpful} active={feedback === "up"} pressed={feedback === "up"} onClick={() => vote("up")} {...tipProps}>
           <IconThumbUp size={14} />
         </ActionBtn>
         <ActionBtn
           btnRef={downBtnRef}
-          tip="没帮助"
-          label="没帮助"
+          tip={L.notHelpful}
+          label={L.notHelpful}
           active={feedback === "down"}
           pressed={feedback === "down"}
           expanded={showChips}
@@ -217,16 +259,16 @@ export function MessageActions({
         >
           <IconThumbDown size={14} />
         </ActionBtn>
-        <ActionBtn tip="分享" label="分享" onClick={onShare} {...tipProps}>
+        <ActionBtn tip={L.share} label={L.share} onClick={onShare} {...tipProps}>
           <IconShare size={14} />
         </ActionBtn>
         {total > 1 && (
           <span className="mui-ma-ver">
-            <button type="button" onClick={() => move(-1)} disabled={ver === 0} aria-label="上一版">
+            <button type="button" onClick={() => move(-1)} disabled={ver === 0} aria-label={L.prevVersion}>
               <IconChevronLeft size={13} />
             </button>
             <span className="mui-ma-ver-num">{ver + 1}/{total}</span>
-            <button type="button" onClick={() => move(1)} disabled={ver === total - 1} aria-label="下一版">
+            <button type="button" onClick={() => move(1)} disabled={ver === total - 1} aria-label={L.nextVersion}>
               <IconChevronRight size={13} />
             </button>
           </span>
@@ -235,7 +277,7 @@ export function MessageActions({
       <div id={chipsId} ref={chipsRef} className={`mui-ma-chips ${showChips ? "open" : ""}`} inert={!showChips}>
         <div className="mui-ma-chips-inner">
           {sent ? (
-            <span className="mui-ma-sent" role="status"><IconCheck size={13} /> 谢谢反馈</span>
+            <span className="mui-ma-sent" role="status"><IconCheck size={13} /> {L.feedbackSent}</span>
           ) : (
             <>
               {feedbackOptions.map((r, i) => (
@@ -249,7 +291,7 @@ export function MessageActions({
                   {r}
                 </button>
               ))}
-              <button type="button" className="mui-ma-send" onClick={submit}>Send</button>
+              <button type="button" className="mui-ma-send" onClick={submit}>{L.sendFeedback}</button>
             </>
           )}
         </div>

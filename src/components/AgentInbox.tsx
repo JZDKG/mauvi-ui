@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArrowUpRight, IconCheck, IconChevronDown, IconRefresh } from "./icons";
 
 export type InboxStatus = "running" | "done" | "failed" | "waiting";
@@ -15,36 +15,93 @@ export interface InboxTask {
   /** 最近步骤，展开时展示 */
   steps?: string[];
 }
+
+export interface AgentInboxLabels {
+  title?: string;
+  tabAll?: string;
+  tabRunning?: string;
+  tabWaiting?: string;
+  tabFailed?: string;
+  statusRunning?: string;
+  statusDone?: string;
+  statusFailed?: string;
+  statusWaiting?: string;
+  approve?: string;
+  reject?: string;
+  retry?: string;
+  open?: string;
+  feedbackApproved?: string;
+  feedbackRejected?: string;
+  feedbackRetried?: string;
+  totalCountAria?: (count: number) => string;
+  filterAria?: (title: string) => string;
+  emptyFilter?: (tabLabel: string) => string;
+  viewAll?: string;
+  recentStepsAria?: string;
+  actionAnnouncement?: (taskTitle: string, feedbackLabel: string) => string;
+}
+
 export interface AgentInboxProps {
   tasks: InboxTask[];
   onAction?: (id: string, action: InboxAction) => void;
   title?: string;
+  labels?: AgentInboxLabels;
 }
 
 type Filter = "all" | "running" | "waiting" | "failed";
-const TABS: { key: Filter; label: string }[] = [
-  { key: "all", label: "全部" },
-  { key: "running", label: "运行中" },
-  { key: "waiting", label: "待审批" },
-  { key: "failed", label: "失败" },
-];
-const STATUS_LABEL: Record<InboxStatus, string> = {
-  running: "运行中", done: "已完成", failed: "失败", waiting: "待审批",
-};
-const ACTION_FEEDBACK: Record<Exclude<InboxAction, "open">, string> = {
-  approve: "已批准",
-  reject: "已拒绝",
-  retry: "已触发重试",
+
+const DEFAULT_LABELS: Required<AgentInboxLabels> = {
+  title: "Agent Inbox",
+  tabAll: "All",
+  tabRunning: "Running",
+  tabWaiting: "Needs approval",
+  tabFailed: "Failed",
+  statusRunning: "Running",
+  statusDone: "Done",
+  statusFailed: "Failed",
+  statusWaiting: "Needs approval",
+  approve: "Approve",
+  reject: "Reject",
+  retry: "Retry",
+  open: "Open",
+  feedbackApproved: "Approved",
+  feedbackRejected: "Rejected",
+  feedbackRetried: "Retry triggered",
+  totalCountAria: (count) => `${count} ${count === 1 ? "task" : "tasks"} total`,
+  filterAria: (title) => `${title} filters`,
+  emptyFilter: (tabLabel) => `No "${tabLabel}" tasks`,
+  viewAll: "View all",
+  recentStepsAria: "Recent steps",
+  actionAnnouncement: (taskTitle, fb) => `"${taskTitle}" — ${fb}`,
 };
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
-export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInboxProps) {
+export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentInboxProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
+  const tabs: { key: Filter; label: string }[] = [
+    { key: "all", label: L.tabAll },
+    { key: "running", label: L.tabRunning },
+    { key: "waiting", label: L.tabWaiting },
+    { key: "failed", label: L.tabFailed },
+  ];
+  const statusLabels: Record<InboxStatus, string> = {
+    running: L.statusRunning,
+    done: L.statusDone,
+    failed: L.statusFailed,
+    waiting: L.statusWaiting,
+  };
+  const actionFeedback: Record<Exclude<InboxAction, "open">, string> = {
+    approve: L.feedbackApproved,
+    reject: L.feedbackRejected,
+    retry: L.feedbackRetried,
+  };
   const reduceMotion = useReducedMotion();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
-  const [feedback, setFeedback] = useState<Record<string, { action: Exclude<InboxAction, "open">; label: string }>>({});
+  const [feedback, setFeedback] = useState<Record<string, Exclude<InboxAction, "open">>>({});
   const [announce, setAnnounce] = useState("");
 
   const prevIds = useRef<Set<string> | null>(null);
@@ -93,9 +150,9 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
     e.stopPropagation();
     onAction?.(task.id, action);
     if (action !== "open") {
-      const label = ACTION_FEEDBACK[action];
-      setFeedback((prev) => ({ ...prev, [task.id]: { action, label } }));
-      setAnnounce(`「${task.title}」${label}`);
+      const label = actionFeedback[action];
+      setFeedback((prev) => ({ ...prev, [task.id]: action }));
+      setAnnounce(L.actionAnnouncement(task.title, label));
       const prevTimer = feedbackTimersRef.current.get(task.id);
       if (prevTimer) clearTimeout(prevTimer);
       const timer = setTimeout(() => {
@@ -129,13 +186,13 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
 
   const onTabKeyDown = (e: KeyboardEvent, idx: number) => {
     let next = idx;
-    if (e.key === "ArrowRight") next = (idx + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (idx - 1 + TABS.length) % TABS.length;
+    if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
     else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = TABS.length - 1;
+    else if (e.key === "End") next = tabs.length - 1;
     else return;
     e.preventDefault();
-    selectTab(TABS[next].key, next);
+    selectTab(tabs[next].key, next);
   };
 
   const onRowKeyDown = (e: KeyboardEvent, taskId: string, expanded: boolean) => {
@@ -166,11 +223,11 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
         <style>{muiTokens + css}</style>
         <div className="mui-ai-head">
           <span className="mui-ai-title">{title}</span>
-          <span className="mui-ai-count" aria-label={`共 ${tasks.length} 项任务`}>{tasks.length}</span>
+          <span className="mui-ai-count" aria-label={L.totalCountAria(tasks.length)}>{tasks.length}</span>
         </div>
 
-        <div className="mui-ai-tabs" role="tablist" aria-label={`${title} 筛选`}>
-          {TABS.map((tab, idx) => {
+        <div className="mui-ai-tabs" role="tablist" aria-label={L.filterAria(title)}>
+          {tabs.map((tab, idx) => {
             const active = filter === tab.key;
             return (
               <button
@@ -222,14 +279,14 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
             >
               {visible.length === 0 ? (
                 <div className="mui-ai-empty">
-                  <span>没有符合「{TABS.find((t) => t.key === filter)?.label}」的任务</span>
+                  <span>{L.emptyFilter(tabs.find((t) => t.key === filter)?.label ?? filter)}</span>
                   {filter !== "all" && (
                     <button
                       type="button"
                       className="mui-ai-empty-reset"
                       onClick={() => selectTab("all", 0)}
                     >
-                      查看全部
+                      {L.viewAll}
                     </button>
                   )}
                 </div>
@@ -237,7 +294,7 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
                 visible.map((task, i) => {
                   const expanded = expandedId === task.id;
                   const panelId = `${baseId}-row-${task.id}`;
-                  const fb = feedback[task.id];
+                  const fbAction = feedback[task.id];
                   const isNew = newIds.has(task.id);
                   return (
                     <motion.div
@@ -269,7 +326,7 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
                             className={`mui-ai-dot ${task.status === "running" ? "pulse" : ""}`}
                             aria-hidden="true"
                           />
-                          {STATUS_LABEL[task.status]}
+                          {statusLabels[task.status]}
                         </span>
                         <span className="mui-ai-task">
                           <span className="mui-ai-task-title">{task.title}</span>
@@ -294,7 +351,7 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
                           >
                             <div className="mui-ai-detail">
                               {task.steps && task.steps.length > 0 && (
-                                <ul className="mui-ai-steps" aria-label="最近步骤">
+                                <ul className="mui-ai-steps" aria-label={L.recentStepsAria}>
                                   {task.steps.map((step, si) => (
                                     <li key={si} className="mui-ai-step">
                                       <span className="mui-ai-step-rail" aria-hidden="true">
@@ -308,23 +365,23 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
                               <div className="mui-ai-actions">
                                 {task.status === "waiting" && (
                                   <>
-                                    <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "approve")}>Approve</button>
-                                    <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "reject")}>Reject</button>
+                                    <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "approve")}>{L.approve}</button>
+                                    <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "reject")}>{L.reject}</button>
                                   </>
                                 )}
                                 {task.status === "failed" && (
                                   <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "retry")}>
-                                    <IconRefresh size={13} /> Retry
+                                    <IconRefresh size={13} /> {L.retry}
                                   </button>
                                 )}
                                 <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "open")}>
-                                  Open <IconArrowUpRight size={13} />
+                                  {L.open} <IconArrowUpRight size={13} />
                                 </button>
                                 <AnimatePresence>
-                                  {fb && (
+                                  {fbAction && (
                                     <motion.span
-                                      key={fb.action}
-                                      className={`mui-ai-feedback is-${fb.action}`}
+                                      key={fbAction}
+                                      className={`mui-ai-feedback is-${fbAction}`}
                                       role="status"
                                       initial={reduceMotion ? false : { opacity: 0, y: 2, scale: 0.96 }}
                                       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -332,7 +389,7 @@ export function AgentInbox({ tasks, onAction, title = "Agent Inbox" }: AgentInbo
                                       transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
                                     >
                                       <IconCheck size={12} />
-                                      {fb.label}
+                                      {actionFeedback[fbAction]}
                                     </motion.span>
                                   )}
                                 </AnimatePresence>

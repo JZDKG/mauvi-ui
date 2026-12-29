@@ -1,13 +1,28 @@
 // @dependency motion (motion/react)
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 
 export interface CostBreakdownItem {
   label: string;
   cost: number;
   /** 条形颜色，任意 CSS 颜色值；不传则按顺序取 token 色 */
   color?: string;
+}
+
+export interface CostCardLabels {
+  monthSpendTitle?: string;
+  deltaTooltip?: string;
+  vsYesterday?: string;
+  monthSpendSr?: (formattedAmount: string) => string;
+  todayPrefix?: string;
+  yesterdayText?: (formattedAmount: string) => string;
+  budgetAria?: string;
+  budgetValueText?: (pct: string, overFormatted?: string) => string;
+  usedPrefix?: string;
+  overBudgetSuffix?: (overFormatted: string) => string;
+  budgetTotal?: (budgetFormatted: string) => string;
+  breakdownHeading?: string;
 }
 
 export interface CostCardProps {
@@ -21,13 +36,30 @@ export interface CostCardProps {
   budget?: number;
   breakdown?: CostBreakdownItem[];
   currency?: string;
+  labels?: CostCardLabels;
 }
+
+const DEFAULT_LABELS: Required<CostCardLabels> = {
+  monthSpendTitle: "Monthly Spend",
+  deltaTooltip: "Today vs. yesterday",
+  vsYesterday: "vs. yesterday",
+  monthSpendSr: (formattedAmount) => `Monthly spend ${formattedAmount}`,
+  todayPrefix: "Today",
+  yesterdayText: (formattedAmount) => `Yesterday ${formattedAmount}`,
+  budgetAria: "Budget usage",
+  budgetValueText: (pct, overFormatted) =>
+    `${pct}% used${overFormatted ? `, over budget by ${overFormatted}` : ""}`,
+  usedPrefix: "Used",
+  overBudgetSuffix: (overFormatted) => ` · Over by ${overFormatted}`,
+  budgetTotal: (budgetFormatted) => `Budget ${budgetFormatted}`,
+  breakdownHeading: "By Model",
+};
 
 const DEFAULT_BREAKDOWN: CostBreakdownItem[] = [
   { label: "Claude Sonnet", cost: 48.2 },
   { label: "Codex", cost: 24.6 },
   { label: "Gemini Flash", cost: 9.85 },
-  { label: "本地模型", cost: 3.75 },
+  { label: "Local Models", cost: 3.75 },
 ];
 
 const BAR_COLORS = [
@@ -47,7 +79,9 @@ export function CostCard({
   budget = 100,
   breakdown = DEFAULT_BREAKDOWN,
   currency = "$",
+  labels,
 }: CostCardProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useReducedMotion();
   const safeMonth = Number.isFinite(monthCost) ? Math.max(0, monthCost) : 0;
   const safeToday = Number.isFinite(todayCost) ? Math.max(0, todayCost) : 0;
@@ -107,30 +141,30 @@ export function CostCard({
     >
       <style>{muiTokens + css}</style>
       <div className="mui-cost-head">
-        <span className="mui-cost-title">本月花费</span>
+        <span className="mui-cost-title">{L.monthSpendTitle}</span>
         {delta !== null && (
           <span
             className={`mui-cost-pill ${isFlat ? "flat" : up ? "up" : "down"}`}
-            title="今日与昨日对比"
+            title={L.deltaTooltip}
           >
             <span className="mui-cost-pill-val">
               {isFlat ? "0.0%" : `${up ? "↑" : "↓"} ${Math.abs(delta).toFixed(1)}%`}
             </span>
-            <span className="mui-cost-pill-note">较昨日</span>
+            <span className="mui-cost-pill-note">{L.vsYesterday}</span>
           </span>
         )}
       </div>
 
       <div className="mui-cost-amount">
-        <span className="mui-cost-sr">本月花费 {fmt(safeMonth)}</span>
+        <span className="mui-cost-sr">{L.monthSpendSr(fmt(safeMonth))}</span>
         <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
         <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
       </div>
 
       <div className="mui-cost-today">
-        今日花费 <strong>{fmt(safeToday)}</strong>
+        {L.todayPrefix} <strong>{fmt(safeToday)}</strong>
         <span className="mui-cost-today-sep" aria-hidden="true">·</span>
-        昨日 {fmt(safeYesterday)}
+        {L.yesterdayText(fmt(safeYesterday))}
       </div>
 
       {safeBudget > 0 && (
@@ -141,8 +175,11 @@ export function CostCard({
             aria-valuenow={Math.min(100, Math.max(0, Math.round(budgetPct)))}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuetext={`已用 ${budgetPct.toFixed(0)}%${budgetPct > 100 ? `，已超支 ${fmt(safeMonth - safeBudget)}` : ""}`}
-            aria-label="预算使用进度"
+            aria-valuetext={L.budgetValueText(
+              budgetPct.toFixed(0),
+              budgetPct > 100 ? fmt(safeMonth - safeBudget) : undefined,
+            )}
+            aria-label={L.budgetAria}
           >
             <motion.span
               className="mui-cost-budget-fill"
@@ -154,12 +191,12 @@ export function CostCard({
           </div>
           <div className="mui-cost-budget-meta">
             <span>
-              已用 <strong className={`mui-cost-budget-pct ${budgetState}`}>{budgetPct.toFixed(0)}%</strong>
+              {L.usedPrefix} <strong className={`mui-cost-budget-pct ${budgetState}`}>{budgetPct.toFixed(0)}%</strong>
               {budgetState === "over" && (
-                <span className="mui-cost-over"> · 已超支 {fmt(safeMonth - safeBudget)}</span>
+                <span className="mui-cost-over">{L.overBudgetSuffix(fmt(safeMonth - safeBudget))}</span>
               )}
             </span>
-            <span>预算 {fmt(safeBudget)}</span>
+            <span>{L.budgetTotal(fmt(safeBudget))}</span>
           </div>
         </div>
       )}
@@ -167,7 +204,7 @@ export function CostCard({
       {safeBreakdown.length > 0 && (
         <div className="mui-cost-breakdown">
           <div className="mui-cost-breakdown-head">
-            <span>按模型拆分</span>
+            <span>{L.breakdownHeading}</span>
             <span className="mui-cost-breakdown-total">{fmt(totalBreakdown)}</span>
           </div>
           <ul className="mui-cost-rows" role="list">

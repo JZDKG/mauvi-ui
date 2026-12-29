@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 
 export interface SegmentedOption {
   value: string;
@@ -12,6 +12,11 @@ export interface SegmentedOption {
   disabled?: boolean;
 }
 export type SegmentedVariant = "pills" | "track" | "underline";
+
+export interface SegmentedControlLabels {
+  ariaLabel?: string;
+}
+
 export interface SegmentedControlProps {
   options: SegmentedOption[];
   value?: string;
@@ -20,7 +25,12 @@ export interface SegmentedControlProps {
   ariaLabel?: string;
   /** pills 独立药丸 / track 轨道滑块 / underline 下划线 */
   variant?: SegmentedVariant;
+  labels?: SegmentedControlLabels;
 }
+
+const DEFAULT_LABELS: Required<SegmentedControlLabels> = {
+  ariaLabel: "Options",
+};
 
 const SLIDE_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
 const DRAG_SPRING = { type: "spring", stiffness: 620, damping: 42, mass: 0.6 } as const;
@@ -30,9 +40,12 @@ export function SegmentedControl({
   value,
   defaultValue,
   onChange,
-  ariaLabel = "选项",
+  ariaLabel: ariaLabelProp,
   variant = "track",
+  labels,
 }: SegmentedControlProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const ariaLabel = ariaLabelProp ?? L.ariaLabel;
   const reduceMotion = useReducedMotion();
   const groupId = useId();
   const firstEnabledIdx = options.findIndex((o) => !o.disabled);

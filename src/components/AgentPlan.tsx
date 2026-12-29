@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -11,6 +11,34 @@ export interface PlanStep {
   status: PlanStepStatus;
   elapsedLabel?: string;
 }
+
+export interface AgentPlanLabels {
+  title?: string;
+  reorderAria?: (stepTitle: string, position: number) => string;
+  editInputAria?: string;
+  editHintTitle?: string;
+  renameStepAria?: (stepTitle: string) => string;
+  retry?: string;
+  editStepAria?: (stepTitle: string) => string;
+  deleteStepAria?: (stepTitle: string) => string;
+  newStepDefaultTitle?: string;
+  countAria?: (done: number, total: number) => string;
+  progressAria?: (planTitle: string) => string;
+  empty?: string;
+  addStep?: string;
+  renamedAnnouncement?: (newTitle: string) => string;
+  renameCancelledAnnouncement?: string;
+  addedAnnouncement?: string;
+  deletedAnnouncement?: (stepTitle: string) => string;
+  retryingAnnouncement?: (stepTitle: string) => string;
+  orderUpdatedAnnouncement?: string;
+  droppedAtAnnouncement?: (stepTitle: string, position: number) => string;
+  droppedUnchangedAnnouncement?: (stepTitle: string) => string;
+  grabbedAnnouncement?: (stepTitle: string, position: number) => string;
+  moveCancelledAnnouncement?: (stepTitle: string) => string;
+  movedToAnnouncement?: (stepTitle: string, position: number, total: number) => string;
+}
+
 export interface AgentPlanProps {
   /** 初始步骤，内部 state 管理后续增删改与排序 */
   steps: PlanStep[];
@@ -18,7 +46,37 @@ export interface AgentPlanProps {
   running?: boolean;
   onChange?: (steps: PlanStep[]) => void;
   title?: string;
+  labels?: AgentPlanLabels;
 }
+
+const DEFAULT_LABELS: Required<AgentPlanLabels> = {
+  title: "Execution Plan",
+  reorderAria: (stepTitle, position) => `Reorder "${stepTitle}" (item ${position})`,
+  editInputAria: "Edit step",
+  editHintTitle: "Double-click or press Enter to edit",
+  renameStepAria: (stepTitle) => `${stepTitle}, double-click or press Enter to rename`,
+  retry: "Retry",
+  editStepAria: (stepTitle) => `Edit "${stepTitle}"`,
+  deleteStepAria: (stepTitle) => `Delete "${stepTitle}"`,
+  newStepDefaultTitle: "New step",
+  countAria: (done, total) => `${done} of ${total} completed`,
+  progressAria: (planTitle) => `${planTitle} progress`,
+  empty: "No steps yet",
+  addStep: "+ Add step",
+  renamedAnnouncement: (newTitle) => `Renamed to "${newTitle}"`,
+  renameCancelledAnnouncement: "Rename cancelled",
+  addedAnnouncement: "Added new step",
+  deletedAnnouncement: (stepTitle) => `Deleted "${stepTitle}"`,
+  retryingAnnouncement: (stepTitle) => `Retrying "${stepTitle}"`,
+  orderUpdatedAnnouncement: "Step order updated",
+  droppedAtAnnouncement: (stepTitle, position) => `Placed "${stepTitle}" at item ${position}`,
+  droppedUnchangedAnnouncement: (stepTitle) => `Dropped "${stepTitle}"`,
+  grabbedAnnouncement: (stepTitle, position) =>
+    `Grabbed "${stepTitle}", item ${position}. Use Up and Down arrow keys to move, Space or Enter to drop, Escape to cancel`,
+  moveCancelledAnnouncement: (stepTitle) => `Cancelled moving "${stepTitle}"`,
+  movedToAnnouncement: (stepTitle, position, total) =>
+    `Moved "${stepTitle}" to item ${position} of ${total}`,
+};
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -53,6 +111,7 @@ interface PlanRowProps {
   onPointerDragEnd: () => void;
   onRetry: (id: string) => void;
   onDelete: (id: string) => void;
+  L: Required<AgentPlanLabels>;
 }
 
 function PlanRow({
@@ -76,6 +135,7 @@ function PlanRow({
   onPointerDragEnd,
   onRetry,
   onDelete,
+  L,
 }: PlanRowProps) {
   const dragControls = useDragControls();
 
@@ -121,7 +181,7 @@ function PlanRow({
           className="mui-ap-grip"
           disabled={isEditing}
           aria-pressed={isGrabbed}
-          aria-label={`排序「${s.title}」（第 ${i + 1} 项）`}
+          aria-label={L.reorderAria(s.title, i + 1)}
           onPointerDown={(e) => {
             if (isEditing || e.button !== 0) return;
             onPointerDragSnapshot();
@@ -157,15 +217,15 @@ function PlanRow({
             onChange={(e) => onDraftChange(e.target.value)}
             onBlur={() => onSaveEdit(s.id)}
             onKeyDown={(e) => onEditKey(e, s.id)}
-            aria-label="编辑步骤"
+            aria-label={L.editInputAria}
           />
         ) : (
           <span
             role="button"
             tabIndex={0}
             className={`mui-ap-name ${s.status === "done" ? "done" : ""}`}
-            title="双击或按回车编辑"
-            aria-label={`${s.title}，双击或按回车重命名`}
+            title={L.editHintTitle}
+            aria-label={L.renameStepAria(s.title)}
             onDoubleClick={() => onStartEdit(s)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "F2") {
@@ -180,7 +240,7 @@ function PlanRow({
 
         {s.status === "failed" && (
           <button type="button" className="mui-ap-retry" onClick={() => onRetry(s.id)}>
-            重试
+            {L.retry}
           </button>
         )}
 
@@ -190,7 +250,7 @@ function PlanRow({
           <button
             type="button"
             className="mui-ap-action mui-ap-edit"
-            aria-label={`编辑「${s.title}」`}
+            aria-label={L.editStepAria(s.title)}
             onClick={() => onStartEdit(s)}
           >
             <IconPencil size={12} />
@@ -200,7 +260,7 @@ function PlanRow({
         <button
           type="button"
           className="mui-ap-action mui-ap-del"
-          aria-label={`删除「${s.title}」`}
+          aria-label={L.deleteStepAria(s.title)}
           onClick={() => onDelete(s.id)}
         >
           <IconX size={13} />
@@ -210,7 +270,9 @@ function PlanRow({
   );
 }
 
-export function AgentPlan({ steps: initial, running, onChange, title = "执行计划" }: AgentPlanProps) {
+export function AgentPlan({ steps: initial, running, onChange, title: titleProp, labels }: AgentPlanProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
   const reduceMotion = useReducedMotion();
   const [steps, setSteps] = useState(initial);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -273,7 +335,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
       const target = current.find((s) => s.id === id);
       if (target && target.title !== t) {
         emit(current.map((s) => (s.id === id ? { ...s, title: t } : s)));
-        setAnnounce(`已重命名为「${t}」`);
+        setAnnounce(L.renamedAnnouncement(t));
       }
     }
   };
@@ -290,15 +352,15 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
       cancelled.current = true;
       editingIdRef.current = null;
       setEditingId(null);
-      setAnnounce("已取消重命名");
+      setAnnounce(L.renameCancelledAnnouncement);
     }
   };
 
   const addStep = () => {
-    const step: PlanStep = { id: `step-${Date.now()}-${seq.current++}`, title: "新步骤", status: "todo" };
+    const step: PlanStep = { id: `step-${Date.now()}-${seq.current++}`, title: L.newStepDefaultTitle, status: "todo" };
     emit([...latestStepsRef.current, step]);
     startEdit(step);
-    setAnnounce("已添加新步骤");
+    setAnnounce(L.addedAnnouncement);
   };
 
   const deleteStep = (id: string) => {
@@ -308,13 +370,13 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
       setEditingId(null);
     }
     emit(latestStepsRef.current.filter((x) => x.id !== id));
-    if (target) setAnnounce(`已删除「${target.title}」`);
+    if (target) setAnnounce(L.deletedAnnouncement(target.title));
   };
 
   const retryStep = (id: string) => {
     const target = latestStepsRef.current.find((x) => x.id === id);
     emit(latestStepsRef.current.map((x) => (x.id === id ? { ...x, status: "running" } : x)));
-    if (target) setAnnounce(`正在重试「${target.title}」`);
+    if (target) setAnnounce(L.retryingAnnouncement(target.title));
   };
 
   const handlePointerDragSnapshot = () => {
@@ -342,7 +404,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
     setDragId(null);
     if (start && !sameOrder(start, current)) {
       onChange?.(current);
-      setAnnounce("已更新步骤顺序");
+      setAnnounce(L.orderUpdatedAnnouncement);
     }
   };
 
@@ -357,14 +419,14 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
         const current = latestStepsRef.current;
         if (start && !sameOrder(start, current)) {
           onChange?.(current);
-          setAnnounce(`已将「${step.title}」放到第 ${index + 1} 项`);
+          setAnnounce(L.droppedAtAnnouncement(step.title, index + 1));
         } else {
-          setAnnounce(`已放下「${step.title}」`);
+          setAnnounce(L.droppedUnchangedAnnouncement(step.title));
         }
       } else {
         grabStartStepsRef.current = latestStepsRef.current;
         setGrabbedId(step.id);
-        setAnnounce(`已抓取「${step.title}」，当前第 ${index + 1} 项，按上下方向键移动，按空格或回车放下，按 Esc 取消`);
+        setAnnounce(L.grabbedAnnouncement(step.title, index + 1));
       }
       return;
     }
@@ -380,7 +442,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
         latestStepsRef.current = start;
         setSteps(start);
       }
-      setAnnounce(`已取消移动「${step.title}」`);
+      setAnnounce(L.moveCancelledAnnouncement(step.title));
       return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -397,7 +459,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
       pendingFocusIdRef.current = step.id;
       latestStepsRef.current = next;
       setSteps(next);
-      setAnnounce(`「${step.title}」已移至第 ${to + 1} 项，共 ${next.length} 项`);
+      setAnnounce(L.movedToAnnouncement(step.title, to + 1, next.length));
     }
   };
 
@@ -427,7 +489,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
         <style>{muiTokens + css}</style>
         <div className="mui-ap-head">
           <span className="mui-ap-title">{title}</span>
-          <span className="mui-ap-count" aria-label={`已完成 ${done}，共 ${total} 项`}>
+          <span className="mui-ap-count" aria-label={L.countAria(done, total)}>
             {done}/{total}
           </span>
         </div>
@@ -438,7 +500,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
           aria-valuenow={done}
           aria-valuemin={0}
           aria-valuemax={Math.max(total, 1)}
-          aria-label={`${title}进度`}
+          aria-label={L.progressAria(title)}
         >
           <motion.div
             className={`mui-ap-bar-fill ${total > 0 && done === total ? "is-complete" : ""}`}
@@ -454,7 +516,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
 
         <div className="mui-ap-list">
           {steps.length === 0 ? (
-            <div className="mui-ap-empty">暂无步骤</div>
+            <div className="mui-ap-empty">{L.empty}</div>
           ) : (
             <Reorder.Group
               axis="y"
@@ -490,6 +552,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
                     onPointerDragEnd={handlePointerDragEnd}
                     onRetry={retryStep}
                     onDelete={deleteStep}
+                    L={L}
                   />
                 ))}
               </AnimatePresence>
@@ -498,7 +561,7 @@ export function AgentPlan({ steps: initial, running, onChange, title = "执行�
         </div>
 
         <button type="button" className="mui-ap-add" onClick={addStep}>
-          + 添加步骤
+          {L.addStep}
         </button>
         <div className="mui-ap-sr" role="status" aria-live="polite" aria-atomic="true">
           {announce}

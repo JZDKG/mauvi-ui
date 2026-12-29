@@ -1,28 +1,42 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
   id: string;
   title: string;
   detail?: string;
-  /** 两个快捷答案，如 ["批准", "拒绝"]，第一个为主钮 */
+  /** 两个快捷答案，如 ["Approve", "Deny"]，第一个为主钮 */
   actions: [string, string];
   risk?: "low" | "medium" | "high";
 }
+
+export interface DecisionInboxLabels {
+  pendingTitle?: (count: number) => string;
+  emptyText?: string;
+  riskLow?: string;
+  riskMedium?: string;
+  riskHigh?: string;
+  decidedAnnouncement?: (action: string, title: string) => string;
+}
+
 export interface DecisionInboxProps {
   items: DecisionItem[];
   onDecide?: (id: string, action: string) => void;
   emptyText?: string;
   title?: string;
+  labels?: DecisionInboxLabels;
 }
 
-const RISK_LABEL: Record<NonNullable<DecisionItem["risk"]>, string> = {
-  low: "低风险",
-  medium: "中风险",
-  high: "高风险",
+const DEFAULT_LABELS: Required<DecisionInboxLabels> = {
+  pendingTitle: (count) => `${count} pending ${count === 1 ? "decision" : "decisions"}`,
+  emptyText: "All clear — the agent can continue.",
+  riskLow: "Low risk",
+  riskMedium: "Medium risk",
+  riskHigh: "High risk",
+  decidedAnnouncement: (action, itemTitle) => `Selected "${action}": ${itemTitle}`,
 };
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -30,9 +44,17 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 export function DecisionInbox({
   items: propItems,
   onDecide,
-  emptyText = "没有待决事项，Agent 可以继续了",
+  emptyText,
   title,
+  labels,
 }: DecisionInboxProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const resolvedEmptyText = emptyText ?? L.emptyText;
+  const riskLabels: Record<NonNullable<DecisionItem["risk"]>, string> = {
+    low: L.riskLow,
+    medium: L.riskMedium,
+    high: L.riskHigh,
+  };
   const reduceMotion = useReducedMotion();
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
@@ -138,7 +160,7 @@ export function DecisionInbox({
     const hadFocus = !!rootRef.current?.contains(document.activeElement);
     pendingFocusRef.current = { decidedId: item.id, hadFocus };
     setAnswers((m) => ({ ...m, [item.id]: action }));
-    setStatusMsg(`已选择「${action}」：${item.title}`);
+    setStatusMsg(L.decidedAnnouncement(action, item.title));
     if (manualOpenId === item.id) setManualOpenId(null);
     if (collapsedId === item.id) setCollapsedId(null);
     onDecide?.(item.id, action);
@@ -170,10 +192,10 @@ export function DecisionInbox({
       <div className="mui-di-head">
         <IconAlert size={16} />
         <span className="mui-di-head-title" aria-live={title ? undefined : "polite"}>
-          {title ?? `${remaining} 项待你决定`}
+          {title ?? L.pendingTitle(remaining)}
         </span>
         {title && remaining > 0 && (
-          <span className="mui-di-count" aria-live="polite" aria-label={`${remaining} 项待你决定`}>
+          <span className="mui-di-count" aria-live="polite" aria-label={L.pendingTitle(remaining)}>
             {remaining}
           </span>
         )}
@@ -199,7 +221,7 @@ export function DecisionInbox({
                 <span className="mui-di-empty-check" aria-hidden>
                   <IconCheck size={13} />
                 </span>
-                {emptyText}
+                {resolvedEmptyText}
               </div>
             </motion.div>
           ) : (
@@ -238,7 +260,7 @@ export function DecisionInbox({
                       <span className="mui-di-title">{item.title}</span>
                       {item.risk && (
                         <span className={`mui-di-risk risk-${item.risk}`}>
-                          {RISK_LABEL[item.risk]}
+                          {riskLabels[item.risk]}
                         </span>
                       )}
                       <IconChevronDown

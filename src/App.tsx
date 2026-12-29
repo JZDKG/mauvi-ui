@@ -111,6 +111,7 @@ function Section({
           filename={t.sectionUi.usageFilename(name)}
           language="tsx"
           showLineNumbers={false}
+          labels={t.componentLabels.codeBlock}
         />
       </div>
     </section>
@@ -235,6 +236,7 @@ function ShowcasePage() {
                 if (next === "en" || next === "zh") setLocale(next as Locale);
               }}
               options={LANG_OPTIONS}
+              labels={t.componentLabels.segmentedControl}
             />
           </div>
           <button
@@ -283,7 +285,7 @@ function ShowcasePage() {
             <a className="hero-cta" href="#tool-call-card">{t.hero.browseCta}</a>
           </div>
           <div className="hero-demo">
-            <ThinkingLoader key={`hero-${locale}`} phases={t.hero.phases} />
+            <ThinkingLoader key={`hero-${locale}`} phases={t.hero.phases} labels={t.componentLabels.thinkingLoader} />
           </div>
         </div>
 
@@ -306,6 +308,7 @@ function ShowcasePage() {
                 durationMs={320}
                 args={{ path: "DESIGN.md" }}
                 result={{ lines: 412, tokens: 6800 }}
+                labels={t.componentLabels.toolCallCard}
               />
               <ToolCallCard
                 name="shell"
@@ -313,6 +316,7 @@ function ShowcasePage() {
                 status="running"
                 args={{ cmd: "pnpm test:fast", cwd: "~/Mauvi" }}
                 result={"✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
+                labels={t.componentLabels.toolCallCard}
               />
               <ToolCallCard
                 name="edit_file"
@@ -327,6 +331,7 @@ function ShowcasePage() {
                   setToolStatus("running");
                   setTimeout(() => setToolStatus("done"), 1600);
                 }}
+                labels={t.componentLabels.toolCallCard}
               />
             </ToolCallGroup>
           </div>
@@ -342,6 +347,7 @@ function ShowcasePage() {
             key={`${inboxKey}-${locale}`}
             emptyText={t.demos.decisionInbox.emptyText}
             items={t.demos.decisionInbox.items}
+            labels={t.componentLabels.decisionInbox}
           />
         </Section>
 
@@ -352,6 +358,7 @@ function ShowcasePage() {
               phases={t.demos.thinkingLoader.phases}
               done={thinkingDone}
               doneText={t.demos.thinkingLoader.doneText}
+              labels={t.componentLabels.thinkingLoader}
             />
             <button type="button" className="mini-btn" onClick={() => setThinkingDone((d) => !d)}>
               {thinkingDone ? t.demos.thinkingLoader.backToThinking : t.demos.thinkingLoader.markDone}
@@ -373,6 +380,7 @@ function ShowcasePage() {
                 feedbackOptions={t.demos.messageActions.feedbackOptions}
                 onRegeneratingChange={setMsgBusy}
                 onVersionChange={setMsgVer}
+                labels={t.componentLabels.messageActions}
               />
             </div>
           </div>
@@ -385,8 +393,13 @@ function ShowcasePage() {
               language="ts"
               highlightLines={[4]}
               code={t.demos.codeBlock.tsCode}
+              labels={t.componentLabels.codeBlock}
             />
-            <CodeBlock variant="shell" code={`$ pnpm test:fast\n✓ 285 tests passed in 4.2s`} />
+            <CodeBlock
+              variant="shell"
+              code={`$ pnpm test:fast\n✓ 285 tests passed in 4.2s`}
+              labels={t.componentLabels.codeBlock}
+            />
           </div>
         </Section>
 
@@ -400,6 +413,7 @@ function ShowcasePage() {
             key={`${runKey}-${locale}`}
             task={t.demos.activityLog.task}
             entries={t.demos.activityLog.entries}
+            labels={t.componentLabels.agentActivityLog}
           />
         </Section>
 
@@ -428,6 +442,7 @@ function ShowcasePage() {
                 value={perm}
                 onChange={setPerm}
                 options={t.demos.segmented.permOptions(fullLocked)}
+                labels={t.componentLabels.segmentedControl}
               />
             </div>
             <div className="seg-group">
@@ -438,6 +453,7 @@ function ShowcasePage() {
                 value={range}
                 onChange={setRange}
                 options={t.demos.segmented.rangeOptions}
+                labels={t.componentLabels.segmentedControl}
               />
             </div>
             <div className="seg-group">
@@ -448,6 +464,7 @@ function ShowcasePage() {
                 value={tab}
                 onChange={setTab}
                 options={t.demos.segmented.viewOptions}
+                labels={t.componentLabels.segmentedControl}
               />
             </div>
           </div>
@@ -459,7 +476,11 @@ function ShowcasePage() {
           width={380}
           onReset={() => setNotifKey((k) => k + 1)}
         >
-          <NotificationStack key={`${notifKey}-${locale}`} items={t.demos.notifications.items} />
+          <NotificationStack
+            key={`${notifKey}-${locale}`}
+            items={t.demos.notifications.items}
+            labels={t.componentLabels.notificationStack}
+          />
         </Section>
 
         <Section
@@ -476,6 +497,7 @@ function ShowcasePage() {
               previewLabel="SHELL"
               preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"}
               timeoutSec={30}
+              labels={t.componentLabels.approvalCard}
             />
             <ApprovalCard
               agent={t.demos.approvalCard.lowAgent}
@@ -484,16 +506,21 @@ function ShowcasePage() {
               previewLabel="READ"
               preview={"read_file  ~/.config/mauvi/config.json"}
               timeoutSec={0}
+              labels={t.componentLabels.approvalCard}
             />
           </div>
         </Section>
 
         <Section id="agent-inbox" name="AgentInbox" width={520}>
-          <AgentInbox title={t.demos.agentInbox.title} tasks={t.demos.agentInbox.tasks} />
+          <AgentInbox
+            title={t.demos.agentInbox.title}
+            tasks={t.demos.agentInbox.tasks}
+            labels={t.componentLabels.agentInbox}
+          />
         </Section>
 
         <Section id="agent-tree" name="AgentTree" width={520}>
-          <AgentTree root={t.demos.agentTree.root} />
+          <AgentTree root={t.demos.agentTree.root} labels={t.componentLabels.agentTree} />
         </Section>
 
         <Section
@@ -502,7 +529,11 @@ function ShowcasePage() {
           width={640}
           onReset={() => setTraceKey((k) => k + 1)}
         >
-          <TraceWaterfall key={`${traceKey}-${locale}`} spans={t.demos.traceWaterfall.spans} />
+          <TraceWaterfall
+            key={`${traceKey}-${locale}`}
+            spans={t.demos.traceWaterfall.spans}
+            labels={t.componentLabels.traceWaterfall}
+          />
         </Section>
 
         <Section
@@ -516,6 +547,7 @@ function ShowcasePage() {
             running
             title={t.demos.agentPlan.title}
             steps={t.demos.agentPlan.steps}
+            labels={t.componentLabels.agentPlan}
           />
         </Section>
 
@@ -529,6 +561,7 @@ function ShowcasePage() {
               voiceRecording={voiceRec}
               mcpServers={mcpServers}
               placeholder={t.demos.chatComposer.placeholder}
+              labels={t.componentLabels.chatComposer}
               onVoiceInput={(rec) => {
                 setVoiceRec(rec);
                 if (rec) {
@@ -587,6 +620,7 @@ function ShowcasePage() {
             modelLabel="Mauvi · claude"
             text={t.demos.aiAnswer.text}
             sources={t.demos.aiAnswer.sources}
+            labels={t.componentLabels.aiAnswer}
           />
         </Section>
 
@@ -595,6 +629,7 @@ function ShowcasePage() {
             value={1}
             title={t.demos.autonomyDial.title}
             actions={t.demos.autonomyDial.actions}
+            labels={t.componentLabels.autonomyDial}
           />
         </Section>
 
@@ -608,6 +643,7 @@ function ShowcasePage() {
             key={`${ctxKey}-${locale}`}
             title={t.demos.contextUsage.title}
             segments={t.demos.contextUsage.segments}
+            labels={t.componentLabels.contextUsage}
           />
         </Section>
 
@@ -621,6 +657,7 @@ function ShowcasePage() {
             key={`${boardKey}-${locale}`}
             columns={t.demos.agentBoard.columns}
             cards={t.demos.agentBoard.cards}
+            labels={t.componentLabels.agentBoard}
           />
         </Section>
 
@@ -634,6 +671,7 @@ function ShowcasePage() {
             key={`${ckptKey}-${locale}`}
             title={t.demos.agentCheckpoints.title}
             checkpoints={t.demos.agentCheckpoints.checkpoints}
+            labels={t.componentLabels.agentCheckpoints}
           />
         </Section>
 
@@ -651,6 +689,7 @@ function ShowcasePage() {
             contextItems={t.demos.agentHandoff.contextItems}
             files={t.demos.agentHandoff.files}
             missing={t.demos.agentHandoff.missing}
+            labels={t.componentLabels.agentHandoff}
           />
         </Section>
 
@@ -660,22 +699,30 @@ function ShowcasePage() {
           width={460}
           onReset={() => setCostKey((k) => k + 1)}
         >
-          <CostCard key={`${costKey}-${locale}`} breakdown={t.demos.costCard.breakdown} />
+          <CostCard
+            key={`${costKey}-${locale}`}
+            breakdown={t.demos.costCard.breakdown}
+            labels={t.componentLabels.costCard}
+          />
         </Section>
 
         <Section id="model-picker" name="ModelPicker" width={420}>
           <div className="row">
             <span style={{ color: "#737373", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
-            <ModelPicker key={locale} models={t.demos.modelPicker.models} />
+            <ModelPicker
+              key={locale}
+              models={t.demos.modelPicker.models}
+              labels={t.componentLabels.modelPicker}
+            />
           </div>
         </Section>
 
         <Section id="diff-view" name="DiffView" width={620}>
-          <DiffView />
+          <DiffView labels={t.componentLabels.diffView} />
         </Section>
 
         <Section id="command-menu" name="CommandMenu" width={460}>
-          <CommandMenu commands={commandItems} />
+          <CommandMenu commands={commandItems} labels={t.componentLabels.commandMenu} />
         </Section>
 
         <Section
@@ -694,6 +741,7 @@ function ShowcasePage() {
               tasks={t.demos.agentQueue.tasks}
               workers={t.demos.agentQueue.workers}
               onRemove={(id) => setRemovedQueueId(id)}
+              labels={t.componentLabels.agentQueue}
             />
             {removedQueueId && (
               <div className="demo-hint" role="status" aria-live="polite">
@@ -707,11 +755,12 @@ function ShowcasePage() {
           <AgentHealthCard
             runs={t.demos.agentHealthCard.runs}
             errors={t.demos.agentHealthCard.errors}
+            labels={t.componentLabels.agentHealthCard}
           />
         </Section>
 
         <Section id="file-tree" name="FileTree" width={440}>
-          <FileTree title={t.demos.fileTree.title} />
+          <FileTree title={t.demos.fileTree.title} labels={t.componentLabels.fileTree} />
         </Section>
 
         <Section
@@ -724,6 +773,7 @@ function ShowcasePage() {
             key={`${termKey}-${locale}`}
             title={t.demos.terminalView.title}
             lines={t.demos.terminalView.lines}
+            labels={t.componentLabels.terminalView}
           />
         </Section>
 
@@ -733,7 +783,11 @@ function ShowcasePage() {
           width={560}
           onReset={() => setStreamKey((k) => k + 1)}
         >
-          <StreamingText key={`${streamKey}-${locale}`} text={t.demos.streamingText.text} />
+          <StreamingText
+            key={`${streamKey}-${locale}`}
+            text={t.demos.streamingText.text}
+            labels={t.componentLabels.streamingText}
+          />
         </Section>
 
         <Section
@@ -742,7 +796,7 @@ function ShowcasePage() {
           width={620}
           onReset={() => setUsageKey((k) => k + 1)}
         >
-          <UsageChart key={usageKey} />
+          <UsageChart key={usageKey} labels={t.componentLabels.usageChart} />
         </Section>
 
         <Section
@@ -751,12 +805,16 @@ function ShowcasePage() {
           width={560}
           onReset={() => setSettingsKey((k) => k + 1)}
         >
-          <SettingsPanel key={`${settingsKey}-${locale}`} groups={t.demos.settingsPanel.groups} />
+          <SettingsPanel
+            key={`${settingsKey}-${locale}`}
+            groups={t.demos.settingsPanel.groups}
+            labels={t.componentLabels.settingsPanel}
+          />
         </Section>
 
         <Section id="empty-state" name="EmptyState" width={440}>
           {locale === "zh" ? (
-            <EmptyState showSwitcher />
+            <EmptyState showSwitcher labels={t.componentLabels.emptyState} />
           ) : (
             <div className="empty-demo-wrap">
               <div className="empty-demo-switch">
@@ -766,6 +824,7 @@ function ShowcasePage() {
                   value={emptyVariant}
                   onChange={(v) => setEmptyVariant(v as EmptyStateVariant)}
                   options={t.demos.emptyState.switcherOptions}
+                  labels={t.componentLabels.segmentedControl}
                 />
               </div>
               <EmptyState
@@ -773,6 +832,7 @@ function ShowcasePage() {
                 title={activeEmpty.title}
                 desc={activeEmpty.desc}
                 actionLabel={activeEmpty.action}
+                labels={t.componentLabels.emptyState}
               />
             </div>
           )}

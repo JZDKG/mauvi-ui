@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export type SettingType = "switch" | "select" | "slider" | "text";
@@ -20,11 +20,34 @@ export interface SettingItem {
   min?: number;
   max?: number;
   step?: number;
-  /** slider 数值后缀，如 "个" */
+  /** slider 数值后缀 */
   unit?: string;
 }
 
 export interface SettingGroup { title: string; items: SettingItem[] }
+
+export interface SettingsPanelLabels {
+  title?: string;
+  saving?: string;
+  saved?: string;
+  searchPlaceholder?: string;
+  searchAria?: string;
+  clearSearchAria?: string;
+  noResultTitle?: string;
+  noResultDesc?: (query: string) => string;
+  clearSearchBtn?: string;
+  dangerZoneTitle?: string;
+  executedPrefix?: (label: string) => string;
+  dangerClearLabel?: string;
+  dangerClearDesc?: string;
+  dangerClearConfirm?: string;
+  dangerDeleteLabel?: string;
+  dangerDeleteDesc?: string;
+  dangerDeleteConfirm?: string;
+  confirmModalTitle?: (actionLabel: string) => string;
+  confirmModalDesc?: (actionDesc: string) => string;
+  cancel?: string;
+}
 
 export interface SettingsPanelProps {
   groups?: SettingGroup[];
@@ -32,39 +55,65 @@ export interface SettingsPanelProps {
   onChange?: (id: string, value: SettingValue) => void;
   /** 危险区确认执行后回调 */
   onDanger?: (action: DangerAction) => void;
+  labels?: SettingsPanelLabels;
 }
+
+const DEFAULT_LABELS: Required<SettingsPanelLabels> = {
+  title: "Settings",
+  saving: "Saving…",
+  saved: "Saved",
+  searchPlaceholder: "Search settings…",
+  searchAria: "Search settings",
+  clearSearchAria: "Clear search",
+  noResultTitle: "No matching settings",
+  noResultDesc: (query) => `No setting matches "${query}". Try another keyword.`,
+  clearSearchBtn: "Clear search",
+  dangerZoneTitle: "Danger Zone",
+  executedPrefix: (label) => `Completed: ${label}`,
+  dangerClearLabel: "Clear data",
+  dangerClearDesc: "Remove all run history and caches while keeping workspace settings.",
+  dangerClearConfirm: "Confirm clear",
+  dangerDeleteLabel: "Delete workspace",
+  dangerDeleteDesc: "Permanently delete this workspace and all associated data.",
+  dangerDeleteConfirm: "Confirm delete",
+  confirmModalTitle: (actionLabel) => `${actionLabel}?`,
+  confirmModalDesc: (actionDesc) => `${actionDesc} This action cannot be undone.`,
+  cancel: "Cancel",
+};
 
 const DEFAULT_GROUPS: SettingGroup[] = [
   {
-    title: "通用",
+    title: "General",
     items: [
-      { id: "workspace-name", label: "工作区名称", desc: "显示在 Mauvi 侧边栏与通知中", type: "text", value: "我的工作区" },
-      { id: "language", label: "界面语言", type: "select", value: "简体中文", options: ["简体中文", "English", "日本語"] },
-      { id: "launch-at-login", label: "开机自启", desc: "登录系统后自动在后台启动 Mauvi", type: "switch", value: true },
+      { id: "workspace-name", label: "Workspace name", desc: "Shown in the Mauvi sidebar and notifications", type: "text", value: "Mauvi Core" },
+      { id: "language", label: "Interface language", type: "select", value: "English", options: ["English", "简体中文", "日本語"] },
+      { id: "launch-at-login", label: "Launch at login", desc: "Start Mauvi daemon in the background on sign-in", type: "switch", value: true },
     ],
   },
   {
-    title: "模型与执行",
+    title: "Models & Execution",
     items: [
-      { id: "default-model", label: "默认模型", desc: "新任务未指定模型时使用", type: "select", value: "Claude Sonnet", options: ["Claude Sonnet", "Codex", "Gemini Flash", "本地模型"] },
-      { id: "concurrency", label: "并发任务数", desc: "同时运行的执行器上限", type: "slider", value: 3, min: 1, max: 8, step: 1, unit: "个" },
-      { id: "temperature", label: "采样温度", desc: "越高回答越发散，越低越稳定", type: "slider", value: 0.7, min: 0, max: 1, step: 0.1 },
-      { id: "auto-approve", label: "自动批准低风险命令", desc: "只读命令免确认，写操作仍需审批", type: "switch", value: false },
+      { id: "default-model", label: "Default model", desc: "Used when a task does not specify an override", type: "select", value: "Claude Sonnet", options: ["Claude Sonnet", "Codex", "Gemini Flash", "Local Model"] },
+      { id: "concurrency", label: "Max concurrent workers", desc: "Upper bound on parallel agent executors", type: "slider", value: 3, min: 1, max: 8, step: 1, unit: "" },
+      { id: "temperature", label: "Sampling temperature", desc: "Higher values increase variety; lower values stay deterministic", type: "slider", value: 0.7, min: 0, max: 1, step: 0.1 },
+      { id: "auto-approve", label: "Auto-approve read-only commands", desc: "Skip prompts for safe inspection; writes still require approval", type: "switch", value: false },
     ],
   },
   {
-    title: "通知",
+    title: "Notifications",
     items: [
-      { id: "task-done-notify", label: "任务完成通知", type: "switch", value: true },
-      { id: "daily-digest", label: "每日摘要", desc: "汇总当日任务与用量发送到邮箱", type: "select", value: "每天 08:00", options: ["关闭", "每天 08:00", "每天 21:00"] },
+      { id: "task-done-notify", label: "Run completion alerts", type: "switch", value: true },
+      { id: "daily-digest", label: "Daily digest", desc: "Email summary of completed runs and token spend", type: "select", value: "Daily at 08:00", options: ["Off", "Daily at 08:00", "Daily at 21:00"] },
     ],
   },
 ];
 
-const DANGER: { action: DangerAction; label: string; desc: string; confirm: string }[] = [
-  { action: "clear", label: "清空数据", desc: "删除全部任务记录与缓存，工作区配置保留。", confirm: "确认清空" },
-  { action: "delete", label: "删除工作区", desc: "永久删除此工作区及其全部数据，无法恢复。", confirm: "确认删除" },
-];
+interface DangerSpec {
+  action: DangerAction;
+  label: string;
+  desc: string;
+  confirm: string;
+}
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
@@ -75,7 +124,15 @@ function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
   return Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i.value])));
 }
 
-export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: SettingsPanelProps) {
+export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, labels }: SettingsPanelProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const dangerItems = useMemo<DangerSpec[]>(
+    () => [
+      { action: "clear", label: L.dangerClearLabel, desc: L.dangerClearDesc, confirm: L.dangerClearConfirm },
+      { action: "delete", label: L.dangerDeleteLabel, desc: L.dangerDeleteDesc, confirm: L.dangerDeleteConfirm },
+    ],
+    [L],
+  );
   const reduceMotion = useReducedMotion();
   const baseId = useId();
   const modalTitleId = `${baseId}-danger-title`;
@@ -85,7 +142,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
   const prevPropValuesRef = useRef<Record<string, SettingValue>>(values);
   const [query, setQuery] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [confirming, setConfirming] = useState<(typeof DANGER)[number] | null>(null);
+  const [confirming, setConfirming] = useState<DangerSpec | null>(null);
   const [executed, setExecuted] = useState<string | null>(null);
   const saveTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const executedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -293,7 +350,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
     >
       <style>{muiTokens + css}</style>
       <div className="mui-sp-head">
-        <span className="mui-sp-title">设置</span>
+        <span className="mui-sp-title">{L.title}</span>
         <span className="mui-sp-save-slot" role="status" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             {saveState === "saving" && (
@@ -306,7 +363,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
                 transition={{ duration: reduceMotion ? 0 : 0.14, ease: EASE_OUT }}
               >
                 <IconArcSpinner size={13} className="mui-sp-spin" />
-                保存中…
+                {L.saving}
               </motion.span>
             )}
             {saveState === "saved" && (
@@ -319,7 +376,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
                 transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
               >
                 <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>
-                已保存
+                {L.saved}
               </motion.span>
             )}
           </AnimatePresence>
@@ -330,13 +387,13 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
         <IconSearch size={15} className="mui-sp-search-icon" />
         <input
           type="search"
-          placeholder="搜索设置…"
-          aria-label="搜索设置"
+          placeholder={L.searchPlaceholder}
+          aria-label={L.searchAria}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         {query && (
-          <button type="button" className="mui-sp-search-clear" aria-label="清空搜索" onClick={() => setQuery("")}>
+          <button type="button" className="mui-sp-search-clear" aria-label={L.clearSearchAria} onClick={() => setQuery("")}>
             <IconX size={13} />
           </button>
         )}
@@ -344,9 +401,9 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
 
       {filtered.length === 0 ? (
         <div className="mui-sp-noresult">
-          <div className="mui-sp-noresult-title">未找到匹配的设置</div>
-          <div className="mui-sp-noresult-desc">没有设置项包含「{query.trim()}」，换个关键词试试。</div>
-          <button type="button" className="mui-sp-btn" onClick={() => setQuery("")}>清空搜索</button>
+          <div className="mui-sp-noresult-title">{L.noResultTitle}</div>
+          <div className="mui-sp-noresult-desc">{L.noResultDesc(query.trim())}</div>
+          <button type="button" className="mui-sp-btn" onClick={() => setQuery("")}>{L.clearSearchBtn}</button>
         </div>
       ) : (
         filtered.map((group) => (
@@ -375,7 +432,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
       )}
 
       <section className="mui-sp-danger">
-        <h3 className="mui-sp-danger-title">危险区</h3>
+        <h3 className="mui-sp-danger-title">{L.dangerZoneTitle}</h3>
         <AnimatePresence initial={false}>
           {executed && (
             <motion.div
@@ -387,11 +444,11 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
               exit={{ opacity: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
             >
-              <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>已执行：{executed}
+              <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>{L.executedPrefix(executed)}
             </motion.div>
           )}
         </AnimatePresence>
-        {DANGER.map((d) => (
+        {dangerItems.map((d) => (
           <div key={d.action} className="mui-sp-row">
             <div className="mui-sp-row-text">
               <div className="mui-sp-row-label">{d.label}</div>
@@ -443,8 +500,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <h2 id={modalTitleId} className="mui-sp-modal-title">{confirming.label}？</h2>
-              <p id={modalDescId} className="mui-sp-modal-desc">{confirming.desc}此操作无法撤销，请确认。</p>
+              <h2 id={modalTitleId} className="mui-sp-modal-title">{L.confirmModalTitle(confirming.label)}</h2>
+              <p id={modalDescId} className="mui-sp-modal-desc">{L.confirmModalDesc(confirming.desc)}</p>
               <div className="mui-sp-modal-actions">
                 <button
                   ref={cancelBtnRef}
@@ -452,7 +509,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger }: S
                   className="mui-sp-btn"
                   onClick={() => setConfirming(null)}
                 >
-                  取消
+                  {L.cancel}
                 </button>
                 <button type="button" className="mui-sp-danger-btn solid" onClick={runDanger}>
                   {confirming.confirm}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconFile } from "./icons";
 
 export interface DiffLine {
@@ -18,11 +18,40 @@ export interface DiffFile {
   lines: DiffLine[];
 }
 
+export interface DiffViewLabels {
+  empty?: string;
+  emptyFile?: string;
+  countsAria?: (additions: number, deletions: number) => string;
+  copyDiffTitle?: string;
+  copiedTitle?: string;
+  copyFailedTitle?: string;
+  copyDiffAria?: (path: string) => string;
+  copiedDiffAria?: (path: string) => string;
+  copyDiffFailedAria?: (path: string) => string;
+  diffRegionAria?: (path: string) => string;
+  expandUnchanged?: (count: number) => string;
+}
+
 export interface DiffViewProps {
   files?: DiffFile[];
   /** 点击复制某文件 diff 后回调（无论剪贴板是否成功） */
   onCopy?: (path: string, diff: string) => void;
+  labels?: DiffViewLabels;
 }
+
+const DEFAULT_LABELS: Required<DiffViewLabels> = {
+  empty: "No code changes",
+  emptyFile: "No line-level changes",
+  countsAria: (additions, deletions) => `${additions} additions, ${deletions} deletions`,
+  copyDiffTitle: "Copy diff",
+  copiedTitle: "Copied",
+  copyFailedTitle: "Copy failed",
+  copyDiffAria: (path) => `Copy diff for ${path}`,
+  copiedDiffAria: (path) => `Copied diff for ${path}`,
+  copyDiffFailedAria: (path) => `Failed to copy diff for ${path}`,
+  diffRegionAria: (path) => `Diff for ${path}`,
+  expandUnchanged: (count) => `Expand ${count} unchanged ${count === 1 ? "line" : "lines"}`,
+};
 
 const DEFAULT_FILES: DiffFile[] = [
   {
@@ -152,7 +181,8 @@ function DiffRow({ line }: { line: DiffLine }) {
   );
 }
 
-export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
+export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
   const reduceMotion = useReducedMotion();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -196,7 +226,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
     onCopy?.(file.path, diff);
     if (!mountedRef.current) return;
     setCopyState({ key, ok });
-    let msg = ok ? `已复制 ${file.path} 的 diff` : "复制失败";
+    let msg = ok ? L.copiedDiffAria(file.path) : L.copyFailedTitle;
     if (msg === lastDiffCopyMsg) msg += "\u00A0";
     lastDiffCopyMsg = msg;
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -213,7 +243,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
     return (
       <div className="mui-anim mui-dv">
         <style>{muiTokens + css}</style>
-        <div className="mui-dv-empty">暂无代码变更</div>
+        <div className="mui-dv-empty">{L.empty}</div>
       </div>
     );
   }
@@ -252,7 +282,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
                 <IconFile size={14} className="mui-dv-file-icon" />
                 <span className="mui-dv-path">{file.path}</span>
               </button>
-              <span className="mui-dv-counts" aria-label={`新增 ${addCount} 行，删除 ${delCount} 行`}>
+              <span className="mui-dv-counts" aria-label={L.countsAria(addCount, delCount)}>
                 <span className="mui-dv-add-count">+{addCount}</span>
                 <span className="mui-dv-del-count">−{delCount}</span>
               </span>
@@ -261,12 +291,12 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
                 className={`mui-dv-copy ${isCopied ? "done" : isFailed ? "fail" : ""}`}
                 aria-label={
                   isCopied
-                    ? `已复制 ${file.path} 的 diff`
+                    ? L.copiedDiffAria(file.path)
                     : isFailed
-                      ? `复制 ${file.path} 的 diff 失败`
-                      : `复制 ${file.path} 的 diff`
+                      ? L.copyDiffFailedAria(file.path)
+                      : L.copyDiffAria(file.path)
                 }
-                title={isFailed ? "复制失败" : isCopied ? "已复制" : "复制 diff"}
+                title={isFailed ? L.copyFailedTitle : isCopied ? L.copiedTitle : L.copyDiffTitle}
                 onClick={() => void copy(file, key)}
               >
                 <AnimatePresence mode="wait" initial={false}>
@@ -310,7 +340,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
                   style={{ overflow: "hidden" }}
                 >
                   {file.lines.length === 0 ? (
-                    <div className="mui-dv-empty-file">无行级变更</div>
+                    <div className="mui-dv-empty-file">{L.emptyFile}</div>
                   ) : (
                     <div
                       ref={(el) => {
@@ -319,7 +349,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
                       }}
                       className="mui-dv-scroll"
                       role="region"
-                      aria-label={`${file.path} 差异内容`}
+                      aria-label={L.diffRegionAria(file.path)}
                       tabIndex={0}
                     >
                       <div className="mui-dv-inner">
@@ -356,7 +386,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy }: DiffViewProps) {
                                     }}
                                   >
                                     <span className="mui-dv-fold-gutter" aria-hidden="true">···</span>
-                                    <span className="mui-dv-fold-label">展开 {seg.hidden.length} 行未变更</span>
+                                    <span className="mui-dv-fold-label">{L.expandUnchanged(seg.hidden.length)}</span>
                                   </motion.button>
                                 ) : (
                                   <motion.div

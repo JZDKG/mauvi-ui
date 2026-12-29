@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
@@ -12,6 +12,30 @@ export interface TerminalLine {
   text: string;
 }
 
+export interface TerminalViewLabels {
+  stop?: string;
+  run?: string;
+  replay?: string;
+  expand?: string;
+  collapse?: string;
+  expandAria?: string;
+  collapseAria?: string;
+  copy?: string;
+  copied?: string;
+  copyFailedShort?: string;
+  copyAll?: string;
+  copiedAll?: string;
+  copyFailed?: string;
+  outputRegionAria?: (title: string) => string;
+  idleHint?: string;
+  jumpToBottom?: string;
+  interruptedLine?: string;
+  readyAnnouncement?: string;
+  startedAnnouncement?: string;
+  completedAnnouncement?: string;
+  interruptedAnnouncement?: string;
+}
+
 export interface TerminalViewProps {
   title?: string;
   lines?: TerminalLine[];
@@ -19,20 +43,45 @@ export interface TerminalViewProps {
   script?: TerminalLine[];
   autoPlay?: boolean;
   onStop?: () => void;
+  labels?: TerminalViewLabels;
 }
+
+const DEFAULT_LABELS: Required<TerminalViewLabels> = {
+  stop: "Stop",
+  run: "Run",
+  replay: "Replay",
+  expand: "Expand",
+  collapse: "Collapse",
+  expandAria: "Expand terminal height",
+  collapseAria: "Collapse terminal height",
+  copy: "Copy",
+  copied: "Copied",
+  copyFailedShort: "Failed",
+  copyAll: "Copy all output",
+  copiedAll: "Copied all output",
+  copyFailed: "Copy failed",
+  outputRegionAria: (title) => `${title} terminal output`,
+  idleHint: 'Click "Run" to start',
+  jumpToBottom: "Jump to bottom",
+  interruptedLine: "^C Interrupted",
+  readyAnnouncement: "Terminal output ready",
+  startedAnnouncement: "Terminal execution started",
+  completedAnnouncement: "Terminal execution completed",
+  interruptedAnnouncement: "Execution interrupted",
+};
 
 const ESC = "\x1b";
 const DEFAULT_LINES: TerminalLine[] = [
   { type: "command", text: "cd ~/workspace/mauvi-ui && npx tsc --noEmit" },
-  { type: "output", text: `${ESC}[32m✓${ESC}[0m 类型检查通过，0 个错误` },
+  { type: "output", text: `${ESC}[32m✓${ESC}[0m Typecheck passed with 0 errors` },
   { type: "command", text: "pnpm build" },
   { type: "output", text: `${ESC}[36mvite v6.0.7${ESC}[0m building for production…` },
-  { type: "output", text: `${ESC}[33m⚠${ESC}[0m chunk 大小超过 500 kB，建议代码分割` },
+  { type: "output", text: `${ESC}[33m⚠${ESC}[0m Some chunks are larger than 500 kB after minification` },
   { type: "output", text: "dist/assets/index.js  412.38 kB │ gzip: 128.04 kB" },
   { type: "output", text: `${ESC}[32m✓ built in 2.41s${ESC}[0m` },
   { type: "command", text: "git push origin main" },
-  { type: "output", text: `${ESC}[34m→${ESC}[0m 已推送到 JZDKG/mauvi-ui（main）` },
-  { type: "output", text: `${ESC}[31m✗${ESC}[0m 展示页部署等待 gh-pages 更新…` },
+  { type: "output", text: `${ESC}[34m→${ESC}[0m Pushed to JZDKG/mauvi-ui (main)` },
+  { type: "output", text: `${ESC}[31m✗${ESC}[0m Waiting for gh-pages deployment webhook…` },
 ];
 
 const ANSI_COLORS: Record<number, string> = {
@@ -145,7 +194,11 @@ export function TerminalView({
   script,
   autoPlay = true,
   onStop,
+  labels,
 }: TerminalViewProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const labelsRef = useRef(L);
+  labelsRef.current = L;
   const reduceMotion = useReducedMotion();
   const source = lines ?? script ?? DEFAULT_LINES;
   const sourceRef = useRef(source);
@@ -226,13 +279,13 @@ export function TerminalView({
     if (reduceMotion) {
       setShown(currentLines.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
       setPhase("done");
-      announcePhase("终端输出已就绪");
+      announcePhase(labelsRef.current.readyAnnouncement);
       return;
     }
 
     setShown([]);
     setPhase("running");
-    announcePhase("终端开始执行");
+    announcePhase(labelsRef.current.startedAnnouncement);
     void (async () => {
       await sleep(220);
       for (const line of currentLines) {
@@ -266,7 +319,7 @@ export function TerminalView({
       }
       if (alive()) {
         setPhase("done");
-        announcePhase("终端执行完成");
+        announcePhase(labelsRef.current.completedAnnouncement);
       }
     })();
 
@@ -307,9 +360,9 @@ export function TerminalView({
     setPhase("stopped");
     setShown((prev) => [
       ...prev,
-      { type: "output", text: `${ESC}[31m^C 已中断${ESC}[0m` },
+      { type: "output", text: `${ESC}[31m${L.interruptedLine}${ESC}[0m` },
     ]);
-    announcePhase("已中断执行");
+    announcePhase(L.interruptedAnnouncement);
     onStop?.();
   };
 
@@ -330,7 +383,7 @@ export function TerminalView({
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? "已复制全部输出" : "复制失败";
+    let msg = ok ? L.copiedAll : L.copyFailed;
     if (msg === lastTermCopyMsg) msg += "\u00A0";
     lastTermCopyMsg = msg;
     setStatusMsg("");
@@ -365,8 +418,8 @@ export function TerminalView({
                   type="button"
                   className="mui-tv-btn mui-tv-btn-stop"
                   onClick={stop}
-                  title="停止"
-                  aria-label="停止"
+                  title={L.stop}
+                  aria-label={L.stop}
                   initial={reduceMotion ? false : { opacity: 0, scale: 0.92 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
@@ -374,7 +427,7 @@ export function TerminalView({
                   transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
                 >
                   <IconX size={13} />
-                  <span className="mui-tv-btn-label">停止</span>
+                  <span className="mui-tv-btn-label">{L.stop}</span>
                 </motion.button>
               )}
             </AnimatePresence>
@@ -382,11 +435,11 @@ export function TerminalView({
               type="button"
               className="mui-tv-btn"
               onClick={replay}
-              title={phase === "idle" ? "运行" : "重播"}
-              aria-label={phase === "idle" ? "运行" : "重播"}
+              title={phase === "idle" ? L.run : L.replay}
+              aria-label={phase === "idle" ? L.run : L.replay}
             >
               <IconRefresh size={13} />
-              <span className="mui-tv-btn-label">{phase === "idle" ? "运行" : "重播"}</span>
+              <span className="mui-tv-btn-label">{phase === "idle" ? L.run : L.replay}</span>
             </button>
             <button
               type="button"
@@ -394,8 +447,8 @@ export function TerminalView({
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
               aria-controls={bodyId}
-              title={expanded ? "收起" : "展开"}
-              aria-label={expanded ? "收起终端高度" : "展开终端高度"}
+              title={expanded ? L.collapse : L.expand}
+              aria-label={expanded ? L.collapseAria : L.expandAria}
             >
               <motion.span
                 className="mui-tv-icon-wrap"
@@ -405,14 +458,14 @@ export function TerminalView({
               >
                 <IconChevronDown size={13} />
               </motion.span>
-              <span className="mui-tv-btn-label">{expanded ? "收起" : "展开"}</span>
+              <span className="mui-tv-btn-label">{expanded ? L.collapse : L.expand}</span>
             </button>
             <button
               type="button"
               className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
               onClick={() => void copyAll()}
-              title={copyState === "fail" ? "复制失败" : copyState === "ok" ? "已复制" : "复制全部输出"}
-              aria-label={copyState === "ok" ? "已复制全部输出" : copyState === "fail" ? "复制失败" : "复制全部输出"}
+              title={copyState === "fail" ? L.copyFailed : copyState === "ok" ? L.copied : L.copyAll}
+              aria-label={copyState === "ok" ? L.copiedAll : copyState === "fail" ? L.copyFailed : L.copyAll}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {copyState === "ok" ? (
@@ -442,7 +495,7 @@ export function TerminalView({
                 )}
               </AnimatePresence>
               <span className="mui-tv-btn-label">
-                {copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}
+                {copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailedShort : L.copy}
               </span>
             </button>
             <span className="mui-tv-sr" role="status">{statusMsg}</span>
@@ -456,7 +509,7 @@ export function TerminalView({
             className="mui-tv-body"
             ref={bodyRef}
             role="region"
-            aria-label={`${title} 终端输出`}
+            aria-label={L.outputRegionAria(title)}
             tabIndex={0}
             onScroll={handleScroll}
             animate={{ height: expanded ? 400 : 248 }}
@@ -466,7 +519,7 @@ export function TerminalView({
               <div className="mui-tv-line mui-tv-idle">
                 <span className="mui-tv-prompt">$</span>
                 <span className="mui-tv-cursor" aria-hidden="true" />
-                <span className="mui-tv-idle-hint">点击「运行」开始</span>
+                <span className="mui-tv-idle-hint">{L.idleHint}</span>
               </div>
             )}
             {shown.map((line, i) => (
@@ -510,7 +563,7 @@ export function TerminalView({
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
               >
-                回到底部
+                {L.jumpToBottom}
               </motion.button>
             )}
           </AnimatePresence>

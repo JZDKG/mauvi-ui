@@ -1,10 +1,25 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
 export interface AnswerSource { title: string; domain: string }
+
+export interface AIAnswerLabels {
+  missingSource?: string;
+  missingCitationAria?: (index: number) => string;
+  citationAria?: (index: number, title: string, domain: string) => string;
+  streaming?: string;
+  sourcesAria?: string;
+  copy?: string;
+  copied?: string;
+  copyFailed?: string;
+  regenerate?: string;
+  helpful?: string;
+  notHelpful?: string;
+}
+
 export interface AIAnswerProps {
   /** 正文，[1][2] 会渲染为引用角标（对应 sources 下标+1） */
   text: string;
@@ -13,11 +28,27 @@ export interface AIAnswerProps {
   streaming?: boolean;
   onRegenerate?: () => void;
   modelLabel?: string;
+  labels?: AIAnswerLabels;
 }
+
+const DEFAULT_LABELS: Required<AIAnswerLabels> = {
+  missingSource: "Source unavailable",
+  missingCitationAria: (n) => `Citation ${n} (source unavailable)`,
+  citationAria: (n, title, domain) => `Citation ${n}: ${title} (${domain})`,
+  streaming: "Generating",
+  sourcesAria: "Sources",
+  copy: "Copy",
+  copied: "Copied",
+  copyFailed: "Copy failed",
+  regenerate: "Regenerate",
+  helpful: "Helpful",
+  notHelpful: "Not helpful",
+};
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
-export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi" }: AIAnswerProps) {
+export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi", labels }: AIAnswerProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useReducedMotion();
   // 分词：引用角标 / 英文词 / 空白 / 单个汉字或标点（u 标志保护代理对 / emoji）
   const tokens = useMemo(
@@ -179,8 +210,8 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
           <sup
             key={`cite-missing-${order}`}
             className="mui-aa-cite missing"
-            title="未提供来源"
-            aria-label={`引用 ${n}（未提供来源）`}
+            title={L.missingSource}
+            aria-label={L.missingCitationAria(n)}
           >
             {n}
           </sup>
@@ -200,7 +231,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
           <button
             type="button"
             className={`mui-aa-cite${isOpen ? " open" : ""}${isLinked ? " linked" : ""}`}
-            aria-label={`引用 ${n}：${src.title}（${src.domain}）`}
+            aria-label={L.citationAria(n, src.title, src.domain)}
             aria-describedby={isOpen ? tipId : undefined}
             aria-pressed={done ? isLinked : undefined}
             onFocus={(e) => openCite(citeKey, e.currentTarget)}
@@ -259,7 +290,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
       <div className="mui-aa-model">
         <span className={`mui-aa-dot${isStreamingActive ? " live" : ""}`} aria-hidden="true" />
         <span className="mui-aa-model-name">{modelLabel}</span>
-        {isStreamingActive && <span className="mui-aa-status-dot">生成中</span>}
+        {isStreamingActive && <span className="mui-aa-status-dot">{L.streaming}</span>}
       </div>
 
       <div className="mui-aa-body">
@@ -285,7 +316,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
             transition={reduceMotion ? { duration: 0.1 } : { duration: 0.24, ease: EASE_OUT }}
             style={{ overflow: "hidden" }}
           >
-            <div className="mui-aa-sources" role="list" aria-label="引用来源">
+            <div className="mui-aa-sources" role="list" aria-label={L.sourcesAria}>
               {sources.map((s, i) => {
                 const isSelected = selectedSource === i;
                 return (
@@ -321,8 +352,8 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         <button
           type="button"
           className={`mui-aa-btn${copyState === "ok" ? " ok" : ""}${copyState === "fail" ? " fail" : ""}`}
-          aria-label={copyState === "ok" ? "已复制" : copyState === "fail" ? "复制失败" : "复制"}
-          title={copyState === "ok" ? "已复制" : copyState === "fail" ? "复制失败" : "复制"}
+          aria-label={copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy}
+          title={copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy}
           onClick={copy}
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -364,16 +395,16 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         </button>
 
         <span className="mui-aa-sr" role="status" aria-live="polite">
-          {copyState === "ok" ? "已复制" : copyState === "fail" ? "复制失败" : ""}
+          {copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : ""}
         </span>
 
         <button
           type="button"
           className="mui-aa-btn"
-          aria-label="重新生成"
+          aria-label={L.regenerate}
           aria-busy={spinning || undefined}
           aria-disabled={spinning || undefined}
-          title="重新生成"
+          title={L.regenerate}
           onClick={regen}
         >
           <motion.span
@@ -392,9 +423,9 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         <button
           type="button"
           className={`mui-aa-btn${vote === "up" ? " active" : ""}`}
-          aria-label="有帮助"
+          aria-label={L.helpful}
           aria-pressed={vote === "up"}
-          title="有帮助"
+          title={L.helpful}
           onClick={() => setVote(vote === "up" ? null : "up")}
         >
           <IconThumbUp size={14} />
@@ -402,9 +433,9 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         <button
           type="button"
           className={`mui-aa-btn${vote === "down" ? " active" : ""}`}
-          aria-label="没帮助"
+          aria-label={L.notHelpful}
           aria-pressed={vote === "down"}
-          title="没帮助"
+          title={L.notHelpful}
           onClick={() => setVote(vote === "down" ? null : "down")}
         >
           <IconThumbDown size={14} />

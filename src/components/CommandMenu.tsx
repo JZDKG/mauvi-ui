@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import {
   IconCheck,
   IconFile,
@@ -32,24 +32,63 @@ export interface CommandItem {
   keywords?: string[];
 }
 
+export interface CommandMenuLabels {
+  triggerPlaceholder?: string;
+  executedPrefix?: (label: string) => string;
+  dialogAria?: string;
+  searchAria?: string;
+  inputPlaceholder?: string;
+  clearSearchAria?: string;
+  closeMenuAria?: string;
+  listAria?: string;
+  empty?: string;
+  hintNavigate?: string;
+  hintRun?: string;
+  hintClose?: string;
+  filteredCount?: (matched: number, total: number) => string;
+  totalCount?: (total: number) => string;
+  foundAnnouncement?: (count: number) => string;
+  totalAnnouncement?: (count: number) => string;
+}
+
 export interface CommandMenuProps {
   commands?: CommandItem[];
   onRun?: (id: string) => void;
   /** 受控开关；不传则内部管理，⌘K / Ctrl+K 全局切换 */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  labels?: CommandMenuLabels;
 }
 
+const DEFAULT_LABELS: Required<CommandMenuLabels> = {
+  triggerPlaceholder: "Search commands…",
+  executedPrefix: (label) => `Ran: ${label}`,
+  dialogAria: "Command menu",
+  searchAria: "Search commands",
+  inputPlaceholder: "Type a command or search…",
+  clearSearchAria: "Clear search",
+  closeMenuAria: "Close command menu",
+  listAria: "Command list",
+  empty: "No matching commands",
+  hintNavigate: "Navigate",
+  hintRun: "Run",
+  hintClose: "Close",
+  filteredCount: (matched, total) => `${matched} / ${total}`,
+  totalCount: (total) => `${total} ${total === 1 ? "item" : "items"}`,
+  foundAnnouncement: (count) => `Found ${count} ${count === 1 ? "command" : "commands"}`,
+  totalAnnouncement: (count) => `${count} ${count === 1 ? "command" : "commands"} available`,
+};
+
 const DEFAULT_COMMANDS: CommandItem[] = [
-  { id: "new-task", label: "新建任务", group: "任务", shortcut: "⌘ N", icon: <IconPencil size={15} />, keywords: ["create", "xinjian", "renwu"] },
-  { id: "run-tests", label: "运行测试", group: "任务", shortcut: "⌘ T", icon: <IconTerminal size={15} />, keywords: ["test", "ceshi"] },
-  { id: "retry-task", label: "重试上一个任务", group: "任务", shortcut: "⌘ R", icon: <IconRefresh size={15} />, keywords: ["retry", "chongshi"] },
-  { id: "search-files", label: "搜索文件", group: "导航", shortcut: "⌘ P", icon: <IconSearch size={15} />, keywords: ["file", "sousuo", "wenjian"] },
-  { id: "open-workspace", label: "打开工作区", group: "导航", shortcut: "⌘ O", icon: <IconFile size={15} />, keywords: ["workspace", "gongzuoqu"] },
-  { id: "goto-history", label: "查看任务历史", group: "导航", shortcut: "⌘ H", icon: <IconRefresh size={15} />, keywords: ["history", "lishi"] },
-  { id: "switch-model", label: "切换模型", group: "设置", shortcut: "⌘ M", icon: <IconWrench size={15} />, keywords: ["model", "moxing"] },
-  { id: "autonomy", label: "调整自主程度", group: "设置", shortcut: "⌘ ,", icon: <IconWrench size={15} />, keywords: ["autonomy", "zizhu", "shezhi"] },
-  { id: "open-settings", label: "打开设置", group: "设置", shortcut: "⌘ ⇧ ,", icon: <IconWrench size={15} />, keywords: ["settings", "shezhi"] },
+  { id: "new-task", label: "New task", group: "Tasks", shortcut: "⌘ N", icon: <IconPencil size={15} />, keywords: ["create", "new", "task", "agent"] },
+  { id: "run-tests", label: "Run test suite", group: "Tasks", shortcut: "⌘ T", icon: <IconTerminal size={15} />, keywords: ["test", "vitest", "check"] },
+  { id: "retry-task", label: "Retry previous run", group: "Tasks", shortcut: "⌘ R", icon: <IconRefresh size={15} />, keywords: ["retry", "rerun"] },
+  { id: "search-files", label: "Search files", group: "Navigation", shortcut: "⌘ P", icon: <IconSearch size={15} />, keywords: ["file", "find", "open"] },
+  { id: "open-workspace", label: "Open workspace", group: "Navigation", shortcut: "⌘ O", icon: <IconFile size={15} />, keywords: ["workspace", "folder", "project"] },
+  { id: "goto-history", label: "View run history", group: "Navigation", shortcut: "⌘ H", icon: <IconRefresh size={15} />, keywords: ["history", "logs", "runs"] },
+  { id: "switch-model", label: "Switch model", group: "Settings", shortcut: "⌘ M", icon: <IconWrench size={15} />, keywords: ["model", "llm", "provider"] },
+  { id: "autonomy", label: "Configure autonomy tier", group: "Settings", shortcut: "⌘ ,", icon: <IconWrench size={15} />, keywords: ["autonomy", "permissions", "settings"] },
+  { id: "open-settings", label: "Open settings", group: "Settings", shortcut: "⌘ ⇧ ,", icon: <IconWrench size={15} />, keywords: ["settings", "preferences"] },
 ];
 
 /** 包含匹配高分，子序列匹配按紧凑程度给分；不匹配返回 -1 */
@@ -99,7 +138,9 @@ export function CommandMenu({
   onRun,
   open: openProp,
   onOpenChange,
+  labels,
 }: CommandMenuProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useReducedMotion();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
@@ -234,10 +275,10 @@ export function CommandMenu({
   const trimmedQuery = query.trim();
   const resultAnnouncement = open
     ? flat.length === 0
-      ? "无匹配命令"
+      ? L.empty
       : trimmedQuery
-        ? `找到 ${flat.length} 个命令`
-        : `共 ${flat.length} 个命令`
+        ? L.foundAnnouncement(flat.length)
+        : L.totalAnnouncement(flat.length)
     : "";
 
   useEffect(() => {
@@ -327,7 +368,7 @@ export function CommandMenu({
           onClick={() => setOpen(true)}
         >
           <IconSearch size={14} className="mui-cm-trigger-icon" />
-          <span className="mui-cm-trigger-label">搜索命令…</span>
+          <span className="mui-cm-trigger-label">{L.triggerPlaceholder}</span>
           <span className="mui-cm-kbds" aria-hidden="true">
             <kbd className="mui-cm-kbd">⌘</kbd>
             <kbd className="mui-cm-kbd">K</kbd>
@@ -346,7 +387,7 @@ export function CommandMenu({
               transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
             >
               <IconCheck size={13} />
-              已执行：{executed}
+              {L.executedPrefix(executed)}
             </motion.span>
           )}
         </AnimatePresence>
@@ -377,7 +418,7 @@ export function CommandMenu({
               className="mui-cm-panel"
               role="dialog"
               aria-modal="true"
-              aria-label="命令菜单"
+              aria-label={L.dialogAria}
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.985 }}
@@ -390,14 +431,14 @@ export function CommandMenu({
                 <input
                   ref={inputRef}
                   role="combobox"
-                  aria-label="搜索命令"
+                  aria-label={L.searchAria}
                   aria-expanded={open}
                   aria-controls={listboxId}
                   aria-autocomplete="list"
                   aria-activedescendant={activeOptId}
                   className="mui-cm-input"
                   value={query}
-                  placeholder="输入命令或搜索…"
+                  placeholder={L.inputPlaceholder}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={onKey}
                 />
@@ -405,7 +446,7 @@ export function CommandMenu({
                   <button
                     type="button"
                     className="mui-cm-clear"
-                    aria-label="清空搜索"
+                    aria-label={L.clearSearchAria}
                     onClick={() => {
                       setQuery("");
                       inputRef.current?.focus({ preventScroll: true });
@@ -417,17 +458,17 @@ export function CommandMenu({
                 <button
                   type="button"
                   className="mui-cm-esc"
-                  aria-label="关闭命令菜单"
+                  aria-label={L.closeMenuAria}
                   onClick={() => setOpen(false)}
                 >
                   esc
                 </button>
               </div>
-              <div id={listboxId} className="mui-cm-list" ref={listRef} role="listbox" aria-label="命令列表">
+              <div id={listboxId} className="mui-cm-list" ref={listRef} role="listbox" aria-label={L.listAria}>
                 {flat.length === 0 && (
                   <div className="mui-cm-empty">
                     <IconSearch size={20} className="mui-cm-empty-icon" />
-                    <span>无匹配命令</span>
+                    <span>{L.empty}</span>
                   </div>
                 )}
                 {groups.map(({ group, items }, gi) => {
@@ -481,18 +522,18 @@ export function CommandMenu({
               <div className="mui-cm-footer" aria-hidden="true">
                 <span className="mui-cm-hint">
                   <kbd className="mui-cm-kbd">↑↓</kbd>
-                  <span>导航</span>
+                  <span>{L.hintNavigate}</span>
                 </span>
                 <span className="mui-cm-hint">
                   <kbd className="mui-cm-kbd">↵</kbd>
-                  <span>执行</span>
+                  <span>{L.hintRun}</span>
                 </span>
                 <span className="mui-cm-hint">
                   <kbd className="mui-cm-kbd">esc</kbd>
-                  <span>关闭</span>
+                  <span>{L.hintClose}</span>
                 </span>
                 <span className="mui-cm-count">
-                  {trimmedQuery ? `${flat.length} / ${commands.length} 项` : `${flat.length} 项`}
+                  {trimmedQuery ? L.filteredCount(flat.length, commands.length) : L.totalCount(flat.length)}
                 </span>
               </div>
               <div className="mui-cm-sr" role="status" aria-live="polite" aria-atomic="true">

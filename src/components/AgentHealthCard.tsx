@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type HealthRunStatus = "success" | "failed" | "retry";
@@ -17,6 +17,28 @@ export interface HealthError {
   time: string;
 }
 
+export interface AgentHealthCardLabels {
+  defaultName?: string;
+  levelHealthy?: string;
+  levelDegraded?: string;
+  levelCritical?: string;
+  runSuccess?: string;
+  runFailed?: string;
+  runRetry?: string;
+  legendSuccess?: string;
+  legendRetry?: string;
+  legendFailed?: string;
+  metricSuccessRate?: string;
+  metricAvgResponse?: string;
+  metricErrorRate?: string;
+  recentRunsHeading?: (count: number) => string;
+  recentRunsAria?: (count: number) => string;
+  emptyRuns?: string;
+  runFallbackLabel?: (index: number) => string;
+  runBarAria?: (runLabel: string, statusLabel: string, detail?: string) => string;
+  recentErrorsHeading?: string;
+}
+
 export interface AgentHealthCardProps {
   name?: string;
   /** 成功率，百分比数值，如 94.6 */
@@ -27,43 +49,56 @@ export interface AgentHealthCardProps {
   errorRate?: number;
   runs?: HealthRun[];
   errors?: HealthError[];
+  labels?: AgentHealthCardLabels;
 }
 
+const DEFAULT_LABELS: Required<AgentHealthCardLabels> = {
+  defaultName: "Mauvi Primary Agent",
+  levelHealthy: "Healthy",
+  levelDegraded: "Degraded",
+  levelCritical: "Critical",
+  runSuccess: "Succeeded",
+  runFailed: "Failed",
+  runRetry: "Succeeded on retry",
+  legendSuccess: "Success",
+  legendRetry: "Retried",
+  legendFailed: "Failed",
+  metricSuccessRate: "Success rate",
+  metricAvgResponse: "Avg response",
+  metricErrorRate: "Error rate",
+  recentRunsHeading: (count) => `Last ${count} ${count === 1 ? "run" : "runs"}`,
+  recentRunsAria: (count) => `Last ${count} run records`,
+  emptyRuns: "No run records yet",
+  runFallbackLabel: (index) => `Run #${index}`,
+  runBarAria: (runLabel, statusLabel, detail) =>
+    `${runLabel} ${statusLabel}${detail ? `, ${detail}` : ""}`,
+  recentErrorsHeading: "Recent errors",
+};
+
 const DEFAULT_RUNS: HealthRun[] = [
-  { status: "success", label: "09:02", detail: "整理会话摘要 · 1.6s" },
-  { status: "success", label: "09:14", detail: "补组件演示数据 · 2.1s" },
-  { status: "success", label: "09:31", detail: "类型检查通过 · 0.9s" },
-  { status: "retry", label: "09:47", detail: "网络抖动，重试后成功" },
-  { status: "success", label: "10:05", detail: "更新展示页 · 1.8s" },
-  { status: "success", label: "10:22", detail: "回复额度查询 · 1.2s" },
-  { status: "failed", label: "10:40", detail: "GitHub 接口超时（30s）" },
-  { status: "success", label: "11:03", detail: "生成每日文章 · 3.4s" },
-  { status: "success", label: "11:19", detail: "修复终端乱码 · 2.6s" },
-  { status: "success", label: "11:36", detail: "同步组件库索引 · 1.1s" },
-  { status: "retry", label: "12:02", detail: "限流 429，退避重试成功" },
-  { status: "success", label: "12:18", detail: "审查 PR #12 · 2.9s" },
-  { status: "success", label: "12:41", detail: "部署 gh-pages · 1.7s" },
-  { status: "success", label: "13:05", detail: "回答作息提醒 · 0.8s" },
+  { status: "success", label: "09:02", detail: "Summarized session history · 1.6s" },
+  { status: "success", label: "09:14", detail: "Updated demo fixtures · 2.1s" },
+  { status: "success", label: "09:31", detail: "Typecheck passed · 0.9s" },
+  { status: "retry", label: "09:47", detail: "Transient socket jitter, succeeded on retry" },
+  { status: "success", label: "10:05", detail: "Refreshed showcase build · 1.8s" },
+  { status: "success", label: "10:22", detail: "Answered quota query · 1.2s" },
+  { status: "failed", label: "10:40", detail: "GitHub API timeout (30s)" },
+  { status: "success", label: "11:03", detail: "Compiled daily digest · 3.4s" },
+  { status: "success", label: "11:19", detail: "Patched ANSI parser · 2.6s" },
+  { status: "success", label: "11:36", detail: "Synced barrel exports · 1.1s" },
+  { status: "retry", label: "12:02", detail: "HTTP 429 rate limit, succeeded after backoff" },
+  { status: "success", label: "12:18", detail: "Reviewed PR #12 · 2.9s" },
+  { status: "success", label: "12:41", detail: "Published preview build · 1.7s" },
+  { status: "success", label: "13:05", detail: "Sent schedule reminder · 0.8s" },
 ];
 
 const DEFAULT_ERRORS: HealthError[] = [
-  { title: "GitHub 接口超时：GET /repos/JZDKG/mauvi-ui", time: "10:40" },
-  { title: "模型限流 429，已自动退避重试", time: "12:02" },
-  { title: "终端子进程退出码 1（tsc 类型错误）", time: "昨天 22:17" },
+  { title: "GitHub API timeout: GET /repos/JZDKG/mauvi-ui", time: "10:40" },
+  { title: "HTTP 429 rate limit — automatically retried with backoff", time: "12:02" },
+  { title: "Subprocess exited with code 1 (tsc type error)", time: "Yesterday 22:17" },
 ];
 
-const RUN_LABEL: Record<HealthRunStatus, string> = {
-  success: "成功",
-  failed: "失败",
-  retry: "重试后成功",
-};
-
 type HealthLevel = "healthy" | "degraded" | "critical";
-const LEVEL_LABEL: Record<HealthLevel, string> = {
-  healthy: "健康",
-  degraded: "轻微降级",
-  critical: "异常",
-};
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -101,13 +136,26 @@ function useAnimatedPct(target: number, reduceMotion: boolean | null) {
 }
 
 export function AgentHealthCard({
-  name = "Mauvi 主 Agent",
+  name: nameProp,
   successRate = 94.6,
   avgResponse = "1.8s",
   errorRate = 3.2,
   runs = DEFAULT_RUNS,
   errors = DEFAULT_ERRORS,
+  labels,
 }: AgentHealthCardProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const name = nameProp ?? L.defaultName;
+  const runLabels: Record<HealthRunStatus, string> = {
+    success: L.runSuccess,
+    failed: L.runFailed,
+    retry: L.runRetry,
+  };
+  const levelLabels: Record<HealthLevel, string> = {
+    healthy: L.levelHealthy,
+    degraded: L.levelDegraded,
+    critical: L.levelCritical,
+  };
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [activeBar, setActiveBar] = useState<number | null>(null);
@@ -199,7 +247,7 @@ export function AgentHealthCard({
           <span className="mui-ahc-name">{name}</span>
           <span className={`mui-ahc-level ${level}`}>
             <i className="mui-ahc-level-dot" aria-hidden="true" />
-            {LEVEL_LABEL[level]}
+            {levelLabels[level]}
           </span>
         </div>
 
@@ -209,29 +257,29 @@ export function AgentHealthCard({
               <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
               <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
             </div>
-            <div className="mui-ahc-metric-label">成功率</div>
+            <div className="mui-ahc-metric-label">{L.metricSuccessRate}</div>
           </div>
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">{avgResponse}</div>
-            <div className="mui-ahc-metric-label">平均响应</div>
+            <div className="mui-ahc-metric-label">{L.metricAvgResponse}</div>
           </div>
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">
               <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
               <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
             </div>
-            <div className="mui-ahc-metric-label">错误率</div>
+            <div className="mui-ahc-metric-label">{L.metricErrorRate}</div>
           </div>
         </div>
 
         <div
           className="mui-ahc-rail"
           role="progressbar"
-          aria-label="成功率"
+          aria-label={L.metricSuccessRate}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(safeSuccess)}
-          aria-valuetext={`${safeSuccess.toFixed(1)}%，${LEVEL_LABEL[level]}`}
+          aria-valuetext={`${safeSuccess.toFixed(1)}%, ${levelLabels[level]}`}
         >
           <motion.span
             className="mui-ahc-rail-fill"
@@ -243,16 +291,16 @@ export function AgentHealthCard({
         </div>
 
         <div className="mui-ahc-runs-head">
-          <span>近 {runs.length} 次运行</span>
+          <span>{L.recentRunsHeading(runs.length)}</span>
           <span className="mui-ahc-legend">
-            <i className="success" aria-hidden="true" />成功{" "}
-            <i className="retry" aria-hidden="true" />重试{" "}
-            <i className="failed" aria-hidden="true" />失败
+            <i className="success" aria-hidden="true" />{L.legendSuccess}{" "}
+            <i className="retry" aria-hidden="true" />{L.legendRetry}{" "}
+            <i className="failed" aria-hidden="true" />{L.legendFailed}
           </span>
         </div>
 
         {runs.length === 0 ? (
-          <div className="mui-ahc-empty">暂无运行记录</div>
+          <div className="mui-ahc-empty">{L.emptyRuns}</div>
         ) : (
           <div
             className="mui-ahc-bars-wrap"
@@ -277,14 +325,14 @@ export function AgentHealthCard({
                 >
                   <strong>
                     {activeRun.label ? `${activeRun.label} · ` : ""}
-                    {RUN_LABEL[activeRun.status]}
+                    {runLabels[activeRun.status]}
                   </strong>
                   {activeRun.detail && <span>{activeRun.detail}</span>}
                 </motion.span>
               )}
             </AnimatePresence>
 
-            <div className="mui-ahc-bars" role="group" aria-label={`近 ${runs.length} 次运行记录`}>
+            <div className="mui-ahc-bars" role="group" aria-label={L.recentRunsAria(runs.length)}>
               {runs.map((run, i) => {
                 const isActive = activeBar === i;
                 const dimmed = activeBar !== null && !isActive;
@@ -293,7 +341,7 @@ export function AgentHealthCard({
                     key={i}
                     type="button"
                     className={`mui-ahc-bar-btn${dimmed ? " is-dimmed" : ""}`}
-                    aria-label={`${run.label ?? `第 ${i + 1} 次`} ${RUN_LABEL[run.status]}${run.detail ? `，${run.detail}` : ""}`}
+                    aria-label={L.runBarAria(run.label ?? L.runFallbackLabel(i + 1), runLabels[run.status], run.detail)}
                     aria-describedby={isActive ? activeTipId : undefined}
                     onMouseEnter={() => { cancelHide(); setActiveBar(i); }}
                     onMouseLeave={() => scheduleHide(i)}
@@ -327,7 +375,7 @@ export function AgentHealthCard({
               aria-controls={errorsPanelId}
               onClick={() => setOpen((v) => !v)}
             >
-              <span>最近错误</span>
+              <span>{L.recentErrorsHeading}</span>
               <span className="mui-ahc-errors-count">{errors.length}</span>
               <motion.span
                 className="mui-ahc-chevron-wrap"

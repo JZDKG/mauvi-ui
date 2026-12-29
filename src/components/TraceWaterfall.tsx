@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, formatMs } from "./shared";
+import { muiTokens, formatMs, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type TraceSpanType = "llm" | "tool" | "agent";
@@ -16,6 +16,30 @@ export interface TraceSpan {
   /** 父级 span id；传入后按树形缩进展示、绘制连接引导线并支持折叠子树，缺省为顶层 span */
   parentId?: string;
 }
+
+export interface TraceWaterfallLabels {
+  title?: string;
+  axisSpanLabel?: string;
+  typeLlm?: string;
+  typeTool?: string;
+  typeAgent?: string;
+  spanCountAria?: (count: number) => string;
+  slowestChip?: (duration: string) => string;
+  slowestChipTitle?: (duration: string) => string;
+  slowTag?: string;
+  slowestBadge?: string;
+  toggleExpandAria?: (label: string, childCount: number) => string;
+  toggleCollapseAria?: (label: string, childCount: number) => string;
+  foldPillText?: (count: number, duration: string) => string;
+  foldPillTitle?: (count: number, duration: string) => string;
+  foldPillAria?: (label: string, count: number, duration: string) => string;
+  collapsedDesc?: (count: number, duration: string) => string;
+  barAria?: (label: string, parts: string[]) => string;
+  tooltipCollapsedCount?: (count: number) => string;
+  tooltipChildrenDuration?: (duration: string) => string;
+  empty?: string;
+}
+
 export interface TraceWaterfallProps {
   spans: TraceSpan[];
   /** 头栏总耗时文案，缺省按 spans 计算 */
@@ -24,12 +48,40 @@ export interface TraceWaterfallProps {
   defaultCollapsedIds?: string[];
   /** 折叠或展开父级 span 子树时的回调 */
   onToggle?: (id: string, collapsed: boolean) => void;
+  labels?: TraceWaterfallLabels;
 }
 
-const TYPE_META: Record<TraceSpanType, { label: string; color: string }> = {
-  llm: { label: "LLM", color: "var(--mui-purple)" },
-  tool: { label: "Tool", color: "var(--mui-blue)" },
-  agent: { label: "Agent", color: "var(--mui-green)" },
+const DEFAULT_LABELS: Required<TraceWaterfallLabels> = {
+  title: "Trace",
+  axisSpanLabel: "SPAN",
+  typeLlm: "LLM",
+  typeTool: "Tool",
+  typeAgent: "Agent",
+  spanCountAria: (count) => `${count} ${count === 1 ? "span" : "spans"}`,
+  slowestChip: (duration) => `Slowest ${duration}`,
+  slowestChipTitle: (duration) => `Slowest span: ${duration}`,
+  slowTag: "Slow",
+  slowestBadge: "Slowest",
+  toggleExpandAria: (label, childCount) =>
+    `Expand ${label} (${childCount} ${childCount === 1 ? "child" : "children"})`,
+  toggleCollapseAria: (label, childCount) =>
+    `Collapse ${label} (${childCount} ${childCount === 1 ? "child" : "children"})`,
+  foldPillText: (count, duration) => `${count} ${count === 1 ? "item" : "items"} · ${duration}`,
+  foldPillTitle: (count, duration) =>
+    `Click to expand: ${count} ${count === 1 ? "child" : "children"} · total ${duration}`,
+  foldPillAria: (label, count, duration) =>
+    `Expand ${count} ${count === 1 ? "child" : "children"} of ${label}, total child duration ${duration}`,
+  collapsedDesc: (count, duration) => `${count} collapsed (${duration})`,
+  barAria: (label, parts) => `${label}, ${parts.join(", ")}`,
+  tooltipCollapsedCount: (count) => `${count} collapsed`,
+  tooltipChildrenDuration: (duration) => `Children ${duration}`,
+  empty: "No spans",
+};
+
+const TYPE_COLORS: Record<TraceSpanType, string> = {
+  llm: "var(--mui-purple)",
+  tool: "var(--mui-blue)",
+  agent: "var(--mui-green)",
 };
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -180,7 +232,14 @@ export function TraceWaterfall({
   totalLabel,
   defaultCollapsedIds,
   onToggle,
+  labels,
 }: TraceWaterfallProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const typeMeta: Record<TraceSpanType, { label: string; color: string }> = {
+    llm: { label: L.typeLlm, color: TYPE_COLORS.llm },
+    tool: { label: L.typeTool, color: TYPE_COLORS.tool },
+    agent: { label: L.typeAgent, color: TYPE_COLORS.agent },
+  };
   const reduceMotion = useReducedMotion();
   const idPrefix = useId();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -334,7 +393,7 @@ export function TraceWaterfall({
     const labelLeft = !labelInside && end > 84;
     const active = activeId === span.id;
     const isSlowest = slowestId === span.id;
-    const meta = TYPE_META[span.type];
+    const meta = typeMeta[span.type];
     const tipId = `${idPrefix}-tip-${span.id}`;
     const childrenPanelId = `${idPrefix}-sub-${span.id}`;
     const tipBelow = isFirstTopRow;
@@ -344,9 +403,9 @@ export function TraceWaterfall({
       formatMs(duration),
       span.tokens !== undefined ? `${fmtTokens(span.tokens)} tokens` : null,
       span.cost !== undefined && span.cost > 0 ? fmtCost(span.cost) : null,
-      isSlowest ? "最慢" : null,
-      isCollapsed ? `已折叠 ${node.descendantCount} 个子项（${formatMs(node.descendantDurationMs)}）` : null,
-    ].filter(Boolean);
+      isSlowest ? L.slowestBadge : null,
+      isCollapsed ? L.collapsedDesc(node.descendantCount, formatMs(node.descendantDurationMs)) : null,
+    ].filter((x): x is string => Boolean(x));
 
     return (
       <div className="mui-tw-node" key={span.id}>
@@ -389,7 +448,11 @@ export function TraceWaterfall({
                     className="mui-tw-toggle"
                     aria-expanded={!isCollapsed}
                     aria-controls={!isCollapsed ? childrenPanelId : undefined}
-                    aria-label={`${isCollapsed ? "展开" : "折叠"} ${span.label}（${node.descendantCount} 个子项）`}
+                    aria-label={
+                      isCollapsed
+                        ? L.toggleExpandAria(span.label, node.descendantCount)
+                        : L.toggleCollapseAria(span.label, node.descendantCount)
+                    }
                     onClick={() => toggleCollapse(span.id)}
                   >
                     <IconChevronDown
@@ -407,7 +470,7 @@ export function TraceWaterfall({
                 <i className="mui-tw-type-dot" style={{ background: meta.color }} aria-hidden="true" />
               )}
               <span className="mui-tw-label-text">{span.label}</span>
-              {isSlowest && !isCollapsed && <span className="mui-tw-slow-tag">慢</span>}
+              {isSlowest && !isCollapsed && <span className="mui-tw-slow-tag">{L.slowTag}</span>}
               <AnimatePresence initial={false}>
                 {hasChildren && isCollapsed && (
                   <motion.button
@@ -418,11 +481,11 @@ export function TraceWaterfall({
                     animate={{ opacity: 1, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT }}
-                    aria-label={`展开 ${span.label} 的 ${node.descendantCount} 个子项，子级总时长 ${formatMs(node.descendantDurationMs)}`}
-                    title={`点击展开：${node.descendantCount} 个子项 · 总时长 ${formatMs(node.descendantDurationMs)}`}
+                    aria-label={L.foldPillAria(span.label, node.descendantCount, formatMs(node.descendantDurationMs))}
+                    title={L.foldPillTitle(node.descendantCount, formatMs(node.descendantDurationMs))}
                     onClick={() => toggleCollapse(span.id, true)}
                   >
-                    {node.descendantCount} 项 · {formatMs(node.descendantDurationMs)}
+                    {L.foldPillText(node.descendantCount, formatMs(node.descendantDurationMs))}
                   </motion.button>
                 )}
               </AnimatePresence>
@@ -453,7 +516,7 @@ export function TraceWaterfall({
                         opacity: { duration: 0.14, ease: EASE_OUT },
                       }
                 }
-                aria-label={`${span.label}，${descParts.join("，")}`}
+                aria-label={L.barAria(span.label, descParts)}
                 aria-describedby={active ? tipId : undefined}
                 onFocus={() => { cancelHide(); setActiveId(span.id); }}
                 onBlur={() => scheduleHide(span.id)}
@@ -491,7 +554,7 @@ export function TraceWaterfall({
                     <span className="mui-tw-tip-head">
                       <i className="mui-tw-type-dot" style={{ background: meta.color }} aria-hidden="true" />
                       <strong>{span.label}</strong>
-                      {isSlowest && <em className="mui-tw-tip-badge">最慢</em>}
+                      {isSlowest && <em className="mui-tw-tip-badge">{L.slowestBadge}</em>}
                     </span>
                     <span className="mui-tw-tip-meta">
                       <span>{meta.label}</span>
@@ -506,8 +569,8 @@ export function TraceWaterfall({
                     )}
                     {hasChildren && isCollapsed && (
                       <span className="mui-tw-tip-meta">
-                        <span>已折叠 {node.descendantCount} 项</span>
-                        <span>子级 {formatMs(node.descendantDurationMs)}</span>
+                        <span>{L.tooltipCollapsedCount(node.descendantCount)}</span>
+                        <span>{L.tooltipChildrenDuration(formatMs(node.descendantDurationMs))}</span>
                       </span>
                     )}
                   </motion.span>
@@ -557,12 +620,12 @@ export function TraceWaterfall({
       >
         <style>{muiTokens + css}</style>
         <div className="mui-tw-head">
-          <span className="mui-tw-title">Trace</span>
-          <span className="mui-tw-count" aria-label={`${spans.length} 个 span`}>{spans.length}</span>
+          <span className="mui-tw-title">{L.title}</span>
+          <span className="mui-tw-count" aria-label={L.spanCountAria(spans.length)}>{spans.length}</span>
           {slowestId && (
-            <span className="mui-tw-slowest-chip" title={`最慢耗时 ${formatMs(slowestDuration)}`}>
+            <span className="mui-tw-slowest-chip" title={L.slowestChipTitle(formatMs(slowestDuration))}>
               <i className="mui-tw-slowest-dot" aria-hidden="true" />
-              最慢 {formatMs(slowestDuration)}
+              {L.slowestChip(formatMs(slowestDuration))}
             </span>
           )}
           <span className="mui-tw-head-meta">
@@ -585,7 +648,7 @@ export function TraceWaterfall({
               </div>
 
               <div className="mui-tw-row mui-tw-axis" aria-hidden="true">
-                <span className="mui-tw-axis-label">SPAN</span>
+                <span className="mui-tw-axis-label">{L.axisSpanLabel}</span>
                 <span className="mui-tw-track">
                   {marks.map((t, ti) => {
                     const isFirst = ti === 0;
@@ -611,14 +674,14 @@ export function TraceWaterfall({
           {roots.map((rootNode, ri) =>
             renderNode(rootNode, ri === roots.length - 1, ri === 0),
           )}
-          {spans.length === 0 && <div className="mui-tw-empty">暂无 span</div>}
+          {spans.length === 0 && <div className="mui-tw-empty">{L.empty}</div>}
         </div>
 
         <div className="mui-tw-legend">
-          {(Object.keys(TYPE_META) as TraceSpanType[]).map((type) => (
+          {(Object.keys(typeMeta) as TraceSpanType[]).map((type) => (
             <span key={type} className="mui-tw-legend-item">
-              <i className="mui-tw-type-dot" style={{ background: TYPE_META[type].color }} aria-hidden="true" />
-              <span>{TYPE_META[type].label}</span>
+              <i className="mui-tw-type-dot" style={{ background: typeMeta[type].color }} aria-hidden="true" />
+              <span>{typeMeta[type].label}</span>
               <span className="mui-tw-legend-count">{typeCounts[type]}</span>
             </span>
           ))}

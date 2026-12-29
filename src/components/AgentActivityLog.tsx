@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck } from "./icons";
 
 export type ActivityKind = "read" | "edit" | "tool" | "message" | "ask" | "done" | "error";
@@ -21,6 +21,19 @@ export interface ActivityEntry {
   merges?: string[];
   status?: "running" | "done" | "failed";
 }
+
+export interface AgentActivityLogLabels {
+  title?: string;
+  working?: string;
+  stepsCount?: (count: number) => string;
+  merged?: (lane: string) => string;
+  approve?: string;
+  deny?: string;
+  approved?: string;
+  deferred?: string;
+  empty?: string;
+}
+
 export interface AgentActivityLogProps {
   title?: string;
   /** 头栏灰色任务名 */
@@ -30,7 +43,20 @@ export interface AgentActivityLogProps {
   /** 入场节奏 ms/条，默认 1100（直播感） */
   intervalMs?: number;
   onAnswer?: (entry: ActivityEntry, answer: "approved" | "denied") => void;
+  labels?: AgentActivityLogLabels;
 }
+
+const DEFAULT_LABELS: Required<AgentActivityLogLabels> = {
+  title: "Activity",
+  working: "Working",
+  stepsCount: (count) => `${count} ${count === 1 ? "step" : "steps"}`,
+  merged: (lane) => `Merged ${lane}`,
+  approve: "Approve",
+  deny: "Not now",
+  approved: "Approved",
+  deferred: "Deferred",
+  empty: "Nothing happened yet",
+};
 
 const LANE_COLORS = [
   "var(--mui-lane-0)",
@@ -81,8 +107,10 @@ interface RowRailPlan {
 }
 
 export function AgentActivityLog({
-  title = "Activity", task, entries, stagger = true, intervalMs = 1100, onAnswer,
+  title: titleProp, task, entries, stagger = true, intervalMs = 1100, onAnswer, labels,
 }: AgentActivityLogProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const title = titleProp ?? L.title;
   const validInterval = Number.isFinite(intervalMs) && intervalMs > 0;
   const shouldStagger = stagger && validInterval && !prefersReducedMotion();
   const [shown, setShown] = useState(shouldStagger ? 0 : entries.length);
@@ -299,7 +327,7 @@ export function AgentActivityLog({
         <span className="mui-log-title">{title}</span>
         {task && <span className="mui-log-task">{task}</span>}
         <span className="mui-log-state">
-          {running ? <><i className="mui-log-live" aria-hidden="true" />Working</> : `${shown} 步`}
+          {running ? <><i className="mui-log-live" aria-hidden="true" />{L.working}</> : L.stepsCount(shown)}
         </span>
       </div>
       <div className="mui-log-list" ref={listRef} role="log" aria-label={title} aria-relevant="additions">
@@ -442,7 +470,7 @@ export function AgentActivityLog({
                       )}
                       {e.after && <span className="mui-log-after">{e.after}</span>}
                       {e.merges?.map((m, mi) => (
-                        <span key={`${m}-${mi}`} className="mui-log-merge" style={{ color: laneColor(m) }}>合并 {m}</span>
+                        <span key={`${m}-${mi}`} className="mui-log-merge" style={{ color: laneColor(m) }}>{L.merged(m)}</span>
                       ))}
                       {e.time && <span className="mui-log-time">{e.time}</span>}
                     </div>
@@ -450,12 +478,12 @@ export function AgentActivityLog({
                     {e.kind === "ask" && (
                       answers[e.id] ? (
                         <span className={`mui-log-answered ${answers[e.id]}`}>
-                          {answers[e.id] === "approved" ? <><IconCheck size={12} /> 已批准</> : "已暂缓"}
+                          {answers[e.id] === "approved" ? <><IconCheck size={12} /> {L.approved}</> : L.deferred}
                         </span>
                       ) : (
                         <span className="mui-log-ask-btns">
-                          <button type="button" className="primary" onClick={() => answer(e, "approved")}>Approve</button>
-                          <button type="button" onClick={() => answer(e, "denied")}>Not now</button>
+                          <button type="button" className="primary" onClick={() => answer(e, "approved")}>{L.approve}</button>
+                          <button type="button" onClick={() => answer(e, "denied")}>{L.deny}</button>
                         </span>
                       )
                     )}
@@ -464,7 +492,7 @@ export function AgentActivityLog({
               </div>
             );
           })}
-          {shown === 0 && <div className="mui-log-empty" style={{ paddingLeft: gutterW }}>Nothing happened yet</div>}
+          {shown === 0 && <div className="mui-log-empty" style={{ paddingLeft: gutterW }}>{L.empty}</div>}
         </div>
       </div>
     </div>

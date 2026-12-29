@@ -1,8 +1,30 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconCopy, IconRefresh } from "./icons";
+
+export interface StreamingTextLabels {
+  headerLabel?: string;
+  doneBadge?: string;
+  idleHint?: string;
+  speedGroupAria?: string;
+  speedSlow?: string;
+  speedNormal?: string;
+  speedFast?: string;
+  rateUnit?: (rate: number) => string;
+  copy?: string;
+  copied?: string;
+  copyFailedShort?: string;
+  copyAria?: string;
+  copiedAnnouncement?: string;
+  copyFailedAnnouncement?: string;
+  doneAnnouncement?: string;
+  start?: string;
+  pause?: string;
+  resume?: string;
+  replay?: string;
+}
 
 export interface StreamingTextProps {
   /** 正文，支持简化 markdown：**粗体** 与 `内联代码` */
@@ -13,16 +35,33 @@ export interface StreamingTextProps {
   autoStart?: boolean;
   /** 全部输出完成时回调一次（重播后再次完成会再回调） */
   onDone?: () => void;
+  labels?: StreamingTextLabels;
 }
 
-const DEFAULT_TEXT =
-  "Mauvi 已完成这轮巡检：**3 个执行器全部在线**，队列里没有积压任务。刚才那次构建失败源于 `pnpm-lock.yaml` 与 `package.json` 不一致，重新 install 后已恢复，**无需你手动处理**。";
+const DEFAULT_LABELS: Required<StreamingTextLabels> = {
+  headerLabel: "Mauvi · Streaming",
+  doneBadge: "Done",
+  idleHint: 'Click "Start" to preview word-by-word streaming',
+  speedGroupAria: "Streaming speed",
+  speedSlow: "Slow",
+  speedNormal: "Med",
+  speedFast: "Fast",
+  rateUnit: (rate) => `${rate} words/s`,
+  copy: "Copy",
+  copied: "Copied",
+  copyFailedShort: "Failed",
+  copyAria: "Copy text",
+  copiedAnnouncement: "Copied text",
+  copyFailedAnnouncement: "Copy failed",
+  doneAnnouncement: "Streaming finished",
+  start: "Start",
+  pause: "Pause",
+  resume: "Resume",
+  replay: "Replay",
+};
 
-const SPEEDS = [
-  { key: "slow", label: "慢", rate: 8 },
-  { key: "normal", label: "中", rate: 20 },
-  { key: "fast", label: "快", rate: 48 },
-] as const;
+const DEFAULT_TEXT =
+  "Mauvi finished its health check: **all 3 executors are online** with zero backlog in the dispatch queue. The earlier build failure came from a `pnpm-lock.yaml` mismatch with `package.json`—dependencies were reinstalled automatically and **no manual action is needed**.";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const PILL_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
@@ -93,7 +132,16 @@ export function StreamingText({
   speed = 20,
   autoStart = true,
   onDone,
+  labels,
 }: StreamingTextProps) {
+  const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
+  const labelsRef = useRef(L);
+  labelsRef.current = L;
+  const speeds = [
+    { key: "slow", label: L.speedSlow, rate: 8 },
+    { key: "normal", label: L.speedNormal, rate: 20 },
+    { key: "fast", label: L.speedFast, rate: 48 },
+  ] as const;
   const reduceMotion = useReducedMotion();
   const groupId = useId();
   const tokens = useMemo(() => tokenize(text), [text]);
@@ -167,7 +215,7 @@ export function StreamingText({
       setDoneMsg("");
       if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
       doneTimerRef.current = setTimeout(() => {
-        if (mountedRef.current) setDoneMsg("流式输出已完成");
+        if (mountedRef.current) setDoneMsg(labelsRef.current.doneAnnouncement);
       }, 30);
       onDoneRef.current?.();
     }
@@ -218,7 +266,7 @@ export function StreamingText({
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? "已复制正文" : "复制失败";
+    let msg = ok ? L.copiedAnnouncement : L.copyFailedAnnouncement;
     if (msg === lastStreamCopyMsg) msg += "\u00A0";
     lastStreamCopyMsg = msg;
     setCopyMsg("");
@@ -242,7 +290,7 @@ export function StreamingText({
           <div className="mui-st-head">
             <span className="mui-st-model">
               <span className="mui-st-dot" aria-hidden="true" />
-              Mauvi · 流式输出
+              {L.headerLabel}
             </span>
             <span className="mui-st-progress">
               <AnimatePresence initial={false}>
@@ -256,7 +304,7 @@ export function StreamingText({
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
                   >
                     <IconCheck size={12} />
-                    已完成
+                    {L.doneBadge}
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -280,12 +328,12 @@ export function StreamingText({
                 aria-hidden="true"
               />
             )}
-            {!started && <span className="mui-st-hint">点击「开始」查看逐词流式输出</span>}
+            {!started && <span className="mui-st-hint">{L.idleHint}</span>}
           </div>
 
           <div className="mui-st-controls">
-            <div className="mui-st-seg" role="group" aria-label="输出速度">
-              {SPEEDS.map((s) => {
+            <div className="mui-st-seg" role="group" aria-label={L.speedGroupAria}>
+              {speeds.map((s) => {
                 const active = rate === s.rate;
                 return (
                   <button
@@ -308,24 +356,24 @@ export function StreamingText({
                 );
               })}
             </div>
-            <span className="mui-st-rate">{rate} 词/秒</span>
+            <span className="mui-st-rate">{L.rateUnit(rate)}</span>
             <span className="mui-st-spacer" />
             <div className="mui-st-actions">
               <button
                 type="button"
                 className={`mui-st-btn mui-st-copy-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
                 onClick={() => void copyText()}
-                aria-label={copyState === "ok" ? "已复制正文" : copyState === "fail" ? "复制失败" : "复制正文"}
+                aria-label={copyState === "ok" ? L.copiedAnnouncement : copyState === "fail" ? L.copyFailedAnnouncement : L.copyAria}
               >
                 {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
-                <span>{copyState === "ok" ? "已复制" : copyState === "fail" ? "失败" : "复制"}</span>
+                <span>{copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailedShort : L.copy}</span>
               </button>
               <button type="button" className="mui-st-btn" disabled={done} onClick={toggle}>
-                {!started ? "开始" : playing ? "暂停" : "继续"}
+                {!started ? L.start : playing ? L.pause : L.resume}
               </button>
               <button type="button" className="mui-st-btn mui-st-btn-primary" onClick={replay}>
                 <IconRefresh size={13} />
-                重播
+                {L.replay}
               </button>
             </div>
             <span className="mui-st-sr" role="status">{copyMsg}</span>
