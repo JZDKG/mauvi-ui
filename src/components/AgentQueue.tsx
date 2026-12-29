@@ -1,8 +1,8 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
-import { IconCheck } from "./icons";
+import { IconCheck, IconX } from "./icons";
 
 export type QueuePriority = "high" | "normal" | "low";
 export type QueueWorkerStatus = "idle" | "busy";
@@ -32,6 +32,8 @@ export interface AgentQueueProps {
   onReorder?: (tasks: QueueTask[]) => void;
   onTogglePause?: (paused: boolean) => void;
   onAssign?: (task: QueueTask, worker: QueueWorker) => void;
+  /** 移除等待队列中的单条任务时回调，参数为任务 id */
+  onRemove?: (id: string) => void;
 }
 
 const DEFAULT_TASKS: QueueTask[] = [
@@ -93,6 +95,7 @@ export function AgentQueue({
   onReorder,
   onTogglePause,
   onAssign,
+  onRemove,
 }: AgentQueueProps) {
   const uid = useId();
   const reduceMotion = useReducedMotion();
@@ -116,7 +119,11 @@ export function AgentQueue({
   const grabStartRef = useRef<QueueTask[] | null>(null);
   const grabMovingRef = useRef(false);
   const handleRefs = useRef(new Map<string, HTMLButtonElement | null>());
+  const removeRefs = useRef(new Map<string, HTMLButtonElement | null>());
+  const pauseSwitchRef = useRef<HTMLButtonElement | null>(null);
   const pendingFocusIdRef = useRef<string | null>(null);
+  const pendingRemoveFocusIdRef = useRef<string | null>(null);
+  const pendingEmptyFocusRef = useRef(false);
 
   useEffect(() => {
     setPaused(pausedProp);
@@ -152,6 +159,15 @@ export function AgentQueue({
       pendingFocusIdRef.current = null;
       handleRefs.current.get(focusId)?.focus({ preventScroll: true });
       grabMovingRef.current = false;
+    }
+    const removeFocusId = pendingRemoveFocusIdRef.current;
+    if (removeFocusId) {
+      pendingRemoveFocusIdRef.current = null;
+      removeRefs.current.get(removeFocusId)?.focus({ preventScroll: true });
+    }
+    if (pendingEmptyFocusRef.current) {
+      pendingEmptyFocusRef.current = false;
+      pauseSwitchRef.current?.focus({ preventScroll: true });
     }
   }, [queue]);
 
@@ -195,6 +211,32 @@ export function AgentQueue({
       claimingRef.current = false;
     }, 120);
     schedule(() => setHighlightId((cur) => (cur === worker.id ? null : cur)), 1400);
+  };
+
+  const removeTask = (task: QueueTask) => {
+    const current = queueRef.current;
+    const idx = current.findIndex((t) => t.id === task.id);
+    if (idx < 0) return;
+    if (grabbedId === task.id) {
+      setGrabbedId(null);
+      grabStartRef.current = null;
+    }
+    if (dragId === task.id) {
+      setDragId(null);
+      dragStartRef.current = null;
+    }
+    const next = current.filter((t) => t.id !== task.id);
+    if (removeRefs.current.get(task.id) === document.activeElement) {
+      if (next.length > 0) {
+        pendingRemoveFocusIdRef.current = next[Math.min(idx, next.length - 1)].id;
+      } else {
+        pendingEmptyFocusRef.current = true;
+      }
+    }
+    queueRef.current = next;
+    setQueue(next);
+    setAnnounce(`已从队列移除「${task.title}」`);
+    onRemove?.(task.id);
   };
 
   const onDragStartRow = (e: DragEvent<HTMLDivElement>, taskId: string) => {
@@ -318,29 +360,31 @@ export function AgentQueue({
   };
 
   return (
-    <LayoutGroup id={uid}>
-      <motion.div
-        className="mui-anim mui-aq"
-        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
-      >
-        <style>{muiTokens + css}</style>
-        <div className="mui-aq-head">
-          <span className="mui-aq-title">{title}</span>
-          <span className="mui-aq-count">{queue.length} 待处理</span>
-          <span className="mui-aq-spacer" />
-          <span className={`mui-aq-pause-label ${paused ? "on" : ""}`}>
-            {paused ? "已暂停" : "运行中"}
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={paused}
-            aria-label="暂停队列"
-            className={`mui-aq-switch ${paused ? "on" : ""}`}
-            onClick={togglePause}
-          >
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup id={uid}>
+        <motion.div
+          className="mui-anim mui-aq"
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
+        >
+          <style>{muiTokens + css}</style>
+          <div className="mui-aq-head">
+            <span className="mui-aq-title">{title}</span>
+            <span className="mui-aq-count">{queue.length} 待处理</span>
+            <span className="mui-aq-spacer" />
+            <span className={`mui-aq-pause-label ${paused ? "on" : ""}`}>
+              {paused ? "已暂停" : "运行中"}
+            </span>
+            <button
+              ref={pauseSwitchRef}
+              type="button"
+              role="switch"
+              aria-checked={paused}
+              aria-label="暂停队列"
+              className={`mui-aq-switch ${paused ? "on" : ""}`}
+              onClick={togglePause}
+            >
             <motion.i
               aria-hidden="true"
               animate={{ x: paused ? 16 : 0 }}
@@ -432,8 +476,8 @@ export function AgentQueue({
                     key={task.id}
                     layout={reduceMotion ? false : "position"}
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
                     transition={
                       reduceMotion
                         ? { duration: 0 }
@@ -442,6 +486,7 @@ export function AgentQueue({
                             opacity: { duration: 0.18, ease: EASE_OUT },
                             x: { duration: 0.2, ease: EASE_OUT },
                             y: { duration: 0.2, ease: EASE_OUT },
+                            scale: { duration: 0.18, ease: EASE_OUT },
                           }
                     }
                     className="mui-aq-slot"
@@ -477,6 +522,27 @@ export function AgentQueue({
                       <span className={`mui-aq-badge ${task.priority}`}>
                         {PRIORITY_LABEL[task.priority]}
                       </span>
+                      <button
+                        ref={(el) => {
+                          if (el) removeRefs.current.set(task.id, el);
+                          else removeRefs.current.delete(task.id);
+                        }}
+                        type="button"
+                        draggable={false}
+                        className="mui-aq-remove"
+                        aria-label={`移除「${task.title}」`}
+                        title="移除任务"
+                        onDragStart={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeTask(task);
+                        }}
+                      >
+                        <IconX size={13} />
+                      </button>
                     </div>
                   </motion.div>
                 );
@@ -501,8 +567,9 @@ export function AgentQueue({
         </AnimatePresence>
 
         <div className="mui-aq-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</div>
-      </motion.div>
-    </LayoutGroup>
+        </motion.div>
+      </LayoutGroup>
+    </MotionConfig>
   );
 }
 
@@ -518,7 +585,7 @@ const css = `
 .mui-aq-pause-label.on{color:var(--mui-aq-amber-text);font-weight:600}
 .mui-aq-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .15s ease-out;flex:none}
 .mui-aq-switch:active{transform:scale(.97)}
-.mui-aq-switch:focus-visible,.mui-aq-claim:focus-visible,.mui-aq-grip:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-aq-switch:focus-visible,.mui-aq-claim:focus-visible,.mui-aq-grip:focus-visible,.mui-aq-remove:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-aq-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block}
 .mui-aq-switch.on{background:var(--mui-amber);box-shadow:inset 0 0 0 1px var(--mui-amber)}
 .mui-aq-switch.on i{background:#fff}
@@ -564,11 +631,16 @@ const css = `
 .mui-aq-badge.high{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-aq-badge.normal{background:var(--mui-amber-soft);color:var(--mui-aq-amber-text)}
 .mui-aq-badge.low{background:var(--mui-surface-2);color:var(--mui-muted)}
+.mui-aq-remove{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity .15s ease-out,background-color .15s ease-out,color .15s ease-out,transform .14s ease-out}
+.mui-aq-row:hover .mui-aq-remove,.mui-aq-row:focus-within .mui-aq-remove,.mui-aq-remove:focus-visible{opacity:1}
+.mui-aq-remove:hover{background:var(--mui-red-soft);color:var(--mui-red)}
+.mui-aq-remove:active{transform:scale(.95)}
+@media (hover: none){.mui-aq-remove{opacity:.75}}
 .mui-aq-paused-note{margin:0 16px 14px;padding:8px 10px;border-radius:8px;background:var(--mui-amber-soft);color:var(--mui-aq-amber-text);font-size:12.5px}
 .mui-aq-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
 @media (prefers-reduced-motion: reduce){
   .mui-aq-dot.busy{animation:none!important}
-  .mui-aq-switch,.mui-aq-claim,.mui-aq-grip,.mui-aq-row,.mui-aq-worker{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
-  .mui-aq-switch:active,.mui-aq-claim:active:not(:disabled),.mui-aq-grip:active{transform:none}
+  .mui-aq-switch,.mui-aq-claim,.mui-aq-grip,.mui-aq-remove,.mui-aq-row,.mui-aq-worker{transition:opacity .15s ease-out,background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-aq-switch:active,.mui-aq-claim:active:not(:disabled),.mui-aq-grip:active,.mui-aq-remove:active{transform:none}
 }
 `;

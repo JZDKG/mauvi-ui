@@ -8,6 +8,7 @@ import {
   CostCard, ModelPicker, DiffView, CommandMenu,
   AgentQueue, AgentHealthCard, FileTree, TerminalView,
   StreamingText, UsageChart, SettingsPanel, EmptyState,
+  type ComposerMcpServer,
 } from "./index";
 
 const GROUPS: { label: string; items: { id: string; zh: string }[] }[] = [
@@ -66,8 +67,10 @@ function Section({ id, name, zh, desc, props, code, width, onReset, children }: 
 export default function App() {
   const [dark, setDark] = useState(false);
   const [perm, setPerm] = useState("approve");
+  const [fullLocked, setFullLocked] = useState(true);
   const [range, setRange] = useState("week");
   const [tab, setTab] = useState("runs");
+  const [traceKey, setTraceKey] = useState(0);
   const [thinkingDone, setThinkingDone] = useState(false);
   const [runKey, setRunKey] = useState(0);
   const [notifKey, setNotifKey] = useState(0);
@@ -79,6 +82,14 @@ export default function App() {
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
   const [generating, setGenerating] = useState(false);
+  const [voiceRec, setVoiceRec] = useState(false);
+  const [composerSeed, setComposerSeed] = useState<string | undefined>(undefined);
+  const [composerNote, setComposerNote] = useState("支持麦克风录音切换与 MCP 服务面板开关");
+  const [mcpServers, setMcpServers] = useState<ComposerMcpServer[]>([
+    { id: "fs", name: "Filesystem", status: "connected", enabled: true, tools: ["read_file", "write_file", "list_dir"] },
+    { id: "github", name: "GitHub", status: "connected", enabled: true, tools: ["list_issues", "create_pr", "get_diff"] },
+    { id: "postgres", name: "Postgres", status: "disconnected", enabled: false, tools: ["query_sql", "describe_table"] },
+  ]);
   const [msgVer, setMsgVer] = useState(0);
   const [ctxKey, setCtxKey] = useState(0);
   const [boardKey, setBoardKey] = useState(0);
@@ -86,6 +97,7 @@ export default function App() {
   const [handoffKey, setHandoffKey] = useState(0);
   const [costKey, setCostKey] = useState(0);
   const [queueKey, setQueueKey] = useState(0);
+  const [queueRemovedNote, setQueueRemovedNote] = useState<string | null>(null);
   const [termKey, setTermKey] = useState(0);
   const [streamKey, setStreamKey] = useState(0);
   const [usageKey, setUsageKey] = useState(0);
@@ -231,25 +243,41 @@ export default function App() {
         </Section>
 
         <Section
-          id="segmented-control" name="SegmentedControl" zh="分段选择" width={440}
-          desc="三种形态：独立 pill、轨道滑块、下划线（可带计数 badge）。滑块 200ms 滑动带轻微拉伸，支持拖动与键盘方向键。"
-          props={[["options", "SegmentedOption[]", "选项（可带 badge）"], ["variant", '"pills"|"track"|"underline"', "形态"], ["value / defaultValue", "string", "当前值"], ["onChange", "(value) => void", "切换回调"]]}
-          code={`<SegmentedControl variant="track"\n  options={[\n    { value: "readonly", label: "只读" },\n    { value: "approve", label: "帮我批准" },\n  ]} />`}
+          id="segmented-control" name="SegmentedControl" zh="分段选择" width={460}
+          desc="三种形态：独立 pill、轨道滑块、下划线（可带计数 badge 与单项 disabled）。禁用项置灰无反馈、滑块拖动与键盘方向键自动跳过。"
+          props={[["options", "SegmentedOption[]", "选项（label/badge/disabled）"], ["variant", '"pills"|"track"|"underline"', "形态"], ["value / defaultValue", "string", "当前值"], ["onChange", "(value) => void", "切换回调"]]}
+          code={`<SegmentedControl variant="track"\n  options={[\n    { value: "readonly", label: "只读" },\n    { value: "approve", label: "帮我批准" },\n    { value: "full", label: "完全访问", disabled: true },\n  ]} />`}
         >
           <div className="seg-card">
             <div className="seg-group">
-              <div className="seg-label">对话权限 · pills</div>
+              <div className="seg-head-row">
+                <span className="seg-label">对话权限 · pills（单项可禁用）</span>
+                <button
+                  type="button"
+                  className="seg-lock-btn"
+                  onClick={() => {
+                    setFullLocked((locked) => {
+                      const next = !locked;
+                      if (next && perm === "full") setPerm("approve");
+                      return next;
+                    });
+                  }}
+                >
+                  {fullLocked ? "解锁「完全访问」" : "禁用「完全访问」"}
+                </button>
+              </div>
               <SegmentedControl variant="pills" ariaLabel="对话权限" value={perm} onChange={setPerm} options={[
                 { value: "readonly", label: "只读" },
                 { value: "approve", label: "帮我批准" },
-                { value: "full", label: "完全访问" },
+                { value: "full", label: "完全访问", disabled: fullLocked },
               ]} />
             </div>
             <div className="seg-group">
-              <div className="seg-label">统计范围 · track（可拖动）</div>
+              <div className="seg-label">统计范围 · track（拖动与方向键跳过禁用项）</div>
               <SegmentedControl variant="track" ariaLabel="统计范围" value={range} onChange={setRange} options={[
                 { value: "day", label: "今天" },
                 { value: "week", label: "本周" },
+                { value: "quarter", label: "本季", disabled: true },
                 { value: "month", label: "本月" },
               ]} />
             </div>
@@ -258,6 +286,7 @@ export default function App() {
               <SegmentedControl variant="underline" ariaLabel="视图" value={tab} onChange={setTab} options={[
                 { value: "runs", label: "运行", badge: 3 },
                 { value: "approvals", label: "审批", badge: 1 },
+                { value: "audit", label: "审计", badge: 0, disabled: true },
                 { value: "logs", label: "日志" },
               ]} />
             </div>
@@ -325,18 +354,21 @@ export default function App() {
         </Section>
 
         <Section
-          id="trace-waterfall" name="TraceWaterfall" zh="耗时瀑布" width={620}
-          desc="一次运行的时间与成本去向：LLM 调用、工具调用、子 Agent 各一条横条，横轴刻度、虚线网格，hover 看耗时/token/成本，条从左生长入场。"
-          props={[["spans", "TraceSpan[]", "时间片段（startMs/durationMs）"], ["totalLabel", "string", "总耗时文案"]]}
-          code={`<TraceWaterfall spans={[\n  { id: "1", label: "claude · 规划",\n    type: "llm", startMs: 0,\n    durationMs: 2400, tokens: 8200,\n    cost: 0.11 },\n]} />`}
+          id="trace-waterfall" name="TraceWaterfall" zh="耗时瀑布" width={640}
+          desc="一次运行的时间与成本去向：支持 parentId 树形父子缩进、连续圆角连接线与子树折叠（折叠后显示子级数量与总时长汇总），无父子字段时照常平铺渲染。"
+          props={[["spans", "TraceSpan[]", "片段（含可选 parentId）"], ["totalLabel", "string", "总耗时文案"], ["defaultCollapsedIds", "string[]", "初始折叠的父级 id"], ["onToggle", "(id, collapsed) => void", "折叠/展开回调"]]}
+          code={`<TraceWaterfall spans={[\n  { id: "s1", label: "子 Agent · 构建",\n    type: "agent", startMs: 0,\n    durationMs: 28000, cost: 0.08 },\n  { id: "s2", parentId: "s1",\n    label: "edit_file", type: "tool",\n    startMs: 1200, durationMs: 1800 },\n]} />`}
+          onReset={() => setTraceKey((k) => k + 1)}
         >
-          <TraceWaterfall spans={[
-            { id: "s1", label: "claude · 规划", type: "llm", startMs: 0, durationMs: 2400, tokens: 8200, cost: 0.11 },
-            { id: "s2", label: "read_file ×6", type: "tool", startMs: 2400, durationMs: 900, cost: 0 },
-            { id: "s3", label: "子 Agent · 测试", type: "agent", startMs: 3300, durationMs: 63000, tokens: 45200, cost: 0.08 },
-            { id: "s4", label: "edit_file", type: "tool", startMs: 4200, durationMs: 1800, cost: 0 },
-            { id: "s5", label: "claude · 生成代码", type: "llm", startMs: 6000, durationMs: 18500, tokens: 32100, cost: 0.24 },
-            { id: "s6", label: "shell · pnpm build", type: "tool", startMs: 24500, durationMs: 4200, cost: 0 },
+          <TraceWaterfall key={traceKey} spans={[
+            { id: "s1", label: "claude · 规划", type: "llm", startMs: 0, durationMs: 3300, tokens: 8200, cost: 0.11 },
+            { id: "s2", parentId: "s1", label: "read_file ×6", type: "tool", startMs: 2100, durationMs: 1100, cost: 0 },
+            { id: "s3", label: "子 Agent · 构建验证", type: "agent", startMs: 3300, durationMs: 63000, tokens: 45200, cost: 0.08 },
+            { id: "s4", parentId: "s3", label: "claude · 生成代码", type: "llm", startMs: 4200, durationMs: 20300, tokens: 32100, cost: 0.24 },
+            { id: "s4a", parentId: "s4", label: "edit_file · Waterfall", type: "tool", startMs: 14500, durationMs: 2200, cost: 0 },
+            { id: "s4b", parentId: "s4", label: "edit_file · Composer", type: "tool", startMs: 19200, durationMs: 2600, cost: 0 },
+            { id: "s5", parentId: "s3", label: "shell · pnpm build", type: "tool", startMs: 24500, durationMs: 6400, cost: 0 },
+            { id: "s6", parentId: "s3", label: "shell · pnpm test", type: "tool", startMs: 30900, durationMs: 34800, cost: 0 },
             { id: "s7", label: "claude · 汇总", type: "llm", startMs: 66300, durationMs: 3100, tokens: 5600, cost: 0.07 },
           ]} />
         </Section>
@@ -359,14 +391,52 @@ export default function App() {
 
         <Section
           id="chat-composer" name="ChatComposer" zh="提示词输入框" width={560}
-          desc="多行自适应、模型选择下拉带速度标签、附件钮、上下文用量小环，⌘Enter 发送；生成中发送钮变停止钮。聚焦时边框高亮加轻影。"
-          props={[["models", "ComposerModel[]", "模型列表"], ["onSend", "(text, modelId) => void", "发送回调"], ["generating / onStop", "boolean / 回调", "生成中状态"], ["contextUsed", "0–1", "上下文用量"]]}
-          code={`<ChatComposer contextUsed={0.62}\n  generating={busy}\n  onSend={(text, model) => ask(text)}\n  onStop={stop} />`}
+          desc="多行自适应、模型下拉、可选 MCP 服务开关面板（列出工具与连接状态点）、可选语音输入麦克风、上下文用量小环，Enter 发送；不传语音/MCP prop 时保持极简。"
+          props={[["models", "ComposerModel[]", "模型列表"], ["onSend", "(text, modelId) => void", "发送回调"], ["generating / onStop", "boolean / 回调", "生成中状态"], ["onVoiceInput / voiceRecording", "(rec) => void / boolean", "可选语音输入切换"], ["mcpServers / onMcpToggle", "ComposerMcpServer[] / 回调", "可选 MCP 面板与开关"], ["contextUsed", "0–1", "上下文用量"]]}
+          code={`<ChatComposer contextUsed={0.62}\n  mcpServers={mcpServers}\n  onMcpToggle={(id, on) => toggleMcp(id, on)}\n  onVoiceInput={(rec) => setRecording(rec)}\n  onSend={(text, model) => ask(text, model)} />`}
         >
-          <ChatComposer contextUsed={0.62} generating={generating}
-            placeholder="让 Mauvi 做点什么？Enter 发送，Shift+Enter 换行"
-            onSend={() => { setGenerating(true); setTimeout(() => setGenerating(false), 4000); }}
-            onStop={() => setGenerating(false)} />
+          <div className="col">
+            <ChatComposer
+              value={composerSeed}
+              contextUsed={0.62}
+              generating={generating}
+              voiceRecording={voiceRec}
+              mcpServers={mcpServers}
+              placeholder="让 Mauvi 做点什么？试试点 MCP 或麦克风按钮…"
+              onVoiceInput={(rec) => {
+                setVoiceRec(rec);
+                if (rec) {
+                  setComposerNote("录音中…再次点击麦克风结束并填入示例转写文本");
+                } else {
+                  const sample = "用 GitHub MCP 列出最近打开的 issue 并按优先级汇总";
+                  setComposerSeed(sample);
+                  setComposerNote("已停止录音（onVoiceInput(false)），已填入示例语音文本");
+                }
+              }}
+              onMcpToggle={(serverId, enabled) => {
+                const target = mcpServers.find((s) => s.id === serverId);
+                setMcpServers((prev) =>
+                  prev.map((s) =>
+                    s.id === serverId
+                      ? { ...s, enabled, status: enabled ? "connected" : "disconnected" }
+                      : s,
+                  ),
+                );
+                setComposerNote(`MCP 服务「${target?.name ?? serverId}」已${enabled ? "启用" : "关闭"}`);
+              }}
+              onSend={(text, modelId) => {
+                const enabledCount = mcpServers.filter((s) => s.enabled !== false).length;
+                setGenerating(true);
+                setComposerNote(`已发送至 ${modelId}（携带 ${enabledCount} 个启用 MCP 服务）：「${text.slice(0, 22)}${text.length > 22 ? "…" : ""}」`);
+                setTimeout(() => setGenerating(false), 3200);
+              }}
+              onStop={() => {
+                setGenerating(false);
+                setComposerNote("已停止生成");
+              }}
+            />
+            <div className="demo-hint" role="status" aria-live="polite">{composerNote}</div>
+          </div>
         </Section>
 
         <Section
@@ -476,12 +546,23 @@ export default function App() {
 
         <Section
           id="agent-queue" name="AgentQueue" zh="任务队列" width={560}
-          desc="等待中的任务排成一列：优先级徽章、预计耗时、排队位置，可拖拽调整顺序。顶部是 worker 槽位，点「领取下一个」看队首任务滑入空闲槽位；队列可暂停/恢复。"
-          props={[["tasks", "QueueTask[]", "等待任务（priority/eta）"], ["workers", "QueueWorker[]", "执行器槽位"], ["paused", "boolean", "暂停队列"], ["onReorder / onAssign", "回调", "排序与领取"]]}
-          code={`<AgentQueue\n  onAssign={(task, worker) =>\n    dispatch(task, worker)} />`}
-          onReset={() => setQueueKey((k) => k + 1)}
+          desc="等待中的任务排成一列：优先级徽章、预计耗时、可拖拽排序，悬停或聚焦等待行可单行移除并触发弹簧补位（运行中槽位不可删）；点「领取下一个」看队首滑入空闲槽位。"
+          props={[["tasks", "QueueTask[]", "等待任务（priority/eta）"], ["workers", "QueueWorker[]", "执行器槽位"], ["paused", "boolean", "暂停队列"], ["onReorder / onAssign", "回调", "排序与领取"], ["onRemove", "(id: string) => void", "单行移除回调"]]}
+          code={`<AgentQueue\n  onAssign={(task, worker) =>\n    dispatch(task, worker)}\n  onRemove={(id) => removeTask(id)} />`}
+          onReset={() => {
+            setQueueRemovedNote(null);
+            setQueueKey((k) => k + 1);
+          }}
         >
-          <AgentQueue key={queueKey} />
+          <div className="col">
+            <AgentQueue
+              key={queueKey}
+              onRemove={(id) => setQueueRemovedNote(`已移除队列项（onRemove("${id}")），运行中执行槽位不受影响`)}
+            />
+            {queueRemovedNote && (
+              <div className="demo-hint" role="status" aria-live="polite">{queueRemovedNote}</div>
+            )}
+          </div>
         </Section>
 
         <Section
@@ -633,7 +714,14 @@ body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",
 [data-theme="dark"] .msg-divider{background:#2e2e2e}
 .seg-card{border:1px solid #e5e5e5;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);padding:24px;display:grid;gap:28px}
 [data-theme="dark"] .seg-card{background:#1c1c1c;border-color:#2e2e2e}
+.seg-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.seg-head-row .seg-label{margin-bottom:0}
 .seg-label{font-size:12.5px;color:#737373;margin-bottom:8px}
+.seg-lock-btn{height:24px;padding:0 9px;border-radius:6px;border:1px solid #e5e5e5;background:#fafafa;color:#525252;cursor:pointer;font:inherit;font-size:11.5px;transition:background .15s,color .15s}
+.seg-lock-btn:hover{background:#f1f1f2;color:#171717}
+[data-theme="dark"] .seg-lock-btn{background:#262626;border-color:#333;color:#a3a3a3}
+[data-theme="dark"] .seg-lock-btn:hover{background:#2e2e2e;color:#f5f5f5}
+.demo-hint{font-size:12px;color:#737373;padding:0 4px}
 .footer{margin-top:56px;padding-top:24px;border-top:1px solid #e7e7e7;text-align:center;color:#737373;font-size:13px}
 [data-theme="dark"] .footer{border-top-color:#2e2e2e}
 .footer-sub{font-size:12px;color:#a3a3a3}

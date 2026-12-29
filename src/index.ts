@@ -11,7 +11,7 @@ export { AgentInbox, type AgentInboxProps, type InboxTask, type InboxStatus, typ
 export { AgentTree, type AgentTreeProps, type AgentNode, type AgentNodeStatus } from "./components/AgentTree";
 export { TraceWaterfall, type TraceWaterfallProps, type TraceSpan, type TraceSpanType } from "./components/TraceWaterfall";
 export { AgentPlan, type AgentPlanProps, type PlanStep, type PlanStepStatus } from "./components/AgentPlan";
-export { ChatComposer, type ChatComposerProps, type ComposerModel } from "./components/ChatComposer";
+export { ChatComposer, type ChatComposerProps, type ComposerModel, type ComposerMcpServer, type McpServerStatus } from "./components/ChatComposer";
 export { AIAnswer, type AIAnswerProps, type AnswerSource } from "./components/AIAnswer";
 export { AutonomyDial, type AutonomyDialProps, type AutonomyAction, type AutonomyLevel } from "./components/AutonomyDial";
 export { ContextUsage, type ContextUsageProps, type ContextSegment } from "./components/ContextUsage";

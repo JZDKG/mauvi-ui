@@ -1,6 +1,6 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { muiTokens } from "./shared";
 
 export interface SegmentedOption {
@@ -8,6 +8,8 @@ export interface SegmentedOption {
   label: string;
   icon?: string;
   badge?: number | string;
+  /** 是否禁用该选项，默认 false */
+  disabled?: boolean;
 }
 export type SegmentedVariant = "pills" | "track" | "underline";
 export interface SegmentedControlProps {
@@ -33,9 +35,18 @@ export function SegmentedControl({
 }: SegmentedControlProps) {
   const reduceMotion = useReducedMotion();
   const groupId = useId();
-  const [inner, setInner] = useState(defaultValue ?? options[0]?.value);
+  const firstEnabledIdx = options.findIndex((o) => !o.disabled);
+  const [inner, setInner] = useState(
+    () => defaultValue ?? options.find((o) => !o.disabled)?.value,
+  );
   const current = value ?? inner;
-  const idx = options.length === 0 ? -1 : Math.max(0, options.findIndex((o) => o.value === current));
+  const matchedIdx = options.findIndex((o) => o.value === current);
+  const idx =
+    options.length === 0
+      ? -1
+      : matchedIdx >= 0 && !options[matchedIdx]?.disabled
+        ? matchedIdx
+        : firstEnabledIdx;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const stretchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerRef = useRef<{ id: number; startX: number; active: boolean; dragging: boolean }>({
@@ -59,36 +70,52 @@ export function SegmentedControl({
   const select = (i: number, focus = false) => {
     if (options.length === 0) return;
     const n = ((i % options.length) + options.length) % options.length;
+    if (options[n]?.disabled) return;
     if (value === undefined) setInner(options[n].value);
     onChange?.(options[n].value);
     if (focus) refs.current[n]?.focus();
   };
 
+  const findEnabledFrom = (start: number, step: 1 | -1): number => {
+    const len = options.length;
+    for (let offset = 0; offset < len; offset++) {
+      const candidate = (((start + offset * step) % len) + len) % len;
+      if (!options[candidate]?.disabled) return candidate;
+    }
+    return -1;
+  };
+
   const onKey = (e: KeyboardEvent) => {
-    if (options.length === 0) return;
+    if (options.length === 0 || firstEnabledIdx < 0) return;
     if (e.key === "ArrowRight") {
       e.preventDefault();
-      select(idx + 1, true);
+      const next = findEnabledFrom(idx >= 0 ? idx + 1 : 0, 1);
+      if (next >= 0) select(next, true);
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
-      select(idx - 1, true);
+      const next = findEnabledFrom(idx >= 0 ? idx - 1 : options.length - 1, -1);
+      if (next >= 0) select(next, true);
     } else if (e.key === "Home") {
       e.preventDefault();
-      select(0, true);
+      const next = findEnabledFrom(0, 1);
+      if (next >= 0) select(next, true);
     } else if (e.key === "End") {
       e.preventDefault();
-      select(options.length - 1, true);
+      const next = findEnabledFrom(options.length - 1, -1);
+      if (next >= 0) select(next, true);
     }
   };
 
   const pickIndexFromClientX = (clientX: number): number => {
-    let closest = Math.max(0, idx);
+    let closest = -1;
     let minDist = Infinity;
     for (let i = 0; i < options.length; i++) {
       const el = refs.current[i];
       if (!el) continue;
       const b = el.getBoundingClientRect();
-      if (clientX >= b.left && clientX <= b.right) return i;
+      if (clientX >= b.left && clientX <= b.right) {
+        return options[i]?.disabled ? idx : i;
+      }
       const center = (b.left + b.right) / 2;
       const dist = Math.abs(clientX - center);
       if (dist < minDist) {
@@ -96,13 +123,14 @@ export function SegmentedControl({
         closest = i;
       }
     }
+    if (closest < 0 || options[closest]?.disabled) return idx;
     return closest;
   };
 
   const pickFromPointer = (e: PointerEvent) => {
     if (options.length === 0) return;
     const i = pickIndexFromClientX(e.clientX);
-    if (i !== idx) {
+    if (i >= 0 && i !== idx && !options[i]?.disabled) {
       if (!reduceMotion) {
         setStretch(1.06);
         if (stretchTimerRef.current) clearTimeout(stretchTimerRef.current);
@@ -128,8 +156,9 @@ export function SegmentedControl({
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (variant === "pills" || options.length === 0) return;
+    if (variant === "pills" || options.length === 0 || firstEnabledIdx < 0) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    if ((e.target as Element | null)?.closest?.("button:disabled")) return;
     suppressClickRef.current = false;
     pointerRef.current = { id: e.pointerId, startX: e.clientX, active: true, dragging: false };
   };
@@ -174,58 +203,64 @@ export function SegmentedControl({
       : SLIDE_SPRING;
 
   return (
-    <LayoutGroup id={groupId}>
-      <div
-        className={`mui-anim mui-seg mui-seg-${variant} ${dragging ? "dragging" : ""}`}
-        role="tablist"
-        aria-label={ariaLabel}
-        onKeyDown={onKey}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={endDrag}
-        onLostPointerCapture={endDrag}
-      >
-        <style>{muiTokens + css}</style>
-        {options.map((opt, i) => {
-          const active = i === idx;
-          return (
-            <button
-              key={opt.value}
-              ref={(el) => { refs.current[i] = el; }}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              className={`mui-seg-opt ${active ? "active" : ""}`}
-              onClick={() => {
-                if (suppressClickRef.current) {
-                  suppressClickRef.current = false;
-                  return;
-                }
-                select(i);
-              }}
-            >
-              {variant !== "pills" && active && (
-                <motion.span
-                  layoutId={`${groupId}-thumb`}
-                  className="mui-seg-thumb"
-                  style={variant === "track" ? { borderRadius: 7 } : { borderRadius: 2 }}
-                  animate={reduceMotion ? undefined : { scaleX: stretch }}
-                  transition={indicatorTransition}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="mui-seg-content">
-                {opt.icon && <span className="mui-seg-ico" aria-hidden="true">{opt.icon}</span>}
-                <span>{opt.label}</span>
-                {opt.badge != null && <span className="mui-seg-badge">{opt.badge}</span>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </LayoutGroup>
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup id={groupId}>
+        <div
+          className={`mui-anim mui-seg mui-seg-${variant} ${dragging ? "dragging" : ""}`}
+          role="tablist"
+          aria-label={ariaLabel}
+          onKeyDown={onKey}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={endDrag}
+          onLostPointerCapture={endDrag}
+        >
+          <style>{muiTokens + css}</style>
+          {options.map((opt, i) => {
+            const isDisabled = Boolean(opt.disabled);
+            const active = !isDisabled && i === idx;
+            return (
+              <button
+                key={opt.value}
+                ref={(el) => { refs.current[i] = el; }}
+                type="button"
+                role="tab"
+                disabled={isDisabled}
+                aria-disabled={isDisabled || undefined}
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={`mui-seg-opt ${active ? "active" : ""} ${isDisabled ? "disabled" : ""}`}
+                onClick={() => {
+                  if (suppressClickRef.current) {
+                    suppressClickRef.current = false;
+                    return;
+                  }
+                  if (isDisabled) return;
+                  select(i);
+                }}
+              >
+                {variant !== "pills" && active && (
+                  <motion.span
+                    layoutId={`${groupId}-thumb`}
+                    className="mui-seg-thumb"
+                    style={variant === "track" ? { borderRadius: 7 } : { borderRadius: 2 }}
+                    animate={reduceMotion ? undefined : { scaleX: stretch }}
+                    transition={indicatorTransition}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="mui-seg-content">
+                  {opt.icon && <span className="mui-seg-ico" aria-hidden="true">{opt.icon}</span>}
+                  <span>{opt.label}</span>
+                  {opt.badge != null && <span className="mui-seg-badge">{opt.badge}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
+    </MotionConfig>
   );
 }
 
@@ -254,8 +289,9 @@ const css = `
   white-space:nowrap;
   transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out;
 }
-.mui-seg-opt:hover{color:var(--mui-text)}
+.mui-seg-opt:hover:not(:disabled){color:var(--mui-text)}
 .mui-seg-opt.active{color:var(--mui-text);font-weight:600}
+.mui-seg-opt:disabled{color:var(--mui-faint);opacity:.6;cursor:not-allowed}
 .mui-seg-opt:focus-visible{
   z-index:2;
   outline:2px solid var(--mui-blue);
@@ -270,7 +306,7 @@ const css = `
   gap:6px;
   transition:transform .12s ease-out;
 }
-.mui-seg-opt:active .mui-seg-content{transform:scale(.97)}
+.mui-seg-opt:active:not(:disabled) .mui-seg-content{transform:scale(.97)}
 .mui-seg-ico{display:inline-flex;align-items:center}
 .mui-seg-badge{
   display:inline-grid;
@@ -285,6 +321,10 @@ const css = `
   font-weight:600;
   line-height:1;
   font-variant-numeric:tabular-nums;
+}
+.mui-seg-opt:disabled .mui-seg-badge{
+  background:var(--mui-surface-2);
+  color:var(--mui-faint);
 }
 .mui-seg-thumb{
   position:absolute;
@@ -301,7 +341,11 @@ const css = `
   background:var(--mui-panel);
   box-shadow:var(--mui-shadow-sm);
 }
-.mui-seg-pills .mui-seg-opt:hover{border-color:var(--mui-border-strong)}
+.mui-seg-pills .mui-seg-opt:hover:not(:disabled){border-color:var(--mui-border-strong)}
+.mui-seg-pills .mui-seg-opt:disabled{
+  background:var(--mui-surface);
+  box-shadow:none;
+}
 .mui-seg-pills .mui-seg-opt.active{
   background:#efefef;
   border-color:var(--mui-border-strong);
@@ -358,6 +402,6 @@ const css = `
 @media (prefers-reduced-motion: reduce){
   .mui-seg-opt{transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out!important}
   .mui-seg-content{transition:none!important}
-  .mui-seg-opt:active .mui-seg-content{transform:none}
+  .mui-seg-opt:active:not(:disabled) .mui-seg-content{transform:none}
 }
 `;

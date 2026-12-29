@@ -26,14 +26,14 @@ npm install mauvi-ui
 | `MessageActions` | 消息操作条：纯图标 + tooltip、反馈 chips、版本切换 |
 | `CodeBlock` | 代码块：头栏、行号、语法着色、重点行高亮、shell 裸形态 |
 | `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
-| `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动与键盘 |
+| `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动、键盘与选项禁用 |
 | `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
 | `ApprovalCard` | 行动审批卡：风险徽章、动作预览、⌘⏎/Esc、倒计时条，决定后变形为已解决行可撤销 |
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
 | `AgentTree` | 子 Agent 实时树：状态呼吸点、成本向上汇总、分支折叠为摘要行 |
-| `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、时间刻度、hover 详情、成本汇总 |
+| `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、树形父子连接线与子树折叠汇总、时间刻度、hover 详情、成本汇总 |
 | `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
-| `ChatComposer` | 提示词输入框：自适应高度、模型下拉、上下文用量环、发送/停止切换 |
+| `ChatComposer` | 提示词输入框：自适应高度、模型下拉、语音输入、MCP 服务开关面板、上下文用量环、发送/停止切换 |
 | `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
 | `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
 | `ContextUsage` | 上下文用量：分段横条 + 图例联动高亮，过高警告与一键压缩动画 |
@@ -44,7 +44,7 @@ npm install mauvi-ui
 | `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
-| `AgentQueue` | 任务队列：优先级徽章、拖拽排序、worker 槽位、领取滑入动画、暂停/恢复 |
+| `AgentQueue` | 任务队列：优先级徽章、拖拽排序、等待行移除退出动画、worker 槽位、领取滑入动画、暂停/恢复 |
 | `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |
 | `FileTree` | 文件树：展开折叠动画、扩展名着色、git 状态标记、键盘导航、搜索高亮 |
 | `TerminalView` | 终端视图：逐字打字、逐行输出、ANSI 颜色、停止/重播/复制 |
