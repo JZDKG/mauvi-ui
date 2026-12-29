@@ -1,0 +1,125 @@
+# Mauvi UI
+
+给 AI Agent 产品的 React UI 组件库：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+
+- **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
+- **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
+- **深色模式**：在祖先元素上加 `data-theme="dark"` 即可
+- **动效克制**：150–250ms ease-out 为主、弹簧参数克制，尊重 `prefers-reduced-motion`
+- **MIT 开源**，可自由用于个人与商业项目
+
+## 安装
+
+```bash
+npm install mauvi-ui
+```
+
+> `npm install mauvi-ui` 已包含 `motion` 动画依赖。正式发布前若直接复制 `src/components/` 下的组件文件到你的项目，需连同公共文件 `shared.ts` 与 `icons.tsx` 一起复制；对于顶部注释标注 `@dependency motion` 的组件，还需在目标项目中执行 `npm install motion`。
+
+## 组件清单
+
+| 组件 | 用途 |
+| --- | --- |
+| `ToolCallCard` / `ToolCallGroup` | 工具调用一行：图标、等宽工具名、状态与时长，点击展开 ARGUMENTS / RESULT；组头可折叠整组 |
+| `DecisionInbox` | 审批收件箱：手风琴逐项展开，答完变确认 pill 并折叠消失 |
+| `ThinkingLoader` | AI 思考小 pill：阶段文案滚动切换，宽度随词长伸缩 |
+| `MessageActions` | 消息操作条：纯图标 + tooltip、反馈 chips、版本切换 |
+| `CodeBlock` | 代码块：头栏、行号、语法着色、重点行高亮、shell 裸形态 |
+| `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
+| `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动、键盘与选项禁用 |
+| `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
+| `ApprovalCard` | 行动审批卡：风险徽章、动作预览、⌘⏎/Esc、倒计时条，决定后变形为已解决行可撤销 |
+| `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
+| `AgentTree` | 子 Agent 实时树：状态呼吸点、成本向上汇总、分支折叠为摘要行 |
+| `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、树形父子连接线与子树折叠汇总、时间刻度、hover 详情、成本汇总 |
+| `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
+| `ChatComposer` | 提示词输入框：自适应高度、模型下拉、语音输入、MCP 服务开关面板、上下文用量环、发送/停止切换 |
+| `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
+| `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
+| `ContextUsage` | 上下文用量：分段横条 + 图例联动高亮，过高警告与一键压缩动画 |
+| `AgentBoard` | 任务看板：排队/运行中/待审批/已完成四列，卡片拖拽跨列 |
+| `AgentCheckpoints` | 运行检查点：点选回退，后续节点变已放弃分支并长出新分支 |
+| `AgentHandoff` | 任务交接卡：交接目标、上下文清单、文件 chips、未传递提示、接收确认 |
+| `CostCard` | 成本卡：大数字滚动、预算进度条、按模型拆分、与昨日对比 |
+| `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
+| `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
+| `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
+| `AgentQueue` | 任务队列：优先级徽章、拖拽排序、等待行移除退出动画、worker 槽位、领取滑入动画、暂停/恢复 |
+| `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |
+| `FileTree` | 文件树：展开折叠动画、扩展名着色、git 状态标记、键盘导航、搜索高亮 |
+| `TerminalView` | 终端视图：逐字打字、逐行输出、ANSI 颜色、停止/重播/复制 |
+| `StreamingText` | 流式文本：逐词淡入凝实、速度可调、暂停/继续、粗体与内联代码 |
+| `UsageChart` | 用量图表：7/30 天柱状图、折线叠加、峰值标注、总计滚动 |
+| `SettingsPanel` | 设置面板：分组开关/选择/滑杆/文本、即时保存指示、搜索过滤、危险区确认 |
+| `EmptyState` | 空状态：无任务/无结果/出错三形态，SVG 线稿描边入场 |
+
+## 用法示例
+
+```tsx
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
+
+// 工具调用
+<ToolCallCard
+  name="shell"
+  summary="运行 pnpm test"
+  status="running"
+  args={{ cmd: "pnpm test" }}
+/>
+
+// 审批收件箱
+<DecisionInbox
+  items={[{
+    id: "1",
+    title: "允许运行这条 shell 命令？",
+    detail: "pnpm build",
+    risk: "medium",
+    actions: ["批准", "拒绝"],
+  }]}
+  onDecide={(id, action) => console.log(id, action)}
+/>
+
+// 活动日志（子 Agent 泳道 + 合并 + 提问）
+<AgentActivityLog
+  title="运行日志"
+  entries={[
+    { id: "1", kind: "read", agent: "主 Agent", action: "读取了", chip: "DESIGN.md" },
+    { id: "2", kind: "tool", agent: "子 Agent · 测试", action: "运行回归", lane: "测试" },
+    { id: "3", kind: "ask", agent: "主 Agent", action: "可以推送吗？", chip: "git push" },
+    { id: "4", kind: "done", agent: "主 Agent", action: "全部通过", merges: ["测试"] },
+  ]}
+  onAnswer={(entry, answer) => console.log(entry.id, answer)}
+/>
+```
+
+深色模式：
+
+```html
+<html data-theme="dark">
+```
+
+## 本地开发
+
+```bash
+npm install
+npm run dev        # 启动落地展示页（组件演示 + props + 代码片段）
+npm run build      # 类型检查 + 生产构建
+npm run preview    # 预览构建产物
+npm run typecheck  # 仅类型检查
+```
+
+落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
+
+## 设计原则
+
+- 干净、少装饰：hairline 边框、柔和阴影、状态色克制
+- 渐进披露：先一行摘要，细节点击展开
+- 人在回路：审批与提问就停在上下文里，不弹窗打断
+- 每个组件独立文件、零样式依赖，方便按需取用或改造成自己的设计语言
+
+## 致谢
+
+灵感来自 [affectUI](https://www.affectui.com) 对 Agent 界面的探索。本库为**原创实现**：未复制其源码，未复刻其付费组件设计，仅借鉴「工具调用卡片、审批收件箱」等通用界面模式，视觉与代码均独立设计。
+
+## License
+
+[MIT](LICENSE) © 2026 JZDKG
