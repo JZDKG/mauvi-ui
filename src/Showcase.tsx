@@ -179,29 +179,30 @@ export function Section({
 }) {
   const { t, locale } = useI18n();
   const copy = t.sections[id];
-  const section = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // The command palette registers its global shortcut on mount.
   const [ready, setReady] = useState(
     () => id === "tool-call-card" || id === "command-menu" || location.hash === "#" + id,
   );
   useEffect(() => {
-    if (ready || !section.current) return;
+    if (ready || !panel.current) return;
     if (!("IntersectionObserver" in window)) {
       setReady(true);
       return;
     }
-    // Mount once. Scrolling a demo out of view must not discard edited values.
+    // Preload below the viewport only. Mounting a previous demo above a deep
+    // link can push the requested section away after the browser scrolls.
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) setReady(true);
       },
-      { rootMargin: "450px 0px" },
+      { rootMargin: "0px 0px 450px" },
     );
-    observer.observe(section.current);
+    observer.observe(panel.current);
     return () => observer.disconnect();
   }, [ready]);
   return (
-    <section id={id} ref={section} className="sec" tabIndex={-1} aria-labelledby={id + "-title"}>
+    <section id={id} className="sec" tabIndex={-1} aria-labelledby={id + "-title"}>
       <div className="section-heading">
         <h2 id={id + "-title"}>{name}</h2>
         <a
@@ -214,7 +215,7 @@ export function Section({
         </a>
       </div>
       <p className="sec-desc">{copy.desc}</p>
-      <div className="panel">
+      <div className="panel" ref={panel}>
         <div className="panel-inner" style={{ maxWidth: width }}>
           {ready && (
             <DemoBoundary key={locale} retry={t.sectionUi.resetDemo}>
