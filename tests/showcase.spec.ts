@@ -13,6 +13,30 @@ async function checkWidth(page: Page) {
   ).toEqual([]);
 }
 
+test("collapsed tool calls keep the same height and alignment across statuses", async ({ page }) => {
+  await page.setViewportSize({ width: 646, height: 932 });
+  await page.goto("/?lang=zh#tool-call-card");
+  const cards = page.locator("#tool-call-card .mui-tcc");
+  await expect(cards).toHaveCount(3);
+  const error = cards.last();
+  const header = error.locator(".mui-tcc-head");
+  await expect(header).toHaveAttribute("aria-expanded", "false");
+  const rows = await cards.evaluateAll((items) =>
+    items.map((item) => ({
+      height: item.getBoundingClientRect().height,
+      iconX: item.querySelector(".mui-tcc-icon")!.getBoundingClientRect().x,
+      statusX: item.querySelector(".mui-tcc-status")!.getBoundingClientRect().x,
+      chevronX: item.querySelector(".mui-tcc-chev")!.getBoundingClientRect().x,
+    })),
+  );
+  expect(rows[2]).toEqual(rows[0]);
+  expect(rows[2]).toEqual(rows[1]);
+  await header.click();
+  await expect(error.locator(".mui-tcc-error-message")).toBeVisible();
+  await error.locator(".mui-tcc-retry").click();
+  await expect(error).toHaveClass(/mui-tcc-done/);
+});
+
 test("finds a lazy demo by keyboard, changes its version, and keeps its state on return", async ({
   page,
 }) => {

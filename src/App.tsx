@@ -318,7 +318,6 @@ function ShowcasePage() {
                 summary={t.demos.toolCall.editSummary}
                 status={toolStatus}
                 durationMs={1840}
-                defaultOpen
                 args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
                 error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
                 result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}

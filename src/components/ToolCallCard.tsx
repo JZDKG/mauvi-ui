@@ -260,7 +260,7 @@ export function ToolCallCard(props: ToolCallCardProps) {
             {error && (
               <div className="mui-tcc-block">
                 <div className="mui-tcc-labelrow"><span className="mui-tcc-label err">{L.error}</span></div>
-                <div className="mui-tcc-error">{error}</div>
+                <div className="mui-tcc-error-message">{error}</div>
               </div>
             )}
             {canRetry && (
@@ -332,6 +332,7 @@ const css = `
 .mui-tcc-spin{animation:mui-rot .8s linear infinite}
 @keyframes mui-rot{to{transform:rotate(360deg)}}
 .mui-tcc-time{flex:none;white-space:nowrap;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-tcg .mui-tcc-time{min-width:6ch;text-align:right}
 .mui-tcc-chev{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
 .mui-tcc.open .mui-tcc-chev{transform:rotate(180deg)}
 .mui-tcc-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease-out,opacity .18s ease-out}
@@ -360,7 +361,7 @@ const css = `
 .mui-tcc-showall:hover{text-decoration:underline}
 .mui-tcc-showall:active{transform:scale(.97)}
 .mui-tcc-showall:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-tcc-error{padding:12px 14px;border-radius:12px;background:var(--mui-red-soft);border:1px solid var(--mui-border);color:var(--mui-red);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.mui-tcc-error-message{padding:12px 14px;border-radius:12px;background:var(--mui-red-soft);border:1px solid var(--mui-border);color:var(--mui-red);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .mui-tcc-retry{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;transition:background .15s ease-out,transform .15s ease-out}
 .mui-tcc-retry:hover{background:var(--mui-surface-2)}
 .mui-tcc-retry:active{transform:scale(.97)}
