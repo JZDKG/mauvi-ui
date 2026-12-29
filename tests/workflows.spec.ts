@@ -60,7 +60,9 @@ test("AgentInbox locks conflicting decisions until a response, and lets failed r
   await update(page, { tasks: [task] });
   await page.evaluate(() => window.setResult("onAction", false));
   await reject.click();
-  await expect(page.locator(".mui-ai-feedback")).toContainText("failed");
+  // Motion keeps the previous, inert pending badge in the DOM during exit.
+  const feedback = page.locator(".mui-ai-actions").getByRole("status");
+  await expect(feedback).toHaveText(["Action failed. Please try again."]);
   await expect(approve).toBeEnabled();
   await page.evaluate(() => window.setResult("onAction", true));
   await approve.click();
