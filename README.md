@@ -14,11 +14,21 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 ## Install
 
-> Not on npm yet. For now, copy the component file you need from `src/components/` into your project, together with the shared `shared.ts` and `icons.tsx`. Components marked `@dependency motion` also need:
+```bash
+npm install mauvi-ui
+```
+
+Requires React 19. Components with richer motion use the [Motion](https://motion.dev) library — install it too if you use them:
 
 ```bash
 npm install motion
 ```
+
+```tsx
+import { ToolCallCard, ApprovalCard, AgentActivityLog } from "mauvi-ui";
+```
+
+Prefer owning the code? Copy any component file from `src/components/` into your project, together with the shared `shared.ts` and `icons.tsx`.
 
 ## Components
 

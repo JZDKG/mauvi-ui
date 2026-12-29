@@ -14,7 +14,13 @@
 npm install mauvi-ui
 ```
 
-> `npm install mauvi-ui` 已包含 `motion` 动画依赖。正式发布前若直接复制 `src/components/` 下的组件文件到你的项目，需连同公共文件 `shared.ts` 与 `icons.tsx` 一起复制；对于顶部注释标注 `@dependency motion` 的组件，还需在目标项目中执行 `npm install motion`。
+需要 React 19。带丰富动效的组件使用 [Motion](https://motion.dev) 库，用到时另行安装：`npm install motion`。
+
+```tsx
+import { ToolCallCard, ApprovalCard, AgentActivityLog } from "mauvi-ui";
+```
+
+也可以直接复制 `src/components/` 下的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx`）。
 
 ## 组件清单
 

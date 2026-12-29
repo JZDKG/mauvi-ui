@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "declaration": true,
+    "declarationMap": false,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "outDir": "dist-lib",
+    "rootDir": "src"
+  },
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/index.ts"
+  ]
+}
