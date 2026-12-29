@@ -587,7 +587,7 @@ export function AgentPlan({ steps: initial, running, onChange, title: titleProp,
 
 const css = `
 .mui-ap,.mui-ap *{box-sizing:border-box}
-.mui-ap{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ap{container:mui-ap / inline-size;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-ap.is-dragging,.mui-ap.is-dragging *{cursor:grabbing!important}
 .mui-ap-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;padding:0 16px}
 .mui-ap-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
@@ -627,6 +627,15 @@ const css = `
 .mui-ap-retry:active{transform:scale(.97)}
 .mui-ap-elapsed{flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
 .mui-ap-action{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity .15s ease-out,color .15s ease-out,background .15s ease-out,transform .14s ease-out}
+@container mui-ap (max-width:370px){
+  .mui-ap-row-inner{display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto 22px 22px;gap:4px 6px}
+  .mui-ap-name,.mui-ap-input{grid-column:3/-1}
+  .mui-ap-elapsed{grid-row:2;grid-column:3;padding-left:2px}
+  .mui-ap-retry{grid-row:2;grid-column:4}
+  .mui-ap-action{grid-row:2;opacity:1}
+  .mui-ap-edit{grid-column:5}
+  .mui-ap-del{grid-column:6}
+}
 .mui-ap-row:hover .mui-ap-action,.mui-ap-row:focus-within .mui-ap-action,.mui-ap-action:focus-visible{opacity:1}
 .mui-ap-edit:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ap-del:hover{color:var(--mui-red);background:var(--mui-red-soft)}

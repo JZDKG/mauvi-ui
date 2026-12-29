@@ -443,13 +443,13 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
 
 const css = `
 .mui-ai,.mui-ai *{box-sizing:border-box}
-.mui-ai{--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ai{container:mui-ai / inline-size;--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-ai{--mui-ai-amber-text:var(--mui-amber)}
 .mui-ai-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ai-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-ai-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
 .mui-ai-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity}
+.mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity;scroll-padding-inline:12px}
 .mui-ai-tabs::-webkit-scrollbar{display:none}
 .mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color .16s ease-out,transform .14s ease-out}
 .mui-ai-tab:hover{color:var(--mui-text)}
@@ -491,6 +491,26 @@ const css = `
 .mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform .22s cubic-bezier(.22,1,.36,1)}
 .mui-ai-chevron.open{transform:rotate(180deg)}
 .mui-ai-fold{min-width:0}
+@supports (grid-template-columns:subgrid){
+  .mui-ai-list-inner{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content max-content;column-gap:10px}
+  .mui-ai-row,.mui-ai-row-main{display:grid;grid-template-columns:subgrid;grid-column:1/-1}
+  .mui-ai-pill{justify-self:start}
+  .mui-ai-time{justify-self:end}
+  .mui-ai-fold,.mui-ai-empty{grid-column:1/-1}
+}
+@container mui-ai (max-width:450px){
+  .mui-ai-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .mui-ai-tab{justify-content:center;gap:4px;padding:0 4px;font-size:12px}
+  .mui-ai-tab-label{overflow:hidden;text-overflow:ellipsis}
+}
+@container mui-ai (max-width:416px){
+  .mui-ai-list-inner{display:flex}
+  .mui-ai-row{display:block}
+  .mui-ai-row-main{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;row-gap:5px}
+  .mui-ai-task{grid-row:1;grid-column:1/3}
+  .mui-ai-chevron{grid-row:1/3;grid-column:3}
+  .mui-ai-pill{justify-self:start}
+}
 .mui-ai-detail{padding:2px 12px 12px 12px;border-top:1px solid var(--mui-border);margin:0 4px}
 .mui-ai-steps{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column}
 .mui-ai-step{position:relative;display:flex;align-items:stretch;gap:9px;color:var(--mui-muted);font-size:13px;line-height:1.5}

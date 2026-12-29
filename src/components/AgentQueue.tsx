@@ -667,13 +667,19 @@ export function AgentQueue({
 
 const css = `
 .mui-aq,.mui-aq *{box-sizing:border-box}
-.mui-aq{--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-aq{container:mui-aq / inline-size;--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-aq{--mui-aq-amber-text:var(--mui-amber)}
 .mui-aq-head{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-aq-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--mui-text)}
 .mui-aq-count{flex:none;padding:1px 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .mui-aq-spacer{flex:1}
 .mui-aq-pause-label{flex:none;font-size:12.5px;color:var(--mui-muted);transition:color .15s ease-out}
+@container mui-aq (max-width:340px){
+  .mui-aq-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;row-gap:4px;height:auto;padding-block:10px}
+  .mui-aq-title{grid-column:1/-1}
+  .mui-aq-count{justify-self:start}
+  .mui-aq-spacer{display:none}
+}
 .mui-aq-pause-label.on{color:var(--mui-aq-amber-text);font-weight:600}
 .mui-aq-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .15s ease-out;flex:none}
 .mui-aq-switch:active{transform:scale(.97)}

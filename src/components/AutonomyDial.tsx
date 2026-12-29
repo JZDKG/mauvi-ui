@@ -267,14 +267,17 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
           </AnimatePresence>
         </div>
 
-        <div className="mui-ad-cols">
+        <div
+          className="mui-ad-cols"
+          style={{ "--mui-ad-reserved": `${minColHeight}px` } as React.CSSProperties}
+        >
           <div className="mui-ad-col">
             <div className="mui-ad-col-head">
               <span className="mui-ad-dot green" aria-hidden="true" />
               <span>{L.autoColumnHeading}</span>
               <span className="mui-ad-col-count">{auto.length}</span>
             </div>
-            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
+            <div className="mui-ad-chips">
               {auto.length > 0 ? (
                 auto.map(renderChip)
               ) : (
@@ -297,7 +300,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
               <span>{L.askColumnHeading}</span>
               <span className="mui-ad-col-count">{ask.length}</span>
             </div>
-            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
+            <div className="mui-ad-chips">
               {ask.length > 0 ? (
                 ask.map(renderChip)
               ) : (
@@ -321,6 +324,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
 
 const css = `
 .mui-ad{
+  container:mui-ad / inline-size;
   --mui-ad-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -440,7 +444,7 @@ const css = `
   color:var(--mui-faint);
   font-variant-numeric:tabular-nums;
 }
-.mui-ad-chips{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mui-ad-chips{min-height:var(--mui-ad-reserved);display:flex;flex-direction:column;gap:6px;min-width:0}
 .mui-ad-chip{
   display:flex;
   align-items:center;
@@ -482,6 +486,7 @@ const css = `
 .mui-ad-chip.locked.nudged .mui-ad-chip-lock{color:var(--mui-ad-amber-text)}
 .mui-ad-lock-tag{
   flex:none;
+  line-height:15px;
   padding:1px 6px;
   border-radius:99px;
   background:var(--mui-panel);
@@ -504,9 +509,15 @@ const css = `
   font-size:12.5px;
   text-align:center;
 }
-@media (max-width:440px){
+@container mui-ad (max-width:390px){
   .mui-ad-cols{grid-template-columns:1fr}
-  .mui-ad-lock-tag{display:none}
+  .mui-ad-chips{min-height:0}
+}
+@container mui-ad (max-width:310px){
+  .mui-ad-track{align-items:stretch}
+  .mui-ad-seg{height:auto;min-height:32px;padding:5px 3px}
+  .mui-ad-seg-text{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+  .mui-ad-tick{display:none}
 }
 @media (prefers-reduced-motion: reduce){
   .mui-ad-seg:active .mui-ad-seg-inner,.mui-ad-chip.locked:active .mui-ad-chip-label{transform:none}

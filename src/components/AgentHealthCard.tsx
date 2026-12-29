@@ -405,6 +405,7 @@ export function AgentHealthCard({
 
 const css = `
 .mui-ahc{
+  container:mui-ahc / inline-size;
   --mui-ahc-amber-text:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -427,14 +428,15 @@ const css = `
 .mui-ahc-level.critical{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-ahc-level.critical .mui-ahc-level-dot{background:var(--mui-red)}
 .mui-ahc-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border)}
-.mui-ahc-metric{padding:0 14px;min-width:0}
+.mui-ahc-metric{padding:0 min(4cqi,14px);min-width:0}
 .mui-ahc-metric:first-child{padding-left:0}
+.mui-ahc-metric:last-child{padding-right:0}
 .mui-ahc-metric + .mui-ahc-metric{border-left:1px solid var(--mui-border)}
-.mui-ahc-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mui-text)}
+.mui-ahc-metric-value{font-size:clamp(20px,8cqi,24px);line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mui-text)}
 .mui-ahc-metric-label{margin-top:2px;font-size:12px;color:var(--mui-muted)}
 .mui-ahc-rail{height:4px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
 .mui-ahc-rail-fill{display:block;width:100%;height:100%;border-radius:inherit;transform-origin:left center}
-.mui-ahc-runs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--mui-text)}
+.mui-ahc-runs-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--mui-text)}
 .mui-ahc-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted);white-space:nowrap}
 .mui-ahc-legend i{width:7px;height:7px;border-radius:2px;margin-left:7px}
 .mui-ahc-legend i:first-child{margin-left:0}
@@ -453,7 +455,7 @@ const css = `
 .mui-ahc-bar.failed{background:var(--mui-red);height:14px}
 .mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:220px;padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;z-index:10;box-shadow:var(--mui-shadow)}
 .mui-ahc-tooltip span{opacity:.8}
-.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s ease-out,transform .12s ease-out}
+.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:6px 0;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s ease-out,transform .12s ease-out}
 .mui-ahc-errors-toggle:hover{color:var(--mui-muted)}
 .mui-ahc-errors-toggle:active{transform:scale(.99)}
 .mui-ahc-errors-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:6px}

@@ -394,6 +394,7 @@ export function ContextUsage({
 const css = `
 .mui-cu,.mui-cu *{box-sizing:border-box}
 .mui-cu{
+  container:mui-cu / inline-size;
   --mui-cu-amber-text:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -404,7 +405,7 @@ const css = `
   color:var(--mui-text);
 }
 [data-theme="dark"] .mui-cu{--mui-cu-amber-text:var(--mui-amber)}
-.mui-cu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.mui-cu-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:12px}
 .mui-cu-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-cu-title{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cu-usage{
@@ -507,6 +508,11 @@ const css = `
   font-weight:600;
   white-space:nowrap;
   transition:opacity .15s ease-out,transform .15s ease-out;
+}
+@container mui-cu (max-width:350px){
+  .mui-cu-warn{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+  .mui-cu-warn-icon{margin-top:2px}
+  .mui-cu-btn{grid-column:2;justify-self:start}
 }
 .mui-cu-btn:hover{opacity:.88}
 .mui-cu-btn:disabled{opacity:.6;cursor:default}

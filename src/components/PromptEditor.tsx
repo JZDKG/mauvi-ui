@@ -461,6 +461,7 @@ const css = `
 
 .mui-pe-head{
   display:flex;
+  flex-wrap:wrap;
   align-items:center;
   gap:8px;
   min-height:44px;
@@ -480,6 +481,7 @@ const css = `
 
 .mui-pe-diff-btn{
   display:inline-flex;
+  white-space:nowrap;
   align-items:center;
   gap:5px;
   min-height:26px;

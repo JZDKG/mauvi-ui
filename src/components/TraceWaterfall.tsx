@@ -651,17 +651,13 @@ export function TraceWaterfall({
               <div className="mui-tw-row mui-tw-axis" aria-hidden="true">
                 <span className="mui-tw-axis-label">{L.axisSpanLabel}</span>
                 <span className="mui-tw-track">
-                  {marks.map((t, ti) => {
-                    const isFirst = ti === 0;
+                  {marks.map((t) => {
                     const isLast = (t / scaleTotal) >= 0.96;
                     return (
                       <span
                         key={t}
-                        className="mui-tw-tick"
-                        style={{
-                          left: `${(t / scaleTotal) * 100}%`,
-                          transform: isFirst ? "none" : isLast ? "translateX(-100%)" : "translateX(-50%)",
-                        }}
+                        className={`mui-tw-tick${isLast ? " is-end" : ""}`}
+                        style={{ left: `${(t / scaleTotal) * 100}%` }}
                       >
                         {formatMs(t)}
                       </span>
@@ -717,11 +713,18 @@ const css = `
 .mui-tw-elbow.is-last{top:0;height:15.5px}
 .mui-tw-row{position:relative;display:grid;grid-template-columns:var(--mui-tw-col) 1fr;column-gap:12px;align-items:center;height:30px;padding:0 4px;margin:0 -4px;border-radius:8px;transition:background .14s ease-out}
 .mui-tw-row.is-active{background:var(--mui-surface)}
+.mui-tw-axis .mui-tw-track{container:mui-tw-axis / inline-size}
 .mui-tw-axis{height:22px;margin-bottom:2px}
 .mui-tw-axis:hover,.mui-tw-axis.is-active{background:none}
 .mui-tw-axis-label{font-size:10.5px;font-weight:600;letter-spacing:.05em;color:var(--mui-faint)}
 .mui-tw-track{position:relative;height:100%;min-height:24px}
 .mui-tw-tick{position:absolute;top:2px;font-size:11px;color:var(--mui-faint);font-family:var(--mui-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mui-tw-tick:not(:first-child){transform:translateX(-50%)}
+.mui-tw-tick.is-end{transform:translateX(-100%)}
+@container mui-tw-axis (max-width:230px){
+  .mui-tw-tick:not(:first-child,:last-child){display:none}
+  .mui-tw-tick:last-child:not(:first-child){transform:translateX(-100%)}
+}
 .mui-tw-label{position:relative;z-index:3;display:flex;align-items:center;gap:7px;min-width:0}
 .mui-tw-label.is-tree{gap:5px}
 .mui-tw-toggle{position:relative;flex:none;display:inline-grid;place-items:center;width:15px;height:15px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-muted);cursor:pointer;transition:background .14s ease-out,color .14s ease-out}
@@ -730,7 +733,7 @@ const css = `
 .mui-tw-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-tw-chev{transition:transform .18s cubic-bezier(.22,1,.36,1)}
 .mui-tw-chev.closed{transform:rotate(-90deg)}
-.mui-tw-dot-slot{flex:none;display:inline-grid;place-items:center;width:15px;height:15px}
+.mui-tw-dot-slot{flex:none;display:inline-grid;place-items:center end;width:11px;height:15px}
 .mui-tw-type-dot{flex:none;width:7px;height:7px;border-radius:50%}
 .mui-tw-label-text{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted);transition:color .14s ease-out}
 .mui-tw-row.is-active .mui-tw-label-text{color:var(--mui-text)}

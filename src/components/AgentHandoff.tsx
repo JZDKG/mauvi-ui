@@ -285,6 +285,7 @@ export function AgentHandoff({
 const css = `
 .mui-ah,.mui-ah *{box-sizing:border-box}
 .mui-ah{
+  container:mui-ah / inline-size;
   --mui-ah-amber-text:#b45309;
   --mui-ah-amber-border:color-mix(in srgb,var(--mui-amber) 32%,transparent);
   border:1px solid var(--mui-border);
@@ -430,6 +431,14 @@ const css = `
   border-top:1px solid var(--mui-border);
 }
 .mui-ah-status-wrap{flex:1;min-width:0;min-height:22px;display:flex;align-items:center}
+@container mui-ah (max-width:340px){
+  .mui-ah-flow{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:6px}
+  .mui-ah-agent{flex-direction:column;gap:6px;text-align:center}
+  .mui-ah-agent-text{max-width:100%}
+  .mui-ah-arrow{align-self:start;margin-top:12px}
+  .mui-ah-footer{flex-wrap:wrap}
+  .mui-ah-status-wrap{flex-basis:150px}
+}
 .mui-ah-status-inner{display:inline-flex;align-items:center;gap:9px;min-width:0}
 .mui-ah-spinner{animation:mui-ah-spin .85s linear infinite;flex:none}
 @keyframes mui-ah-spin{to{transform:rotate(360deg)}}

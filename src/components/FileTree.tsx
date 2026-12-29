@@ -505,7 +505,7 @@ const css = `
 .mui-ft-chevron{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
 .mui-ft-chevron.open{transform:rotate(90deg)}
 .mui-ft-chevron-spacer{flex:none;width:13px}
-.mui-ft-folder{flex:none;display:inline-flex;color:var(--mui-blue)}
+.mui-ft-folder{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;color:var(--mui-blue)}
 .mui-ft-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font:700 8.5px var(--mui-mono);letter-spacing:-.02em}
 .mui-ft-badge.ts{background:rgba(47,124,246,.14);color:var(--mui-blue)}
 .mui-ft-badge.tsx{background:rgba(20,184,166,.14);color:#0d9488}

@@ -942,6 +942,7 @@ export function ArtifactPreview({
 const css = `
 .mui-art,.mui-art *{box-sizing:border-box}
 .mui-art{
+  container:mui-art / inline-size;
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -1030,6 +1031,11 @@ const css = `
   display:flex;
   flex-direction:column;
   gap:2px;
+}
+@container mui-art (max-width:400px){
+  .mui-art-head{flex-wrap:wrap;justify-content:space-between}
+  .mui-art-title-wrap{flex-basis:100%}
+  .mui-art-ver-menu{left:0;right:auto}
 }
 .mui-art-ver-opt{
   display:flex;

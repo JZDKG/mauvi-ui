@@ -291,6 +291,14 @@ html:has(.directory[open]) {
   margin: auto;
   min-height: 110px;
 }
+:is(#thinking-loader, #model-picker, #command-menu) .panel-inner {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+}
+:is(#thinking-loader, #model-picker) .row {
+  justify-content: center;
+}
 .demo-placeholder {
   height: 170px;
 }
@@ -515,7 +523,6 @@ html:has(.directory[open]) {
   }
   .seg-card {
     padding: 10px;
-    overflow: auto;
   }
   .seg-head-row {
     flex-wrap: wrap;

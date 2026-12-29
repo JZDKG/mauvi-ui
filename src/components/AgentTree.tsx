@@ -266,7 +266,7 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
 
 const css = `
 .mui-at,.mui-at *{box-sizing:border-box}
-.mui-at{--mui-at-line:var(--mui-border-strong);font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-at{container:mui-at / inline-size;--mui-at-line:var(--mui-border-strong);font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-at-node{position:relative}
 /*
   精确整数连接线几何：
@@ -285,6 +285,12 @@ const css = `
 .mui-at-node.is-child.is-last>.mui-at-card-slot::before{content:"";position:absolute;left:-14px;top:-8px;width:14px;height:calc(50% + 9px);border-left:2px solid var(--mui-at-line);border-bottom:2px solid var(--mui-at-line);border-bottom-left-radius:10px;pointer-events:none}
 /* 卡片仅淡入避免入场时边框与连接线分离 */
 .mui-at-card{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-at-in .26s ease-out both;transition:border-color .15s ease-out}
+.mui-at:has(.mui-at-toggle) .mui-at-card{display:grid;grid-template-columns:8px minmax(0,1fr) auto 26px}
+@container mui-at (max-width:420px){
+  .mui-at:has(.mui-at-toggle) .mui-at-card{grid-template-columns:8px minmax(0,1fr) 26px;row-gap:3px}
+  .mui-at-meta{grid-row:2;grid-column:2/-1}
+  .mui-at-toggle{grid-row:1;grid-column:3}
+}
 .mui-at-card:hover{border-color:var(--mui-border-strong)}
 @keyframes mui-at-in{from{opacity:0}to{opacity:1}}
 .mui-at-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mui-faint)}

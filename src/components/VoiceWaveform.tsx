@@ -520,6 +520,7 @@ export function VoiceWaveform({
 const css = `
 .mui-vw,.mui-vw *{box-sizing:border-box}
 .mui-vw{
+  container:mui-vw / inline-size;
   --mui-vw-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -629,13 +630,13 @@ const css = `
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:3px;
+  gap:min(3px,1%);
   width:100%;
   height:26px;
 }
 .mui-vw-col{
   flex:1;
-  min-width:2px;
+  min-width:1px;
   max-width:5px;
   height:100%;
   border-radius:99px;
@@ -734,7 +735,7 @@ const css = `
   outline-offset:2px;
 }
 
-@media (max-width:520px){
+@container mui-vw (max-width:480px){
   .mui-vw-bar{flex-wrap:wrap}
   .mui-vw-controls{width:100%;justify-content:flex-end}
 }

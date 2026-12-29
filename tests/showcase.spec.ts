@@ -37,6 +37,81 @@ test("collapsed tool calls keep the same height and alignment across statuses", 
   await expect(error).toHaveClass(/mui-tcc-done/);
 });
 
+async function mountDemos(page: Page, ids: string[]) {
+  for (const id of ids) {
+    const section = page.locator(`#${id}`);
+    await section.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(section.locator(".panel-inner .mui-anim").first()).toBeAttached();
+  }
+}
+
+test("list columns and permission rows stay aligned across different states", async ({ page }) => {
+  await page.setViewportSize({ width: 646, height: 932 });
+  await page.goto("/?lang=zh#agent-inbox");
+  await mountDemos(page, ["agent-inbox", "agent-tree", "autonomy-dial", "file-tree"]);
+  for (const [selector, side] of [
+    [".mui-ai-task-title", "left"],
+    [".mui-at-meta", "right"],
+    ['.mui-ft-row[aria-level="2"] .mui-ft-name', "left"],
+    [".mui-ad-chip", "height"],
+  ] as const) {
+    const values = await page.locator(selector).evaluateAll(
+      (items, key) => items.map((item) => item.getBoundingClientRect()[key]),
+      side,
+    );
+    expect(values.length, selector).toBeGreaterThan(1);
+    expect(Math.max(...values) - Math.min(...values), selector).toBeLessThan(1);
+  }
+  const task = page.locator(".mui-ai-row-main").first();
+  await task.click();
+  const detail = page.locator(".mui-ai-detail");
+  await expect(detail).toBeVisible();
+  expect((await detail.boundingBox())!.width).toBeGreaterThan((await task.boundingBox())!.width * 0.9);
+});
+
+test("narrow previews fit their controls and leave room for chart labels", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/?lang=en#segmented-control");
+  await mountDemos(page, [
+    "segmented-control", "agent-inbox", "trace-waterfall", "agent-plan",
+    "autonomy-dial", "usage-chart", "browser-preview", "voice-waveform",
+  ]);
+  for (const selector of [
+    ".seg-card", ".mui-ai-tabs", ".mui-bp-omnibox", ".mui-bp-sk-grid", ".mui-bp-strip", ".mui-vw-bars",
+  ]) {
+    const overflow = await page.locator(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow, selector).toBeLessThanOrEqual(1);
+  }
+  const name = page.locator(".mui-ap-retry").locator("..").locator(".mui-ap-name");
+  await expect(name).toBeVisible();
+  expect((await name.boundingBox())!.width).toBeGreaterThan(150);
+  const groups = page.locator(".mui-ad-col");
+  const lastChip = await groups.first().locator(".mui-ad-chip").last().boundingBox();
+  const nextGroup = await groups.last().boundingBox();
+  expect(nextGroup!.y - lastChip!.y - lastChip!.height).toBeLessThanOrEqual(16);
+
+  async function checkLabels(selector: string) {
+    const bounds = await page.locator(selector).evaluateAll((items) =>
+      items.filter((el) => el.textContent && getComputedStyle(el).visibility === "visible" && el.clientWidth)
+        .map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const { left, right } = range.getBoundingClientRect();
+          return { left, right };
+        }),
+    );
+    expect(bounds.length, selector).toBeGreaterThan(1);
+    for (let i = 1; i < bounds.length; i++) {
+      expect(bounds[i].left - bounds[i - 1].right, selector).toBeGreaterThan(3);
+    }
+  }
+  await checkLabels(".mui-tw-tick");
+  await checkLabels(".mui-uc-xlabel");
+  await page.locator(".mui-uc-seg-btn").last().click();
+  await expect(page.locator(".mui-uc-col")).toHaveCount(30);
+  await checkLabels(".mui-uc-xlabel");
+});
+
 test("finds a lazy demo by keyboard, changes its version, and keeps its state on return", async ({
   page,
 }) => {
