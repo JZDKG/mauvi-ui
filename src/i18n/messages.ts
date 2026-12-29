@@ -413,7 +413,7 @@ const en: ShowcaseMessages = {
     title: "React components for AI agent interfaces",
     subtitle:
       "32 open-source React components for tool calls, human-in-the-loop approvals, execution traces, and multi-agent workflows. Single-file self-contained styling, MIT licensed.",
-    installCmd: "npm install mauvi-ui",
+    installCmd: "Copy the components you need",
     copy: "Copy",
     copied: "Copied",
     copyAria: "Copy install command",
@@ -1838,7 +1838,7 @@ const zh: ShowcaseMessages = {
     title: "给 AI Agent 产品的界面组件",
     subtitle:
       "工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。32 个单文件自包含组件，MIT 开源。",
-    installCmd: "npm install mauvi-ui",
+    installCmd: "复制你需要的组件文件",
     copy: "复制",
     copied: "已复制",
     copyAria: "复制安装命令",
