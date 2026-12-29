@@ -56,6 +56,23 @@ import type {
   TraceSpan,
   TraceWaterfallLabels,
   UsageChartLabels,
+  BrowserPreviewLabels,
+  BrowserPreviewStep,
+  ArtifactPreviewLabels,
+  ArtifactVersion,
+  AgentMemoryLabels,
+  MemoryItem,
+  ScheduleCardLabels,
+  ScheduleRunRecord,
+  VoiceWaveformLabels,
+  CitationSourcesLabels,
+  CitationSegment,
+  CitationSourceItem,
+  SandboxCardLabels,
+  SandboxFileChange,
+  PromptEditorLabels,
+  PromptVariable,
+  PromptVersion,
 } from "../index";
 
 export type Locale = "en" | "zh";
@@ -92,7 +109,15 @@ export type SectionId =
   | "streaming-text"
   | "usage-chart"
   | "settings-panel"
-  | "empty-state";
+  | "empty-state"
+  | "browser-preview"
+  | "artifact-preview"
+  | "agent-memory"
+  | "schedule-card"
+  | "voice-waveform"
+  | "citation-sources"
+  | "sandbox-card"
+  | "prompt-editor";
 
 export interface SectionCopy {
   subtitle: string;
@@ -151,6 +176,14 @@ export interface ShowcaseComponentLabels {
   usageChart: UsageChartLabels;
   settingsPanel: SettingsPanelLabels;
   emptyState: EmptyStateLabels;
+  browserPreview: BrowserPreviewLabels;
+  artifactPreview: ArtifactPreviewLabels;
+  agentMemory: AgentMemoryLabels;
+  scheduleCard: ScheduleCardLabels;
+  voiceWaveform: VoiceWaveformLabels;
+  citationSources: CitationSourcesLabels;
+  sandboxCard: SandboxCardLabels;
+  promptEditor: PromptEditorLabels;
 }
 
 export interface ShowcaseMessages {
@@ -331,6 +364,47 @@ export interface ShowcaseMessages {
       switcherOptions: SegmentedOption[];
       variants: Record<EmptyStateVariant, { title: string; desc: string; action: string }>;
     };
+    browserPreview: {
+      url: string;
+      title: string;
+      steps: BrowserPreviewStep[];
+    };
+    artifactPreview: {
+      title: string;
+      versions: ArtifactVersion[];
+    };
+    agentMemory: {
+      title: string;
+      items: MemoryItem[];
+    };
+    scheduleCard: {
+      name: string;
+      cron: string;
+      description: string;
+      timezone: string;
+      agent: string;
+      recentRuns: ScheduleRunRecord[];
+    };
+    voiceWaveform: {
+      transcript: string;
+    };
+    citationSources: {
+      segments: CitationSegment[];
+      sources: CitationSourceItem[];
+    };
+    sandboxCard: {
+      name: string;
+      image: string;
+      memoryDetail: string;
+      files: SandboxFileChange[];
+      logs: string[];
+    };
+    promptEditor: {
+      title: string;
+      defaultValue: string;
+      variables: PromptVariable[];
+      versions: PromptVersion[];
+    };
   };
   componentLabels: ShowcaseComponentLabels;
   footer: {
@@ -346,7 +420,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "32 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "40 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -378,6 +452,11 @@ const en: ShowcaseMessages = {
         { id: "agent-queue", label: "Queue" },
         { id: "agent-health-card", label: "Health" },
         { id: "usage-chart", label: "Usage" },
+        { id: "browser-preview", label: "Browser" },
+        { id: "artifact-preview", label: "Artifact" },
+        { id: "agent-memory", label: "Memory" },
+        { id: "schedule-card", label: "Schedule" },
+        { id: "sandbox-card", label: "Sandbox" },
       ],
     },
     {
@@ -391,6 +470,9 @@ const en: ShowcaseMessages = {
         { id: "model-picker", label: "Model Picker" },
         { id: "command-menu", label: "Command Menu" },
         { id: "streaming-text", label: "Streaming" },
+        { id: "voice-waveform", label: "Voice" },
+        { id: "citation-sources", label: "Citations" },
+        { id: "prompt-editor", label: "Prompt Editor" },
       ],
     },
     {
@@ -409,10 +491,10 @@ const en: ShowcaseMessages = {
     },
   ],
   hero: {
-    badge: "32 Components · React 19 · TypeScript · Zero-CSS-Deps · MIT",
+    badge: "40 Components · React 19 · TypeScript · Zero-CSS-Deps · MIT",
     title: "React components for AI agent interfaces",
     subtitle:
-      "32 open-source React components for tool calls, human-in-the-loop approvals, execution traces, and multi-agent workflows. Single-file self-contained styling, MIT licensed.",
+      "40 open-source React components for tool calls, human-in-the-loop approvals, execution traces, and multi-agent workflows. Single-file self-contained styling, MIT licensed.",
     installCmd: "Copy the components you need",
     copy: "Copy",
     copied: "Copied",
@@ -769,6 +851,96 @@ const en: ShowcaseMessages = {
         ["onAction", "() => void", "Primary button callback"],
       ],
       code: `<EmptyState variant="no-tasks"\n  onAction={() => newTask()} />`,
+    },
+    "browser-preview": {
+      subtitle: "Agent browser sandbox",
+      desc: "Simulated headless browser frame with window dots, lock-badged URL bar, wireframe page canvas, keyframe-animated agent cursor that clicks and highlights target elements with ripple rings, and an interactive bottom snapshot strip.",
+      props: [
+        ["url / title", "string", "Omnibox URL and page title"],
+        ["steps", "BrowserPreviewStep[]", "Cursor coordinates and action sequence"],
+        ["autoPlay", "boolean", "Play cursor keyframes on mount"],
+        ["onStepChange / onReplay", "callbacks", "Step selection and replay handlers"],
+      ],
+      code: `<BrowserPreview\n  url="https://console.mauvi.dev/webhooks"\n  steps={[\n    { id: "1", label: "Filter endpoints",\n      x: 76, y: 13, targetId: "search" },\n    { id: "2", label: "Save policy",\n      x: 84, y: 86, targetId: "submit" },\n  ]} />`,
+    },
+    "artifact-preview": {
+      subtitle: "Multi-format generated output",
+      desc: "Generated artifact card switching smoothly across Document, line-numbered Code, and animated SVG Chart views with revision history selector, copy, file download, and inline height expansion.",
+      props: [
+        ["title", "string", "Artifact header title"],
+        ["version / versions", "string / ArtifactVersion[]", "Active version and revision history"],
+        ["tabs", "ArtifactTabContent", "Document, Code, and Chart payloads"],
+        ["activeTab / onTabChange", "tab / callback", "Controlled or tracked format tab"],
+      ],
+      code: `<ArtifactPreview\n  title="Rate-Limiter Rollout Spec"\n  version="v3"\n  versions={revisions}\n  onVersionChange={setVer} />`,
+    },
+    "agent-memory": {
+      subtitle: "Searchable long-term facts",
+      desc: "Persistent agent memory list with color-coded category pills (Preference, Fact, Project, Workflow), confidence meters, origin metadata, instant search and category filtering, inline editing, and spring exit on forget.",
+      props: [
+        ["items", "MemoryItem[]", "Stored memory entries (confidence, source)"],
+        ["onEdit", "(id, text, item) => void", "Inline content update callback"],
+        ["onForget", "(id, item) => void", "Memory removal callback"],
+        ["defaultCategory", 'MemoryCategory|"all"', "Initial category filter"],
+      ],
+      code: `<AgentMemory items={memories}\n  onEdit={(id, next) => save(id, next)}\n  onForget={(id) => remove(id)} />`,
+    },
+    "schedule-card": {
+      subtitle: "Recurring agent cron job",
+      desc: "Scheduled agent task card featuring copyable cron badge, plain-language cadence, spring-animated enable/pause switch, live ticking countdown to next execution, manual test trigger, and interactive recent-run status dots.",
+      props: [
+        ["name / agent", "string", "Task title and assigned executor"],
+        ["cron / description", "string", "Cron expression and human summary"],
+        ["enabled / onToggle", "boolean / callback", "Active switch state and handler"],
+        ["nextRun", "Date|number|string", "Target timestamp for live countdown"],
+        ["recentRuns", "ScheduleRunRecord[]", "Recent run status dots"],
+      ],
+      code: `<ScheduleCard\n  name="Morning PR & CI Digest"\n  cron="0 9 * * 1-5"\n  description="Weekdays at 9:00 AM"\n  onToggle={(on) => updateJob(on)} />`,
+    },
+    "voice-waveform": {
+      subtitle: "Live dictation & speech bars",
+      desc: "Voice dictation capture card with pulsing microphone control, 60fps rAF-driven speech waveform bars that settle smoothly on pause, elapsed timer, word-by-word typewriter transcript distinguishing gray interim hypotheses from finalized dark text, plus replay and clear actions.",
+      props: [
+        ["recording", "boolean", "Controlled recording state"],
+        ["transcript / interimTranscript", "string", "Finalized and live interim copy"],
+        ["barCount", "number", "Waveform column count"],
+        ["onToggle / onClear / onReplay", "callbacks", "Recording lifecycle handlers"],
+      ],
+      code: `<VoiceWaveform\n  transcript="Run tests in an isolated sandbox..."\n  onToggle={(rec) => setRec(rec)}\n  onClear={() => clearText()} />`,
+    },
+    "citation-sources": {
+      subtitle: "Grounded claims & hovercards",
+      desc: "Cited answer prose with numbered [1][2] badges linked bidirectionally to supporting sources: hover or click any badge to open a focus-safe source preview card (domain monogram, relevance score, excerpt, Esc dismiss), paired with a collapsible bottom reference drawer.",
+      props: [
+        ["segments / text", "CitationSegment[] | string", "Cited claims or [n]-marked text"],
+        ["sources", "CitationSourceItem[]", "Source metadata, snippets, relevance"],
+        ["defaultExpanded", "boolean", "Initial bottom source drawer state"],
+        ["onSourceClick", "(source, index) => void", "Source activation callback"],
+      ],
+      code: `<CitationSources\n  text="Egress is scoped per session[1]."\n  sources={[{ id: "1", title: "Sandbox Spec",\n    domain: "docs.mauvi.dev",\n    snippet: "...", relevance: 0.96 }]} />`,
+    },
+    "sandbox-card": {
+      subtitle: "Container runtime & diff monitor",
+      desc: "Isolated execution sandbox card displaying container status dot, live uptime ticker, animated CPU and memory utilization bars, modified file list with +additions / −deletions counters, streaming monospace terminal output, and Stop / Restart lifecycle controls.",
+      props: [
+        ["name / image", "string", "Container ID and runtime tag"],
+        ["status", '"running"|"stopped"|"starting"', "Execution lifecycle state"],
+        ["cpu / memory", "number (0–100)", "Resource utilization percentages"],
+        ["files / logs", "SandboxFileChange[] / string[]", "Changed files and stdout lines"],
+        ["onStop / onRestart", "() => void", "Container lifecycle callbacks"],
+      ],
+      code: `<SandboxCard name="sbx-worker-04"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+    },
+    "prompt-editor": {
+      subtitle: "Template variables & revision diff",
+      desc: "Prompt engineering editor highlighting {{variable}} placeholders as multi-color inline capsules with zero caret drift, paired with an editable variable sample sidebar that substitutes into a live resolved preview, expandable line-level version diff, and real-time char/token counts.",
+      props: [
+        ["value / defaultValue", "string", "Prompt template with {{variables}}"],
+        ["variables", "PromptVariable[]", "Editable variable sample values"],
+        ["version / versions", "string / PromptVersion[]", "Revision tag and diff history"],
+        ["onChange / onVariablesChange", "callbacks", "Template and variable handlers"],
+      ],
+      code: `<PromptEditor version="v2.4"\n  defaultValue="You are a {{role}}..."\n  variables={[{ name: "role",\n    value: "Staff Reviewer" }]}\n  onChange={setPrompt} />`,
     },
   },
   demos: {
@@ -1212,6 +1384,298 @@ const en: ShowcaseMessages = {
         },
       },
     },
+    browserPreview: {
+      url: "https://console.mauvi.dev/webhooks",
+      title: "Mauvi Console — Webhooks",
+      steps: [
+        { id: "bp-1", label: "Filter webhook endpoints", x: 76, y: 13, targetId: "search", value: "invoice.paid", timeLabel: "0.4s" },
+        { id: "bp-2", label: "Select invoice.paid route", x: 28, y: 56, targetId: "card-1", timeLabel: "1.1s" },
+        { id: "bp-3", label: "Enable retry backoff rule", x: 72, y: 56, targetId: "card-2", timeLabel: "1.9s" },
+        { id: "bp-4", label: "Save webhook policy", x: 84, y: 86, targetId: "submit", url: "https://console.mauvi.dev/webhooks?saved=true", timeLabel: "2.7s" },
+      ],
+    },
+    artifactPreview: {
+      title: "Rate-Limiter Rollout Spec",
+      versions: [
+        {
+          version: "v1",
+          label: "Initial draft",
+          timestamp: "18m ago",
+          tabs: {
+            document: {
+              title: "Rate-Limiter Rollout Specification (Draft)",
+              subtitle: "Generated by Architect Agent · v1 initial outline",
+              sections: [
+                {
+                  heading: "Summary",
+                  paragraphs: [
+                    "Initial fixed-window counter proposal for throttling concurrent sub-agent bursts at the API edge.",
+                  ],
+                  bullets: [
+                    "Fixed 60-second counter window per workspace",
+                    "Immediate HTTP 429 rejection when counter saturates",
+                  ],
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [2],
+              content: [
+                "export function allowRequest(count: number, max = 60): boolean {",
+                "  return count < max;",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "Baseline fixed-window throughput",
+              unit: "req/s",
+              seriesLabel: "Throughput",
+              trendLabel: "Success %",
+              points: [
+                { label: "00:00", value: 48, trend: 94.0 },
+                { label: "04:00", value: 56, trend: 95.2 },
+                { label: "08:00", value: 88, trend: 92.8 },
+                { label: "12:00", value: 104, trend: 91.5 },
+                { label: "16:00", value: 92, trend: 93.4 },
+                { label: "20:00", value: 70, trend: 95.8 },
+              ],
+            },
+          },
+        },
+        {
+          version: "v2",
+          label: "Sliding window",
+          timestamp: "9m ago",
+          tabs: {
+            document: {
+              title: "Rate-Limiter Rollout Specification",
+              subtitle: "Generated by Architect Agent · v2 sliding window",
+              sections: [
+                {
+                  heading: "Summary",
+                  paragraphs: [
+                    "Upgrades fixed counters to sliding-window token buckets to smooth boundary spikes across worker pools.",
+                  ],
+                  bullets: [
+                    "Per-workspace burst cap of 100 req/min",
+                    "Retry-After header emitted on throttled responses",
+                  ],
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [5],
+              content: [
+                "export interface BucketConfig {",
+                "  capacity: number;",
+                "}",
+                "export function allowRequest(tokens: number): boolean {",
+                "  return tokens >= 1;",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "Sliding-window throughput benchmark",
+              unit: "req/s",
+              seriesLabel: "Throughput",
+              trendLabel: "Success %",
+              points: [
+                { label: "00:00", value: 58, trend: 97.2 },
+                { label: "04:00", value: 74, trend: 98.0 },
+                { label: "08:00", value: 106, trend: 98.3 },
+                { label: "12:00", value: 128, trend: 98.6 },
+                { label: "16:00", value: 119, trend: 98.9 },
+                { label: "20:00", value: 88, trend: 99.1 },
+              ],
+            },
+          },
+        },
+        {
+          version: "v3",
+          label: "Latest",
+          timestamp: "2m ago",
+          tabs: {
+            document: {
+              title: "Rate-Limiter Rollout Specification",
+              subtitle: "Generated by Architect Agent · Updated 2m ago",
+              sections: [
+                {
+                  heading: "Summary",
+                  paragraphs: [
+                    "Introduces sliding-window token buckets at the gateway layer so bursty sub-agent tool loops cannot starve interactive user turns.",
+                  ],
+                  bullets: [
+                    "Per-workspace burst cap of 120 req/min with soft queue spillover",
+                    "Idempotency keys preserved across automatic 429 retries",
+                    "Zero breaking changes for existing streaming SSE sessions",
+                  ],
+                  callout: "Rollout recommendation: enable shadow metering for 24 hours before enforcing hard rejections.",
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [7, 8],
+              content: [
+                "export interface BucketConfig {",
+                "  capacity: number;",
+                "  refillPerSec: number;",
+                "}",
+                "",
+                "export function allowRequest(tokens: number, cost = 1): boolean {",
+                "  if (tokens < cost) return false;",
+                "  return Number.isFinite(tokens - cost);",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "P95 gateway throughput & success rate",
+              unit: "req/s",
+              seriesLabel: "Throughput",
+              trendLabel: "Success %",
+              points: [
+                { label: "00:00", value: 64, trend: 98.4 },
+                { label: "04:00", value: 82, trend: 99.1 },
+                { label: "08:00", value: 118, trend: 99.4 },
+                { label: "12:00", value: 146, trend: 99.6 },
+                { label: "16:00", value: 134, trend: 99.7 },
+                { label: "20:00", value: 98, trend: 99.8 },
+              ],
+            },
+          },
+        },
+      ],
+    },
+    agentMemory: {
+      title: "Agent Memory",
+      items: [
+        { id: "m1", category: "preference", content: "Prefer single-file components with self-contained CSS tokens and zero Tailwind utilities.", confidence: 0.98, source: "DESIGN.md", updatedAt: "15m ago" },
+        { id: "m2", category: "project", content: "Production builds run strict tsc --noEmit before Vite bundling on Node 22.", confidence: 0.94, source: "package.json", updatedAt: "1h ago" },
+        { id: "m3", category: "fact", content: "Gateway rate limiter enforces 120 requests/min per workspace with Retry-After headers.", confidence: 0.89, source: "PR #42 review", updatedAt: "3h ago" },
+        { id: "m4", category: "workflow", content: "Always pause for human approval before pushing tags or mutating remote branches.", confidence: 0.96, source: "Session #18", updatedAt: "Yesterday" },
+        { id: "m5", category: "preference", content: "Keep UI animations between 150ms and 260ms ease-out and honor prefers-reduced-motion.", confidence: 0.82, source: "Chat feedback", updatedAt: "2d ago" },
+      ],
+    },
+    scheduleCard: {
+      name: "Morning PR & CI Digest",
+      cron: "0 9 * * 1-5",
+      description: "Weekdays at 9:00 AM",
+      timezone: "UTC",
+      agent: "Reporter",
+      recentRuns: [
+        { id: "r1", status: "success", timeLabel: "Mon 09:00", detail: "11.4s · Delivered digest" },
+        { id: "r2", status: "success", timeLabel: "Tue 09:00", detail: "9.8s · Delivered digest" },
+        { id: "r3", status: "failed", timeLabel: "Wed 09:00", detail: "30.0s · Slack webhook timeout" },
+        { id: "r4", status: "success", timeLabel: "Thu 09:00", detail: "12.1s · Recovered & sent" },
+        { id: "r5", status: "skipped", timeLabel: "Fri 09:00", detail: "No new commits in window" },
+        { id: "r6", status: "success", timeLabel: "Mon 09:00", detail: "10.6s · 4 PRs summarized" },
+        { id: "r7", status: "success", timeLabel: "Today 09:00", detail: "8.9s · 6 PRs summarized" },
+      ],
+    },
+    voiceWaveform: {
+      transcript:
+        "Run the integration suite inside an isolated sandbox, collect any failing snapshots, and draft a concise rollback plan before deploying.",
+    },
+    citationSources: {
+      segments: [
+        {
+          text: "Sub-agent tool calls run inside ephemeral namespace sandboxes with read-only root mounts by default",
+          citations: [1],
+        },
+        {
+          text: ". Outbound network traffic is restricted to allowlisted MCP endpoints and audited per session",
+          citations: [2],
+        },
+        {
+          text: ", while memory snapshots are pruned automatically after 24 hours unless pinned to project context",
+          citations: [1, 3],
+        },
+        { text: "." },
+      ],
+      sources: [
+        {
+          id: "src-1",
+          index: 1,
+          title: "Sandbox Isolation & Filesystem Mounts",
+          domain: "docs.mauvi.dev",
+          snippet:
+            "Workers mount the workspace directory with copy-on-write overlays while keeping host credentials outside the container boundary.",
+          relevance: 0.96,
+          faviconText: "M",
+        },
+        {
+          id: "src-2",
+          index: 2,
+          title: "MCP Transport Egress Policy Specification",
+          domain: "modelcontextprotocol.io",
+          snippet:
+            "All tool-invoked network requests must match declared server origins and record latency and payload hashes in the session audit log.",
+          relevance: 0.91,
+          faviconText: "MC",
+        },
+        {
+          id: "src-3",
+          index: 3,
+          title: "Session Retention & Context Compaction",
+          domain: "github.com",
+          snippet:
+            "Unpinned ephemeral checkpoints expire after 24 hours; project-scoped facts persist in the workspace memory store.",
+          relevance: 0.87,
+          faviconText: "GH",
+        },
+      ],
+    },
+    sandboxCard: {
+      name: "sbx-worker-04",
+      image: "node:22-slim",
+      memoryDetail: "328 / 512 MB",
+      files: [
+        { path: "src/gateway/rateLimiter.ts", additions: 42, deletions: 8 },
+        { path: "src/gateway/rateLimiter.test.ts", additions: 64, deletions: 0 },
+        { path: "src/config/limits.json", additions: 5, deletions: 3 },
+      ],
+      logs: [
+        "$ pnpm test src/gateway/rateLimiter.test.ts",
+        "✓ sliding-window burst cap allows 120 req/min (14ms)",
+        "✓ emits Retry-After header when bucket saturates (9ms)",
+        "Test Files  1 passed (1) · Duration 418ms",
+      ],
+    },
+    promptEditor: {
+      title: "System Prompt",
+      defaultValue: [
+        "You are a {{role}} working inside repository {{repo_name}}.",
+        "Keep diffs minimal, verify every edge case, and format your final report as {{output_format}}.",
+      ].join("\n"),
+      variables: [
+        { name: "role", value: "Staff TypeScript Reviewer" },
+        { name: "repo_name", value: "mauvi-ui" },
+        { name: "output_format", value: "concise Markdown bullets" },
+      ],
+      versions: [
+        {
+          version: "v2.3",
+          label: "Previous",
+          content: [
+            "You are a {{role}} reviewing changes in {{repo_name}}.",
+            "Summarize any findings as plain text.",
+          ].join("\n"),
+        },
+        {
+          version: "v2.4",
+          label: "Current",
+          content: [
+            "You are a {{role}} working inside repository {{repo_name}}.",
+            "Keep diffs minimal, verify every edge case, and format your final report as {{output_format}}.",
+          ].join("\n"),
+        },
+      ],
+    },
   },
   componentLabels: {
     toolCallCard: {},
@@ -1246,6 +1710,14 @@ const en: ShowcaseMessages = {
     usageChart: {},
     settingsPanel: {},
     emptyState: {},
+    browserPreview: {},
+    artifactPreview: {},
+    agentMemory: {},
+    scheduleCard: {},
+    voiceWaveform: {},
+    citationSources: {},
+    sandboxCard: {},
+    promptEditor: {},
   },
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
@@ -1764,6 +2236,180 @@ const zhComponentLabels: RequiredComponentLabels = {
     errorDesc: "与执行器的连接中断了，你的数据没有丢失。",
     errorAction: "重新连接",
   },
+  browserPreview: {
+    secureUrlAria: (url) => `安全页面地址：${url}`,
+    reloadAria: "刷新预览并重播操作",
+    replay: "重播",
+    replayAria: "重播光标轨迹",
+    playingBadge: "执行中",
+    doneBadge: "已完成",
+    viewportAria: (title) => `Agent 浏览器视口：${title}`,
+    stepCounter: (current, total) => `第 ${current}/${total} 步`,
+    thumbnailsAria: "步骤截图缩略条",
+    thumbnailStepAria: (index, label) => `第 ${index} 步：${label}`,
+    cursorAgentBadge: "Agent",
+    skeletonBrand: "控制台",
+    skeletonNavOverview: "端点",
+    skeletonNavEvents: "投递",
+    skeletonNavLogs: "告警",
+    skeletonSearchPlaceholder: "筛选端点…",
+    skeletonCard1Title: "billing.invoice.paid",
+    skeletonCard1Meta: "成功率 99.8% · 均耗时 142 ms",
+    skeletonCard2Title: "指数退避重试",
+    skeletonCard2Meta: "最多 5 次 · 30s 超时",
+    skeletonPrimaryBtn: "保存策略",
+    skeletonPrimaryDone: "已保存",
+    replayingAnnouncement: "正在重播浏览器光标操作序列",
+    stepSelectedAnnouncement: (index, label) => `已切换至第 ${index} 步：${label}`,
+    completedAnnouncement: (total) => `已完成全部 ${total} 步浏览器操作`,
+  },
+  artifactPreview: {
+    tabListAria: "生成物预览视图",
+    tabDocument: "文档",
+    tabCode: "代码",
+    tabChart: "图表",
+    versionBadgeAria: (version) => `当前版本 ${version}`,
+    versionMenuAria: "选择生成物版本",
+    prevVersionAria: "上一版本",
+    nextVersionAria: "下一版本",
+    copy: "复制内容",
+    copied: "已复制",
+    copyFailed: "复制失败",
+    download: "下载文件",
+    downloaded: "已下载",
+    expand: "展开预览",
+    collapse: "收起预览",
+    chartAria: (caption, count) => `${caption}（共 ${count} 个数据点）`,
+    peakReadout: (peak, unit) => `峰值 ${peak}${unit ? ` ${unit}` : ""}`,
+    copiedAnnouncement: "已复制当前生成物内容",
+    downloadedAnnouncement: (filename) => `已触发下载 ${filename}`,
+    versionChangedAnnouncement: (version) => `已切换到版本 ${version}`,
+    expandedAnnouncement: "已展开生成物预览高度",
+    collapsedAnnouncement: "已收起生成物预览高度",
+  },
+  agentMemory: {
+    title: "Agent 记忆",
+    countBadge: (shown, total) => (shown === total ? `${total} 条` : `${shown} / ${total}`),
+    searchPlaceholder: "搜索记忆内容或来源…",
+    searchAria: "搜索记忆条目",
+    clearSearchAria: "清空搜索关键词",
+    filterAria: "按分类筛选记忆",
+    filterAll: "全部",
+    categoryPreference: "偏好",
+    categoryFact: "事实",
+    categoryProject: "项目",
+    categoryWorkflow: "工作流",
+    confidenceAria: (pct) => `置信度 ${pct}%`,
+    edit: "编辑",
+    editAria: (content) => `编辑记忆：${content}`,
+    forget: "遗忘",
+    forgetAria: (content) => `遗忘记忆：${content}`,
+    save: "保存",
+    cancel: "取消",
+    editInputAria: "编辑记忆内容",
+    emptyStore: "暂无已保存的记忆，Agent 学到的偏好与项目事实会显示在这里。",
+    emptyFiltered: "没有匹配当前筛选条件的记忆。",
+    clearFilters: "重置筛选",
+    editedAnnouncement: "已更新记忆条目",
+    forgottenAnnouncement: (content) => `已遗忘记忆：${content}`,
+  },
+  scheduleCard: {
+    activeState: "已启用",
+    pausedState: "已暂停",
+    toggleAria: (name) => `启停定时任务：${name}`,
+    copyCronAria: (cron) => `复制 cron 表达式 ${cron}`,
+    copiedCron: "已复制",
+    nextRunHeading: "距离下次运行",
+    pausedCountdown: "定时已暂停，自动触发已挂起",
+    runningNow: "正在执行本次调度…",
+    dueNow: "即将启动…",
+    recentRunsHeading: "最近运行",
+    runNow: "立即运行",
+    runningBtn: "运行中…",
+    justNowLabel: "刚刚",
+    manualDoneDetail: "1.2s · 手动运行完成",
+    statusSuccess: "成功",
+    statusFailed: "失败",
+    statusRunning: "运行中",
+    statusSkipped: "已跳过",
+    runDotAria: (statusLabel, timeLabel, detail) =>
+      [timeLabel, statusLabel, detail].filter(Boolean).join(" · "),
+    enabledAnnouncement: (name) => `已启用定时任务：${name}`,
+    pausedAnnouncement: (name) => `已暂停定时任务：${name}`,
+    triggeredAnnouncement: (name) => `已手动触发运行：${name}`,
+  },
+  voiceWaveform: {
+    statusRecording: "录音中",
+    statusPaused: "已暂停",
+    statusReady: "已转写",
+    statusReplaying: "重播中",
+    startAria: "开始语音输入",
+    stopAria: "停止语音输入",
+    pause: "暂停",
+    resume: "继续",
+    stop: "停止",
+    replay: "重播",
+    clear: "清除",
+    waveformAria: "实时语音输入波形",
+    transcriptHeading: "实时语音转写",
+    interimBadge: "识别中",
+    emptyHint: "点击左侧麦克风按钮开始语音输入…",
+    listeningHint: "正在聆听语音…",
+    startedAnnouncement: "已开始语音录音",
+    pausedAnnouncement: "已暂停语音录音",
+    stoppedAnnouncement: "已停止语音录音",
+    replayingAnnouncement: "正在重播语音转写",
+    clearedAnnouncement: "已清空转写文本",
+  },
+  citationSources: {
+    headerTitle: "带据回答",
+    sourcesCount: (count) => `${count} 处来源`,
+    citationAria: (index, title) => (title ? `引用 ${index}：${title}` : `引用 ${index}`),
+    relevanceBadge: (pct) => `${pct}% 相关`,
+    openSource: "查看来源",
+    closePreviewAria: "关闭来源预览",
+    showSources: (count) => `展开 ${count} 条引用来源`,
+    hideSources: (count) => `收起 ${count} 条引用来源`,
+    sourcesRegionAria: "引用来源列表",
+    missingSource: "未提供对应引用来源",
+    sourceClickedAnnouncement: (title) => `已打开来源：${title}`,
+  },
+  sandboxCard: {
+    statusRunning: "运行中",
+    statusStopped: "已停止",
+    statusStarting: "启动中",
+    cpuLabel: "CPU",
+    memoryLabel: "内存",
+    cpuMeterAria: (pct) => `CPU 占用 ${pct}%`,
+    memoryMeterAria: (pct) => `内存占用 ${pct}%`,
+    filesHeading: (count) => `文件变更（${count}）`,
+    fileDiffAria: (path, add, del) => `${path}：新增 ${add} 行，删除 ${del} 行`,
+    terminalHeading: "沙箱终端输出",
+    stop: "停止",
+    restart: "重启",
+    startingBtn: "启动中…",
+    stoppedLogLine: "[sandbox] 容器已停止（SIGTERM）",
+    restartedLogLine: "[sandbox] 容器已重启 — 已挂载干净隔离层",
+    stoppedAnnouncement: (name) => `已停止沙箱 ${name}`,
+    restartedAnnouncement: (name) => `已重启沙箱 ${name}`,
+  },
+  promptEditor: {
+    title: "系统提示词",
+    templateHeading: "提示词模板",
+    editorAria: "提示词模板编辑器",
+    variablesHeading: (count) => `变量列表（${count}）`,
+    noVariables: "在左侧输入 {{变量名}} 即可自动提取动态变量。",
+    variableInputAria: (name) => `${name} 的示例值`,
+    variablePlaceholder: (name) => `填写 ${name}…`,
+    previewHeading: "实时替换预览",
+    compareDiff: "版本对比",
+    hideDiff: "收起对比",
+    diffHeading: (fromVer, toVer) => `版本差异 ${fromVer} → ${toVer}`,
+    diffIdentical: "当前内容与上一版本无行级差异。",
+    varsStat: (count) => `${count} 个变量`,
+    charsStat: (chars) => `${chars} 字符`,
+    tokensStat: (tokens) => `约 ${tokens} tokens`,
+  },
 };
 
 const zh: ShowcaseMessages = {
@@ -1771,7 +2417,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "32 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "40 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     navAriaLabel: "组件导航",
@@ -1803,6 +2449,11 @@ const zh: ShowcaseMessages = {
         { id: "agent-queue", label: "任务队列" },
         { id: "agent-health-card", label: "健康卡" },
         { id: "usage-chart", label: "用量图表" },
+        { id: "browser-preview", label: "浏览器预览" },
+        { id: "artifact-preview", label: "生成物预览" },
+        { id: "agent-memory", label: "Agent 记忆" },
+        { id: "schedule-card", label: "定时任务" },
+        { id: "sandbox-card", label: "沙箱环境" },
       ],
     },
     {
@@ -1816,6 +2467,9 @@ const zh: ShowcaseMessages = {
         { id: "model-picker", label: "模型选择" },
         { id: "command-menu", label: "命令面板" },
         { id: "streaming-text", label: "流式文本" },
+        { id: "voice-waveform", label: "语音波形" },
+        { id: "citation-sources", label: "引用来源" },
+        { id: "prompt-editor", label: "提示词编辑" },
       ],
     },
     {
@@ -1834,10 +2488,10 @@ const zh: ShowcaseMessages = {
     },
   ],
   hero: {
-    badge: "32 个开源组件 · React 19 · TypeScript · 零样式依赖 · MIT",
+    badge: "40 个开源组件 · React 19 · TypeScript · 零样式依赖 · MIT",
     title: "给 AI Agent 产品的界面组件",
     subtitle:
-      "工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。32 个单文件自包含组件，MIT 开源。",
+      "工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。40 个单文件自包含组件，MIT 开源。",
     installCmd: "复制你需要的组件文件",
     copy: "复制",
     copied: "已复制",
@@ -2194,6 +2848,96 @@ const zh: ShowcaseMessages = {
         ["onAction", "() => void", "按钮回调"],
       ],
       code: `<EmptyState variant="no-tasks"\n  onAction={() => newTask()} />`,
+    },
+    "browser-preview": {
+      subtitle: "Agent 浏览器预览",
+      desc: "Agent 操作网页的沙盒预览窗：带红黄绿窗口点、锁标地址栏与刷新钮，模拟光标按关键帧在页面骨架上移动并在目标处触发点击涟漪与描边高亮；底部缩略条可点选回看单步，点重播重跑轨迹。",
+      props: [
+        ["url / title", "string", "地址栏 URL 与页面标题"],
+        ["steps", "BrowserPreviewStep[]", "光标坐标与动作序列"],
+        ["autoPlay", "boolean", "挂载时自动播放轨迹"],
+        ["onStepChange / onReplay", "回调", "步骤切换与重播回调"],
+      ],
+      code: `<BrowserPreview\n  url="https://console.mauvi.dev/webhooks"\n  steps={[\n    { id: "1", label: "筛选端点",\n      x: 76, y: 13, targetId: "search" },\n    { id: "2", label: "保存策略",\n      x: 84, y: 86, targetId: "submit" },\n  ]} />`,
+    },
+    "artifact-preview": {
+      subtitle: "生成物预览卡",
+      desc: "Agent 产出的多形态生成物卡片：顶部切换文档、带行号代码、SVG 柱线生长动画图表（AnimatePresence 过渡），支持版本号徽标下拉与前后版本比对，配齐复制、下载与高度展开按钮。",
+      props: [
+        ["title", "string", "生成物标题"],
+        ["version / versions", "string / ArtifactVersion[]", "当前版本与历史版本列表"],
+        ["tabs", "ArtifactTabContent", "文档/代码/图表三态内容"],
+        ["activeTab / onTabChange", "tab / 回调", "当前视图与切换回调"],
+      ],
+      code: `<ArtifactPreview\n  title="限流器上线规范"\n  version="v3"\n  versions={revisions}\n  onVersionChange={setVer} />`,
+    },
+    "agent-memory": {
+      subtitle: "Agent 记忆列表",
+      desc: "Agent 长期记忆管理：偏好/事实/项目/工作流四色分类徽标、置信度小条与百分比、来源与时间；支持顶部关键词搜索与分类过滤、原地行内编辑，点「遗忘」触发弹簧滑出补位动画。",
+      props: [
+        ["items", "MemoryItem[]", "记忆条目（含置信度、来源）"],
+        ["onEdit", "(id, text, item) => void", "编辑保存回调"],
+        ["onForget", "(id, item) => void", "遗忘删除回调"],
+        ["defaultCategory", 'MemoryCategory|"all"', "初始筛选分类"],
+      ],
+      code: `<AgentMemory items={memories}\n  onEdit={(id, next) => save(id, next)}\n  onForget={(id) => remove(id)} />`,
+    },
+    "schedule-card": {
+      subtitle: "定时任务卡",
+      desc: "周期性 Agent 调度卡：可点击复制的 cron 徽标加人话周期描述、Motion 弹簧启停滑块、每秒实时跳动的下次运行倒计时、手动「立即运行」触发以及可交互的最近运行状态点。",
+      props: [
+        ["name / agent", "string", "任务名与负责 Agent"],
+        ["cron / description", "string", "cron 表达式与人话描述"],
+        ["enabled / onToggle", "boolean / 回调", "启停状态与切换回调"],
+        ["nextRun", "Date|number|string", "下次运行时间（实时倒计时）"],
+        ["recentRuns", "ScheduleRunRecord[]", "最近运行状态记录"],
+      ],
+      code: `<ScheduleCard\n  name="早间 PR 与构建巡检简报"\n  cron="0 9 * * 1-5"\n  description="工作日早上 9:00"\n  onToggle={(on) => updateJob(on)} />`,
+    },
+    "voice-waveform": {
+      subtitle: "语音输入波形",
+      desc: "实时语音听写卡：脉冲麦克风录停钮、60fps rAF 驱动的动态波形柱（说话时起伏、暂停时平息）、计时器、区分灰色识别中（interim）与深色定稿（final）的逐词流式转写，停止后支持一键重播与清空。",
+      props: [
+        ["recording", "boolean", "受控录音状态"],
+        ["transcript / interimTranscript", "string", "定稿与实时识别中文本"],
+        ["barCount", "number", "波形竖柱数量"],
+        ["onToggle / onClear / onReplay", "回调", "录停、清空与重播回调"],
+      ],
+      code: `<VoiceWaveform\n  transcript="在隔离沙箱内跑一遍回归测试…"\n  onToggle={(rec) => setRec(rec)}\n  onClear={() => clearText()} />`,
+    },
+    "citation-sources": {
+      subtitle: "引用来源与悬停预览",
+      desc: "带编号角标 [1][2] 的有据回答卡片：角标、正文中对应句段与底部来源列表双向高亮联动；悬停或点击角标弹出焦点安全、支持 Esc 关闭的来源预览浮层（站点色标、域名、摘要、相关度），底部来源抽屉可展开收起。",
+      props: [
+        ["segments / text", "CitationSegment[] | string", "分段引用或含 [n] 文本"],
+        ["sources", "CitationSourceItem[]", "来源元数据、摘要与相关度"],
+        ["defaultExpanded", "boolean", "底部来源列表初始展开"],
+        ["onSourceClick", "(source, index) => void", "点击来源回调"],
+      ],
+      code: `<CitationSources\n  text="出站流量按会话审计[1]。"\n  sources={[{ id: "1", title: "沙箱隔离规范",\n    domain: "docs.mauvi.dev",\n    snippet: "...", relevance: 0.96 }]} />`,
+    },
+    "sandbox-card": {
+      subtitle: "沙箱执行环境",
+      desc: "Agent 隔离执行容器状态卡：环境名、镜像标签与呼吸状态点、每秒累加的运行时长、CPU/内存占用进度条动画、带 +新增/−删除 行数徽标的文件变更列表、逐行入场的等宽终端输出，以及停止/重启控制。",
+      props: [
+        ["name / image", "string", "沙箱名称与运行时标签"],
+        ["status", '"running"|"stopped"|"starting"', "运行状态"],
+        ["cpu / memory", "number (0–100)", "CPU 与内存占用百分比"],
+        ["files / logs", "SandboxFileChange[] / string[]", "变更文件与终端输出"],
+        ["onStop / onRestart", "() => void", "停止与重启回调"],
+      ],
+      code: `<SandboxCard name="sbx-worker-04"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+    },
+    "prompt-editor": {
+      subtitle: "提示词模板编辑器",
+      desc: "提示词工程编辑卡：编辑区内 {{variable}} 占位符实时呈现多色胶囊高亮且光标零偏移，右侧变量侧栏可编辑示例值并在下方预览区实时替换；顶部带版本号与可展开的行级红绿版本 diff 对比，底部实时估算字符与 token 数。",
+      props: [
+        ["value / defaultValue", "string", "含 {{变量}} 的提示词模板"],
+        ["variables", "PromptVariable[]", "变量名与可编辑示例值"],
+        ["version / versions", "string / PromptVersion[]", "当前版本与历史对比版本"],
+        ["onChange / onVariablesChange", "回调", "模板与变量变更回调"],
+      ],
+      code: `<PromptEditor version="v2.4"\n  defaultValue="你是一名 {{role}}…"\n  variables={[{ name: "role",\n    value: "资深代码审查员" }]}\n  onChange={setPrompt} />`,
     },
   },
   demos: {
@@ -2636,6 +3380,298 @@ const zh: ShowcaseMessages = {
           action: "重新连接",
         },
       },
+    },
+    browserPreview: {
+      url: "https://console.mauvi.dev/webhooks",
+      title: "Mauvi 控制台 — Webhooks",
+      steps: [
+        { id: "bp-1", label: "在搜索框筛选 invoice.paid", x: 76, y: 13, targetId: "search", value: "invoice.paid", timeLabel: "0.4s" },
+        { id: "bp-2", label: "选中账单回调路由卡片", x: 28, y: 56, targetId: "card-1", timeLabel: "1.1s" },
+        { id: "bp-3", label: "开启指数退避重试开关", x: 72, y: 56, targetId: "card-2", timeLabel: "1.9s" },
+        { id: "bp-4", label: "点击保存回调策略", x: 84, y: 86, targetId: "submit", url: "https://console.mauvi.dev/webhooks?saved=true", timeLabel: "2.7s" },
+      ],
+    },
+    artifactPreview: {
+      title: "网关限流器上线规范",
+      versions: [
+        {
+          version: "v1",
+          label: "初版草稿",
+          timestamp: "18 分钟前",
+          tabs: {
+            document: {
+              title: "网关限流器上线规范（草稿）",
+              subtitle: "由架构 Agent 生成 · v1 初始大纲",
+              sections: [
+                {
+                  heading: "方案摘要",
+                  paragraphs: [
+                    "在网关边缘引入固定时间窗计数器，防止并发子 Agent 突发请求打满上游额度。",
+                  ],
+                  bullets: [
+                    "按工作区设置 60 秒固定计数窗口",
+                    "超出阈值立即返回 HTTP 429 状态码",
+                  ],
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [2],
+              content: [
+                "export function allowRequest(count: number, max = 60): boolean {",
+                "  return count < max;",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "固定窗口基线吞吐与成功率",
+              unit: "req/s",
+              seriesLabel: "吞吐量",
+              trendLabel: "成功率 %",
+              points: [
+                { label: "00:00", value: 48, trend: 94.0 },
+                { label: "04:00", value: 56, trend: 95.2 },
+                { label: "08:00", value: 88, trend: 92.8 },
+                { label: "12:00", value: 104, trend: 91.5 },
+                { label: "16:00", value: 92, trend: 93.4 },
+                { label: "20:00", value: 70, trend: 95.8 },
+              ],
+            },
+          },
+        },
+        {
+          version: "v2",
+          label: "滑动时间窗",
+          timestamp: "9 分钟前",
+          tabs: {
+            document: {
+              title: "网关限流器上线规范",
+              subtitle: "由架构 Agent 生成 · v2 滑动窗口优化",
+              sections: [
+                {
+                  heading: "方案摘要",
+                  paragraphs: [
+                    "将固定计数器升级为滑动窗口令牌桶，消除整分边界处的突发毛刺。",
+                  ],
+                  bullets: [
+                    "单工作区突发上限提升至 100 req/min",
+                    "限流响应自动附带 Retry-After 退避头",
+                  ],
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [5],
+              content: [
+                "export interface BucketConfig {",
+                "  capacity: number;",
+                "}",
+                "export function allowRequest(tokens: number): boolean {",
+                "  return tokens >= 1;",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "滑动窗口压测吞吐表现",
+              unit: "req/s",
+              seriesLabel: "吞吐量",
+              trendLabel: "成功率 %",
+              points: [
+                { label: "00:00", value: 58, trend: 97.2 },
+                { label: "04:00", value: 74, trend: 98.0 },
+                { label: "08:00", value: 106, trend: 98.3 },
+                { label: "12:00", value: 128, trend: 98.6 },
+                { label: "16:00", value: 119, trend: 98.9 },
+                { label: "20:00", value: 88, trend: 99.1 },
+              ],
+            },
+          },
+        },
+        {
+          version: "v3",
+          label: "最新版",
+          timestamp: "2 分钟前",
+          tabs: {
+            document: {
+              title: "网关限流器上线规范",
+              subtitle: "由架构 Agent 生成 · 2 分钟前更新",
+              sections: [
+                {
+                  heading: "方案摘要",
+                  paragraphs: [
+                    "在网关层落地滑动令牌桶与柔性溢出队列，确保多子 Agent 高频工具循环不会抢占前台交互轮次。",
+                  ],
+                  bullets: [
+                    "单工作区突发容量 120 req/min，超额平滑进入等待队列",
+                    "429 自动重试全程透传幂等键，避免重复副作用",
+                    "对现有 SSE 流式连接保持零破坏性兼容",
+                  ],
+                  callout: "上线建议：先开启 24 小时影子计量观测，确认无误判后再切换硬拦截。",
+                },
+              ],
+            },
+            code: {
+              filename: "src/gateway/rateLimiter.ts",
+              language: "ts",
+              highlightLines: [7, 8],
+              content: [
+                "export interface BucketConfig {",
+                "  capacity: number;",
+                "  refillPerSec: number;",
+                "}",
+                "",
+                "export function allowRequest(tokens: number, cost = 1): boolean {",
+                "  if (tokens < cost) return false;",
+                "  return Number.isFinite(tokens - cost);",
+                "}",
+              ].join("\n"),
+            },
+            chart: {
+              caption: "P95 网关吞吐量与请求成功率",
+              unit: "req/s",
+              seriesLabel: "吞吐量",
+              trendLabel: "成功率 %",
+              points: [
+                { label: "00:00", value: 64, trend: 98.4 },
+                { label: "04:00", value: 82, trend: 99.1 },
+                { label: "08:00", value: 118, trend: 99.4 },
+                { label: "12:00", value: 146, trend: 99.6 },
+                { label: "16:00", value: 134, trend: 99.7 },
+                { label: "20:00", value: 98, trend: 99.8 },
+              ],
+            },
+          },
+        },
+      ],
+    },
+    agentMemory: {
+      title: "Agent 记忆",
+      items: [
+        { id: "m1", category: "preference", content: "偏好单文件自包含组件，样式走 CSS 变量 token，不引入 Tailwind。", confidence: 0.98, source: "DESIGN.md", updatedAt: "15 分钟前" },
+        { id: "m2", category: "project", content: "生产构建先在 Node 22 下执行 tsc --noEmit 严格类型检查，再运行 Vite 打包。", confidence: 0.94, source: "package.json", updatedAt: "1 小时前" },
+        { id: "m3", category: "fact", content: "网关限流器对每个工作区限制 120 req/min，并在限流时返回 Retry-After 响应头。", confidence: 0.89, source: "PR #42 评审", updatedAt: "3 小时前" },
+        { id: "m4", category: "workflow", content: "推送远程 tag 或修改保护分支前，必须暂停并等待人工审批确认。", confidence: 0.96, source: "会话 #18", updatedAt: "昨天" },
+        { id: "m5", category: "preference", content: "界面过渡时长控制在 150–260ms ease-out，并完整支持 prefers-reduced-motion。", confidence: 0.82, source: "对话反馈", updatedAt: "2 天前" },
+      ],
+    },
+    scheduleCard: {
+      name: "早间 PR 与构建巡检简报",
+      cron: "0 9 * * 1-5",
+      description: "工作日早上 9:00",
+      timezone: "UTC+8",
+      agent: "巡检 Agent",
+      recentRuns: [
+        { id: "r1", status: "success", timeLabel: "周一 09:00", detail: "11.4s · 已投递简报" },
+        { id: "r2", status: "success", timeLabel: "周二 09:00", detail: "9.8s · 已投递简报" },
+        { id: "r3", status: "failed", timeLabel: "周三 09:00", detail: "30.0s · Webhook 响应超时" },
+        { id: "r4", status: "success", timeLabel: "周四 09:00", detail: "12.1s · 重试恢复并发送" },
+        { id: "r5", status: "skipped", timeLabel: "周五 09:00", detail: "窗口期内无新提交" },
+        { id: "r6", status: "success", timeLabel: "周一 09:00", detail: "10.6s · 汇总 4 个 PR" },
+        { id: "r7", status: "success", timeLabel: "今天 09:00", detail: "8.9s · 汇总 6 个 PR" },
+      ],
+    },
+    voiceWaveform: {
+      transcript:
+        "请在隔离沙箱里跑一遍网关限流集成测试，收集失败用例日志，并在推送前生成一份简洁的回滚预案。",
+    },
+    citationSources: {
+      segments: [
+        {
+          text: "子 Agent 的工具调用默认在只读根挂载的临时命名空间沙箱内执行",
+          citations: [1],
+        },
+        {
+          text: "；出站网络请求仅限白名单 MCP 服务端点并按会话记录审计摘要",
+          citations: [2],
+        },
+        {
+          text: "，未固定到项目上下文的临时快照会在 24 小时后自动清理回收",
+          citations: [1, 3],
+        },
+        { text: "。" },
+      ],
+      sources: [
+        {
+          id: "src-1",
+          index: 1,
+          title: "沙箱隔离与文件系统挂载契约",
+          domain: "docs.mauvi.dev",
+          snippet:
+            "执行器通过写时复制覆盖层挂载项目工作区目录，宿主机凭证与全局配置始终隔离在容器边界之外。",
+          relevance: 0.96,
+          faviconText: "M",
+        },
+        {
+          id: "src-2",
+          index: 2,
+          title: "MCP 传输层出站策略规范",
+          domain: "modelcontextprotocol.io",
+          snippet:
+            "所有由工具发起的网络调用必须匹配已声明的服务源站，并在会话审计日志中记录耗时与载荷摘要。",
+          relevance: 0.91,
+          faviconText: "MC",
+        },
+        {
+          id: "src-3",
+          index: 3,
+          title: "会话留存周期与上下文压缩策略",
+          domain: "github.com",
+          snippet:
+            "未固定的临时检查点将在 24 小时后自动过期清理；项目级长期事实则持久化保存在工作区记忆库中。",
+          relevance: 0.87,
+          faviconText: "GH",
+        },
+      ],
+    },
+    sandboxCard: {
+      name: "sbx-worker-04",
+      image: "node:22-slim",
+      memoryDetail: "328 / 512 MB",
+      files: [
+        { path: "src/gateway/rateLimiter.ts", additions: 42, deletions: 8 },
+        { path: "src/gateway/rateLimiter.test.ts", additions: 64, deletions: 0 },
+        { path: "src/config/limits.json", additions: 5, deletions: 3 },
+      ],
+      logs: [
+        "$ pnpm test src/gateway/rateLimiter.test.ts",
+        "✓ 滑动窗口突发容量允许 120 req/min (14ms)",
+        "✓ 令牌耗尽时正确返回 Retry-After 响应头 (9ms)",
+        "Test Files  1 passed (1) · 总耗时 418ms",
+      ],
+    },
+    promptEditor: {
+      title: "系统提示词",
+      defaultValue: [
+        "你是一名负责 {{repo_name}} 代码库的 {{role}}。",
+        "请保持最小化变更、核对边界条件，并以 {{output_format}} 输出最终审查结论。",
+      ].join("\n"),
+      variables: [
+        { name: "role", value: "资深 TypeScript 审查员" },
+        { name: "repo_name", value: "mauvi-ui" },
+        { name: "output_format", value: "精炼的 Markdown 要点列表" },
+      ],
+      versions: [
+        {
+          version: "v2.3",
+          label: "上一版",
+          content: [
+            "你是一名审查 {{repo_name}} 变更的 {{role}}。",
+            "请用纯文本简要汇总发现的问题。",
+          ].join("\n"),
+        },
+        {
+          version: "v2.4",
+          label: "当前版",
+          content: [
+            "你是一名负责 {{repo_name}} 代码库的 {{role}}。",
+            "请保持最小化变更、核对边界条件，并以 {{output_format}} 输出最终审查结论。",
+          ].join("\n"),
+        },
+      ],
     },
   },
   componentLabels: zhComponentLabels,

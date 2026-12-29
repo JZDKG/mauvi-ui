@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**32 open-source React components for AI agent interfaces.**
+**40 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -58,6 +58,14 @@ npm install motion
 | `UsageChart` | Usage chart: 7/30-day bars, line overlay, peak label |
 | `SettingsPanel` | Settings: grouped switches/selects/sliders, instant-save feedback, danger zone |
 | `EmptyState` | Empty states: no tasks / no results / error, line-art illustrations |
+| `BrowserPreview` | Agent browser preview: window chrome, lock URL bar, keyframe cursor clicks with ripple highlights, snapshot strip, replay |
+| `ArtifactPreview` | Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand |
+| `AgentMemory` | Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget |
+| `ScheduleCard` | Recurring schedule card: cron badge + plain-English cadence, spring switch, live ticking countdown, recent-run status dots |
+| `VoiceWaveform` | Voice dictation waveform: pulsing mic control, real-time rAF bars, timer, interim/final streaming transcript, replay & clear |
+| `CitationSources` | Cited answer & source cards: numbered `[1][2]` badges, focus-safe hover/click preview card, linked highlights, collapsible list |
+| `SandboxCard` | Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart |
+| `PromptEditor` | Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count |
 
 ## Usage
 

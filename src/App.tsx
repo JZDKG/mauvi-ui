@@ -9,6 +9,8 @@ import {
   CostCard, ModelPicker, DiffView, CommandMenu,
   AgentQueue, AgentHealthCard, FileTree, TerminalView,
   StreamingText, UsageChart, SettingsPanel, EmptyState,
+  BrowserPreview, ArtifactPreview, AgentMemory, ScheduleCard,
+  VoiceWaveform, CitationSources, SandboxCard, PromptEditor,
   type CommandItem,
   type ComposerMcpServer,
   type EmptyStateVariant,
@@ -160,6 +162,14 @@ function ShowcasePage() {
   const [usageKey, setUsageKey] = useState(0);
   const [settingsKey, setSettingsKey] = useState(0);
   const [emptyVariant, setEmptyVariant] = useState<EmptyStateVariant>("no-tasks");
+  const [browserKey, setBrowserKey] = useState(0);
+  const [artifactKey, setArtifactKey] = useState(0);
+  const [memoryKey, setMemoryKey] = useState(0);
+  const [scheduleKey, setScheduleKey] = useState(0);
+  const [voiceKey, setVoiceKey] = useState(0);
+  const [citationKey, setCitationKey] = useState(0);
+  const [sandboxKey, setSandboxKey] = useState(0);
+  const [promptKey, setPromptKey] = useState(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -836,6 +846,128 @@ function ShowcasePage() {
               />
             </div>
           )}
+        </Section>
+
+        <Section
+          id="browser-preview"
+          name="BrowserPreview"
+          width={560}
+          onReset={() => setBrowserKey((k) => k + 1)}
+        >
+          <BrowserPreview
+            key={`${browserKey}-${locale}`}
+            url={t.demos.browserPreview.url}
+            title={t.demos.browserPreview.title}
+            steps={t.demos.browserPreview.steps}
+            labels={t.componentLabels.browserPreview}
+          />
+        </Section>
+
+        <Section
+          id="artifact-preview"
+          name="ArtifactPreview"
+          width={560}
+          onReset={() => setArtifactKey((k) => k + 1)}
+        >
+          <ArtifactPreview
+            key={`${artifactKey}-${locale}`}
+            title={t.demos.artifactPreview.title}
+            version="v3"
+            versions={t.demos.artifactPreview.versions}
+            labels={t.componentLabels.artifactPreview}
+          />
+        </Section>
+
+        <Section
+          id="agent-memory"
+          name="AgentMemory"
+          width={540}
+          onReset={() => setMemoryKey((k) => k + 1)}
+        >
+          <AgentMemory
+            key={`${memoryKey}-${locale}`}
+            title={t.demos.agentMemory.title}
+            items={t.demos.agentMemory.items}
+            labels={t.componentLabels.agentMemory}
+          />
+        </Section>
+
+        <Section
+          id="schedule-card"
+          name="ScheduleCard"
+          width={540}
+          onReset={() => setScheduleKey((k) => k + 1)}
+        >
+          <ScheduleCard
+            key={`${scheduleKey}-${locale}`}
+            name={t.demos.scheduleCard.name}
+            cron={t.demos.scheduleCard.cron}
+            description={t.demos.scheduleCard.description}
+            timezone={t.demos.scheduleCard.timezone}
+            agent={t.demos.scheduleCard.agent}
+            recentRuns={t.demos.scheduleCard.recentRuns}
+            labels={t.componentLabels.scheduleCard}
+          />
+        </Section>
+
+        <Section
+          id="voice-waveform"
+          name="VoiceWaveform"
+          width={560}
+          onReset={() => setVoiceKey((k) => k + 1)}
+        >
+          <VoiceWaveform
+            key={`${voiceKey}-${locale}`}
+            transcript={t.demos.voiceWaveform.transcript}
+            labels={t.componentLabels.voiceWaveform}
+          />
+        </Section>
+
+        <Section
+          id="citation-sources"
+          name="CitationSources"
+          width={560}
+          onReset={() => setCitationKey((k) => k + 1)}
+        >
+          <CitationSources
+            key={`${citationKey}-${locale}`}
+            segments={t.demos.citationSources.segments}
+            sources={t.demos.citationSources.sources}
+            labels={t.componentLabels.citationSources}
+          />
+        </Section>
+
+        <Section
+          id="sandbox-card"
+          name="SandboxCard"
+          width={600}
+          onReset={() => setSandboxKey((k) => k + 1)}
+        >
+          <SandboxCard
+            key={`${sandboxKey}-${locale}`}
+            name={t.demos.sandboxCard.name}
+            image={t.demos.sandboxCard.image}
+            memoryDetail={t.demos.sandboxCard.memoryDetail}
+            files={t.demos.sandboxCard.files}
+            logs={t.demos.sandboxCard.logs}
+            labels={t.componentLabels.sandboxCard}
+          />
+        </Section>
+
+        <Section
+          id="prompt-editor"
+          name="PromptEditor"
+          width={620}
+          onReset={() => setPromptKey((k) => k + 1)}
+        >
+          <PromptEditor
+            key={`${promptKey}-${locale}`}
+            title={t.demos.promptEditor.title}
+            defaultValue={t.demos.promptEditor.defaultValue}
+            variables={t.demos.promptEditor.variables}
+            versions={t.demos.promptEditor.versions}
+            labels={t.componentLabels.promptEditor}
+          />
         </Section>
 
         <footer className="footer">
