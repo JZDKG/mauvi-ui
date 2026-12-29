@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 export interface UsagePoint { label: string; value: number }
 
@@ -46,16 +46,10 @@ const DEFAULT_LABELS: Required<UsageChartLabels> = {
   barAria: (label, formattedValue, unit) => `${label}: ${formattedValue} ${unit}`,
 };
 
-const DEFAULT_30: UsagePoint[] = [
-  38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
-  39600, 28400, 45700, 70200, 81500, 63900, 51200, 42800, 36900, 55400,
-  72600, 88400, 67100, 49300, 34800, 46100, 59800, 74300, 69200, 52700,
-].map((value, i) => ({ label: `12/${i + 1}`, value }));
-
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const PILL_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
 
-/** 数值格式化：1234 → 1.2k，1234567 → 1.23M */
+/** 数值格式化：1234 → 1,234，1234567 → 1.23M */
 export function formatUsage(n: number): string {
   if (!Number.isFinite(n)) return "0";
   if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")}M`;
@@ -75,7 +69,7 @@ export function UsageChart({
   data7, data30, data, range: initialRange = 7, unit = "tokens", showLine: initialLine = true, labels,
 }: UsageChartProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const groupId = useId();
   const tipIdBase = useId();
 
@@ -99,8 +93,8 @@ export function UsageChart({
 
   const points = useMemo<UsagePoint[]>(() => {
     const raw = range === 7
-      ? (data7 ?? data?.slice(-7) ?? DEFAULT_30.slice(-7))
-      : (data30 ?? data?.slice(-30) ?? DEFAULT_30);
+      ? (data7 ?? data?.slice(-7) ?? [])
+      : (data30 ?? data?.slice(-30) ?? []);
     return raw.map((p) => ({
       ...p,
       value: Number.isFinite(p.value) && p.value > 0 ? p.value : 0,
@@ -232,7 +226,7 @@ export function UsageChart({
           animate={{ opacity: 1, y: 0 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
         >
-          <style>{muiTokens + css}</style>
+          <ComponentStyles name="UsageChart" css={css} />
           <div className="mui-uc-head">
             <div>
               <div className="mui-uc-title">{L.title(range)}</div>

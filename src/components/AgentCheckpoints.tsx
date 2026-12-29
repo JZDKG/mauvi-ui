@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck } from "./icons";
 
 export interface AgentCheckpoint {
@@ -55,13 +55,7 @@ const DEFAULT_LABELS: Required<AgentCheckpointsLabels> = {
   activeBranchAria: "New branch",
 };
 
-const DEFAULT_CHECKPOINTS: AgentCheckpoint[] = [
-  { id: "start", label: "Initialized", timeLabel: "09:41", detail: "Accepted task: build four new agent workflow primitives" },
-  { id: "read", label: "Read spec", timeLabel: "09:42", detail: "Inspected shared.ts, icons.tsx, and existing motion tokens" },
-  { id: "code", label: "Generated code", timeLabel: "09:47", detail: "Wrote four self-contained component modules under src/components/" },
-  { id: "test", label: "Checks passed", timeLabel: "09:49", detail: "tsc --noEmit completed with 0 errors" },
-  { id: "deploy", label: "Staged preview", timeLabel: "09:52", detail: "Mounted on showcase page awaiting final sign-off" },
-];
+const EMPTY_CHECKPOINTS: AgentCheckpoint[] = [];
 
 // 主轴与分叉轴像素几何（全部采用整数中心 X/Y，避免 DPR 缩放偏移）
 const MAIN_X = 10;       // 主轴中心 X（20px 宽轨道正中）
@@ -77,7 +71,7 @@ const checkpointsSignature = (list: AgentCheckpoint[]) =>
   JSON.stringify(list.map((c) => [c.id, c.label, c.timeLabel, c.detail]));
 
 export function AgentCheckpoints({
-  checkpoints = DEFAULT_CHECKPOINTS,
+  checkpoints = EMPTY_CHECKPOINTS,
   title: titleProp,
   onRewind,
   labels,
@@ -85,7 +79,7 @@ export function AgentCheckpoints({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
   const idPrefix = useId();
-  const shouldReduce = useReducedMotion();
+  const shouldReduce = useHydratedReducedMotion();
   const [nodes, setNodes] = useState<Node[]>(() => toNodes(checkpoints));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [abSpineHeight, setAbSpineHeight] = useState<number | null>(null);
@@ -255,7 +249,7 @@ export function AgentCheckpoints({
 
   return (
     <div className="mui-anim mui-ack">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AgentCheckpoints" css={css} />
       <div className="mui-ack-head">
         <span className="mui-ack-title">{title}</span>
         <span className="mui-ack-hint">{L.hint}</span>

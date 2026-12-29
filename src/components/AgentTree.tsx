@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { muiTokens, resolveLabels } from "./shared";
+import { ComponentStyles, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type AgentNodeStatus = "running" | "done" | "failed" | "waiting" | "idle";
@@ -105,7 +105,7 @@ function analyzeTree(root: AgentNode): TreeMeta {
 interface NodeViewProps {
   node: AgentNode;
   meta: TreeMeta;
-  collapsed: Record<string, boolean>;
+  collapsed: Set<string>;
   onToggle: (id: string) => void;
   idPrefix: string;
   ancestors: Set<AgentNode>;
@@ -121,7 +121,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, L, sta
   nextAncestors.add(node);
   const children = (node.children ?? []).filter((child) => !nextAncestors.has(child));
   const hasChildren = children.length > 0;
-  const isCollapsed = !!collapsed[node.id];
+  const isCollapsed = collapsed.has(node.id);
   const total = meta.totals.get(node.id) ?? safeCost(node.cost);
   const stats = meta.descStats.get(node.id) ?? [];
   const panelId = `${idPrefix}-${node.id}`;
@@ -198,7 +198,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, L, sta
                 <div className="mui-at-node is-child is-last">
                   <div className="mui-at-card-slot">
                     <button type="button" className="mui-at-summary" onClick={expandFromSummary}>
-                      {L.collapsedCount(children.length)}
+                      {L.collapsedCount(stats.reduce((count, stat) => count + stat.n, 0))}
                       {stats.map(({ s, n }) => (
                         <span key={s} className="mui-at-summary-stat">
                           <i className={`mui-at-dot small status-${s}`} aria-hidden="true" />
@@ -231,15 +231,17 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
     [L],
   );
   const idPrefix = useId();
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [collapsed, setCollapsed] = useState(() => new Set<string>());
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
 
   const meta = useMemo(() => analyzeTree(root), [root]);
 
   const toggle = (id: string) => {
-    const next = !collapsedRef.current[id];
-    const updated = { ...collapsedRef.current, [id]: next };
+    const updated = new Set(collapsedRef.current);
+    const next = !updated.has(id);
+    if (next) updated.add(id);
+    else updated.delete(id);
     collapsedRef.current = updated;
     setCollapsed(updated);
     onToggle?.(id, next);
@@ -247,7 +249,7 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
 
   return (
     <div className="mui-anim mui-at">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AgentTree" css={css} />
       <NodeView
         node={root}
         meta={meta}

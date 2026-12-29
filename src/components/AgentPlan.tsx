@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -13,6 +13,10 @@ export interface PlanStep {
 }
 
 export interface AgentPlanLabels {
+  statusTodo?: string;
+  statusRunning?: string;
+  statusDone?: string;
+  statusFailed?: string;
   title?: string;
   reorderAria?: (stepTitle: string, position: number) => string;
   editInputAria?: string;
@@ -51,6 +55,10 @@ export interface AgentPlanProps {
 
 const DEFAULT_LABELS: Required<AgentPlanLabels> = {
   title: "Execution Plan",
+  statusTodo: "To do",
+  statusRunning: "Running",
+  statusDone: "Completed",
+  statusFailed: "Failed",
   reorderAria: (stepTitle, position) => `Reorder "${stepTitle}" (item ${position})`,
   editInputAria: "Edit step",
   editHintTitle: "Double-click or press Enter to edit",
@@ -139,6 +147,12 @@ function PlanRow({
 }: PlanRowProps) {
   const dragControls = useDragControls();
 
+  const statusLabels: Record<PlanStepStatus, string> = {
+    todo: L.statusTodo,
+    running: L.statusRunning,
+    done: L.statusDone,
+    failed: L.statusFailed,
+  };
   const statusIcon = () => {
     if (s.status === "running") return <IconArcSpinner size={16} className="mui-ap-spin" />;
     if (s.status === "done") return <span className="mui-ap-badge done"><IconCheck size={11} /></span>;
@@ -193,7 +207,7 @@ function PlanRow({
           <Grip />
         </button>
 
-        <span className="mui-ap-status" aria-hidden="true">
+        <span className="mui-ap-status" role="img" aria-label={statusLabels[s.status]}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={s.status}
@@ -273,7 +287,7 @@ function PlanRow({
 export function AgentPlan({ steps: initial, running, onChange, title: titleProp, labels }: AgentPlanProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [steps, setSteps] = useState(initial);
   const [dragId, setDragId] = useState<string | null>(null);
   const [grabbedId, setGrabbedId] = useState<string | null>(null);
@@ -486,7 +500,7 @@ export function AgentPlan({ steps: initial, running, onChange, title: titleProp,
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="AgentPlan" css={css} />
         <div className="mui-ap-head">
           <span className="mui-ap-title">{title}</span>
           <span className="mui-ap-count" aria-label={L.countAria(done, total)}>

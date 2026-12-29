@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type HealthRunStatus = "success" | "failed" | "retry";
@@ -75,29 +75,6 @@ const DEFAULT_LABELS: Required<AgentHealthCardLabels> = {
   recentErrorsHeading: "Recent errors",
 };
 
-const DEFAULT_RUNS: HealthRun[] = [
-  { status: "success", label: "09:02", detail: "Summarized session history · 1.6s" },
-  { status: "success", label: "09:14", detail: "Updated demo fixtures · 2.1s" },
-  { status: "success", label: "09:31", detail: "Typecheck passed · 0.9s" },
-  { status: "retry", label: "09:47", detail: "Transient socket jitter, succeeded on retry" },
-  { status: "success", label: "10:05", detail: "Refreshed showcase build · 1.8s" },
-  { status: "success", label: "10:22", detail: "Answered quota query · 1.2s" },
-  { status: "failed", label: "10:40", detail: "GitHub API timeout (30s)" },
-  { status: "success", label: "11:03", detail: "Compiled daily digest · 3.4s" },
-  { status: "success", label: "11:19", detail: "Patched ANSI parser · 2.6s" },
-  { status: "success", label: "11:36", detail: "Synced barrel exports · 1.1s" },
-  { status: "retry", label: "12:02", detail: "HTTP 429 rate limit, succeeded after backoff" },
-  { status: "success", label: "12:18", detail: "Reviewed PR #12 · 2.9s" },
-  { status: "success", label: "12:41", detail: "Published preview build · 1.7s" },
-  { status: "success", label: "13:05", detail: "Sent schedule reminder · 0.8s" },
-];
-
-const DEFAULT_ERRORS: HealthError[] = [
-  { title: "GitHub API timeout: GET /repos/JZDKG/mauvi-ui", time: "10:40" },
-  { title: "HTTP 429 rate limit — automatically retried with backoff", time: "12:02" },
-  { title: "Subprocess exited with code 1 (tsc type error)", time: "Yesterday 22:17" },
-];
-
 type HealthLevel = "healthy" | "degraded" | "critical";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -137,11 +114,11 @@ function useAnimatedPct(target: number, reduceMotion: boolean | null) {
 
 export function AgentHealthCard({
   name: nameProp,
-  successRate = 94.6,
-  avgResponse = "1.8s",
-  errorRate = 3.2,
-  runs = DEFAULT_RUNS,
-  errors = DEFAULT_ERRORS,
+  successRate,
+  avgResponse = "—",
+  errorRate,
+  runs = [],
+  errors = [],
   labels,
 }: AgentHealthCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
@@ -156,16 +133,18 @@ export function AgentHealthCard({
     degraded: L.levelDegraded,
     critical: L.levelCritical,
   };
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [open, setOpen] = useState(false);
   const [activeBar, setActiveBar] = useState<number | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorsPanelId = useId();
   const tipIdBase = useId();
 
-  const safeSuccess = clampPct(successRate);
-  const safeError = clampPct(errorRate);
-  const level = healthLevel(safeSuccess, safeError);
+  const hasSuccess = successRate !== undefined && Number.isFinite(successRate);
+  const hasError = errorRate !== undefined && Number.isFinite(errorRate);
+  const safeSuccess = hasSuccess ? clampPct(successRate) : 0;
+  const safeError = hasError ? clampPct(errorRate) : 0;
+  const level = hasSuccess && hasError ? healthLevel(safeSuccess, safeError) : null;
 
   const successNum = useAnimatedPct(safeSuccess, reduceMotion);
   const errorNum = useAnimatedPct(safeError, reduceMotion);
@@ -206,8 +185,8 @@ export function AgentHealthCard({
 
   const activeRun = activeBar !== null ? runs[activeBar] : null;
   const activeTipId = activeBar !== null ? `${tipIdBase}-tip-${activeBar}` : undefined;
-  const barColor =
-    level === "healthy"
+  const barColor = level === null ? "var(--mui-muted)"
+    : level === "healthy"
       ? "var(--mui-green)"
       : level === "degraded"
         ? "var(--mui-amber)"
@@ -242,20 +221,24 @@ export function AgentHealthCard({
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="AgentHealthCard" css={css} />
         <div className="mui-ahc-head">
           <span className="mui-ahc-name">{name}</span>
-          <span className={`mui-ahc-level ${level}`}>
+          {level && <span className={`mui-ahc-level ${level}`}>
             <i className="mui-ahc-level-dot" aria-hidden="true" />
             {levelLabels[level]}
-          </span>
+          </span>}
         </div>
 
         <div className="mui-ahc-metrics">
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">
-              <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
-              <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
+              {hasSuccess ? (
+                <>
+                  <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
+                  <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
+                </>
+              ) : "—"}
             </div>
             <div className="mui-ahc-metric-label">{L.metricSuccessRate}</div>
           </div>
@@ -265,21 +248,25 @@ export function AgentHealthCard({
           </div>
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">
-              <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
-              <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
+              {hasError ? (
+                <>
+                  <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
+                  <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
+                </>
+              ) : "—"}
             </div>
             <div className="mui-ahc-metric-label">{L.metricErrorRate}</div>
           </div>
         </div>
 
-        <div
+        {hasSuccess && <div
           className="mui-ahc-rail"
           role="progressbar"
           aria-label={L.metricSuccessRate}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(safeSuccess)}
-          aria-valuetext={`${safeSuccess.toFixed(1)}%, ${levelLabels[level]}`}
+          aria-valuetext={`${safeSuccess.toFixed(1)}%${level ? ", " + levelLabels[level] : ""}`}
         >
           <motion.span
             className="mui-ahc-rail-fill"
@@ -288,7 +275,7 @@ export function AgentHealthCard({
             animate={{ scaleX: safeSuccess / 100 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.55, ease: EASE_OUT }}
           />
-        </div>
+        </div>}
 
         <div className="mui-ahc-runs-head">
           <span>{L.recentRunsHeading(runs.length)}</span>

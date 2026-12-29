@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { LayoutGroup, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 export interface SegmentedOption {
   value: string;
@@ -46,7 +46,7 @@ export function SegmentedControl({
 }: SegmentedControlProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const ariaLabel = ariaLabelProp ?? L.ariaLabel;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const groupId = useId();
   const firstEnabledIdx = options.findIndex((o) => !o.disabled);
   const [inner, setInner] = useState(
@@ -204,7 +204,7 @@ export function SegmentedControl({
         role="tablist"
         aria-label={ariaLabel}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="SegmentedControl" css={css} />
       </div>
     );
   }
@@ -229,7 +229,7 @@ export function SegmentedControl({
           onPointerCancel={endDrag}
           onLostPointerCapture={endDrag}
         >
-          <style>{muiTokens + css}</style>
+          <ComponentStyles name="SegmentedControl" css={css} />
           {options.map((opt, i) => {
             const isDisabled = Boolean(opt.disabled);
             const active = !isDisabled && i === idx;

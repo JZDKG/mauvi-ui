@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconAlert, IconCheck } from "./icons";
 
 export interface ContextSegment {
@@ -57,13 +57,7 @@ const PALETTE = [
   "var(--mui-red)",
 ];
 
-const DEFAULT_SEGMENTS: ContextSegment[] = [
-  { id: "system", label: "System prompt", tokens: 18000 },
-  { id: "memory", label: "Memory", tokens: 12000 },
-  { id: "files", label: "Files", tokens: 46000 },
-  { id: "conversation", label: "Conversation", tokens: 62000 },
-  { id: "tools", label: "Tool outputs", tokens: 38000 },
-];
+const EMPTY_SEGMENTS: ContextSegment[] = [];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -91,7 +85,7 @@ const isCompressible = (s: ContextSegment) =>
   /对话|工具/.test(s.label);
 
 export function ContextUsage({
-  segments: segmentsProp = DEFAULT_SEGMENTS,
+  segments: segmentsProp = EMPTY_SEGMENTS,
   limit = 200000,
   title: titleProp,
   onCompress,
@@ -99,7 +93,7 @@ export function ContextUsage({
 }: ContextUsageProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const propSig = segmentsSignature(segmentsProp);
   const [segments, setSegments] = useState<ContextSegment[]>(() => sanitizeSegments(segmentsProp));
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -266,7 +260,7 @@ export function ContextUsage({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="ContextUsage" css={css} />
       <div className="mui-cu-head">
         <span className="mui-cu-title">{title}</span>
         <span className="mui-cu-usage">

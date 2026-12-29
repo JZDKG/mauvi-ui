@@ -8,6 +8,7 @@ export default defineConfig({
   build: {
     outDir: "dist-lib",
     emptyOutDir: true,
+    copyPublicDir: false,
     sourcemap: false,
     lib: {
       entry: resolve(__dirname, "src/index.ts"),

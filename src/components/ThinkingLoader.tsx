@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 export interface ThinkingLoaderLabels {
   phases?: string[];
@@ -33,7 +33,7 @@ export function ThinkingLoader({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const phases = phasesProp ?? L.phases;
   const doneText = doneTextProp ?? L.doneText;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [idx, setIdx] = useState(0);
   const [width, setWidth] = useState<number | undefined>(undefined);
   const measureRef = useRef<HTMLSpanElement>(null);
@@ -77,7 +77,7 @@ export function ThinkingLoader({
       aria-live="polite"
       aria-atomic="true"
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="ThinkingLoader" css={css} />
       <span className="mui-think-sr">{label}</span>
       <span className="mui-think-icon" aria-hidden="true">
         {done ? (

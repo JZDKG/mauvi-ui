@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -58,7 +58,7 @@ const DEFAULT_LABELS: Required<AutonomyDialLabels> = {
   askColumnHeading: "Asks first",
   emptyColumn: "None",
   alwaysAskTag: "Always ask",
-  lockedActionAria: (actionLabel) => `${actionLabel}, locked, always asks first`,
+  lockedActionAria: (actionLabel) => `${actionLabel} Always ask, locked`,
   levelChangedAnnouncement: (dialTitle, levelLabel) => `${dialTitle} switched to ${levelLabel}`,
   lockedNudgeAnnouncement: (actionLabel) =>
     `"${actionLabel}" is locked and always asks for confirmation regardless of autonomy level`,
@@ -99,7 +99,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
     { label: L.levelApproveLabel, desc: L.levelApproveDesc },
     { label: L.levelStepLabel, desc: L.levelStepDesc },
   ];
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const groupId = useId();
   const [level, setLevel] = useState<AutonomyLevel>(() => normalizeLevel(value ?? 1));
   const [nudgedId, setNudgedId] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
             <Lock />
           </span>
           <span className="mui-ad-chip-label">{a.label}</span>
-          <span className="mui-ad-lock-tag">{L.alwaysAskTag}</span>
+          {" "}<span className="mui-ad-lock-tag">{L.alwaysAskTag}</span>
         </motion.button>
       );
     }
@@ -212,7 +212,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AutonomyDial" css={css} />
       <span className="mui-ad-sr" role="status" aria-live="polite">{statusMsg}</span>
 
       <div className="mui-ad-head">
