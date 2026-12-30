@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export type BriefingItemKind = "decision" | "approval" | "info";
@@ -27,7 +27,6 @@ export interface BriefingProposal {
 }
 
 export interface BriefingDigestLabels {
-  actionFailed?: string;
   title?: string;
   decisionsCount?: (count: number) => string;
   approvalsCount?: (count: number) => string;
@@ -60,14 +59,13 @@ export interface BriefingDigestProps {
   quota?: BriefingQuota;
   quietHours?: string;
   proposals?: BriefingProposal[];
-  onConfirmProposal?: (id: string) => unknown;
-  onDismissProposal?: (id: string) => unknown;
+  onConfirmProposal?: (id: string) => void;
+  onDismissProposal?: (id: string) => void;
   onOpenItem?: (id: string) => void;
   labels?: BriefingDigestLabels;
 }
 
 const DEFAULT_LABELS: Required<BriefingDigestLabels> = {
-  actionFailed: "Could not complete the request. Please try again.",
   title: "Briefing digest",
   decisionsCount: (c) => `${c} ${c === 1 ? "decision" : "decisions"}`,
   approvalsCount: (c) => `${c} ${c === 1 ? "approval" : "approvals"}`,
@@ -152,11 +150,10 @@ export function BriefingDigest({
   labels,
 }: BriefingDigestProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const uid = useId();
 
-  const [handledProposals, setHandledProposals] = useState(() => new Map<string, string>());
-  const decision = usePendingAction();
+  const [handledProposals, setHandledProposals] = useState<Record<string, "confirm" | "dismiss">>({});
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -165,11 +162,20 @@ export function BriefingDigest({
   const pendingProposalFocusRef = useRef<string | null>(null);
   const pendingFallbackFocusRef = useRef(false);
 
+  // Sync local handled map when parent updates proposals so reset or re-used IDs appear properly
   useEffect(() => {
-    const current = new Map(proposals.map((p) => [p.id, p.text]));
+    const present = new Set(proposals.map((p) => p.id));
     setHandledProposals((prev) => {
-      const next = new Map([...prev].filter(([id, text]) => current.get(id) === text));
-      return next.size === prev.size ? prev : next;
+      let changed = false;
+      const next: Record<string, "confirm" | "dismiss"> = {};
+      for (const id of Object.keys(prev)) {
+        if (present.has(id)) {
+          next[id] = prev[id];
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
     });
   }, [proposals]);
 
@@ -199,7 +205,7 @@ export function BriefingDigest({
   }, [items]);
 
   const visibleProposals = useMemo(
-    () => proposals.filter((p) => handledProposals.get(p.id) !== p.text),
+    () => proposals.filter((p) => !(p.id in handledProposals)),
     [proposals, handledProposals],
   );
 
@@ -227,21 +233,26 @@ export function BriefingDigest({
   };
 
   const resolveProposal = (proposal: BriefingProposal, action: "confirm" | "dismiss") => {
-    const handler = action === "confirm" ? onConfirmProposal : onDismissProposal;
-    if (!handler || handledProposals.get(proposal.id) === proposal.text) return;
-    void decision.run(() => handler(proposal.id), () => {
-      const idx = visibleProposals.findIndex((p) => p.id === proposal.id);
-      const card = confirmBtnRefs.current.get(proposal.id)?.closest(".mui-bd-prop");
-      if (card?.contains(document.activeElement)) {
-        const remaining = visibleProposals.filter((p) => p.id !== proposal.id);
-        if (remaining.length) pendingProposalFocusRef.current = remaining[Math.min(idx, remaining.length - 1)].id;
-        else pendingFallbackFocusRef.current = true;
+    const idx = visibleProposals.findIndex((p) => p.id === proposal.id);
+    const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+    const cardEl = confirmBtnRefs.current.get(proposal.id)?.closest(".mui-bd-prop");
+    if (activeEl && cardEl?.contains(activeEl)) {
+      const remaining = visibleProposals.filter((p) => p.id !== proposal.id);
+      if (remaining.length > 0) {
+        pendingProposalFocusRef.current = remaining[Math.min(idx, remaining.length - 1)].id;
+      } else {
+        pendingFallbackFocusRef.current = true;
       }
-      setHandledProposals((prev) => new Map(prev).set(proposal.id, proposal.text));
-      setAnnounce(action === "confirm"
-        ? L.announceProposalConfirmed(proposal.text)
-        : L.announceProposalDismissed(proposal.text));
-    });
+    }
+
+    setHandledProposals((prev) => ({ ...prev, [proposal.id]: action }));
+    if (action === "confirm") {
+      setAnnounce(L.announceProposalConfirmed(proposal.text));
+      onConfirmProposal?.(proposal.id);
+    } else {
+      setAnnounce(L.announceProposalDismissed(proposal.text));
+      onDismissProposal?.(proposal.id);
+    }
   };
 
   const quotaMetrics = useMemo(() => {
@@ -270,7 +281,7 @@ export function BriefingDigest({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="BriefingDigest" css={css} />
+          <style>{muiTokens + css}</style>
           <span className="mui-bd-sr" role="status" aria-live="polite" aria-atomic="true">
             {announce}
           </span>
@@ -330,40 +341,40 @@ export function BriefingDigest({
                 {sortedItems.map((item) => {
                   const isOpened = openedId === item.id;
                   const interactive = Boolean(onOpenItem);
+                  const hasTail = Boolean(item.age || interactive);
                   const rowInner = (
                     <>
                       <span className={`mui-bd-kind-icon ${item.kind}`}>
                         <KindIcon kind={item.kind} />
                       </span>
 
-                      <span className="mui-bd-item-body">
-                        <span className="mui-bd-item-line">
-                          {item.priority === "p1" && (
-                            <span className="mui-bd-p1">{L.priorityP1}</span>
-                          )}
-                          <span className="mui-bd-item-title">{item.title}</span>
-                        </span>
-                        <span className="mui-bd-item-sub">
-                          <span className={`mui-bd-kind-text ${item.kind}`}>
-                            {kindText(item.kind)}
-                          </span>
-                          {typeof item.reversible === "boolean" && (
-                            <>
-                              <span className="mui-bd-sep" aria-hidden="true">·</span>
-                              <span className={`mui-bd-rev ${item.reversible ? "rev" : "irrev"}`}>
-                                {item.reversible ? L.reversible : L.irreversible}
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      </span>
+                      {item.priority === "p1" && (
+                        <span className="mui-bd-p1">{L.priorityP1}</span>
+                      )}
+                      <span className="mui-bd-item-title">{item.title}</span>
 
-                      <span className="mui-bd-item-tail">
-                        {item.age && <span className="mui-bd-age">{item.age}</span>}
-                        {interactive && (
-                          <IconArrowUpRight size={13} className="mui-bd-open-icon" />
+                      <span className="mui-bd-item-sub">
+                        <span className={`mui-bd-kind-text ${item.kind}`}>
+                          {kindText(item.kind)}
+                        </span>
+                        {typeof item.reversible === "boolean" && (
+                          <>
+                            <span className="mui-bd-sep" aria-hidden="true">·</span>
+                            <span className={`mui-bd-rev ${item.reversible ? "rev" : "irrev"}`}>
+                              {item.reversible ? L.reversible : L.irreversible}
+                            </span>
+                          </>
                         )}
                       </span>
+
+                      {hasTail && (
+                        <span className="mui-bd-item-tail">
+                          {item.age && <span className="mui-bd-age">{item.age}</span>}
+                          {interactive && (
+                            <IconArrowUpRight size={13} className="mui-bd-open-icon" />
+                          )}
+                        </span>
+                      )}
                     </>
                   );
 
@@ -394,7 +405,7 @@ export function BriefingDigest({
                           }}
                           type="button"
                           className={`mui-bd-row interactive ${isOpened ? "is-selected" : ""}`}
-                          title={L.openItemAria(item.title)}
+                          aria-label={L.openItemAria(item.title)}
                           onClick={() => handleOpenItem(item)}
                         >
                           {rowInner}
@@ -459,7 +470,6 @@ export function BriefingDigest({
                               }}
                               type="button"
                               className="mui-bd-btn primary"
-                              disabled={decision.busy || !onConfirmProposal}
                               aria-label={L.confirmProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "confirm")}
                             >
@@ -469,7 +479,6 @@ export function BriefingDigest({
                             <button
                               type="button"
                               className="mui-bd-btn"
-                              disabled={decision.busy || !onDismissProposal}
                               aria-label={L.dismissProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "dismiss")}
                             >
@@ -485,7 +494,6 @@ export function BriefingDigest({
               </motion.div>
             )}
           </AnimatePresence>
-          {decision.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
         </motion.section>
       </LayoutGroup>
     </MotionConfig>
@@ -495,9 +503,10 @@ export function BriefingDigest({
 const css = `
 .mui-bd,.mui-bd *{box-sizing:border-box}
 .mui-bd{
-  container:mui-bd / inline-size;
-  --mui-bd-amber-text:var(--mui-amber);
+  --mui-bd-amber-text:#b45309;
   position:relative;
+  width:100%;
+  container:mui-bd / inline-size;
   border:1px solid var(--mui-border);
   border-radius:16px;
   background:var(--mui-panel);
@@ -640,24 +649,28 @@ const css = `
   position:relative;
   list-style:none;
   margin:0;
-  padding:6px 8px;
+  padding:6px;
   display:flex;
   flex-direction:column;
   gap:2px;
 }
 .mui-bd-li{min-width:0}
 .mui-bd-row{
-  display:flex;
+  display:grid;
+  grid-template-columns:38px max-content minmax(0,1fr) max-content;
+  column-gap:0;
+  row-gap:2px;
   align-items:center;
-  gap:10px;
   width:100%;
-  padding:8px 10px;
+  margin:0;
+  padding:9px;
   border:1px solid transparent;
   border-radius:10px;
   background:transparent;
   color:inherit;
   font:inherit;
   text-align:left;
+  appearance:none;
 }
 .mui-bd-row.interactive{
   cursor:pointer;
@@ -681,6 +694,11 @@ const css = `
 .mui-bd-row.interactive:focus-visible{outline-offset:-2px}
 
 .mui-bd-kind-icon{
+  grid-column:1;
+  grid-row:1 / span 2;
+  align-self:start;
+  justify-self:start;
+  margin-top:4px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -693,21 +711,11 @@ const css = `
 .mui-bd-kind-icon.approval{background:var(--mui-amber-soft);color:var(--mui-bd-amber-text)}
 .mui-bd-kind-icon.info{background:var(--mui-blue-soft);color:var(--mui-blue)}
 
-.mui-bd-item-body{
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  flex:1;
-  min-width:0;
-}
-.mui-bd-item-line{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  min-width:0;
-}
 .mui-bd-p1{
-  flex:none;
+  grid-column:2;
+  grid-row:1;
+  align-self:start;
+  margin:1px 6px 0 0;
   display:inline-flex;
   align-items:center;
   height:18px;
@@ -717,21 +725,29 @@ const css = `
   color:var(--mui-red);
   font:700 10.5px/1 var(--mui-mono);
   letter-spacing:.02em;
+  white-space:nowrap;
 }
 .mui-bd-item-title{
+  grid-column:3;
+  grid-row:1;
   min-width:0;
   font-weight:560;
   font-size:13.5px;
+  line-height:1.4;
   color:var(--mui-text);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
+  white-space:normal;
+  overflow-wrap:break-word;
 }
 .mui-bd-item-sub{
+  grid-column:2 / 4;
+  grid-row:2;
+  min-width:0;
   display:inline-flex;
   align-items:center;
-  gap:5px;
+  flex-wrap:wrap;
+  gap:2px 5px;
   font-size:11.5px;
+  line-height:1.35;
   color:var(--mui-muted);
 }
 .mui-bd-kind-text{font-weight:520}
@@ -740,10 +756,15 @@ const css = `
 .mui-bd-rev.irrev{color:var(--mui-bd-amber-text)}
 
 .mui-bd-item-tail{
+  grid-column:4;
+  grid-row:1 / span 2;
+  align-self:center;
+  justify-self:end;
+  margin-left:10px;
   display:inline-flex;
   align-items:center;
   gap:6px;
-  flex:none;
+  white-space:nowrap;
 }
 .mui-bd-age{
   font-size:11.5px;
@@ -752,6 +773,7 @@ const css = `
   white-space:nowrap;
 }
 .mui-bd-open-icon{
+  flex:none;
   color:var(--mui-faint);
   transition:transform .15s ease-out,color .15s ease-out;
 }
@@ -762,7 +784,7 @@ const css = `
 
 .mui-bd-proposals-wrap{overflow:hidden}
 .mui-bd-proposals{
-  padding:10px 12px 12px;
+  padding:10px 16px 14px;
   border-top:1px solid var(--mui-border);
   background:var(--mui-surface);
 }
@@ -770,7 +792,7 @@ const css = `
   display:flex;
   align-items:center;
   gap:6px;
-  padding:0 4px 8px;
+  padding:0 0 8px;
   color:var(--mui-muted);
   font:600 11.5px/1.2 var(--mui-font);
 }
@@ -798,6 +820,7 @@ const css = `
   font-size:12.5px;
   line-height:1.45;
   color:var(--mui-text);
+  overflow-wrap:break-word;
 }
 .mui-bd-prop-actions{
   display:inline-flex;
@@ -834,13 +857,64 @@ const css = `
   opacity:.88;
 }
 
-@container mui-bd (max-width:380px){
-  .mui-bd-item-line{align-items:flex-start}
-  .mui-bd-item-title{white-space:normal;overflow-wrap:anywhere}
-  .mui-bd-row{padding-inline:9px;gap:7px}
-  .mui-bd-item-tail{gap:4px}
-  .mui-bd-prop-actions{flex-wrap:wrap}
+@media (max-width: 479.98px){
+  .mui-bd-row{
+    row-gap:4px;
+    padding:10px 9px;
+  }
+  .mui-bd-kind-icon{
+    margin-top:1px;
+  }
+  .mui-bd-item-title{
+    grid-column:2 / 5;
+    grid-row:1;
+  }
+  .mui-bd-p1{
+    grid-column:2;
+    grid-row:2;
+    align-self:center;
+    margin:0 6px 0 0;
+  }
+  .mui-bd-item-sub{
+    grid-column:3;
+    grid-row:2;
+  }
+  .mui-bd-item-tail{
+    grid-column:4;
+    grid-row:2;
+    margin-left:8px;
+  }
 }
+
+@container mui-bd (max-width: 479.98px){
+  .mui-bd-row{
+    row-gap:4px;
+    padding:10px 9px;
+  }
+  .mui-bd-kind-icon{
+    margin-top:1px;
+  }
+  .mui-bd-item-title{
+    grid-column:2 / 5;
+    grid-row:1;
+  }
+  .mui-bd-p1{
+    grid-column:2;
+    grid-row:2;
+    align-self:center;
+    margin:0 6px 0 0;
+  }
+  .mui-bd-item-sub{
+    grid-column:3;
+    grid-row:2;
+  }
+  .mui-bd-item-tail{
+    grid-column:4;
+    grid-row:2;
+    margin-left:8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce){
   .mui-bd-meter::-webkit-progress-value,
   .mui-bd-meter::-moz-progress-bar,

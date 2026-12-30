@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconFile, IconTerminal } from "./icons";
 
 export type WorkItemStatus =
@@ -95,16 +95,29 @@ const DEFAULT_LABELS: Required<PlanWorkbenchLabels> = {
 };
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const HEAD_MID = 22; // y offset of the connector anchor inside a card (integer)
-const LANE_GAP = 8;
-const LANE_PAD = 12;
+const SINGLE_ANCHOR_Y = 22; // y offset when a card has only incoming or only outgoing deps
+const IN_ANCHOR_Y = 20;     // incoming y offset when a card has both incoming and outgoing deps
+const OUT_ANCHOR_Y = 34;    // outgoing y offset when a card has both incoming and outgoing deps
+const LANE_PAD = 10;        // outermost vertical lane x
+const LANE_GAP = 9;         // spacing between parallel vertical lanes
+const RIGHT_GAP = 14;       // distance from innermost lane to card left border
+const CURVE_R = 6;          // rounded elbow radius
+const DOT_R = 2.75;         // filled node dot radius
+const HOLLOW_DOT_R = 2.5;   // pending hollow node dot radius
 
-interface Edge {
+interface RailPath {
   key: string;
   d: string;
   met: boolean;
-  ty: number;
-  gw: number;
+}
+
+type NodeTone = "met" | "running" | "verifying" | "review" | "failed" | "pending";
+
+interface AnchorNode {
+  key: string;
+  cx: number;
+  cy: number;
+  tone: NodeTone;
 }
 
 export function PlanWorkbench({
@@ -119,11 +132,11 @@ export function PlanWorkbench({
   labels,
 }: PlanWorkbenchProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLUListElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
-  const [edges, setEdges] = useState<Edge[]>([]);
-  const [gutter, setGutter] = useState(0);
+  const [paths, setPaths] = useState<RailPath[]>([]);
+  const [nodes, setNodes] = useState<AnchorNode[]>([]);
   const [announce, setAnnounce] = useState("");
   const prevStatus = useRef<Map<string, WorkItemStatus>>(new Map());
 
@@ -139,44 +152,260 @@ export function PlanWorkbench({
       failed: L.statusFailed,
     })[s];
 
-  // Dependency sources each get their own lane in the left gutter
-  const lanes = useMemo(() => {
-    const out = new Map<string, number>();
+  // Precompute DAG adjacency and non-overlapping vertical lane assignments
+  const topology = useMemo(() => {
+    const indexById = new Map(items.map((it, idx) => [it.id, idx]));
+    const inDepsById = new Map<string, string[]>();
+    const outTargetsById = new Map<string, string[]>();
+
     for (const it of items) {
-      for (const dep of new Set(it.dependsOn)) {
-        if (byId.has(dep) && !out.has(dep)) out.set(dep, out.size);
+      const seen = new Set<string>();
+      const validIn: string[] = [];
+      for (const dep of it.dependsOn ?? []) {
+        if (dep !== it.id && byId.has(dep) && !seen.has(dep)) {
+          seen.add(dep);
+          validIn.push(dep);
+          const list = outTargetsById.get(dep) ?? [];
+          list.push(it.id);
+          outTargetsById.set(dep, list);
+        }
       }
+      if (validIn.length > 0) inDepsById.set(it.id, validIn);
     }
-    return out;
+
+    const laneEndSlots: number[] = [];
+    const laneBySource = new Map<string, number>();
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const targets = outTargetsById.get(it.id);
+      if (!targets || targets.length === 0) continue;
+      const hasIn = inDepsById.has(it.id);
+      const outSlot = hasIn ? idx * 2 + 1 : idx * 2;
+      let minSlot = outSlot;
+      let maxSlot = outSlot;
+      for (const tId of targets) {
+        const tIdx = indexById.get(tId);
+        if (tIdx === undefined) continue;
+        const inSlot = tIdx * 2;
+        if (inSlot < minSlot) minSlot = inSlot;
+        if (inSlot > maxSlot) maxSlot = inSlot;
+      }
+
+      let assigned = -1;
+      for (let l = 0; l < laneEndSlots.length; l++) {
+        if (laneEndSlots[l] < minSlot) {
+          assigned = l;
+          laneEndSlots[l] = maxSlot;
+          break;
+        }
+      }
+      if (assigned < 0) {
+        assigned = laneEndSlots.length;
+        laneEndSlots.push(maxSlot);
+      }
+      laneBySource.set(it.id, assigned);
+    }
+
+    const laneCount = laneEndSlots.length;
+    const laneStep = laneCount > 5 ? 7 : LANE_GAP;
+    const gw = laneCount > 0 ? LANE_PAD + (laneCount - 1) * laneStep + RIGHT_GAP : 0;
+
+    return { inDepsById, outTargetsById, laneBySource, laneStep, gw };
   }, [items, byId]);
 
-  const gw = lanes.size ? LANE_PAD + Math.min(lanes.size, 6) * LANE_GAP + 6 : 0;
+  const { gw } = topology;
 
-  // Measure cards and compute integer-pixel connector paths
+  const toneForStatus = (s: WorkItemStatus): NodeTone => {
+    switch (s) {
+      case "merged":
+        return "met";
+      case "running":
+        return "running";
+      case "verifying":
+        return "verifying";
+      case "review":
+        return "review";
+      case "failed":
+        return "failed";
+      default:
+        return "pending";
+    }
+  };
+
+  // Measure cards and compute deduplicated rounded-elbow connector paths and node dots
   const measure = () => {
-    if (!listRef.current) return;
-    const next: Edge[] = [];
+    if (!listRef.current || gw === 0) {
+      setPaths((prev) => (prev.length === 0 ? prev : []));
+      setNodes((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    const { inDepsById, outTargetsById, laneBySource, laneStep } = topology;
+    const anchorCx = gw + 0.5;
+    const inYById = new Map<string, number>();
+    const outYById = new Map<string, number>();
+    const inToneById = new Map<string, NodeTone>();
+    const outToneById = new Map<string, NodeTone>();
+    const nextNodes: AnchorNode[] = [];
+
     for (const it of items) {
-      const tEl = rowRefs.current.get(it.id);
-      if (!tEl) continue;
-      for (const dep of new Set(it.dependsOn)) {
-        const sEl = rowRefs.current.get(dep);
-        const src = byId.get(dep);
-        if (!sEl || !src) continue;
-        const lx = LANE_PAD + Math.min(lanes.get(dep) ?? 0, 5) * LANE_GAP;
-        const sy = Math.round(sEl.offsetTop) + HEAD_MID;
-        const ty = Math.round(tEl.offsetTop) + HEAD_MID;
-        next.push({
-          key: JSON.stringify([dep, it.id]),
-          d: `M${gw} ${sy}H${lx}V${ty}H${gw - 4}`,
-          met: src.status === "merged",
-          ty,
-          gw,
-        });
+      const el = rowRefs.current.get(it.id);
+      if (!el) continue;
+      const inDeps = inDepsById.get(it.id);
+      const outTargets = outTargetsById.get(it.id);
+      const hasIn = Boolean(inDeps && inDeps.length > 0);
+      const hasOut = Boolean(outTargets && outTargets.length > 0);
+      if (!hasIn && !hasOut) continue;
+
+      const top = Math.round(el.offsetTop);
+      const h = Math.round(el.offsetHeight);
+      const both = hasIn && hasOut;
+
+      if (hasIn && inDeps) {
+        const inY = top + (both ? IN_ANCHOR_Y : SINGLE_ANCHOR_Y);
+        const allMet = inDeps.every((d) => byId.get(d)?.status === "merged");
+        const tone: NodeTone = allMet ? "met" : "pending";
+        inYById.set(it.id, inY);
+        inToneById.set(it.id, tone);
+        nextNodes.push({ key: `in-${it.id}`, cx: anchorCx, cy: inY, tone });
+      }
+
+      if (hasOut) {
+        const clampedOutOffset = both
+          ? Math.max(IN_ANCHOR_Y + 12, Math.min(OUT_ANCHOR_Y, Math.max(IN_ANCHOR_Y + 12, h - 14)))
+          : SINGLE_ANCHOR_Y;
+        const outY = top + clampedOutOffset;
+        const tone = toneForStatus(it.status);
+        outYById.set(it.id, outY);
+        outToneById.set(it.id, tone);
+        nextNodes.push({ key: `out-${it.id}`, cx: anchorCx, cy: outY, tone });
       }
     }
-    setEdges((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    setGutter(gw);
+
+    const lineEdgeX = (tone: NodeTone) =>
+      tone === "pending" ? anchorCx - HOLLOW_DOT_R : anchorCx - DOT_R + 0.5;
+
+    // For targets with multiple incoming dependencies, merge horizontal arms without overlapping
+    interface TargetArmSpec {
+      rIn: number;
+      stopX: number;
+      ty: number;
+    }
+    const armSpecByPair = new Map<string, TargetArmSpec>();
+
+    for (const [tId, inDeps] of inDepsById.entries()) {
+      const ty = inYById.get(tId);
+      const tTone = inToneById.get(tId);
+      if (ty === undefined || !tTone) continue;
+      const targetEndX = lineEdgeX(tTone);
+
+      const incoming = inDeps
+        .map((depId) => {
+          const sy = outYById.get(depId);
+          const laneIdx = laneBySource.get(depId);
+          if (sy === undefined || laneIdx === undefined || sy === ty) return null;
+          const lx = LANE_PAD + laneIdx * laneStep;
+          const rIn = Math.max(
+            2,
+            Math.min(CURVE_R, Math.floor(Math.abs(ty - sy) / 2), Math.floor((targetEndX - lx) / 2)),
+          );
+          return { depId, lx, rIn, elbowEndX: lx + rIn };
+        })
+        .filter((x): x is { depId: string; lx: number; rIn: number; elbowEndX: number } => x !== null)
+        .sort((a, b) => a.elbowEndX - b.elbowEndX);
+
+      for (let i = 0; i < incoming.length; i++) {
+        const cur = incoming[i];
+        const next = incoming[i + 1];
+        const stopX = next ? Math.max(cur.elbowEndX, next.elbowEndX) : targetEndX;
+        armSpecByPair.set(`${cur.depId}>${tId}`, { rIn: cur.rIn, stopX, ty });
+      }
+    }
+
+    const nextPaths: RailPath[] = [];
+
+    for (const it of items) {
+      const outTargets = outTargetsById.get(it.id);
+      const sy = outYById.get(it.id);
+      const sTone = outToneById.get(it.id);
+      const laneIdx = laneBySource.get(it.id);
+      if (!outTargets || sy === undefined || !sTone || laneIdx === undefined) continue;
+
+      const lx = LANE_PAD + laneIdx * laneStep;
+      const srcStartX = lineEdgeX(sTone);
+      const met = it.status === "merged";
+
+      const down: Array<{ tId: string; spec: TargetArmSpec }> = [];
+      const up: Array<{ tId: string; spec: TargetArmSpec }> = [];
+
+      for (const tId of outTargets) {
+        const spec = armSpecByPair.get(`${it.id}>${tId}`);
+        if (!spec) continue;
+        if (spec.ty > sy) down.push({ tId, spec });
+        else if (spec.ty < sy) up.push({ tId, spec });
+      }
+
+      down.sort((a, b) => a.spec.ty - b.spec.ty);
+      up.sort((a, b) => b.spec.ty - a.spec.ty);
+
+      let drewSourceArm = false;
+
+      if (down.length > 0) {
+        const last = down[down.length - 1];
+        const rTop = Math.max(
+          2,
+          Math.min(CURVE_R, Math.floor((last.spec.ty - sy) / 2), Math.floor((srcStartX - lx) / 2)),
+        );
+        const rBot = last.spec.rIn;
+        nextPaths.push({
+          key: `${it.id}>down-trunk`,
+          d: `M ${srcStartX} ${sy} H ${lx + rTop} A ${rTop} ${rTop} 0 0 0 ${lx} ${sy + rTop} V ${last.spec.ty - rBot} A ${rBot} ${rBot} 0 0 0 ${lx + rBot} ${last.spec.ty} H ${last.spec.stopX}`,
+          met,
+        });
+        drewSourceArm = true;
+
+        for (let i = 0; i < down.length - 1; i++) {
+          const mid = down[i];
+          const rMid = mid.spec.rIn;
+          nextPaths.push({
+            key: `${it.id}>${mid.tId}`,
+            d: `M ${lx} ${mid.spec.ty - rMid} A ${rMid} ${rMid} 0 0 0 ${lx + rMid} ${mid.spec.ty} H ${mid.spec.stopX}`,
+            met,
+          });
+        }
+      }
+
+      if (up.length > 0) {
+        const lastUp = up[up.length - 1];
+        const rBot = Math.max(
+          2,
+          Math.min(CURVE_R, Math.floor((sy - lastUp.spec.ty) / 2), Math.floor((srcStartX - lx) / 2)),
+        );
+        const rTop = lastUp.spec.rIn;
+        const prefix = drewSourceArm
+          ? `M ${lx + rBot} ${sy}`
+          : `M ${srcStartX} ${sy} H ${lx + rBot}`;
+        nextPaths.push({
+          key: `${it.id}>up-trunk`,
+          d: `${prefix} A ${rBot} ${rBot} 0 0 1 ${lx} ${sy - rBot} V ${lastUp.spec.ty + rTop} A ${rTop} ${rTop} 0 0 1 ${lx + rTop} ${lastUp.spec.ty} H ${lastUp.spec.stopX}`,
+          met,
+        });
+
+        for (let i = 0; i < up.length - 1; i++) {
+          const midUp = up[i];
+          const rMid = midUp.spec.rIn;
+          nextPaths.push({
+            key: `${it.id}>${midUp.tId}`,
+            d: `M ${lx} ${midUp.spec.ty + rMid} A ${rMid} ${rMid} 0 0 1 ${lx + rMid} ${midUp.spec.ty} H ${midUp.spec.stopX}`,
+            met,
+          });
+        }
+      }
+    }
+
+    setPaths((prev) => (JSON.stringify(prev) === JSON.stringify(nextPaths) ? prev : nextPaths));
+    setNodes((prev) => (JSON.stringify(prev) === JSON.stringify(nextNodes) ? prev : nextNodes));
   };
 
   useLayoutEffect(measure);
@@ -186,6 +415,9 @@ export function PlanWorkbench({
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
+    for (const rowEl of rowRefs.current.values()) {
+      ro.observe(rowEl);
+    }
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, gw]);
@@ -211,8 +443,10 @@ export function PlanWorkbench({
   const pct = live.length ? Math.round((merged / live.length) * 100) : 0;
   const count = (s: WorkItemStatus) => items.filter((i) => i.status === s).length;
 
-  const unmetDeps = (it: WorkItem) =>
-    (it.dependsOn ?? []).filter((id) => byId.get(id)?.status !== "merged");
+  const unmetDeps = (it: WorkItem): WorkItem[] =>
+    (it.dependsOn ?? [])
+      .map((id) => byId.get(id))
+      .filter((d): d is WorkItem => !!d && d.status !== "merged");
 
   const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => void) | undefined, disabled = false) =>
     handler ? (
@@ -254,7 +488,7 @@ export function PlanWorkbench({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="PlanWorkbench" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-pw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -281,7 +515,6 @@ export function PlanWorkbench({
           <div
             className="mui-pw-bar"
             role="progressbar"
-            aria-label={L.title}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -324,24 +557,30 @@ export function PlanWorkbench({
         {items.length === 0 ? (
           <p className="mui-pw-empty">{L.empty}</p>
         ) : (
-          <ul className="mui-pw-list" ref={listRef} style={{ paddingLeft: gutter || 15 }}>
-            {gutter > 0 && (
-              <svg className="mui-pw-lines" width={gutter} height="100%" aria-hidden="true" focusable="false">
-                {edges.map((e) => (
-                  <g key={e.key} className={e.met ? "met" : "pending"}>
-                    <path d={e.d} />
-                    <rect x={e.gw - 5} y={e.ty - 2} width={4} height={4} />
-                  </g>
+          <ul className="mui-pw-list" ref={listRef} style={{ paddingLeft: gw || 15 }}>
+            {gw > 0 && (
+              <svg className="mui-pw-lines" width={gw} height="100%" aria-hidden="true" focusable="false">
+                {paths.map((p) => (
+                  <path key={p.key} className={p.met ? "met" : "pending"} d={p.d} />
+                ))}
+                {nodes.map((n) => (
+                  <circle
+                    key={n.key}
+                    className={`mui-pw-node ${n.tone}`}
+                    cx={n.cx}
+                    cy={n.cy}
+                    r={n.tone === "pending" ? HOLLOW_DOT_R : DOT_R}
+                  />
                 ))}
               </svg>
             )}
             <AnimatePresence initial={false}>
               {items.map((it) => {
                 const unmet = unmetDeps(it);
-                const blocked = (it.status === "queued" || it.status === "review") && unmet.length > 0;
+                const blocked = it.status === "queued" && unmet.length > 0;
                 const actions = actionsFor(it).filter(Boolean);
                 const depTitles = (it.dependsOn ?? [])
-                  .map((d) => byId.get(d)?.title ?? d)
+                  .map((d) => byId.get(d)?.title)
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -366,11 +605,7 @@ export function PlanWorkbench({
                           {it.executor && <span className="mui-pw-exec">{it.executor}</span>}
                           {depTitles && (
                             <span className="mui-pw-dep" aria-label={L.dependsOnAria(depTitles)}>
-                              <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none"
-                                stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M2 2v5h8m-3-3 3 3-3 3" />
-                              </svg>
-                              {depTitles}
+                              ↳ {depTitles}
                             </span>
                           )}
                         </span>
@@ -387,7 +622,7 @@ export function PlanWorkbench({
                       </motion.span>
                     </div>
 
-                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((id) => byId.get(id)?.title ?? id).join(", "))}</p>}
+                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((u) => u.title).join(", "))}</p>}
 
                     {it.verifyCommand && (it.status === "verifying" || it.status === "review" || it.status === "failed") && (
                       <div className="mui-pw-cmd">
@@ -425,8 +660,7 @@ export function PlanWorkbench({
 const css = `
 .mui-pw,.mui-pw *{box-sizing:border-box}
 .mui-pw{
-  container:mui-pw / inline-size;
-  --mui-pw-amber-text:var(--mui-amber);
+  --mui-pw-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -467,12 +701,16 @@ const css = `
 @keyframes mui-pw-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
 .mui-pw-list{position:relative;list-style:none;margin:0;padding:14px 15px 14px 15px;display:flex;flex-direction:column;gap:10px}
-.mui-pw-lines{position:absolute;left:0;top:0;height:100%;overflow:visible;pointer-events:none;shape-rendering:crispEdges}
-.mui-pw-lines path{fill:none;stroke-width:2}
-.mui-pw-lines g.pending path{stroke:var(--mui-border-strong)}
-.mui-pw-lines g.pending rect{fill:var(--mui-border-strong)}
-.mui-pw-lines g.met path{stroke:var(--mui-green)}
-.mui-pw-lines g.met rect{fill:var(--mui-green)}
+.mui-pw-lines{position:absolute;left:0;top:0;z-index:2;height:100%;overflow:visible;pointer-events:none}
+.mui-pw-lines path{fill:none;stroke-width:1.5;stroke-linecap:butt;stroke-linejoin:round}
+.mui-pw-lines path.pending{stroke:var(--mui-border-strong)}
+.mui-pw-lines path.met{stroke:var(--mui-rail)}
+.mui-pw-node.pending{fill:var(--mui-panel);stroke:var(--mui-border-strong);stroke-width:1.5}
+.mui-pw-node.met{fill:var(--mui-green)}
+.mui-pw-node.running{fill:var(--mui-blue)}
+.mui-pw-node.verifying{fill:var(--mui-purple)}
+.mui-pw-node.review{fill:var(--mui-amber)}
+.mui-pw-node.failed{fill:var(--mui-red)}
 
 .mui-pw-card{
   position:relative;padding:11px 12px;border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-panel);
@@ -486,7 +724,6 @@ const css = `
 .mui-pw-row{display:flex;align-items:flex-start;gap:10px;min-height:20px}
 .mui-pw-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .mui-pw-name{font-weight:600;overflow-wrap:anywhere}
-.mui-pw-dep svg{vertical-align:-1px;margin-right:3px}
 .mui-pw-meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mui-muted)}
 .mui-pw-exec{font-family:var(--mui-mono);font-size:11.5px}
 .mui-pw-pill{
@@ -500,10 +737,11 @@ const css = `
 .mui-pw-pill.failed{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-pw-note{margin:6px 0 0;font-size:12px;color:var(--mui-muted)}
 .mui-pw-cmd{
-  display:flex;align-items:center;gap:6px;margin-top:8px;padding:5px 8px;border-radius:8px;
+  display:flex;align-items:center;gap:6px;min-width:0;margin-top:8px;padding:5px 8px;border-radius:8px;
   background:var(--mui-surface);color:var(--mui-muted);
 }
-.mui-pw-cmd code{font:12px/1.4 var(--mui-mono);color:var(--mui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mui-pw-cmd svg{flex:none}
+.mui-pw-cmd code{min-width:0;font:12px/1.4 var(--mui-mono);color:var(--mui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-pw-conflicts{margin-top:8px}
 .mui-pw-micro{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mui-muted)}
 .mui-pw-files{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px}
@@ -527,13 +765,6 @@ const css = `
 .mui-pw-empty{margin:0;padding:22px 15px;text-align:center;color:var(--mui-muted)}
 
 .mui-pw-btn:focus-visible,.mui-pw-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-@container mui-pw (max-width:420px){
-  .mui-pw-row{flex-direction:column;gap:6px}
-  .mui-pw-main{width:100%;gap:3px}
-  .mui-pw-meta,.mui-pw-note{overflow-wrap:anywhere}
-  .mui-pw-card{padding-inline:10px}
-  .mui-pw-actions{flex-wrap:wrap}
-}
 @media (prefers-reduced-motion: reduce){
   .mui-pw-btn:active:not(:disabled){transform:none}
   .mui-pw-dot{animation:none!important}
