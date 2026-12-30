@@ -1,6 +1,6 @@
 // Pure CSS transitions (no motion dependency required for static empty state / simple variant fade)
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 
 export type EmptyStateVariant = "no-tasks" | "no-results" | "error";
 
@@ -127,7 +127,7 @@ export function EmptyState({
 
   return (
     <div className="mui-anim mui-es">
-      <ComponentStyles name="EmptyState" css={css} />
+      <style>{muiTokens + css}</style>
       {showSwitcher && (
         <div className="mui-es-seg" role="group" aria-label={L.switcherAria}>
           {switcher.map((s) => (

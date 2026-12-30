@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 
 export interface EffortLevel {
   id: string;
@@ -46,16 +46,17 @@ export function EffortSlider({
   labels,
 }: EffortSliderProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduce = useHydratedReducedMotion();
+  const reduce = useReducedMotion();
   const uid = useId();
   const levels = levelsProp.length ? levelsProp : DEFAULT_LEVELS;
   const max = levels.length - 1;
-  const [inner, setInner] = useState(() =>
-    levels.find((l) => l.id === defaultValue)?.id ?? levels[Math.min(1, max)].id,
-  );
+  const [inner, setInner] = useState(() => {
+    const i = levels.findIndex((l) => l.id === defaultValue);
+    return i >= 0 ? i : Math.min(1, max);
+  });
   const controlled = value !== undefined;
-  const idx = Math.max(0, levels.findIndex((l) => l.id === (controlled ? value : inner)));
-  const thumbRef = useRef<HTMLDivElement>(null);
+  const ctrlIdx = controlled ? levels.findIndex((l) => l.id === value) : -1;
+  const idx = controlled ? (ctrlIdx >= 0 ? ctrlIdx : 0) : Math.min(inner, max);
   const current = levels[idx];
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -64,7 +65,7 @@ export function EffortSlider({
     (i: number) => {
       const n = Math.min(max, Math.max(0, i));
       if (n === idx) return;
-      if (!controlled) setInner(levels[n].id);
+      if (!controlled) setInner(n);
       onChange?.(levels[n].id, levels[n]);
     },
     [controlled, idx, levels, max, onChange],
@@ -74,7 +75,6 @@ export function EffortSlider({
     const el = trackRef.current;
     if (!el || max <= 0) return;
     const r = el.getBoundingClientRect();
-    if (!r.width) return;
     const ratio = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
     select(Math.round(ratio * max));
   };
@@ -95,29 +95,25 @@ export function EffortSlider({
   const pos = max > 0 ? (idx / max) * 100 : 0;
 
   return (
-    <section className="mui-anim mui-effort" aria-labelledby={`${uid}-t`}>
-      <ComponentStyles name="EffortSlider" css={css} />
-      <div className="mui-effort-head">
-        <span id={`${uid}-t`} className="mui-effort-title">{L.title}</span>
-        <span className="mui-effort-cur" aria-hidden="true">{current.label}</span>
+    <section className="mui-anim mui-es" aria-labelledby={`${uid}-t`}>
+      <style>{muiTokens + css}</style>
+      <div className="mui-es-head">
+        <span id={`${uid}-t`} className="mui-es-title">{L.title}</span>
+        <span className="mui-es-cur" aria-hidden="true">{current.label}</span>
       </div>
 
       <div
-        className={`mui-effort-track-wrap${dragging ? " drag" : ""}`}
+        className={`mui-es-track-wrap${dragging ? " drag" : ""}`}
         onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return;
-          e.preventDefault();
-          thumbRef.current?.focus({ preventScroll: true });
-          e.currentTarget.setPointerCapture(e.pointerId);
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           setDragging(true);
           fromPointer(e.clientX);
         }}
-        onPointerMove={(e) => dragging && e.currentTarget.hasPointerCapture(e.pointerId) && fromPointer(e.clientX)}
+        onPointerMove={(e) => dragging && fromPointer(e.clientX)}
         onPointerUp={() => setDragging(false)}
-        onLostPointerCapture={() => setDragging(false)}
         onPointerCancel={() => setDragging(false)}
       >
-        <div className="mui-effort-track" ref={trackRef}>
+        <div className="mui-es-track" ref={trackRef}>
           {Array.from({ length: total }, (_, d) => {
             const lit = d <= litUpTo;
             const major = d % DOTS_PER_SEG === 0;
@@ -127,7 +123,7 @@ export function EffortSlider({
             return (
               <motion.span
                 key={d}
-                className={`mui-effort-dot${major ? " major" : ""}`}
+                className={`mui-es-dot${major ? " major" : ""}`}
                 aria-hidden="true"
                 style={{ left: `${(d / (total - 1 || 1)) * 100}%` }}
                 animate={{
@@ -143,9 +139,8 @@ export function EffortSlider({
             );
           })}
           <motion.div
-            className="mui-effort-thumb"
+            className="mui-es-thumb"
             role="slider"
-            ref={thumbRef}
             tabIndex={0}
             aria-label={L.ariaLabel}
             aria-orientation="horizontal"
@@ -161,20 +156,16 @@ export function EffortSlider({
           />
         </div>
 
-        <div className="mui-effort-ticks">
+        <div className="mui-es-ticks">
           {levels.map((l, i) => (
             <button
               key={l.id}
               type="button"
               tabIndex={-1}
-              className={`mui-effort-tick${i === idx ? " on" : ""}`}
-              style={{ maxWidth: `${100 / levels.length}%`, left: `${max > 0 ? (i / max) * 100 : 0}%` }}
+              className={`mui-es-tick${i === idx ? " on" : ""}`}
+              style={{ left: `${max > 0 ? (i / max) * 100 : 0}%` }}
               onPointerDown={(e) => e.stopPropagation()}
-              title={l.label}
-              onClick={() => {
-                thumbRef.current?.focus({ preventScroll: true });
-                select(i);
-              }}
+              onClick={() => select(i)}
             >
               {l.label}
             </button>
@@ -182,15 +173,15 @@ export function EffortSlider({
         </div>
       </div>
 
-      <div className="mui-effort-detail" aria-live="polite">
+      <div className="mui-es-detail" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           <motion.p
             key={current.id}
-            className="mui-effort-desc"
+            className="mui-es-desc"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: muiMotion.rise, filter: `blur(${muiMotion.blur}px)` }}
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -muiMotion.rise, filter: `blur(${muiMotion.blur}px)` }}
-            transition={{ duration: reduce ? 0 : muiMotion.duration.base, ease: muiMotion.ease.out }}
+            transition={{ duration: muiMotion.duration.base, ease: muiMotion.ease.out }}
           >
             <strong>{current.label}</strong>
             {current.detail ? <span> — {current.detail}</span> : null}
@@ -202,24 +193,24 @@ export function EffortSlider({
 }
 
 const css = `
-.mui-effort{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px 18px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
-.mui-effort-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-.mui-effort-title{font-weight:600}
-.mui-effort-cur{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mui-muted);padding:1px 9px;border-radius:99px;background:var(--mui-surface-2)}
-.mui-effort-track-wrap{padding:6px 10px 30px;cursor:pointer;touch-action:none;user-select:none;position:relative}
-.mui-effort-track{position:relative;height:20px}
-.mui-effort-dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mui-border-strong)}
-.mui-effort-dot.major{width:6px;height:6px;margin:-3px 0 0 -3px}
-.mui-effort-thumb{position:absolute;top:0;border-radius:50%;background:var(--mui-panel);border:2px solid var(--mui-primary);box-shadow:var(--mui-shadow-sm);cursor:grab;outline:none}
-.mui-effort-track-wrap.drag .mui-effort-thumb{cursor:grabbing}
-.mui-effort-thumb:focus-visible{outline:2px solid var(--mui-blue);outline-offset:3px}
-.mui-effort-ticks{position:absolute;left:10px;right:10px;bottom:4px;height:20px}
-.mui-effort-tick{position:absolute;overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);border:0;background:none;padding:2px 3px;border-radius:6px;font:500 12px var(--mui-font);color:var(--mui-muted);cursor:pointer;white-space:nowrap;transition:color var(--mui-dur-fast) var(--mui-ease-out)}
-.mui-effort-tick:first-child{transform:translateX(-10px)}
-.mui-effort-tick:last-child:not(:only-child){transform:translateX(calc(10px - 100%))}
-.mui-effort-tick:hover{color:var(--mui-text)}
-.mui-effort-tick.on{color:var(--mui-text);font-weight:600}
-.mui-effort-detail{min-height:42px;border-top:1px solid var(--mui-border);padding-top:12px}
-.mui-effort-desc{margin:0;overflow-wrap:anywhere;color:var(--mui-muted);font-size:13px}
-.mui-effort-desc strong{color:var(--mui-text);font-weight:600}
+.mui-es{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px 18px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-es-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.mui-es-title{font-weight:600}
+.mui-es-cur{font-size:12px;color:var(--mui-muted);padding:1px 9px;border-radius:99px;background:var(--mui-surface-2)}
+.mui-es-track-wrap{padding:6px 10px 30px;cursor:pointer;touch-action:none;user-select:none;position:relative}
+.mui-es-track{position:relative;height:20px}
+.mui-es-dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mui-border-strong)}
+.mui-es-dot.major{width:6px;height:6px;margin:-3px 0 0 -3px}
+.mui-es-thumb{position:absolute;top:0;border-radius:50%;background:var(--mui-panel);border:2px solid var(--mui-primary);box-shadow:var(--mui-shadow-sm);cursor:grab;outline:none}
+.mui-es-track-wrap.drag .mui-es-thumb{cursor:grabbing}
+.mui-es-thumb:focus-visible{outline:2px solid var(--mui-blue);outline-offset:3px}
+.mui-es-ticks{position:absolute;left:10px;right:10px;bottom:4px;height:20px}
+.mui-es-tick{position:absolute;transform:translateX(-50%);border:0;background:none;padding:2px 6px;border-radius:6px;font:500 12px var(--mui-font);color:var(--mui-muted);cursor:pointer;white-space:nowrap;transition:color var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-es-tick:first-child{transform:translateX(-30%)}
+.mui-es-tick:last-child{transform:translateX(-70%)}
+.mui-es-tick:hover{color:var(--mui-text)}
+.mui-es-tick.on{color:var(--mui-text);font-weight:600}
+.mui-es-detail{min-height:42px;border-top:1px solid var(--mui-border);padding-top:12px}
+.mui-es-desc{margin:0;color:var(--mui-muted);font-size:13px}
+.mui-es-desc strong{color:var(--mui-text);font-weight:600}
 `;

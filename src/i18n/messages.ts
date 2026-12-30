@@ -259,9 +259,6 @@ export interface ShowcaseMessages {
     description: string;
   };
   topbar: {
-    search: string;
-    close: string;
-    noResults: string;
     navAriaLabel: string;
     langAriaLabel: string;
     themeToggleAria: string;
@@ -271,14 +268,18 @@ export interface ShowcaseMessages {
   };
   navGroups: NavGroup[];
   hero: {
+    badge: string;
     title: string;
     subtitle: string;
+    installCmd: string;
+    copy: string;
+    copied: string;
+    copyAria: string;
     browseCta: string;
     githubCta: string;
     phases: string[];
   };
   sectionUi: {
-    source: string;
     resetDemo: string;
     propCol: string;
     typeCol: string;
@@ -573,9 +574,6 @@ const en: ShowcaseMessages = {
   },
   topbar: {
     navAriaLabel: "Component sections",
-    search: "Find a component",
-    close: "Close",
-    noResults: "No matching components",
     langAriaLabel: "Language",
     themeToggleAria: "Toggle color theme",
     light: "Light",
@@ -655,15 +653,19 @@ const en: ShowcaseMessages = {
     },
   ],
   hero: {
-    title: "React components for AI agents",
+    badge: "React 19 · TypeScript · MIT",
+    title: "React components for AI agent interfaces",
     subtitle:
-      "Explore 52 interactive components for tool calls, approvals and agent workflows. Copy the TypeScript files you need. Built for React 19, under the MIT license.",
+      "52 self-contained React 19 and TypeScript components for tool calls, human approvals, execution traces, and multi-agent workflows. Copy single files or add via shadcn registry, MIT licensed.",
+    installCmd: "npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json",
+    copy: "Copy",
+    copied: "Copied",
+    copyAria: "Copy shadcn registry install command",
     browseCta: "Browse components",
-    githubCta: "View source",
+    githubCta: "View on GitHub",
     phases: ["Analyzing request", "Reading repository", "Planning edits", "Awaiting approval"],
   },
   sectionUi: {
-    source: "Source",
     resetDemo: "Reset demo",
     propCol: "Prop",
     typeCol: "Type",
@@ -729,13 +731,12 @@ const en: ShowcaseMessages = {
       subtitle: "Multi-agent run timeline",
       desc: "Narrative timeline of an agent run: vertical spine, phase headers, pixel-tagged artifact chips, branching sub-agent swimlanes that fork and merge back with elbow connectors, inline approval prompts, and live staggered entry.",
       props: [
-        ["runId", "string", "Change for each run to reset progress and answers"],
         ["entries", "ActivityEntry[]", "Timeline events"],
         ["task", "string", "Header task summary"],
         ["intervalMs", "number", "Stagger cadence in ms"],
         ["onAnswer", "(entry, answer) => void", "Inline prompt callback"],
       ],
-      code: `<AgentActivityLog runId={runId}\n  task="Add approval inbox"\n  entries={[\n    { id: "1", kind: "read", group: "Plan",\n      agent: "Builder", action: "read",\n      chip: "DESIGN.md" },\n  ]} />`,
+      code: `<AgentActivityLog task="Add approval inbox"\n  entries={[\n    { id: "1", kind: "read", group: "Plan",\n      agent: "Builder", action: "read",\n      chip: "DESIGN.md" },\n  ]} />`,
     },
     "segmented-control": {
       subtitle: "Pills, track & underline",
@@ -760,26 +761,25 @@ const en: ShowcaseMessages = {
     },
     "approval-card": {
       subtitle: "Pre-execution gate",
-      desc: "Review the risk and command before execution. With focus inside the card, press Ctrl/⌘+Enter to approve or Esc to deny. Hover or focus pauses the countdown. Expiry only shows a warning.",
+      desc: "Inline gate before an agent executes a high-impact action: risk badge, monospace command or diff preview, ⌘⏎ to approve / Esc to deny, and a hover-pausable countdown bar. Resolves smoothly into a compact undoable row.",
       props: [
-        ["requestId", "string", "Use a new ID for each approval request"],
         ["title / agent", "string", "Action summary and requesting agent"],
         ["risk", '"low"|"medium"|"high"', "Risk severity badge"],
         ["preview", "string", "Command or diff preview"],
         ["timeoutSec", "number", "Countdown in seconds (0 disables)"],
-        ["onDecide / onUndo", "callbacks", "Undo appears only when onUndo is supplied"],
+        ["onDecide / onUndo", "callbacks", "Decision and undo handlers"],
       ],
-      code: `<ApprovalCard requestId={requestId}\n  agent="Builder" risk="high"\n  title="Execute shell command"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => decide(requestId, ok)} />`,
+      code: `<ApprovalCard agent="Builder" risk="high"\n  title="Execute shell command"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => run(ok)} />`,
     },
     "agent-inbox": {
       subtitle: "Background task feed",
-      desc: "Filter background tasks and inspect recent steps. Approve, reject and retry actions stay locked until the task changes status or is removed. A failure allows a retry.",
+      desc: "Unified feed of background agent runs with status pills, executor tags, relative timestamps, and counted filter tabs. Expand any row to inspect recent steps or trigger Approve, Reject, and Retry actions in place.",
       props: [
         ["tasks", "InboxTask[]", "Background task list"],
-        ["onAction", "(id, action) => unknown", "Return a boolean or Promise. False or an error allows retry. A synchronous void return waits for a task update."],
+        ["onAction", "(id, action) => void", "approve / reject / retry / open"],
         ["title", "string", "Header title"],
       ],
-      code: `<AgentInbox tasks={[\n  { id: "1", title: "Run fast regression",\n    executor: "claude-code",\n    status: "waiting", timeLabel: "2m ago",\n    steps: ["Read DESIGN.md"] },\n]} onAction={handle} />`,
+      code: `<AgentInbox tasks={[\n  { id: "1", title: "Run fast regression",\n    executor: "claude-code",\n    status: "running", timeLabel: "2m ago",\n    steps: ["Read DESIGN.md"] },\n]} onAction={handle} />`,
     },
     "agent-tree": {
       subtitle: "Orchestrator hierarchy",
@@ -852,9 +852,8 @@ const en: ShowcaseMessages = {
         ["segments", "ContextSegment[]", "Token count per category"],
         ["limit", "number", "Context window token ceiling"],
         ["onCompress", "() => void", "Compaction complete callback"],
-        ["quota", "ContextQuota", "Optional plan usage and reset time"],
       ],
-      code: `<ContextUsage limit={200000}\n  quota={{ used: 41200, limit: 50000 }}\n  segments={[\n    { id: "sys", label: "System prompt",\n      tokens: 18000 },\n    { id: "chat", label: "Conversation",\n      tokens: 62000 },\n  ]} />`,
+      code: `<ContextUsage limit={200000}\n  segments={[\n    { id: "sys", label: "System prompt",\n      tokens: 18000 },\n    { id: "chat", label: "Conversation",\n      tokens: 62000 },\n  ]} />`,
     },
     "agent-board": {
       subtitle: "Kanban task board",
@@ -929,15 +928,15 @@ const en: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "Priority dispatch queue",
-      desc: "Drag to reorder pending tasks or remove a task. Claim next assigns the first task to an idle worker. If its designated worker is unavailable, the task waits.",
+      desc: "Pending tasks lined up with priority badges, ETAs, drag-to-reorder handles, and per-row dismiss with spring reflow (active worker slots stay protected). Click Dispatch next to animate the head task sliding into an idle worker slot.",
       props: [
-        ["tasks", "QueueTask[]", "Set workerId to target a worker. Without it, agent matches an ID first, then a unique name."],
+        ["tasks", "QueueTask[]", "Queued tasks (priority, eta)"],
         ["workers", "QueueWorker[]", "Executor worker slots"],
         ["paused", "boolean", "Queue paused state"],
         ["onReorder / onAssign", "callbacks", "Reorder and dispatch handlers"],
         ["onRemove", "(id: string) => void", "Single-row removal callback"],
       ],
-      code: `<AgentQueue\n  tasks={[{ id: "t1", title: "Run tests",\n    workerId: "w1", priority: "high", eta: "2m" }]}\n  workers={[{ id: "w1", name: "Builder",\n    status: "idle" }]}\n  onAssign={(task, worker) =>\n    dispatch(task, worker)}\n  onRemove={(id) => removeTask(id)} />`,
+      code: `<AgentQueue\n  onAssign={(task, worker) =>\n    dispatch(task, worker)}\n  onRemove={(id) => removeTask(id)} />`,
     },
     "agent-health-card": {
       subtitle: "Executor reliability monitor",
@@ -987,12 +986,11 @@ const en: ShowcaseMessages = {
       subtitle: "7 / 30-day token chart",
       desc: "7-day and 30-day usage bar chart with entrance growth animation, hover tooltips, toggleable trend line overlay, peak callout, and rolling total counter. Renders a clean empty state when passed an empty array.",
       props: [
-        ["data", "UsagePoint[]", "Last 7 or 30 points if the selected range has no dedicated series"],
-        ["data7 / data30", "UsagePoint[]", "Override data for each range, even when empty"],
+        ["data7 / data30", "UsagePoint[]", "7-day and 30-day series"],
         ["unit", "string", "Metric unit label"],
         ["showLine", "boolean", "Show trend line initially"],
       ],
-      code: `<UsageChart data={usage} unit="tokens" />`,
+      code: `<UsageChart unit="tokens" />`,
     },
     "settings-panel": {
       subtitle: "Searchable preferences",
@@ -1036,7 +1034,7 @@ const en: ShowcaseMessages = {
         ["tabs", "ArtifactTabContent", "Document, Code, and Chart payloads"],
         ["activeTab / onTabChange", "tab / callback", "Controlled or tracked format tab"],
       ],
-      code: `<ArtifactPreview\n  title="Rate-Limiter Rollout Spec"\n  version={ver}\n  versions={revisions}\n  onVersionChange={setVer} />`,
+      code: `<ArtifactPreview\n  title="Rate-Limiter Rollout Spec"\n  version="v3"\n  versions={revisions}\n  onVersionChange={setVer} />`,
     },
     "agent-memory": {
       subtitle: "Searchable long-term facts",
@@ -1056,11 +1054,10 @@ const en: ShowcaseMessages = {
         ["name / agent", "string", "Task title and assigned executor"],
         ["cron / description", "string", "Cron expression and human summary"],
         ["enabled / onToggle", "boolean / callback", "Active switch state and handler"],
-        ["nextRun", "Date|number|string", "Date, ISO timestamp, epoch milliseconds or seconds remaining"],
+        ["nextRun", "Date|number|string", "Target timestamp for live countdown"],
         ["recentRuns", "ScheduleRunRecord[]", "Recent run status dots"],
-        ["onRunNow", "() => unknown", "Return a boolean or Promise. A void return waits for recentRuns to change."],
       ],
-      code: `<ScheduleCard\n  name="Morning PR & CI Digest"\n  cron="0 9 * * 1-5"\n  description="Weekdays at 9:00 AM"\n  nextRun={nextRun} recentRuns={runs}\n  onRunNow={runJob}\n  onToggle={(on) => updateJob(on)} />`,
+      code: `<ScheduleCard\n  name="Morning PR & CI Digest"\n  cron="0 9 * * 1-5"\n  description="Weekdays at 9:00 AM"\n  onToggle={(on) => updateJob(on)} />`,
     },
     "voice-waveform": {
       subtitle: "Live dictation & speech bars",
@@ -1092,9 +1089,9 @@ const en: ShowcaseMessages = {
         ["status", '"running"|"stopped"|"starting"', "Execution lifecycle state"],
         ["cpu / memory", "number (0–100)", "Resource utilization percentages"],
         ["files / logs", "SandboxFileChange[] / string[]", "Changed files and stdout lines"],
-        ["onStop / onRestart", "() => unknown", "Return a boolean or Promise. A void return waits for status to change."],
+        ["onStop / onRestart", "() => void", "Container lifecycle callbacks"],
       ],
-      code: `<SandboxCard name="sbx-worker-04"\n  status={status}\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+      code: `<SandboxCard name="sbx-worker-04"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
     },
     "prompt-editor": {
       subtitle: "Template variables & revision diff",
@@ -1183,8 +1180,8 @@ const en: ShowcaseMessages = {
       desc: "Lifecycle card for local CLI agent executors: animated status pill and icon across ready, not-installed, not-logged-in, disabled, and error states, monospace binary path and version rows, model and sandbox readiness chips, spring enable switch, and Probe / Self-test buttons with inline diagnostic output.",
       props: [
         ["executor", "ExecutorInfo", "id, label, path?, version?, state, model?, sandboxAvailable?, errorReason?"],
-        ["onProbe", "(id) => boolean | void | Promise", "Re-detect CLI binary path, version, and auth state"],
-        ["onSelfTest", "(id) => boolean | { ok, detail } | void | Promise", "Run an end-to-end health check"],
+        ["onProbe", "(id: string) => void | Promise", "Re-detect CLI binary path, version, and auth state"],
+        ["onSelfTest", "(id: string) => void | Promise", "Run an end-to-end health check"],
         ["onToggleEnabled", "(id: string, enabled: boolean) => void", "Enable or disable the executor slot"],
         ["selfTestResult / probing", "{ ok, detail } / boolean", "Controlled self-test output and probe spinner (+ optional labels)"],
       ],
@@ -1195,21 +1192,19 @@ const en: ShowcaseMessages = {
       desc: "Configuration and status card for a Model Context Protocol server: live connection dot, sliding segmented chips for transport (stdio / http / sse) and trust tier (read-only / confirm / write), Motion-expandable exposed tools drawer, write-only secret rows that never echo stored values, and connection test feedback.",
       props: [
         ["server", "McpServerInfo", "id, name, transport, trust, status, tools?, secrets?"],
-        ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "Trigger handshake and tool discovery check"],
+        ["onTest", "(id: string) => void | Promise", "Trigger handshake and tool discovery check"],
         ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "Switch trust policy tier"],
-        ["onTransportChange", "(id, transport) => void", "Switch transport in the host"],
-        ["testResult", "{ ok, detail }", "Controlled connection test result"],
-        ["onSaveSecret", "(id, name, value) => boolean | void | Promise", "Save a write-only secret. Return false or reject to keep the draft for retry."],
+        ["onSaveSecret", "(id, secretName, value) => void", "Commit a write-only secret value"],
         ["testing / labels", "boolean / McpServerCardLabels", "Controlled test spinner and optional text overrides"],
       ],
-      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
     "agent-metro-map": {
       subtitle: "Multi-agent transit map",
       desc: "Transit-style workflow diagram with one horizontal row per agent line: integer-pixel colored tracks with rounded-corner turns, solid done stops, pulsing active stops with a gliding train capsule, double-ring shared handoff stations, and amber human-gate stops with inline Approve advancement. Hover or focus any line to dim sibling lines; scrolls cleanly on narrow screens.",
       props: [
         ["lines", "MetroLine[]", "id, name, color?, stations: { id, label, status, detail?, shared? }[]"],
-        ["onApprove", "(lineId, stationId) => unknown", "Marks the station done after success. Return false or reject to allow retry."],
+        ["onApprove", "(lineId, stationId) => void", "Approval gate callback; optimistically advances station to done"],
         ["labels", "AgentMetroMapLabels", "Optional text overrides (English default)"],
       ],
       code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "Research",\n      stations: [{ id: "s1", label: "Scan repo", status: "done" },\n        { id: "ho", label: "Spec handoff", status: "done", shared: true }] },\n    { id: "review", name: "Review",\n      stations: [{ id: "g1", label: "Release gate", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
@@ -1227,11 +1222,11 @@ const en: ShowcaseMessages = {
     },
     "attachment-tray": {
       subtitle: "Upload & parse status tray",
-      desc: "Attachment tiles that drop in one by one with a rise-and-unblur entrance. Images get a gradient thumbnail placeholder, files and code show an icon plus extension. Uploading draws a ring stroke with percentage, parsing shows a shimmer bar, errors turn red with Retry, truncated content gets a badge, and tiles animate out on remove. The header shows n/max. A warning appears below the tiles when over the limit.",
+      desc: "Attachment tiles that drop in one by one with a rise-and-unblur entrance. Images get a gradient thumbnail placeholder, files and code show an icon plus extension. Uploading draws a ring stroke with percentage, parsing shows a shimmer bar, errors turn red with Retry, truncated content gets a badge, and tiles animate out on remove. Footer shows n/max with an over-limit hint.",
       props: [
         ["attachments", "AttachmentItem[]", "id, name, kind ('image' | 'file' | 'code'), size?, status ('uploading' | 'parsing' | 'ready' | 'error'), progress?, truncated?"],
-        ["onRemove", "(id: string) => unknown", "Fired from the hover × button"],
-        ["onRetry", "(id: string) => unknown", "Fired from the Retry button on failed tiles"],
+        ["onRemove", "(id: string) => void", "Fired from the hover × button"],
+        ["onRetry", "(id: string) => void", "Fired from the Retry button on failed tiles"],
         ["maxCount", "number", "Attachment limit shown as n/max (default 5)"],
         ["labels", "AttachmentTrayLabels", "Optional text overrides (English default)"],
       ],
@@ -1466,7 +1461,7 @@ const en: ShowcaseMessages = {
         { id: "mauvi-max", name: "Mauvi Max", tag: "Deep" },
         { id: "mauvi-lite", name: "Mauvi Lite", tag: "Light" },
       ],
-      placeholder: "Ask Mauvi anything… try toggling MCP servers or the mic button",
+      placeholder: "Ask Mauvi to inspect code, run tests, or query MCP tools…",
       voiceSample: "Use GitHub MCP to list open issues and group them by priority",
       noteIdle: "Supports voice dictation toggle and per-server MCP popover switches",
       noteRecording: "Listening… click the microphone again to finish and insert sample transcript",
@@ -1582,7 +1577,7 @@ const en: ShowcaseMessages = {
     agentQueue: {
       title: "Dispatch Queue",
       tasks: [
-        { id: "q1", title: "Fix UTF-8 encoding in terminal stream", priority: "high", eta: "~4 min", agent: "Gemini", workerId: "w3" },
+        { id: "q1", title: "Fix UTF-8 encoding in terminal stream", priority: "high", eta: "~4 min", agent: "Codex" },
         { id: "q2", title: "Add TerminalView interactive showcase", priority: "normal", eta: "~6 min", agent: "Claude" },
         { id: "q3", title: "Summarize and archive overnight sessions", priority: "normal", eta: "~2 min" },
         { id: "q4", title: "Verify OpenHands credit balance", priority: "low", eta: "~1 min", agent: "Gemini" },
@@ -2080,7 +2075,7 @@ const en: ShowcaseMessages = {
     briefingDigest: {
       quota: { used: 5, limit: 8 },
       quietHours: "22:00–08:00",
-      simulateInterrupt: "+ Simulate P1 interrupt",
+      simulateInterrupt: "Simulate P1 interrupt",
       hint: "Click an item to open it, confirm or dismiss tuning proposals, or simulate a P1 interrupt.",
       openedNote: (title) => `Opened item: "${title}"`,
       confirmedNote: (text) => `Policy updated: ${text}`,
@@ -2292,7 +2287,7 @@ const en: ShowcaseMessages = {
           secrets: ["DATABASE_READONLY_URL"],
         },
       ],
-      hint: "Try the controls with a dummy value. This demo simulates saving and connection tests. Never enter a real secret.",
+      hint: "Expand tools, switch transport or trust tier, save a write-only secret (clears input immediately), or test connection.",
       testOkDetail: (_name, transport, count) =>
         `${transport.toUpperCase()} handshake OK · ${count} tools verified in 31ms`,
       testErrDetail: (name) =>
@@ -2526,7 +2521,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     dismissedEmptyAnnouncement: (cur) => `已关闭通知：${cur}。暂无新通知`,
   },
   approvalCard: {
-    actionFailed: "操作失败，请重试。",
     riskLow: "低风险",
     riskMedium: "中风险",
     riskHigh: "高风险",
@@ -2547,8 +2541,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     expiredAnnouncement: (title) => `已超时，等待决定：${title}`,
   },
   agentInbox: {
-    feedbackPending: "等待确认…",
-    feedbackFailed: "操作失败，请重试。",
     title: "任务收件箱",
     tabAll: "全部",
     tabRunning: "运行中",
@@ -2585,7 +2577,7 @@ const zhComponentLabels: RequiredComponentLabels = {
   },
   traceWaterfall: {
     title: "Trace",
-    axisSpanLabel: "SPAN",
+    axisSpanLabel: "调用项",
     typeLlm: "LLM",
     typeTool: "Tool",
     typeAgent: "Agent",
@@ -2606,10 +2598,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     empty: "暂无 span",
   },
   agentPlan: {
-    statusTodo: "待办",
-    statusRunning: "执行中",
-    statusDone: "已完成",
-    statusFailed: "失败",
     title: "执行计划",
     reorderAria: (stepTitle, position) => `排序「${stepTitle}」（第 ${position} 项）`,
     editInputAria: "编辑步骤",
@@ -2638,7 +2626,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       `「${stepTitle}」已移至第 ${position} 项，共 ${total} 项`,
   },
   chatComposer: {
-    placeholder: "给 Mauvi 发消息…（Enter 发送，Shift+Enter 换行）",
+    placeholder: "给 Mauvi 发消息…",
     inputAria: "输入消息",
     attachAria: "添加附件",
     modelFallback: "模型",
@@ -2692,7 +2680,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     askColumnHeading: "先问我",
     emptyColumn: "无",
     alwaysAskTag: "永远先问",
-    lockedActionAria: (actionLabel) => `${actionLabel} 永远先问，已锁定`,
+    lockedActionAria: (actionLabel) => `${actionLabel}，已锁定，永远先问你`,
     levelChangedAnnouncement: (dialTitle, levelLabel) => `${dialTitle}已切换为${levelLabel}`,
     lockedNudgeAnnouncement: (actionLabel) => `「${actionLabel}」已锁定，永远先问你，不受自主档位影响`,
   },
@@ -2812,7 +2800,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     totalAnnouncement: (count) => `共 ${count} 个命令`,
   },
   agentQueue: {
-    claimDisabledTarget: (name) => `等待 ${name} 空闲`,
     title: "任务队列",
     pendingCount: (count) => `${count} 待处理`,
     pausedState: "已暂停",
@@ -2934,9 +2921,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     barAria: (label, formattedValue, unit) => `${label}：${formattedValue} ${unit}`,
   },
   settingsPanel: {
-    saveFailed: "保存失败",
-    dangerFailed: "操作失败",
-    pending: "处理中…",
     title: "设置",
     saving: "保存中…",
     saved: "已保存",
@@ -2974,7 +2958,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     errorAction: "重新连接",
   },
   browserPreview: {
-    empty: "暂无浏览步骤",
     secureUrlAria: (url) => `安全页面地址：${url}`,
     reloadAria: "刷新预览并重播操作",
     replay: "重播",
@@ -2984,7 +2967,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     viewportAria: (title) => `Agent 浏览器视口：${title}`,
     stepCounter: (current, total) => `第 ${current}/${total} 步`,
     thumbnailsAria: "步骤截图缩略条",
-    thumbnailStepAria: (index, label) => `#${index} ${label}`,
+    thumbnailStepAria: (index, label) => `第 ${index} 步：${label}`,
     cursorAgentBadge: "Agent",
     skeletonBrand: "控制台",
     skeletonNavOverview: "端点",
@@ -3002,8 +2985,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     completedAnnouncement: (total) => `已完成全部 ${total} 步浏览器操作`,
   },
   artifactPreview: {
-    empty: "暂无生成物",
-    downloadFailed: "下载失败",
     tabListAria: "生成物预览视图",
     tabDocument: "文档",
     tabCode: "代码",
@@ -3016,7 +2997,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     copied: "已复制",
     copyFailed: "复制失败",
     download: "下载文件",
-    downloaded: "已发起下载",
+    downloaded: "已下载",
     expand: "展开预览",
     collapse: "收起预览",
     chartAria: (caption, count) => `${caption}（共 ${count} 个数据点）`,
@@ -3054,8 +3035,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     forgottenAnnouncement: (content) => `已遗忘记忆：${content}`,
   },
   scheduleCard: {
-    copyFailed: "复制失败",
-    runFailed: "执行失败",
     activeState: "已启用",
     pausedState: "已暂停",
     toggleAria: (name) => `启停定时任务：${name}`,
@@ -3063,11 +3042,11 @@ const zhComponentLabels: RequiredComponentLabels = {
     copiedCron: "已复制",
     nextRunHeading: "距离下次运行",
     pausedCountdown: "定时已暂停，自动触发已挂起",
-    runningNow: "等待运行确认…",
+    runningNow: "正在执行本次调度…",
     dueNow: "即将启动…",
     recentRunsHeading: "最近运行",
     runNow: "立即运行",
-    runningBtn: "等待确认…",
+    runningBtn: "运行中…",
     justNowLabel: "刚刚",
     manualDoneDetail: "1.2s · 手动运行完成",
     statusSuccess: "成功",
@@ -3078,7 +3057,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       [timeLabel, statusLabel, detail].filter(Boolean).join(" · "),
     enabledAnnouncement: (name) => `已启用定时任务：${name}`,
     pausedAnnouncement: (name) => `已暂停定时任务：${name}`,
-    triggeredAnnouncement: (name) => `已请求立即运行“${name}”`,
+    triggeredAnnouncement: (name) => `已手动触发运行：${name}`,
   },
   voiceWaveform: {
     statusRecording: "录音中",
@@ -3117,8 +3096,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     sourceClickedAnnouncement: (title) => `已打开来源：${title}`,
   },
   sandboxCard: {
-    pending: "等待确认…",
-    actionFailed: "操作失败",
     statusRunning: "运行中",
     statusStopped: "已停止",
     statusStarting: "启动中",
@@ -3155,7 +3132,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     tokensStat: (tokens) => `约 ${tokens} tokens`,
   },
   questionWizard: {
-    actionFailed: "操作未完成，请重试。",
     variantQuestion: "提问",
     variantPlan: "计划确认",
     variantDecision: "决策",
@@ -3212,7 +3188,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     statusAnnouncement: (t, s) => `${t} 现在${s}`,
   },
   verificationReport: {
-    actionFailed: "操作未完成，请重试。",
     title: "验收报告",
     passed: "通过",
     failed: "失败",
@@ -3235,7 +3210,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceArchived: "证据已归档",
   },
   diffAnnotation: {
-    actionFailed: "操作未完成，请重试。",
     kindFix: "修复",
     kindQuestion: "疑问",
     kindNit: "细节",
@@ -3259,7 +3233,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     empty: "没有变更文件。",
   },
   briefingDigest: {
-    actionFailed: "操作未完成，请重试。",
     title: "简报摘要",
     decisionsCount: (c) => `${c} 项决策`,
     approvalsCount: (c) => `${c} 项审批`,
@@ -3287,7 +3260,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceProposalDismissed: (t) => `已忽略建议：${t}`,
   },
   sessionSidebar: {
-    actionFailed: "操作未完成，请重试。",
     sidebarAria: "Agent 会话列表",
     searchPlaceholder: "搜索会话…",
     searchAria: "搜索会话",
@@ -3321,7 +3293,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceDeleted: (t) => `已删除会话：${t}`,
   },
   executorCard: {
-    actionFailed: "操作未完成，请重试。",
     stateReady: "就绪",
     stateNotInstalled: "未安装",
     stateNotLoggedIn: "未登录",
@@ -3344,7 +3315,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     selfTesting: "自检中…",
     selfTestPassed: "自检通过",
     selfTestFailed: "自检失败",
-    defaultPassDetail: (label) => `${label} 已响应`,
+    defaultPassDetail: (label) => `${label} CLI 响应耗时 42ms · 鉴权与标准流正常`,
     defaultFailDetail: (label, state) =>
       state === "not-logged-in"
         ? `${label} 登录态缺失，请在终端完成登录授权`
@@ -3358,7 +3329,6 @@ const zhComponentLabels: RequiredComponentLabels = {
       `${label} 自检${ok ? "通过" : "失败"}：${detail}`,
   },
   mcpServerCard: {
-    actionFailed: "操作未完成，请重试。",
     statusConnected: "已连接",
     statusDisconnected: "未连接",
     statusError: "连接异常",
@@ -3386,7 +3356,8 @@ const zhComponentLabels: RequiredComponentLabels = {
     testingConnection: "测试中…",
     testPassed: "握手成功",
     testFailed: "连接失败",
-    defaultTestPassDetail: (name, transport) => `${name} 已通过 ${transport.toUpperCase()} 响应`,
+    defaultTestPassDetail: (_name, transport, toolCount) =>
+      `${transport.toUpperCase()} 握手通过 · 已发现 ${toolCount} 个工具（34ms）`,
     defaultTestFailDetail: (name) =>
       `无法连接 ${name} 端点，请检查传输配置或密钥凭证`,
     announceTransportChanged: (name, transportLabel) =>
@@ -3421,7 +3392,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     legendQueued: "排队中",
     legendShared: "交接换乘",
     empty: "暂无 Agent 线路",
-    approvalFailed: "审批失败，请重试。",
     approvedAnnouncement: (lineName, stationLabel) =>
       `已批准「${lineName}」线路的「${stationLabel}」站`,
   },
@@ -3443,7 +3413,6 @@ const zhComponentLabels: RequiredComponentLabels = {
     title: "附件",
     retry: "重试",
     truncated: "截断",
-    actionFailed: "操作失败，请重试。",
     parsing: "解析中…",
     failed: "上传失败",
     remove: (name) => `移除 ${name}`,
@@ -3467,9 +3436,6 @@ const zh: ShowcaseMessages = {
       "52 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
-    search: "查找组件",
-    close: "关闭",
-    noResults: "没有匹配的组件",
     navAriaLabel: "组件导航",
     langAriaLabel: "切换语言",
     themeToggleAria: "切换深浅色",
@@ -3550,15 +3516,19 @@ const zh: ShowcaseMessages = {
     },
   ],
   hero: {
-    title: "AI Agent 的 React 组件库",
+    badge: "React 19 · TypeScript · MIT",
+    title: "面向 AI Agent 界面的 React 组件",
     subtitle:
-      "52 个可交互的开源组件，覆盖工具调用、人工审批和多智能体协作。基于 React 19 与 TypeScript，按需复制源码，采用 MIT 许可。",
+      "52 个单文件自包含的 React 19 + TypeScript 组件，覆盖工具调用、人工审批、耗时追踪与多 Agent 协作。零样式依赖，支持按文件复制或通过 shadcn registry 安装，MIT 开源。",
+    installCmd: "npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json",
+    copy: "复制",
+    copied: "已复制",
+    copyAria: "复制 shadcn registry 安装命令",
     browseCta: "浏览组件",
-    githubCta: "查看源码",
+    githubCta: "GitHub 源码",
     phases: ["正在分析需求", "读取 Mauvi 仓库", "规划修改", "等待审批"],
   },
   sectionUi: {
-    source: "源码",
     resetDemo: "重置演示",
     propCol: "Prop",
     typeCol: "类型",
@@ -3624,13 +3594,12 @@ const zh: ShowcaseMessages = {
       subtitle: "活动日志",
       desc: "一次运行的故事：浅蓝竖轨、5px 节点、阶段标签、对象 chip 带像素标记，子 Agent 右移车道肘弯分叉再合并，提问内嵌 Approve / Not now，逐条直播式入场。",
       props: [
-        ["runId", "string", "每次运行使用新 ID，重置进度和回答"],
         ["entries", "ActivityEntry[]", "日志条目"],
         ["task", "string", "头栏任务名"],
         ["intervalMs", "number", "入场节奏"],
         ["onAnswer", "(entry, answer) => void", "提问回答回调"],
       ],
-      code: `<AgentActivityLog runId={runId}\n  task="加审批收件箱"\n  entries={[\n    { id: "1", kind: "read", group: "Plan",\n      agent: "Builder", action: "read",\n      chip: "DESIGN.md" },\n  ]} />`,
+      code: `<AgentActivityLog task="加审批收件箱"\n  entries={[\n    { id: "1", kind: "read", group: "Plan",\n      agent: "Builder", action: "read",\n      chip: "DESIGN.md" },\n  ]} />`,
     },
     "segmented-control": {
       subtitle: "分段选择",
@@ -3655,26 +3624,25 @@ const zh: ShowcaseMessages = {
     },
     "approval-card": {
       subtitle: "行动审批卡",
-      desc: "执行前查看风险和命令。焦点在卡内时，按 Ctrl/⌘+Enter 批准，按 Esc 拒绝。悬停或聚焦可暂停倒计时，超时仅提示。",
+      desc: "Agent 动手前先过你这一关：风险徽章、等宽动作预览、⌘⏎ 批准 / Esc 拒绝、顶部倒计时条（悬停暂停）。决定后平滑变形为已解决行，可撤销。",
       props: [
-        ["requestId", "string", "每次审批使用新 ID，重置决定和计时"],
         ["title / agent", "string", "动作标题与发起者"],
         ["risk", '"low"|"medium"|"high"', "风险等级"],
         ["preview", "string", "命令/diff 预览"],
         ["timeoutSec", "number", "倒计时秒数，0 关闭"],
-        ["onDecide / onUndo", "回调", "仅传入 onUndo 时显示撤销按钮"],
+        ["onDecide / onUndo", "回调", "决定与撤销"],
       ],
-      code: `<ApprovalCard requestId={requestId}\n  agent="Builder" risk="high"\n  title="执行 shell 命令"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => decide(requestId, ok)} />`,
+      code: `<ApprovalCard agent="Builder" risk="high"\n  title="执行 shell 命令"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => run(ok)} />`,
     },
     "agent-inbox": {
       subtitle: "后台任务收件箱",
-      desc: "筛选后台任务、展开查看步骤。批准、拒绝或重试后，操作锁定至任务状态变化或任务移除。操作失败时可重试。",
+      desc: "所有后台 Agent 任务一列看清：状态标签、执行器、相对时间，筛选 tabs 带计数。点行展开最近步骤，待审批可直接 Approve / Reject，失败可 Retry。",
       props: [
         ["tasks", "InboxTask[]", "任务列表"],
-        ["onAction", "(id, action) => unknown", "返回布尔值或 Promise。结果为 false 或抛错时可重试。同步无返回值时等待任务更新。"],
+        ["onAction", "(id, action) => void", "approve/reject/retry/open"],
         ["title", "string", "头栏标题"],
       ],
-      code: `<AgentInbox tasks={[\n  { id: "1", title: "跑快速回归",\n    executor: "claude-code",\n    status: "waiting", timeLabel: "2 分钟前",\n    steps: ["读取 DESIGN.md"] },\n]} onAction={handle} />`,
+      code: `<AgentInbox tasks={[\n  { id: "1", title: "跑快速回归",\n    executor: "claude-code",\n    status: "running", timeLabel: "2 分钟前",\n    steps: ["读取 DESIGN.md"] },\n]} onAction={handle} />`,
     },
     "agent-tree": {
       subtitle: "子 Agent 树",
@@ -3747,9 +3715,8 @@ const zh: ShowcaseMessages = {
         ["segments", "ContextSegment[]", "各段 token 数"],
         ["limit", "number", "窗口上限"],
         ["onCompress", "() => void", "压缩回调"],
-        ["quota", "ContextQuota", "可选的套餐用量与重置时间"],
       ],
-      code: `<ContextUsage limit={200000}\n  quota={{ used: 41200, limit: 50000 }}\n  segments={[\n    { id: "sys", label: "系统提示",\n      tokens: 18000 },\n    { id: "chat", label: "对话",\n      tokens: 62000 },\n  ]} />`,
+      code: `<ContextUsage limit={200000}\n  segments={[\n    { id: "sys", label: "系统提示",\n      tokens: 18000 },\n    { id: "chat", label: "对话",\n      tokens: 62000 },\n  ]} />`,
     },
     "agent-board": {
       subtitle: "任务看板",
@@ -3824,15 +3791,15 @@ const zh: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "任务队列",
-      desc: "拖拽调整等待任务的顺序，或移除单个任务。点击「领取下一个」将队首任务派给空闲执行器。指定执行器不可用时，任务继续排队。",
+      desc: "等待中的任务排成一列：优先级徽章、预计耗时、可拖拽排序，悬停或聚焦等待行可单行移除并触发弹簧补位（运行中槽位不可删）；点「领取下一个」看队首滑入空闲槽位。",
       props: [
-        ["tasks", "QueueTask[]", "用 workerId 指定执行器。省略时，agent 先匹配 ID，再匹配唯一名称。"],
+        ["tasks", "QueueTask[]", "等待任务（priority/eta）"],
         ["workers", "QueueWorker[]", "执行器槽位"],
         ["paused", "boolean", "暂停队列"],
         ["onReorder / onAssign", "回调", "排序与领取"],
         ["onRemove", "(id: string) => void", "单行移除回调"],
       ],
-      code: `<AgentQueue\n  tasks={[{ id: "t1", title: "运行测试",\n    workerId: "w1", priority: "high", eta: "2 分钟" }]}\n  workers={[{ id: "w1", name: "Builder",\n    status: "idle" }]}\n  onAssign={(task, worker) =>\n    dispatch(task, worker)}\n  onRemove={(id) => removeTask(id)} />`,
+      code: `<AgentQueue\n  onAssign={(task, worker) =>\n    dispatch(task, worker)}\n  onRemove={(id) => removeTask(id)} />`,
     },
     "agent-health-card": {
       subtitle: "Agent 健康卡",
@@ -3882,12 +3849,11 @@ const zh: ShowcaseMessages = {
       subtitle: "用量图表",
       desc: "7/30 天用量柱状图：柱生长动画、hover tooltip、紫色折线叠加可开关、峰值标注、总计数字滚动。传空数组显示空状态。",
       props: [
-        ["data", "UsagePoint[]", "未传对应区间数据时，取最后 7 或 30 条记录"],
-        ["data7 / data30", "UsagePoint[]", "对应区间优先使用此数据，空数组也会覆盖 data"],
+        ["data7 / data30", "UsagePoint[]", "7/30 天数据"],
         ["unit", "string", "单位"],
         ["showLine", "boolean", "初始显示折线"],
       ],
-      code: `<UsageChart data={usage} unit="tokens" />`,
+      code: `<UsageChart unit="tokens" />`,
     },
     "settings-panel": {
       subtitle: "设置面板",
@@ -3931,7 +3897,7 @@ const zh: ShowcaseMessages = {
         ["tabs", "ArtifactTabContent", "文档/代码/图表三态内容"],
         ["activeTab / onTabChange", "tab / 回调", "当前视图与切换回调"],
       ],
-      code: `<ArtifactPreview\n  title="限流器上线规范"\n  version={ver}\n  versions={revisions}\n  onVersionChange={setVer} />`,
+      code: `<ArtifactPreview\n  title="限流器上线规范"\n  version="v3"\n  versions={revisions}\n  onVersionChange={setVer} />`,
     },
     "agent-memory": {
       subtitle: "Agent 记忆列表",
@@ -3951,11 +3917,10 @@ const zh: ShowcaseMessages = {
         ["name / agent", "string", "任务名与负责 Agent"],
         ["cron / description", "string", "cron 表达式与人话描述"],
         ["enabled / onToggle", "boolean / 回调", "启停状态与切换回调"],
-        ["nextRun", "Date|number|string", "日期、ISO 时间、毫秒时间戳或剩余秒数"],
+        ["nextRun", "Date|number|string", "下次运行时间（实时倒计时）"],
         ["recentRuns", "ScheduleRunRecord[]", "最近运行状态记录"],
-        ["onRunNow", "() => unknown", "返回布尔值或 Promise。同步无返回值时等待 recentRuns 变化。"],
       ],
-      code: `<ScheduleCard\n  name="早间 PR 与构建巡检简报"\n  cron="0 9 * * 1-5"\n  description="工作日早上 9:00"\n  nextRun={nextRun} recentRuns={runs}\n  onRunNow={runJob}\n  onToggle={(on) => updateJob(on)} />`,
+      code: `<ScheduleCard\n  name="早间 PR 与构建巡检简报"\n  cron="0 9 * * 1-5"\n  description="工作日早上 9:00"\n  onToggle={(on) => updateJob(on)} />`,
     },
     "voice-waveform": {
       subtitle: "语音输入波形",
@@ -3987,9 +3952,9 @@ const zh: ShowcaseMessages = {
         ["status", '"running"|"stopped"|"starting"', "运行状态"],
         ["cpu / memory", "number (0–100)", "CPU 与内存占用百分比"],
         ["files / logs", "SandboxFileChange[] / string[]", "变更文件与终端输出"],
-        ["onStop / onRestart", "() => unknown", "返回布尔值或 Promise。同步无返回值时等待 status 变化。"],
+        ["onStop / onRestart", "() => void", "停止与重启回调"],
       ],
-      code: `<SandboxCard name="sbx-worker-04"\n  status={status}\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+      code: `<SandboxCard name="sbx-worker-04"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
     },
     "prompt-editor": {
       subtitle: "提示词模板编辑器",
@@ -4078,8 +4043,8 @@ const zh: ShowcaseMessages = {
       desc: "本地 CLI Agent 执行器状态卡片：覆盖就绪、未安装、未登录、已停用、异常五态动画胶囊与图标，等宽展示可执行路径与版本号，配模型与沙箱可用性标签、弹簧启停开关，以及带旋转加载与行内诊断结果的「探测环境 / 自检」按钮。",
       props: [
         ["executor", "ExecutorInfo", "id、label、path?、version?、state、model?、sandboxAvailable?、errorReason?"],
-        ["onProbe", "(id) => boolean | void | Promise", "重新探测二进制路径、版本与登录态"],
-        ["onSelfTest", "(id) => boolean | { ok, detail } | void | Promise", "执行端到端健康自检"],
+        ["onProbe", "(id: string) => void | Promise", "重新探测二进制路径、版本与登录态"],
+        ["onSelfTest", "(id: string) => void | Promise", "执行端到端健康自检"],
         ["onToggleEnabled", "(id: string, enabled: boolean) => void", "启用或停用该执行器"],
         ["selfTestResult / probing", "{ ok, detail } / boolean", "受控自检结果与探测加载态（另有可选 labels）"],
       ],
@@ -4090,21 +4055,19 @@ const zh: ShowcaseMessages = {
       desc: "Model Context Protocol 服务配置卡片：顶栏实时连接状态点，传输协议（stdio / http / sse）与信任级别（只读 / 需确认 / 允许写入）滑动分段标签，Motion 平滑展开的工具列表，绝不回显明文的仅写入密钥行，以及连接握手测试与结果反馈。",
       props: [
         ["server", "McpServerInfo", "id、name、transport、trust、status、tools?、secrets?"],
-        ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "触发连接握手与工具发现测试"],
+        ["onTest", "(id: string) => void | Promise", "触发连接握手与工具发现测试"],
         ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "切换工具调用信任级别"],
-        ["onTransportChange", "(id, transport) => void", "由外部切换传输协议"],
-        ["testResult", "{ ok, detail }", "外部传入的连接测试结果"],
-        ["onSaveSecret", "(id, name, value) => boolean | void | Promise", "仅写入密钥。返回 false 或拒绝 Promise 时保留输入以便重试。"],
+        ["onSaveSecret", "(id, secretName, value) => void", "提交仅写入密钥值"],
         ["testing / labels", "boolean / McpServerCardLabels", "受控测试加载态与可选文案覆盖"],
       ],
-      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
     "agent-metro-map": {
       subtitle: "多 Agent 地铁线路图",
       desc: "以地铁线路隐喻呈现多 Agent 并行进度：每条线一行，整像素圆角转弯彩色轨道连接各站点（完成实心、进行中脉冲并带沿轨微动列车光点、双环交接换乘站、琥珀人形审批站与失败红标）。悬停或聚焦单条线路时其余线路自动降饱和变淡，窄屏平滑横向滚动，审批站支持行内「批准」乐观推进。",
       props: [
         ["lines", "MetroLine[]", "id、name、color?、stations: { id, label, status, detail?, shared? }[]"],
-        ["onApprove", "(lineId, stationId) => unknown", "审批成功后标记为完成，返回 false 或抛出异常时可重试。"],
+        ["onApprove", "(lineId, stationId) => void", "点击审批站「批准」回调，存在时乐观推进至 done"],
         ["labels", "AgentMetroMapLabels", "可选文案覆盖（默认英文）"],
       ],
       code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "研究",\n      stations: [{ id: "s1", label: "扫描仓库", status: "done" },\n        { id: "ho", label: "规格交接", status: "done", shared: true }] },\n    { id: "review", name: "评审",\n      stations: [{ id: "g1", label: "发版审批", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
@@ -4122,11 +4085,11 @@ const zh: ShowcaseMessages = {
     },
     "attachment-tray": {
       subtitle: "上传与解析状态托盘",
-      desc: "附件 tile 逐个以上浮去模糊的方式落入。图片有渐变缩略占位，文件和代码显示图标与扩展名。上传中描边环形进度加百分比，解析中是 shimmer 条，失败红边加重试，内容被截断有小徽标，移除时带退出动画。顶部显示 n/max 计数，超限时在底部提示。",
+      desc: "附件 tile 逐个以上浮去模糊的方式落入。图片有渐变缩略占位，文件和代码显示图标与扩展名。上传中描边环形进度加百分比，解析中是 shimmer 条，失败红边加重试，内容被截断有小徽标，移除时带退出动画。底部显示 n/max 计数与超限提示。",
       props: [
         ["attachments", "AttachmentItem[]", "id、name、kind（'image' | 'file' | 'code'）、size?、status（'uploading' | 'parsing' | 'ready' | 'error'）、progress?、truncated?"],
-        ["onRemove", "(id: string) => unknown", "hover 出现的 × 按钮回调"],
-        ["onRetry", "(id: string) => unknown", "失败 tile 的重试回调"],
+        ["onRemove", "(id: string) => void", "hover 出现的 × 按钮回调"],
+        ["onRetry", "(id: string) => void", "失败 tile 的重试回调"],
         ["maxCount", "number", "附件上限，显示为 n/max（默认 5）"],
         ["labels", "AttachmentTrayLabels", "可选文案覆盖（默认英文）"],
       ],
@@ -4361,7 +4324,7 @@ const zh: ShowcaseMessages = {
         { id: "mauvi-max", name: "Mauvi Max", tag: "深度" },
         { id: "mauvi-lite", name: "Mauvi Lite", tag: "轻量" },
       ],
-      placeholder: "让 Mauvi 做点什么？试试点 MCP 或麦克风按钮…",
+      placeholder: "让 Mauvi 检查代码、运行测试或调用 MCP 工具…",
       voiceSample: "用 GitHub MCP 列出最近打开的 issue 并按优先级汇总",
       noteIdle: "支持麦克风录音切换与 MCP 服务面板开关",
       noteRecording: "录音中…再次点击麦克风结束并填入示例转写文本",
@@ -4477,7 +4440,7 @@ const zh: ShowcaseMessages = {
     agentQueue: {
       title: "任务队列",
       tasks: [
-        { id: "q1", title: "修复 Mauvi 终端输出乱码", priority: "high", eta: "约 4 分钟", agent: "Gemini", workerId: "w3" },
+        { id: "q1", title: "修复 Mauvi 终端输出乱码", priority: "high", eta: "约 4 分钟", agent: "Codex" },
         { id: "q2", title: "为组件库补 TerminalView 演示", priority: "normal", eta: "约 6 分钟", agent: "Claude" },
         { id: "q3", title: "整理昨晚的会话摘要并归档", priority: "normal", eta: "约 2 分钟" },
         { id: "q4", title: "检查 OpenHands 额度是否到账", priority: "low", eta: "约 1 分钟", agent: "Gemini" },
@@ -4975,7 +4938,7 @@ const zh: ShowcaseMessages = {
     briefingDigest: {
       quota: { used: 5, limit: 8 },
       quietHours: "22:00–08:00",
-      simulateInterrupt: "+ 模拟一条 P1 打断",
+      simulateInterrupt: "模拟一条 P1 打断",
       hint: "点击任意事项查看，采纳或忽略底部的调优建议，也可模拟新 P1 打断观察排序与配额变化。",
       openedNote: (title) => `已打开事项：「${title}」`,
       confirmedNote: (text) => `策略已生效：${text}`,
@@ -5187,7 +5150,7 @@ const zh: ShowcaseMessages = {
           secrets: ["DATABASE_READONLY_URL"],
         },
       ],
-      hint: "本示例仅模拟保存和连接测试。请使用虚构的测试值，切勿输入真实密钥。",
+      hint: "可展开可用工具、切换传输协议与信任级别、写入新密钥（保存后立即清空输入框），或测试连接握手。",
       testOkDetail: (_name, transport, count) =>
         `${transport.toUpperCase()} 握手正常 · 31ms 内校验 ${count} 个工具`,
       testErrDetail: (name) =>

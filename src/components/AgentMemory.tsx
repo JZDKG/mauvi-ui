@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type MemoryCategory = "preference" | "fact" | "project" | "workflow";
@@ -82,7 +82,49 @@ const DEFAULT_LABELS: Required<AgentMemoryLabels> = {
   forgottenAnnouncement: (content) => `Forgot memory: ${content}`,
 };
 
-const DEFAULT_ITEMS: MemoryItem[] = [];
+const DEFAULT_ITEMS: MemoryItem[] = [
+  {
+    id: "m1",
+    category: "preference",
+    content: "Prefer single-file components with self-contained CSS tokens and zero Tailwind utilities.",
+    confidence: 0.98,
+    source: "DESIGN.md",
+    updatedAt: "15m ago",
+  },
+  {
+    id: "m2",
+    category: "project",
+    content: "Production builds run strict tsc --noEmit before Vite bundling on Node 22.",
+    confidence: 0.94,
+    source: "package.json",
+    updatedAt: "1h ago",
+  },
+  {
+    id: "m3",
+    category: "fact",
+    content: "Gateway rate limiter enforces 120 requests/min per workspace with Retry-After headers.",
+    confidence: 0.89,
+    source: "PR #42 review",
+    updatedAt: "3h ago",
+  },
+  {
+    id: "m4",
+    category: "workflow",
+    content: "Always pause for human approval before pushing tags or mutating remote branches.",
+    confidence: 0.96,
+    source: "Session #18",
+    updatedAt: "Yesterday",
+  },
+  {
+    id: "m5",
+    category: "preference",
+    content: "Keep UI animations between 150ms and 260ms var(--mui-ease-out) and honor prefers-reduced-motion.",
+    confidence: 0.82,
+    source: "Chat feedback",
+    updatedAt: "2d ago",
+  },
+];
+
 const CATEGORIES: MemoryCategory[] = ["preference", "fact", "project", "workflow"];
 const EASE_OUT = muiMotion.ease.out;
 const ROW_SPRING = muiMotion.spring.snappy;
@@ -120,7 +162,7 @@ export function AgentMemory({
   labels,
 }: AgentMemoryProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const uid = useId();
 
   const [items, setItems] = useState<MemoryItem[]>(itemsProp);
@@ -130,41 +172,36 @@ export function AgentMemory({
   const [draft, setDraft] = useState<string>("");
   const [announce, setAnnounce] = useState<string>("");
 
-  const signature = useMemo(() => itemsSignature(itemsProp), [itemsProp]);
-  const prevSigRef = useRef(signature);
+  const prevSigRef = useRef<string>(itemsSignature(itemsProp));
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editInputRef = useRef<HTMLTextAreaElement | null>(null);
-  const editBtnRefs = useRef(new Map<string, HTMLButtonElement>());
-  const restoreEditRef = useRef<string | null>(null);
   const forgetBtnRefs = useRef(new Map<string, HTMLButtonElement | null>());
   const pendingFocusIdRef = useRef<string | null>(null);
   const pendingFocusSearchRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (signature === prevSigRef.current) return;
-    prevSigRef.current = signature;
-    setItems(itemsProp);
-    // Refreshes of other memories must not discard an in-progress edit.
-    if (editingId !== null && !itemsProp.some((item) => item.id === editingId)) {
+    const nextSig = itemsSignature(itemsProp);
+    if (nextSig !== prevSigRef.current) {
+      prevSigRef.current = nextSig;
+      setItems(itemsProp);
       setEditingId(null);
-      setDraft("");
     }
-  }, [signature, itemsProp, editingId]);
+  }, [itemsProp]);
 
   useEffect(() => {
-    if (editingId !== null && editInputRef.current) {
+    if (editingId && editInputRef.current) {
       const el = editInputRef.current;
       el.focus({ preventScroll: true });
       el.setSelectionRange(el.value.length, el.value.length);
     }
   }, [editingId]);
 
-  const catLabels = useMemo<Record<MemoryCategory, string>>(() => ({
+  const catLabels: Record<MemoryCategory, string> = {
     preference: L.categoryPreference,
     fact: L.categoryFact,
     project: L.categoryProject,
     workflow: L.categoryWorkflow,
-  }), [L]);
+  };
 
   const availableCategories = useMemo(() => {
     const present = new Set(items.map((m) => m.category));
@@ -189,12 +226,7 @@ export function AgentMemory({
   }, [items, query, category, catLabels]);
 
   useEffect(() => {
-    if (restoreEditRef.current !== null && editingId === null) {
-      const target = editBtnRefs.current.get(restoreEditRef.current) ?? searchInputRef.current;
-      restoreEditRef.current = null;
-      if (document.activeElement === document.body) target?.focus({ preventScroll: true });
-    }
-    if (pendingFocusIdRef.current !== null) {
+    if (pendingFocusIdRef.current) {
       const targetId = pendingFocusIdRef.current;
       pendingFocusIdRef.current = null;
       forgetBtnRefs.current.get(targetId)?.focus({ preventScroll: true });
@@ -202,7 +234,7 @@ export function AgentMemory({
       pendingFocusSearchRef.current = false;
       searchInputRef.current?.focus({ preventScroll: true });
     }
-  }, [filtered, editingId]);
+  }, [filtered]);
 
   const startEdit = (item: MemoryItem) => {
     setEditingId(item.id);
@@ -210,7 +242,6 @@ export function AgentMemory({
   };
 
   const cancelEdit = () => {
-    restoreEditRef.current = editingId;
     setEditingId(null);
     setDraft("");
   };
@@ -223,7 +254,6 @@ export function AgentMemory({
     }
     const updated: MemoryItem = { ...item, content: nextText };
     setItems((prev) => prev.map((m) => (m.id === item.id ? updated : m)));
-    restoreEditRef.current = editingId;
     setEditingId(null);
     setDraft("");
     if (nextText !== item.content) {
@@ -233,7 +263,6 @@ export function AgentMemory({
   };
 
   const onEditKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>, item: MemoryItem) => {
-    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === "Escape") {
       e.preventDefault();
       cancelEdit();
@@ -275,7 +304,7 @@ export function AgentMemory({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="AgentMemory" css={css} />
+          <style>{muiTokens + css}</style>
           <span className="mui-mem-sr" role="status" aria-live="polite">
             {announce}
           </span>
@@ -407,7 +436,7 @@ export function AgentMemory({
 
                         <span className="mui-mem-spacer" />
 
-                        <span className="mui-mem-conf" role="img" aria-label={L.confidenceAria(pct)}>
+                        <span className="mui-mem-conf" aria-label={L.confidenceAria(pct)}>
                           <span className="mui-mem-conf-track" aria-hidden="true">
                             <span
                               className={`mui-mem-conf-fill ${confTier}`}
@@ -452,10 +481,6 @@ export function AgentMemory({
                             <button
                               type="button"
                               className="mui-mem-act"
-                              ref={(el) => {
-                                if (el) editBtnRefs.current.set(item.id, el);
-                                else editBtnRefs.current.delete(item.id);
-                              }}
                               aria-label={L.editAria(item.content)}
                               title={L.edit}
                               onClick={() => startEdit(item)}

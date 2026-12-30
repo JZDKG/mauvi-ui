@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ComponentStyles, formatMs, resolveLabels } from "./shared";
+import { muiTokens, formatMs, resolveLabels } from "./shared";
 import {
   IconArcSpinner, IconCheck, IconCheckCircle, IconChevronDown, IconCopy,
   IconFile, IconPencil, IconRefresh, IconSearch, IconTerminal, IconWrench, IconXCircle,
@@ -62,16 +62,14 @@ function sanitizeDuration(ms?: number): number {
 function safeFormatValue(value: unknown): string {
   if (typeof value === "string") return value;
   try {
-    const ancestors: object[] = [];
+    const seen = new WeakSet<object>();
     const json = JSON.stringify(
       value,
-      function (_k, v) {
+      (_k, v) => {
         if (typeof v === "bigint") return v.toString();
         if (typeof v === "object" && v !== null) {
-          // JSON.stringify 的 this 是包含当前属性的对象。仅当前路径上的重复引用构成环。
-          while (ancestors.length && ancestors[ancestors.length - 1] !== this) ancestors.pop();
-          if (ancestors.includes(v)) return "[Circular]";
-          ancestors.push(v);
+          if (seen.has(v)) return "[Circular]";
+          seen.add(v);
         }
         return v;
       },
@@ -79,11 +77,7 @@ function safeFormatValue(value: unknown): string {
     );
     return json ?? String(value);
   } catch {
-    try {
-      return String(value);
-    } catch {
-      return "[Unserializable]";
-    }
+    return String(value);
   }
 }
 
@@ -217,8 +211,7 @@ export function ToolCallCard(props: ToolCallCardProps) {
     return () => clearInterval(t);
   }, [status, durationMs]);
 
-  const canRetry = status === "error" && !!onRetry;
-  const hasDetail = args !== undefined || result !== undefined || !!error || canRetry;
+  const hasDetail = args !== undefined || result !== undefined || !!error;
   const isOpen = hasDetail && open;
 
   const headContent = (
@@ -238,7 +231,7 @@ export function ToolCallCard(props: ToolCallCardProps) {
 
   return (
     <div className={`mui-anim mui-tcc mui-tcc-${status} ${isOpen ? "open" : ""}`}>
-      <ComponentStyles name="ToolCallCard" css={css} />
+      <style>{muiTokens + css}</style>
       {hasDetail ? (
         <button
           type="button"
@@ -260,11 +253,11 @@ export function ToolCallCard(props: ToolCallCardProps) {
             {error && (
               <div className="mui-tcc-block">
                 <div className="mui-tcc-labelrow"><span className="mui-tcc-label err">{L.error}</span></div>
-                <div className="mui-tcc-error-message">{error}</div>
+                <div className="mui-tcc-error">{error}</div>
               </div>
             )}
-            {canRetry && (
-              <button type="button" className="mui-tcc-retry" onClick={() => onRetry?.()}>
+            {status === "error" && onRetry && (
+              <button type="button" className="mui-tcc-retry" onClick={onRetry}>
                 <IconRefresh size={13} /> {L.retry}
               </button>
             )}
@@ -295,7 +288,7 @@ export function ToolCallGroup({ label, durationMs, running, children, defaultOpe
   }, [running, durationMs]);
   return (
     <div className="mui-anim mui-tcg">
-      <ComponentStyles name="ToolCallCard" css={css} />
+      <style>{muiTokens + css}</style>
       <button
         type="button"
         className="mui-tcg-head"
@@ -332,7 +325,6 @@ const css = `
 .mui-tcc-spin{animation:mui-rot .8s linear infinite}
 @keyframes mui-rot{to{transform:rotate(360deg)}}
 .mui-tcc-time{flex:none;white-space:nowrap;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
-.mui-tcg .mui-tcc-time{min-width:6ch;text-align:right}
 .mui-tcc-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-tcc.open .mui-tcc-chev{transform:rotate(180deg)}
 .mui-tcc-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-base) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
@@ -354,14 +346,14 @@ const css = `
 .mui-tcc-fade{position:absolute;left:1px;right:1px;bottom:1px;height:44px;background:linear-gradient(transparent,var(--mui-surface));border-radius:0 0 11px 11px;pointer-events:none}
 .mui-tcc-json{margin:0;padding:14px 16px;background:var(--mui-surface);border:1px solid var(--mui-border);border-radius:12px;font-family:var(--mui-mono);font-size:12.5px;line-height:20px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--mui-text)}
 .mui-tcc-key{color:#404040} [data-theme="dark"] .mui-tcc-key{color:#d4d4d4}
-.mui-tcc-str{color:#036791} [data-theme="dark"] .mui-tcc-str{color:#38bdf8}
+.mui-tcc-str{color:#0284c7} [data-theme="dark"] .mui-tcc-str{color:#38bdf8}
 .mui-tcc-num{color:#ea580c} [data-theme="dark"] .mui-tcc-num{color:#fb923c}
 .mui-tcc-kw{color:#7c3aed} [data-theme="dark"] .mui-tcc-kw{color:#a78bfa}
 .mui-tcc-showall{justify-self:start;margin-top:6px;min-height:24px;padding:0 2px;border:0;background:none;color:var(--mui-blue);font:inherit;font-size:12.5px;cursor:pointer;border-radius:4px;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-showall:hover{text-decoration:underline}
 .mui-tcc-showall:active{transform:scale(.97)}
 .mui-tcc-showall:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-tcc-error-message{padding:12px 14px;border-radius:12px;background:var(--mui-red-soft);border:1px solid var(--mui-border);color:var(--mui-red);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.mui-tcc-error{padding:12px 14px;border-radius:12px;background:var(--mui-red-soft);border:1px solid var(--mui-border);color:var(--mui-red);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .mui-tcc-retry{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-retry:hover{background:var(--mui-surface-2)}
 .mui-tcc-retry:active{transform:scale(.97)}

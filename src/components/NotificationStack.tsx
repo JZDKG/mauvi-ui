@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export interface NotificationItem {
@@ -55,7 +55,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const safeAutoDismiss = Number.isFinite(autoDismissMs) && autoDismissMs > 0 ? autoDismissMs : 0;
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [hovered, setHovered] = useState(false);
@@ -206,7 +206,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
         }
       }}
     >
-      <ComponentStyles name="NotificationStack" css={css} />
+      <style>{muiTokens + css}</style>
       <span className="mui-ns-sr" role="status" aria-live="polite" aria-atomic="true">
         {announceMsg}
       </span>

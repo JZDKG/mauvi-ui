@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh,
   IconShare, IconThumbDown, IconThumbUp,
@@ -26,7 +26,7 @@ export interface MessageActionsLabels {
 
 export interface MessageActionsProps {
   text?: string;
-  /** 受控版本总数。传入时由宿主在重新生成成功后更新；省略时内部递增。 */
+  /** 版本总数；重生成后内部递增 */
   versions?: number;
   feedbackOptions?: string[];
   onRegenerate?: () => void;
@@ -104,28 +104,25 @@ function ActionBtn({
 }
 
 export function MessageActions({
-  text = "", versions,
+  text = "", versions = 1,
   feedbackOptions: feedbackOptionsProp,
   onRegenerate, onFeedback, onFeedbackSubmit, onVersionChange, onShare, onRegeneratingChange,
   labels,
 }: MessageActionsProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const feedbackOptions = feedbackOptionsProp ?? L.feedbackOptions;
-  const safeVersions = versions === undefined ? undefined
-    : Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
+  const safeVersions = Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
   const [showChips, setShowChips] = useState(false);
   const [reasons, setReasons] = useState<string[]>([]);
   const [sent, setSent] = useState(false);
-  const [innerTotal, setInnerTotal] = useState(1);
-  const total = safeVersions ?? innerTotal;
-  const [selected, setVer] = useState(total - 1);
-  const ver = Math.min(selected, total - 1);
+  const [total, setTotal] = useState(safeVersions);
+  const [ver, setVer] = useState(safeVersions - 1);
   const [statusMsg, setStatusMsg] = useState("");
   const [tipHidden, setTipHidden] = useState(false);
-  const requestedAt = useRef<number | null>(null);
+  const totalRef = useRef(safeVersions);
   const mountedRef = useRef(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,25 +142,10 @@ export function MessageActions({
   }, []);
 
   useEffect(() => {
-    if (safeVersions !== undefined && regenTimerRef.current) {
-      clearTimeout(regenTimerRef.current);
-      regenTimerRef.current = null;
-      setBusy(false);
-      setStatusMsg("");
-      onRegeneratingChange?.(false);
-    }
-    if (requestedAt.current !== null && total !== requestedAt.current) {
-      const received = total > requestedAt.current && safeVersions !== undefined;
-      requestedAt.current = null;
-      if (received) {
-        setVer(total - 1);
-        setStatusMsg(L.regeneratedAnnouncement(total, total));
-        onVersionChange?.(total - 1);
-        return;
-      }
-    }
-    setVer((v) => Math.min(v, total - 1));
-  }, [total, safeVersions, L, onVersionChange, onRegeneratingChange]);
+    totalRef.current = safeVersions;
+    setTotal(safeVersions);
+    setVer((v) => Math.min(safeVersions - 1, Math.max(0, v)));
+  }, [safeVersions]);
 
   const copy = async () => {
     let ok = false;
@@ -187,11 +169,6 @@ export function MessageActions({
   };
   const regen = () => {
     if (busy) return;
-    if (safeVersions !== undefined) {
-      requestedAt.current = total;
-      onRegenerate?.();
-      return;
-    }
     setBusy(true);
     setStatusMsg(L.regeneratingAnnouncement);
     onRegeneratingChange?.(true);
@@ -200,9 +177,10 @@ export function MessageActions({
     regenTimerRef.current = setTimeout(() => {
       regenTimerRef.current = null;
       if (!mountedRef.current) return;
-      const nextVer = total;
+      const nextVer = totalRef.current;
+      totalRef.current = nextVer + 1;
       setBusy(false);
-      setInnerTotal(nextVer + 1);
+      setTotal(nextVer + 1);
       setVer(nextVer);
       setStatusMsg(L.regeneratedAnnouncement(nextVer + 1, nextVer + 1));
       onRegeneratingChange?.(false);
@@ -231,7 +209,7 @@ export function MessageActions({
     setReasons((list) => (list.includes(r) ? list.filter((x) => x !== r) : [...list, r]));
   const submit = () => {
     const hadFocus = !!chipsRef.current?.contains(document.activeElement);
-    onFeedbackSubmit?.(reasons.filter((r) => feedbackOptions.includes(r)));
+    onFeedbackSubmit?.(reasons);
     setSent(true);
     setStatusMsg(L.feedbackSent);
     if (hadFocus) downBtnRef.current?.focus();
@@ -254,7 +232,7 @@ export function MessageActions({
 
   return (
     <div className="mui-anim mui-ma-wrap">
-      <ComponentStyles name="MessageActions" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-ma" role="toolbar" aria-label={L.toolbarAria}>
         <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "ok"} fail={copyState === "fail"} onClick={copy} {...tipProps}>
           {copyState === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconCheck } from "./icons";
 
 export interface ContextSegment {
@@ -78,20 +78,14 @@ function formatRelative(ms: number): string {
   return `${m}m`;
 }
 
-function useNowMinute(resetAt: number) {
-  // Render the same markup on the server and during hydration, regardless of time zone.
-  const [now, setNow] = useState<number | null>(null);
+function useNowMinute(enabled: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!Number.isFinite(resetAt)) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function tick() {
-      const current = Date.now();
-      setNow(current);
-      if (current < resetAt) timer = setTimeout(tick, Math.min(60000, resetAt - current));
-    }
-    tick();
-    return () => clearTimeout(timer);
-  }, [resetAt]);
+    if (!enabled) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, [enabled]);
   return now;
 }
 
@@ -104,7 +98,13 @@ const PALETTE = [
   "var(--mui-red)",
 ];
 
-const EMPTY_SEGMENTS: ContextSegment[] = [];
+const DEFAULT_SEGMENTS: ContextSegment[] = [
+  { id: "system", label: "System prompt", tokens: 18000 },
+  { id: "memory", label: "Memory", tokens: 12000 },
+  { id: "files", label: "Files", tokens: 46000 },
+  { id: "conversation", label: "Conversation", tokens: 62000 },
+  { id: "tools", label: "Tool outputs", tokens: 38000 },
+];
 
 const EASE_OUT = muiMotion.ease.out;
 
@@ -132,7 +132,7 @@ const isCompressible = (s: ContextSegment) =>
   /对话|工具/.test(s.label);
 
 export function ContextUsage({
-  segments: segmentsProp = EMPTY_SEGMENTS,
+  segments: segmentsProp = DEFAULT_SEGMENTS,
   limit = 200000,
   title: titleProp,
   onCompress,
@@ -141,7 +141,7 @@ export function ContextUsage({
 }: ContextUsageProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const propSig = segmentsSignature(segmentsProp);
   const [segments, setSegments] = useState<ContextSegment[]>(() => sanitizeSegments(segmentsProp));
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -150,9 +150,7 @@ export function ContextUsage({
   const [compressing, setCompressing] = useState(false);
   const [compressedKind, setCompressedKind] = useState<"targets" | "fallback">("targets");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const quotaLimit = quota && Number.isFinite(quota.limit) && quota.limit > 0 ? quota.limit : 0;
-  const resetAt = quotaLimit && quota?.resetsAt ? new Date(quota.resetsAt).getTime() : NaN;
-  const now = useNowMinute(resetAt);
+  const now = useNowMinute(!!quota?.resetsAt);
   const prevPropSig = useRef(propSig);
 
   const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 0;
@@ -302,16 +300,21 @@ export function ContextUsage({
     }, 340);
   };
 
+  const quotaLimit = quota && Number.isFinite(quota.limit) && quota.limit > 0 ? quota.limit : 0;
   const quotaUsed = quota && Number.isFinite(quota.used) && quota.used > 0 ? quota.used : 0;
   const quotaPct = quotaLimit > 0 ? (quotaUsed / quotaLimit) * 100 : 0;
   const quotaLevel = quotaPct >= 95 ? "danger" : quotaPct >= 80 ? "warn" : "ok";
   const quotaTitle = quota?.label ?? L.quotaTitle;
   let quotaResetText: string | null = null;
-  if (now !== null && resetAt > now) {
-    const diff = resetAt - now;
-    quotaResetText = diff <= 48 * 3600000
-      ? L.quotaReset(formatRelative(diff))
-      : L.quotaResetAt(new Date(resetAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  if (quota?.resetsAt) {
+    const at = new Date(quota.resetsAt).getTime();
+    if (Number.isFinite(at)) {
+      const diff = at - now;
+      quotaResetText =
+        diff <= 48 * 3600000
+          ? L.quotaReset(formatRelative(diff))
+          : L.quotaResetAt(new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+    }
   }
 
   const bannerKey = compressed ? "done" : level !== "ok" ? `warn-${level}` : "none";
@@ -323,7 +326,7 @@ export function ContextUsage({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <ComponentStyles name="ContextUsage" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-cu-head">
         <span className="mui-cu-title">{title}</span>
         <span className="mui-cu-usage">
@@ -398,7 +401,7 @@ export function ContextUsage({
         </AnimatePresence>
       </ul>
 
-      {quotaLimit > 0 ? (
+      {quota ? (
         <div className="mui-cu-quota">
           <div className="mui-cu-quota-head">
             <span className="mui-cu-quota-title">{quotaTitle}</span>
@@ -488,7 +491,6 @@ export function ContextUsage({
 const css = `
 .mui-cu,.mui-cu *{box-sizing:border-box}
 .mui-cu{
-  container:mui-cu / inline-size;
   --mui-cu-amber-text:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -499,15 +501,15 @@ const css = `
   color:var(--mui-text);
 }
 [data-theme="dark"] .mui-cu{--mui-cu-amber-text:var(--mui-amber)}
-.mui-cu-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:12px}
+.mui-cu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .mui-cu-quota{margin-top:14px;padding-top:12px;border-top:1px solid var(--mui-border)}
-.mui-cu-quota-head{display:flex;flex-wrap:wrap;overflow-wrap:anywhere;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.mui-cu-quota-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .mui-cu-quota-title{font-weight:600;font-size:12.5px}
 .mui-cu-qbar{height:6px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
 .mui-cu-qfill{display:block;height:100%;border-radius:99px;background:var(--mui-blue);transition:background var(--mui-dur-slow) var(--mui-ease-out)}
 .mui-cu-qfill.warn{background:var(--mui-amber)}
 .mui-cu-qfill.danger{background:var(--mui-red)}
-.mui-cu-quota-meta{display:flex;flex-wrap:wrap;overflow-wrap:anywhere;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-cu-quota-meta{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-cu-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-cu-title{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cu-usage{
@@ -553,12 +555,13 @@ const css = `
 .mui-cu-seg:last-child{box-shadow:none}
 .mui-cu-seg.active{opacity:1;filter:brightness(1.06)}
 .mui-cu-seg.dim{opacity:.26}
-.mui-cu-legend{list-style:none;margin:11px -8px 0;padding:0;display:flex;flex-direction:column;gap:1px}
+.mui-cu-legend{list-style:none;margin:11px 0 0;padding:0;display:flex;flex-direction:column;gap:1px}
 .mui-cu-row{
   display:flex;
   align-items:center;
   gap:8px;
   padding:5px 8px;
+  margin:0 -8px;
   border-radius:8px;
   font-size:13px;
   overflow:hidden;
@@ -609,11 +612,6 @@ const css = `
   font-weight:600;
   white-space:nowrap;
   transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
-}
-@container mui-cu (max-width:350px){
-  .mui-cu-warn{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
-  .mui-cu-warn-icon{margin-top:2px}
-  .mui-cu-btn{grid-column:2;justify-self:start}
 }
 .mui-cu-btn:hover{opacity:.88}
 .mui-cu-btn:disabled{opacity:.6;cursor:default}

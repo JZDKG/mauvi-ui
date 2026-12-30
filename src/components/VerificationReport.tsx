@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconRefresh, IconX } from "./icons";
 
 export type VerificationStatus = "passed" | "failed" | "unverified" | "running";
@@ -19,7 +19,6 @@ export interface VerificationCheck {
 }
 
 export interface VerificationReportLabels {
-  actionFailed?: string;
   title?: string;
   passed?: string;
   failed?: string;
@@ -46,12 +45,11 @@ export interface VerificationReportProps {
   checks: VerificationCheck[];
   /** Called when Re-run is pressed. If it returns a promise the button stays busy until it settles. */
   onRerun?: () => void | Promise<unknown>;
-  onArchiveEvidence?: () => unknown;
+  onArchiveEvidence?: () => void;
   labels?: VerificationReportLabels;
 }
 
 const DEFAULT_LABELS: Required<VerificationReportLabels> = {
-  actionFailed: "Could not complete the request. Please try again.",
   title: "Acceptance verification",
   passed: "Passed",
   failed: "Failed",
@@ -90,15 +88,20 @@ function StatusGlyph({ status }: { status: VerificationStatus }) {
 
 export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels }: VerificationReportProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const uid = useId();
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const rerun = usePendingAction();
-  const archive = usePendingAction();
-  const [archivedEvidence, setArchivedEvidence] = useState<string>();
-  const evidence = JSON.stringify(checks);
-  const archived = archivedEvidence === evidence;
+  const [busy, setBusy] = useState(false);
+  const [archived, setArchived] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const counts = useMemo(() => {
     let passed = 0;
@@ -116,7 +119,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
 
   const total = checks.length;
   const pending = counts.unverified + counts.running;
-  const isBusy = rerun.busy || counts.running > 0;
+  const isBusy = busy || counts.running > 0;
 
   // Announce once a run settles (running → none) so assistive tech hears the outcome.
   const prevRunning = useRef(counts.running);
@@ -127,9 +130,10 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
     prevRunning.current = counts.running;
   }, [counts, pending, L]);
 
+  // New evidence invalidates a previous archive.
   useEffect(() => {
-    setArchivedEvidence(undefined);
-  }, [evidence]);
+    setArchived(false);
+  }, [checks]);
 
   const passPct = total === 0 ? 0 : (counts.passed / total) * 100;
   const failPct = total === 0 ? 0 : (counts.failed / total) * 100;
@@ -147,14 +151,29 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
     });
 
   const handleRerun = () => {
-    if (onRerun && !archive.busy && !isBusy) {
-      void rerun.run(onRerun, () => setArchivedEvidence(undefined));
+    if (isBusy) return;
+    setBusy(true);
+    let result: void | Promise<unknown>;
+    try {
+      result = onRerun?.();
+    } catch {
+      setBusy(false);
+      return;
+    }
+    if (result && typeof (result as Promise<unknown>).then === "function") {
+      const done = () => {
+        if (mounted.current) setBusy(false);
+      };
+      (result as Promise<unknown>).then(done, done);
+    } else {
+      setBusy(false);
     }
   };
 
   const handleArchive = () => {
-    if (!onArchiveEvidence || archived || isBusy) return;
-    void archive.run(onArchiveEvidence, () => setArchivedEvidence(evidence));
+    onArchiveEvidence?.();
+    setArchived(true);
+    setAnnounce(L.announceArchived);
   };
 
   return (
@@ -166,9 +185,9 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="VerificationReport" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-vr-sr" role="status" aria-live="polite">
-          {archived ? L.announceArchived : announce}
+          {announce}
         </span>
 
         <div className="mui-vr-head">
@@ -218,7 +237,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
 
           <div className="mui-vr-actions">
             {onArchiveEvidence && (
-              <button type="button" className="mui-vr-btn" onClick={handleArchive} disabled={total === 0 || archived || archive.busy || isBusy}>
+              <button type="button" className="mui-vr-btn" onClick={handleArchive} disabled={total === 0 || archived || isBusy}>
                 {archived ? <IconCheck size={12} /> : null}
                 <span>{archived ? L.archived : L.archive}</span>
               </button>
@@ -228,7 +247,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
                 type="button"
                 className="mui-vr-btn primary"
                 onClick={handleRerun}
-                disabled={isBusy || archive.busy}
+                disabled={isBusy}
                 aria-busy={isBusy}
               >
                 <IconRefresh size={12} className={isBusy ? "spin" : undefined} />
@@ -238,7 +257,6 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
           </div>
         </div>
 
-        {(archive.failed || rerun.failed) && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
         {total === 0 ? (
           <p className="mui-vr-empty">{L.empty}</p>
         ) : (
@@ -251,7 +269,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
             {checks.map((c) => {
               const hasMore = Boolean(c.detail || c.screenshotUrl);
               const isOpen = hasMore && open.has(c.id);
-              const panelId = `${uid}-${encodeURIComponent(c.id)}`;
+              const panelId = `${uid}-${c.id}`;
               const head = (
                 <>
                   <span className={`mui-vr-icon ${c.status}`}>
@@ -284,7 +302,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
                       type="button"
                       className="mui-vr-rowbtn"
                       aria-expanded={isOpen}
-                      aria-controls={isOpen ? panelId : undefined}
+                      aria-controls={panelId}
                       title={L.expandAria(c.name)}
                       onClick={() => toggle(c.id)}
                     >
@@ -334,7 +352,6 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
 
 const css = `
 .mui-vr{
-  container:mui-vr / inline-size;
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -415,15 +432,8 @@ button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
 .mui-vr-shot{display:inline-flex;flex-direction:column;gap:4px;max-width:260px;color:var(--mui-muted);font-size:11.5px;text-decoration:none}
 .mui-vr-shot img{display:block;width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid var(--mui-border)}
 .mui-vr-shot:hover span{color:var(--mui-text);text-decoration:underline}
-.mui-vr-rowbtn.static::after{content:"";flex:none;width:14px}
-.mui-vr-pill{min-width:76px;text-align:center}
-@container mui-vr (max-width:520px){
-  .mui-vr-actions{margin-left:0;width:100%;flex-wrap:wrap}
-  .mui-vr-btn{flex:1 1 auto;justify-content:center;min-height:32px;padding:5px 8px;line-height:1.35}
-  .mui-vr-rowbtn{gap:6px;padding:7px 6px}
-  .mui-vr-name{white-space:normal;overflow-wrap:anywhere}
-  .mui-vr-pill{min-width:0;padding-inline:6px}
-  .mui-vr-sum{flex-basis:140px}
+@media (max-width:520px){
+  .mui-vr-actions{margin-left:0;width:100%}
   .mui-vr-chip,.mui-vr-thumb{display:none}
   .mui-vr-panel{margin-left:10px}
 }

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type QueuePriority = "high" | "normal" | "low";
@@ -13,9 +13,7 @@ export interface QueueTask {
   priority: QueuePriority;
   /** 预计耗时文案，如「约 3 分钟」 */
   eta: string;
-  /** 指定执行者时优先使用此稳定 ID，目标忙碌或缺失则等待。 */
-  workerId?: string;
-  /** 兼容原有展示名。未传 workerId 时按 ID 或唯一名称匹配。 */
+  /** 期望执行的 Agent，未指定则任意空闲槽位可领取 */
   agent?: string;
 }
 
@@ -42,7 +40,6 @@ export interface AgentQueueLabels {
   claimDisabledPaused?: string;
   claimDisabledNoIdle?: string;
   claimDisabledEmpty?: string;
-  claimDisabledTarget?: (name: string) => string;
   emptyQueue?: string;
   anyAgentPrefix?: string;
   priorityHigh?: string;
@@ -90,7 +87,6 @@ const DEFAULT_LABELS: Required<AgentQueueLabels> = {
   claimDisabledPaused: "Queue is paused",
   claimDisabledNoIdle: "No idle worker slots",
   claimDisabledEmpty: "Queue is empty",
-  claimDisabledTarget: (name) => `Waiting for ${name} to become available`,
   emptyQueue: "Queue is clear — all tasks have been dispatched",
   anyAgentPrefix: "Any agent · ",
   priorityHigh: "High",
@@ -111,17 +107,19 @@ const DEFAULT_LABELS: Required<AgentQueueLabels> = {
     `Moved "${taskTitle}" to position ${position} of ${total}`,
 };
 
-const EMPTY_TASKS: QueueTask[] = [];
-const EMPTY_WORKERS: QueueWorker[] = [];
+const DEFAULT_TASKS: QueueTask[] = [
+  { id: "q1", title: "Fix UTF-8 encoding in terminal stream", priority: "high", eta: "~4 min", agent: "Codex" },
+  { id: "q2", title: "Add TerminalView interactive showcase", priority: "normal", eta: "~6 min", agent: "Claude" },
+  { id: "q3", title: "Summarize and archive overnight sessions", priority: "normal", eta: "~2 min" },
+  { id: "q4", title: "Verify OpenHands credit balance", priority: "low", eta: "~1 min", agent: "Gemini" },
+  { id: "q5", title: "Draft v0.2 release notes for mauvi-ui", priority: "low", eta: "~5 min" },
+];
 
-function findTarget(task: QueueTask, workers: QueueWorker[]) {
-  if (task.workerId !== undefined) return workers.find((worker) => worker.id === task.workerId);
-  if (!task.agent) return undefined;
-  const byId = workers.find((worker) => worker.id === task.agent);
-  if (byId) return byId;
-  const candidates = workers.filter((worker) => worker.name === task.agent);
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
+const DEFAULT_WORKERS: QueueWorker[] = [
+  { id: "w1", name: "Claude", status: "busy", currentTask: "Refactoring AgentInbox filter tabs" },
+  { id: "w2", name: "Codex", status: "busy", currentTask: "Running mauvi-ui typecheck" },
+  { id: "w3", name: "Gemini", status: "idle" },
+];
 
 const AVATAR_COLORS: CSSProperties[] = [
   { background: "var(--mui-purple-soft)", color: "var(--mui-purple)" },
@@ -149,14 +147,14 @@ const sameOrder = (a: QueueTask[], b: QueueTask[]) =>
   a.length === b.length && a.every((t, i) => t.id === b[i]?.id);
 
 const tasksSignature = (list: QueueTask[]) =>
-  JSON.stringify(list.map((t) => [t.id, t.title, t.priority, t.eta, t.agent, t.workerId]));
+  JSON.stringify(list.map((t) => [t.id, t.title, t.priority, t.eta, t.agent]));
 
 const workersSignature = (list: QueueWorker[]) =>
   JSON.stringify(list.map((w) => [w.id, w.name, w.status, w.currentTask]));
 
 export function AgentQueue({
-  tasks: tasksProp = EMPTY_TASKS,
-  workers: workersProp = EMPTY_WORKERS,
+  tasks: tasksProp = DEFAULT_TASKS,
+  workers: workersProp = DEFAULT_WORKERS,
   paused: pausedProp = false,
   title: titleProp,
   onReorder,
@@ -173,7 +171,7 @@ export function AgentQueue({
     low: L.priorityLow,
   };
   const uid = useId();
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<QueueTask[]>(tasksProp);
   const [workers, setWorkers] = useState<QueueWorker[]>(workersProp);
   const [paused, setPaused] = useState(pausedProp);
@@ -208,15 +206,6 @@ export function AgentQueue({
     const nextSig = tasksSignature(tasksProp);
     if (nextSig !== prevTasksSigRef.current) {
       prevTasksSigRef.current = nextSig;
-      // 上游更改队列后取消未提交排序，旧快照不能再覆盖新增或移除的任务。
-      dragStartRef.current = null;
-      grabStartRef.current = null;
-      dragDroppedRef.current = false;
-      grabMovingRef.current = false;
-      pendingFocusIdRef.current = null;
-      setDragId(null);
-      setGrabbedId(null);
-      queueRef.current = tasksProp;
       setQueue(tasksProp);
     }
   }, [tasksProp]);
@@ -263,16 +252,8 @@ export function AgentQueue({
     timers.current.push(id);
   };
 
-  const head = queue[0];
-  const target = head && findTarget(head, workers);
-  const constrained = head && (head.workerId !== undefined || !!head.agent);
-  const idleWorker = constrained
-    ? target?.status === "idle" ? target : undefined
-    : workers.find((worker) => worker.status === "idle");
-  const waitingFor = constrained && !idleWorker && !paused
-    ? L.claimDisabledTarget(target?.name ?? head.agent ?? head.workerId ?? "")
-    : undefined;
-  const canClaim = !paused && !!head && !!idleWorker;
+  const idleWorker = workers.find((w) => w.status === "idle");
+  const canClaim = !paused && queue.length > 0 && !!idleWorker;
 
   const togglePause = () => {
     const next = !paused;
@@ -460,7 +441,7 @@ export function AgentQueue({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="AgentQueue" css={css} />
+          <style>{muiTokens + css}</style>
           <div className="mui-aq-head">
             <span className="mui-aq-title">{title}</span>
             <span className="mui-aq-count">{L.pendingCount(queue.length)}</span>
@@ -529,14 +510,20 @@ export function AgentQueue({
             className="mui-aq-claim"
             disabled={!canClaim}
             onClick={claimNext}
-            aria-describedby={waitingFor ? `${uid}-waiting` : undefined}
-            title={paused ? L.claimDisabledPaused : !head ? L.claimDisabledEmpty : !idleWorker ? waitingFor ?? L.claimDisabledNoIdle : undefined}
+            title={
+              paused
+                ? L.claimDisabledPaused
+                : !idleWorker
+                  ? L.claimDisabledNoIdle
+                  : queue.length === 0
+                    ? L.claimDisabledEmpty
+                    : undefined
+            }
           >
             {L.claimNext}
           </button>
         </div>
 
-        {waitingFor && <div id={`${uid}-waiting`} className="mui-aq-paused-note" role="status">{waitingFor}</div>}
         <div className="mui-aq-list" onDragOver={(e) => { if (dragId) e.preventDefault(); }} onDrop={onDrop}>
           <AnimatePresence mode="popLayout" initial={false}>
             {queue.length === 0 ? (
@@ -555,9 +542,6 @@ export function AgentQueue({
               </motion.div>
             ) : (
               queue.map((task, i) => {
-                const assignedTo = task.workerId !== undefined
-                  ? workers.find((worker) => worker.id === task.workerId)?.name ?? task.agent ?? task.workerId
-                  : task.agent;
                 const isGrabbed = grabbedId === task.id;
                 const isDragging = dragId === task.id;
                 return (
@@ -590,10 +574,7 @@ export function AgentQueue({
                       }`}
                     >
                       <button
-                        ref={(el) => {
-                          if (el) handleRefs.current.set(task.id, el);
-                          else handleRefs.current.delete(task.id);
-                        }}
+                        ref={(el) => { handleRefs.current.set(task.id, el); }}
                         type="button"
                         className="mui-aq-grip"
                         aria-pressed={isGrabbed}
@@ -607,7 +588,7 @@ export function AgentQueue({
                       <span className="mui-aq-task-main">
                         <span className="mui-aq-task-title">{task.title}</span>
                         <span className="mui-aq-task-meta">
-                          {assignedTo ? `${assignedTo} · ` : L.anyAgentPrefix}
+                          {task.agent ? `${task.agent} · ` : L.anyAgentPrefix}
                           {task.eta}
                         </span>
                       </span>
@@ -667,19 +648,13 @@ export function AgentQueue({
 
 const css = `
 .mui-aq,.mui-aq *{box-sizing:border-box}
-.mui-aq{container:mui-aq / inline-size;--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-aq{--mui-aq-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-aq{--mui-aq-amber-text:var(--mui-amber)}
 .mui-aq-head{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-aq-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--mui-text)}
 .mui-aq-count{flex:none;padding:1px 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .mui-aq-spacer{flex:1}
 .mui-aq-pause-label{flex:none;font-size:12.5px;color:var(--mui-muted);transition:color var(--mui-dur-fast) var(--mui-ease-out)}
-@container mui-aq (max-width:340px){
-  .mui-aq-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;row-gap:4px;height:auto;padding-block:10px}
-  .mui-aq-title{grid-column:1/-1}
-  .mui-aq-count{justify-self:start}
-  .mui-aq-spacer{display:none}
-}
 .mui-aq-pause-label.on{color:var(--mui-aq-amber-text);font-weight:600}
 .mui-aq-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);flex:none}
 .mui-aq-switch:active{transform:scale(.97)}

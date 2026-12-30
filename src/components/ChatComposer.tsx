@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 
 export interface ComposerModel { id: string; name: string; tag?: string }
@@ -72,7 +72,7 @@ export interface ChatComposerProps {
 }
 
 const DEFAULT_LABELS: Required<ChatComposerLabels> = {
-  placeholder: "Message Mauvi… (Enter to send, Shift+Enter for newline)",
+  placeholder: "Message Mauvi…",
   inputAria: "Message input",
   attachAria: "Add attachment",
   modelFallback: "Model",
@@ -160,7 +160,7 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const placeholder = placeholderProp ?? L.placeholder;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [text, setText] = useState(value ?? "");
   const [modelId, setModelId] = useState(models[0]?.id ?? "");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -453,7 +453,7 @@ export function ChatComposer({
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <ComponentStyles name="ChatComposer" css={css} />
+        <style>{muiTokens + css}</style>
         <textarea
           ref={areaRef}
           className="mui-cc-area"
@@ -563,7 +563,7 @@ export function ChatComposer({
                 aria-haspopup="dialog"
                 aria-expanded={mcpOpen}
                 aria-controls={mcpOpen ? mcpPanelId : undefined}
-                aria-describedby={`${mcpPanelId}-summary`}
+                aria-label={L.mcpButtonAria(enabledMcpCount)}
                 onClick={() => {
                   setMenuOpen(false);
                   setMcpOpen((o) => !o);
@@ -571,7 +571,7 @@ export function ChatComposer({
                 onKeyDown={onMcpTriggerKeyDown}
               >
                 <McpIcon />
-                <span>MCP</span>{" "}
+                <span>MCP</span>
                 <span
                   className={`mui-cc-mcp-badge ${
                     hasMcpError ? "is-error" : enabledMcpCount > 0 ? "is-on" : ""
@@ -581,7 +581,6 @@ export function ChatComposer({
                 </span>
               </button>
 
-              <span hidden id={`${mcpPanelId}-summary`}>{L.mcpButtonAria(enabledMcpCount)}</span>
               <AnimatePresence>
                 {mcpOpen && (
                   <motion.div
@@ -811,7 +810,7 @@ const css = `
 .mui-cc-model:active:not(:disabled){transform:scale(.97)}
 .mui-cc-model:disabled{opacity:.5;cursor:default}
 .mui-cc-model:focus-visible,.mui-cc-mcp-btn:focus-visible,.mui-cc-mic:focus-visible,.mui-cc-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap}
+.mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11px;font-weight:500;line-height:1.5;white-space:nowrap}
 .mui-cc-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-chev.open{transform:rotate(180deg)}
 .mui-cc-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:20;min-width:200px;padding:5px;border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-panel);box-shadow:var(--mui-shadow)}

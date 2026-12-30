@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useIsPresent } from "motion/react";
-import { ComponentStyles, usePendingAction, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck } from "./icons";
 
 export type MetroStationStatus =
@@ -55,14 +55,12 @@ export interface AgentMetroMapLabels {
   legendQueued?: string;
   legendShared?: string;
   empty?: string;
-  approvalFailed?: string;
   approvedAnnouncement?: (lineName: string, stationLabel: string) => string;
 }
 
 export interface AgentMetroMapProps {
   lines?: MetroLine[];
-  /** Return false or reject to leave the station available for retry. */
-  onApprove?: (lineId: string, stationId: string) => unknown;
+  onApprove?: (lineId: string, stationId: string) => void;
   labels?: AgentMetroMapLabels;
 }
 
@@ -92,7 +90,6 @@ const DEFAULT_LABELS: Required<AgentMetroMapLabels> = {
   legendQueued: "Queued",
   legendShared: "Handoff",
   empty: "No agent lines scheduled",
-  approvalFailed: "Approval failed. Try again.",
   approvedAnnouncement: (lineName, stationLabel) =>
     `Approved ${stationLabel} on ${lineName}`,
 };
@@ -104,7 +101,38 @@ const DEFAULT_LINE_COLORS = [
   "var(--mui-mm-line-3)",
 ];
 
-const DEFAULT_LINES: MetroLine[] = [];
+const DEFAULT_LINES: MetroLine[] = [
+  {
+    id: "research",
+    name: "Research",
+    stations: [
+      { id: "scan", label: "Scan repo", status: "done", detail: "14 files" },
+      { id: "trace", label: "Trace APIs", status: "done", detail: "3 routes" },
+      { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "→ Code" },
+      { id: "cite", label: "Cite docs", status: "done", detail: "4 refs" },
+    ],
+  },
+  {
+    id: "code",
+    name: "Code",
+    stations: [
+      { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "From Research" },
+      { id: "patch", label: "Edit limiter", status: "done", detail: "+84 −12" },
+      { id: "test", label: "Run tests", status: "active", detail: "285 / 285" },
+      { id: "handoff-pr", label: "PR handoff", status: "queued", shared: true, detail: "→ Review" },
+    ],
+  },
+  {
+    id: "review",
+    name: "Review",
+    stations: [
+      { id: "diff", label: "Diff audit", status: "done", detail: "0 issues" },
+      { id: "sandbox", label: "Egress check", status: "done", detail: "Sandbox OK" },
+      { id: "gate", label: "Release gate", status: "approval", detail: "Tag v0.5.0" },
+      { id: "publish", label: "Publish", status: "queued", detail: "npm & tag" },
+    ],
+  },
+];
 
 // Integer-pixel track geometry to avoid half-pixel seams across DPRs
 const LEAD_W = 24;
@@ -115,43 +143,7 @@ const TURN_R = 8;
 const EASE_OUT = muiMotion.ease.out;
 
 const stationCenterX = (index: number) => LEAD_W + index * COL_W + COL_W / 2;
-const makeStationKey = (lineId: string, stationId: string) => JSON.stringify([lineId, stationId]);
-
-function ApprovalGate({ line, station, labels, onApprove, onAccepted }: {
-  line: MetroLine;
-  station: MetroStation;
-  labels: Required<AgentMetroMapLabels>;
-  onApprove: AgentMetroMapProps["onApprove"];
-  onAccepted: (button: HTMLButtonElement) => void;
-}) {
-  const { busy, failed, run } = usePendingAction();
-  const present = useIsPresent();
-  const live = useRef(present);
-  useEffect(() => { live.current = present; }, [present]);
-  return (
-    <>
-      <button
-        type="button"
-        className="mui-mm-approve-btn"
-        disabled={!onApprove || !present}
-        aria-busy={busy}
-        aria-disabled={busy || !onApprove || !present}
-        aria-label={labels.approveAria(line.name, station.label)}
-        onClick={(event) => {
-          if (!onApprove || busy) return;
-          const button = event.currentTarget;
-          void run(() => onApprove(line.id, station.id), () => {
-            if (live.current) onAccepted(button);
-          });
-        }}
-      >
-        <IconCheck size={11} />
-        <span>{labels.approve}</span>
-      </button>
-      {failed && <span role="alert" className="mui-action-error">{labels.approvalFailed}</span>}
-    </>
-  );
-}
+const makeStationKey = (lineId: string, stationId: string) => `${lineId}\0${stationId}`;
 
 function isReached(status: MetroStationStatus): boolean {
   return status === "done" || status === "active" || status === "approval" || status === "failed";
@@ -182,28 +174,41 @@ export function AgentMetroMap({
   labels,
 }: AgentMetroMapProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
+  const rootRef = useRef<HTMLDivElement>(null);
   const routeBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const [hoveredLineId, setHoveredLineId] = useState<string | null>(null);
   const [focusedLineId, setFocusedLineId] = useState<string | null>(null);
   const [pinnedLineId, setPinnedLineId] = useState<string | null>(null);
-  const [approved, setApproved] = useState(() => new Set<string>());
+  const [optimisticDone, setOptimisticDone] = useState<Record<string, boolean>>({});
   const [announce, setAnnounce] = useState("");
+  const prevStatusRef = useRef<Record<string, MetroStationStatus>>({});
 
-  // A status change or removal resets the local receipt for a future gate.
+  // Sync optimistic state with props: props remain authoritative whenever status changes
   useEffect(() => {
-    setApproved((prev) => {
-      if (!prev.size) return prev;
-      const next = new Set<string>();
-      for (const line of lines) {
-        for (const station of line.stations) {
-          const key = makeStationKey(line.id, station.id);
-          if (station.status === "approval" && prev.has(key)) next.add(key);
+    const nextMap: Record<string, MetroStationStatus> = {};
+    for (const line of lines) {
+      for (const st of line.stations) {
+        nextMap[makeStationKey(line.id, st.id)] = st.status;
+      }
+    }
+    setOptimisticDone((prev) => {
+      let changed = false;
+      const cleaned: Record<string, boolean> = {};
+      for (const key of Object.keys(prev)) {
+        const curStatus = nextMap[key];
+        const prevStatus = prevStatusRef.current[key];
+        const resetToApproval = prevStatus !== undefined && prevStatus !== "approval" && curStatus === "approval";
+        if (curStatus === "approval" && !resetToApproval) {
+          cleaned[key] = true;
+        } else {
+          changed = true;
         }
       }
-      return next.size === prev.size ? prev : next;
+      return changed ? cleaned : prev;
     });
+    prevStatusRef.current = nextMap;
   }, [lines]);
 
   useEffect(() => {
@@ -232,11 +237,11 @@ export function AgentMetroMap({
         stations: line.stations.map((st) => {
           const key = makeStationKey(line.id, st.id);
           const effectiveStatus: MetroStationStatus =
-            st.status === "approval" && approved.has(key) ? "done" : st.status;
+            st.status === "approval" && optimisticDone[key] ? "done" : st.status;
           return { ...st, effectiveStatus };
         }),
       })),
-    [lines, approved],
+    [lines, optimisticDone],
   );
 
   const sharedLineIndices = useMemo(() => {
@@ -264,14 +269,29 @@ export function AgentMetroMap({
 
   const spotlightLineId = hoveredLineId ?? focusedLineId ?? pinnedLineId;
 
+  const handleApprove = (line: MetroLine, station: MetroStation) => {
+    if (!onApprove) return;
+    const key = makeStationKey(line.id, station.id);
+    const hadFocusInside = Boolean(rootRef.current?.contains(document.activeElement));
+    setOptimisticDone((prev) => ({ ...prev, [key]: true }));
+    setAnnounce(L.approvedAnnouncement(line.name, station.label));
+    onApprove(line.id, station.id);
+    if (hadFocusInside) {
+      window.requestAnimationFrame(() => {
+        routeBtnRefs.current.get(line.id)?.focus({ preventScroll: true });
+      });
+    }
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <div
+        ref={rootRef}
         className="mui-anim mui-mm"
         role="group"
         aria-label={L.mapAria}
       >
-        <ComponentStyles name="AgentMetroMap" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-mm-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -310,8 +330,8 @@ export function AgentMetroMap({
                     initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: isDimmed ? 0.36 : 1, y: 0 }}
                     transition={{
-                      opacity: { duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT },
-                      y: { duration: reduceMotion ? 0 : muiMotion.duration.slow, delay: reduceMotion ? 0 : Math.min(lineIdx, 8) * muiMotion.stagger, ease: EASE_OUT },
+                      opacity: { duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT },
+                      y: { duration: reduceMotion ? 0 : 0.24, delay: reduceMotion ? 0 : lineIdx * 0.05, ease: EASE_OUT },
                     }}
                     onMouseEnter={() => setHoveredLineId(line.id)}
                     onMouseLeave={() => setHoveredLineId((cur) => (cur === line.id ? null : cur))}
@@ -331,7 +351,7 @@ export function AgentMetroMap({
                         type="button"
                         className={`mui-mm-route${pinnedLineId === line.id ? " is-pinned" : ""}`}
                         aria-pressed={pinnedLineId === line.id}
-                        aria-description={L.lineFocusAria(line.name, doneCount, stCount)}
+                        aria-label={L.lineFocusAria(line.name, doneCount, stCount)}
                         onClick={() => setPinnedLineId((cur) => (cur === line.id ? null : line.id))}
                       >
                         <span
@@ -436,7 +456,7 @@ export function AgentMetroMap({
                                 top: TRACK_Y - 3,
                                 left: 0,
                                 background: line.resolvedColor,
-                                boxShadow: `0 0 0 2px var(--mui-panel), 0 0 10px ${line.resolvedColor}`,
+                                boxShadow: "0 0 0 2px var(--mui-panel)",
                               }}
                               aria-hidden="true"
                               initial={{ x: reduceMotion ? endX - 5 : travelStart, opacity: reduceMotion ? 1 : 0.35 }}
@@ -498,7 +518,7 @@ export function AgentMetroMap({
                                 className={`mui-mm-dot status-${stStatus}`}
                                 initial={reduceMotion ? false : { scale: 0.8 }}
                                 animate={{ scale: 1 }}
-                                transition={{ duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT }}
+                                transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
                               >
                                 {stStatus === "approval" && <HumanGateIcon size={12} />}
                                 {stStatus === "failed" && (
@@ -528,7 +548,9 @@ export function AgentMetroMap({
                               style={{ width: COL_W }}
                             >
                               <span className="mui-mm-st-label">{st.label}</span>
-                              {st.shared && <span className="mui-mm-st-shared">{L.sharedTag}</span>}
+                              {st.shared && !/handoff|交接/i.test(st.label) && (
+                                <span className="mui-mm-st-shared">{L.sharedTag}</span>
+                              )}
                               {st.detail && <span className="mui-mm-st-detail">{st.detail}</span>}
                               <AnimatePresence initial={false}>
                                 {stStatus === "approval" && (
@@ -538,22 +560,18 @@ export function AgentMetroMap({
                                     initial={reduceMotion ? false : { opacity: 0, y: -4, scale: 0.96 }}
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -2 }}
-                                    transition={{ duration: reduceMotion ? 0 : muiMotion.duration.fast, ease: EASE_OUT }}
+                                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
                                   >
-                                    <ApprovalGate
-                                      line={line}
-                                      station={st}
-                                      labels={L}
-                                      onApprove={onApprove}
-                                      onAccepted={(button) => {
-                                        const key = makeStationKey(line.id, st.id);
-                                        setApproved((prev) => new Set(prev).add(key));
-                                        setAnnounce(L.approvedAnnouncement(line.name, st.label));
-                                        if (document.activeElement === button) {
-                                          routeBtnRefs.current.get(line.id)?.focus({ preventScroll: true });
-                                        }
-                                      }}
-                                    />
+                                    <button
+                                      type="button"
+                                      className="mui-mm-approve-btn"
+                                      disabled={!onApprove}
+                                      aria-label={L.approveAria(line.name, st.label)}
+                                      onClick={() => handleApprove(line, st)}
+                                    >
+                                      <IconCheck size={11} />
+                                      <span>{L.approve}</span>
+                                    </button>
                                   </motion.div>
                                 )}
                               </AnimatePresence>
@@ -601,10 +619,10 @@ export function AgentMetroMap({
 const css = `
 .mui-mm,.mui-mm *{box-sizing:border-box}
 .mui-mm{
-  --mui-mm-line-0:#2f7cf6;
-  --mui-mm-line-1:#8b5cf6;
-  --mui-mm-line-2:#0891b2;
-  --mui-mm-line-3:#db2777;
+  --mui-mm-line-0:#2563eb;
+  --mui-mm-line-1:#334155;
+  --mui-mm-line-2:#0f766e;
+  --mui-mm-line-3:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
   background:var(--mui-panel);
@@ -614,10 +632,10 @@ const css = `
   overflow:hidden;
 }
 [data-theme="dark"] .mui-mm{
-  --mui-mm-line-0:#5b9bff;
-  --mui-mm-line-1:#a78bfa;
-  --mui-mm-line-2:#22d3ee;
-  --mui-mm-line-3:#f472b6;
+  --mui-mm-line-0:#60a5fa;
+  --mui-mm-line-1:#94a3b8;
+  --mui-mm-line-2:#2dd4bf;
+  --mui-mm-line-3:#f59e0b;
 }
 .mui-mm-sr{
   position:absolute;width:1px;height:1px;margin:-1px;padding:0;
@@ -728,7 +746,7 @@ const css = `
 }
 
 .mui-mm-dot{
-  flex:none;position:relative;display:inline-flex;align-items:center;justify-content:center;
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
   width:12px;height:12px;border-radius:50%;
   background:var(--mui-panel);
   box-shadow:0 0 0 2px var(--mui-panel);
@@ -803,7 +821,6 @@ const css = `
 }
 
 .mui-mm-approve-wrap{margin-top:4px}
-.mui-mm-approve-wrap .mui-action-error{display:block;margin:4px 0;font-size:12px}
 .mui-mm-approve-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:4px;
   min-height:24px;padding:0 9px;border-radius:7px;
@@ -817,8 +834,7 @@ const css = `
   background:color-mix(in srgb,var(--mui-amber) 22%,var(--mui-amber-soft));
   border-color:var(--mui-amber);
 }
-.mui-mm-approve-btn:active:not(:disabled){transform:scale(var(--mui-press))}
-.mui-mm-approve-btn[aria-busy="true"]{opacity:.7;cursor:progress}
+.mui-mm-approve-btn:active:not(:disabled){transform:scale(.97)}
 .mui-mm-approve-btn:disabled{opacity:.55;cursor:default}
 .mui-mm-approve-btn:focus-visible{
   outline:2px solid var(--mui-blue);outline-offset:2px;

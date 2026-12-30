@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -58,7 +58,7 @@ const DEFAULT_LABELS: Required<AutonomyDialLabels> = {
   askColumnHeading: "Asks first",
   emptyColumn: "None",
   alwaysAskTag: "Always ask",
-  lockedActionAria: (actionLabel) => `${actionLabel} Always ask, locked`,
+  lockedActionAria: (actionLabel) => `${actionLabel}, locked, always asks first`,
   levelChangedAnnouncement: (dialTitle, levelLabel) => `${dialTitle} switched to ${levelLabel}`,
   lockedNudgeAnnouncement: (actionLabel) =>
     `"${actionLabel}" is locked and always asks for confirmation regardless of autonomy level`,
@@ -99,7 +99,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
     { label: L.levelApproveLabel, desc: L.levelApproveDesc },
     { label: L.levelStepLabel, desc: L.levelStepDesc },
   ];
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const groupId = useId();
   const [level, setLevel] = useState<AutonomyLevel>(() => normalizeLevel(value ?? 1));
   const [nudgedId, setNudgedId] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
             <Lock />
           </span>
           <span className="mui-ad-chip-label">{a.label}</span>
-          {" "}<span className="mui-ad-lock-tag">{L.alwaysAskTag}</span>
+          <span className="mui-ad-lock-tag">{L.alwaysAskTag}</span>
         </motion.button>
       );
     }
@@ -212,7 +212,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <ComponentStyles name="AutonomyDial" css={css} />
+      <style>{muiTokens + css}</style>
       <span className="mui-ad-sr" role="status" aria-live="polite">{statusMsg}</span>
 
       <div className="mui-ad-head">
@@ -267,17 +267,14 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
           </AnimatePresence>
         </div>
 
-        <div
-          className="mui-ad-cols"
-          style={{ "--mui-ad-reserved": `${minColHeight}px` } as React.CSSProperties}
-        >
+        <div className="mui-ad-cols">
           <div className="mui-ad-col">
             <div className="mui-ad-col-head">
               <span className="mui-ad-dot green" aria-hidden="true" />
               <span>{L.autoColumnHeading}</span>
               <span className="mui-ad-col-count">{auto.length}</span>
             </div>
-            <div className="mui-ad-chips">
+            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
               {auto.length > 0 ? (
                 auto.map(renderChip)
               ) : (
@@ -300,7 +297,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
               <span>{L.askColumnHeading}</span>
               <span className="mui-ad-col-count">{ask.length}</span>
             </div>
-            <div className="mui-ad-chips">
+            <div className="mui-ad-chips" style={{ minHeight: minColHeight }}>
               {ask.length > 0 ? (
                 ask.map(renderChip)
               ) : (
@@ -324,7 +321,6 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
 
 const css = `
 .mui-ad{
-  container:mui-ad / inline-size;
   --mui-ad-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -444,7 +440,7 @@ const css = `
   color:var(--mui-faint);
   font-variant-numeric:tabular-nums;
 }
-.mui-ad-chips{min-height:var(--mui-ad-reserved);display:flex;flex-direction:column;gap:6px;min-width:0}
+.mui-ad-chips{display:flex;flex-direction:column;gap:6px;min-width:0}
 .mui-ad-chip{
   display:flex;
   align-items:center;
@@ -486,7 +482,6 @@ const css = `
 .mui-ad-chip.locked.nudged .mui-ad-chip-lock{color:var(--mui-ad-amber-text)}
 .mui-ad-lock-tag{
   flex:none;
-  line-height:15px;
   padding:1px 6px;
   border-radius:99px;
   background:var(--mui-panel);
@@ -509,15 +504,9 @@ const css = `
   font-size:12.5px;
   text-align:center;
 }
-@container mui-ad (max-width:390px){
+@media (max-width:440px){
   .mui-ad-cols{grid-template-columns:1fr}
-  .mui-ad-chips{min-height:0}
-}
-@container mui-ad (max-width:310px){
-  .mui-ad-track{align-items:stretch}
-  .mui-ad-seg{height:auto;min-height:32px;padding:5px 3px}
-  .mui-ad-seg-text{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
-  .mui-ad-tick{display:none}
+  .mui-ad-lock-tag{display:none}
 }
 @media (prefers-reduced-motion: reduce){
   .mui-ad-seg:active .mui-ad-seg-inner,.mui-ad-chip.locked:active .mui-ad-chip-label{transform:none}

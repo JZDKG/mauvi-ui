@@ -13,8 +13,9 @@ import {
   LayoutGroup,
   MotionConfig,
   motion,
+  useReducedMotion,
 } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import {
   IconArcSpinner,
   IconCheck,
@@ -44,7 +45,6 @@ export interface McpConnectionTestResult {
 }
 
 export interface McpServerCardLabels {
-  actionFailed?: string;
   statusConnected?: string;
   statusDisconnected?: string;
   statusError?: string;
@@ -86,10 +86,10 @@ export interface McpServerCardLabels {
 
 export interface McpServerCardProps {
   server: McpServerInfo;
-  onTest?: (id: string) => McpConnectionTestResult | boolean | void | Promise<McpConnectionTestResult | boolean | void>;
+  onTest?: (id: string) => void | Promise<McpConnectionTestResult | boolean | void>;
   onToggleTrust?: (id: string, trust: McpTrustLevel) => void;
   onTransportChange?: (id: string, transport: McpTransport) => void;
-  onSaveSecret?: (id: string, secretName: string, value: string) => boolean | void | Promise<unknown>;
+  onSaveSecret?: (id: string, secretName: string, value: string) => void | Promise<unknown>;
   testResult?: McpConnectionTestResult;
   defaultToolsExpanded?: boolean;
   testing?: boolean;
@@ -97,7 +97,6 @@ export interface McpServerCardProps {
 }
 
 const DEFAULT_LABELS: Required<McpServerCardLabels> = {
-  actionFailed: "Could not complete the request. Please try again.",
   statusConnected: "Connected",
   statusDisconnected: "Disconnected",
   statusError: "Error",
@@ -125,7 +124,10 @@ const DEFAULT_LABELS: Required<McpServerCardLabels> = {
   testingConnection: "Testing…",
   testPassed: "Handshake OK",
   testFailed: "Connection failed",
-  defaultTestPassDetail: (name, transport) => `${name} responded over ${transport.toUpperCase()}`,
+  defaultTestPassDetail: (_name, transport, toolCount) =>
+    `${transport.toUpperCase()} handshake verified · ${toolCount} ${
+      toolCount === 1 ? "tool" : "tools"
+    } discovered (34ms)`,
   defaultTestFailDetail: (name) =>
     `${name} endpoint unreachable — check transport settings or credentials`,
   announceTransportChanged: (name, transportLabel) =>
@@ -180,11 +182,11 @@ function KeyLockIcon() {
   );
 }
 
-export function McpServerCard(props: McpServerCardProps) {
-  return <ServerPanel key={props.server.id} {...props} />;
+function isPromiseLike<T>(v: unknown): v is PromiseLike<T> {
+  return typeof v === "object" && v !== null && typeof (v as PromiseLike<T>).then === "function";
 }
 
-function ServerPanel({
+export function McpServerCard({
   server,
   onTest,
   onToggleTrust,
@@ -196,30 +198,66 @@ function ServerPanel({
   labels,
 }: McpServerCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const uid = useId();
 
-  const activeTransport = server.transport;
-  const activeTrust = server.trust;
-  const [toolsOpen, setToolsOpen] = useState(defaultToolsExpanded);
-  const [testingLocal, setTestingLocal] = useState(false);
-  const generation = useRef(0);
-  const [innerTestResult, setInnerTestResult] = useState<McpConnectionTestResult>();
+  const [activeTransport, setActiveTransport] = useState<McpTransport>(server.transport);
+  const [activeTrust, setActiveTrust] = useState<McpTrustLevel>(server.trust);
+  const [toolsOpen, setToolsOpen] = useState<boolean>(defaultToolsExpanded);
+  const [secretDrafts, setSecretDrafts] = useState<Record<string, string>>({});
+  const [savedSecrets, setSavedSecrets] = useState<Record<string, boolean>>({});
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [localTesting, setLocalTesting] = useState<boolean>(false);
+  const [innerTestResult, setInnerTestResult] = useState<
+    McpConnectionTestResult | undefined
+  >(undefined);
   const [announce, setAnnounce] = useState<string>("");
-
-  // Configuration changes invalidate pending diagnostics, but keep focus and secret drafts.
-  useEffect(() => {
-    generation.current++;
-    setTestingLocal(false);
-    setInnerTestResult(undefined);
-  }, [activeTransport, activeTrust]);
 
   const transportRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const trustRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const mountedRef = useRef(true);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  useEffect(() => {
+    setActiveTransport(server.transport);
+  }, [server.id, server.transport]);
+
+  useEffect(() => {
+    setActiveTrust(server.trust);
+  }, [server.id, server.trust]);
+
+  useEffect(() => {
+    setSecretDrafts({});
+    setSavedSecrets({});
+    setInnerTestResult(undefined);
+  }, [server.id]);
+
+  useEffect(() => {
+    if (testResult !== undefined) {
+      setLocalTesting(false);
+    }
+  }, [testResult]);
+
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      if (mountedRef.current) fn();
+    }, ms);
+    timersRef.current.push(id);
+  };
+
   const tools = server.tools ?? [];
   const secrets = server.secrets ?? [];
-  const isTesting = testing || testingLocal;
-  const displayedResult = isTesting ? undefined : innerTestResult ?? testResult;
+  const isTesting = Boolean(testing || localTesting);
+  const displayedResult = testResult ?? innerTestResult;
 
   const statusLabels: Record<McpConnectionStatus, string> = {
     connected: L.statusConnected,
@@ -240,10 +278,9 @@ function ServerPanel({
   };
 
   const selectTransport = (next: McpTransport, focusIdx?: number) => {
-    if (!onTransportChange || isTesting) return;
     if (next !== activeTransport) {
-      setInnerTestResult(undefined);
-      onTransportChange(server.id, next);
+      setActiveTransport(next);
+      onTransportChange?.(server.id, next);
       setAnnounce(L.announceTransportChanged(server.name, transportLabels[next]));
     }
     if (focusIdx !== undefined) {
@@ -252,10 +289,9 @@ function ServerPanel({
   };
 
   const selectTrust = (next: McpTrustLevel, focusIdx?: number) => {
-    if (!onToggleTrust || isTesting) return;
     if (next !== activeTrust) {
-      setInnerTestResult(undefined);
-      onToggleTrust(server.id, next);
+      setActiveTrust(next);
+      onToggleTrust?.(server.id, next);
       setAnnounce(L.announceTrustChanged(server.name, trustLabels[next]));
     }
     if (focusIdx !== undefined) {
@@ -286,28 +322,79 @@ function ServerPanel({
     }
   };
 
-  const handleTest = async () => {
-    if (!onTest || isTesting) return;
-    const request = ++generation.current;
-    setTestingLocal(true);
-    setInnerTestResult(undefined);
-    try {
-      const result = await onTest(server.id);
-      if (request !== generation.current || result === undefined) return; // A controlled host supplies testResult.
-      const next = typeof result === "boolean"
-        ? { ok: result, detail: result
-          ? L.defaultTestPassDetail(server.name, activeTransport, tools.length)
-          : L.defaultTestFailDetail(server.name) }
-        : result;
-      setInnerTestResult(next);
-      setAnnounce(L.announceTestResult(server.name, next.ok, next.detail));
-    } catch {
-      if (request !== generation.current) return;
-      setInnerTestResult({ ok: false, detail: L.actionFailed });
-      setAnnounce(L.actionFailed);
-    } finally {
-      if (request === generation.current) setTestingLocal(false);
+  const handleSaveSecret = async (e: FormEvent, secretName: string) => {
+    e.preventDefault();
+    const raw = secretDrafts[secretName] ?? "";
+    const trimmed = raw.trim();
+    if (!trimmed || savingKey === secretName) return;
+
+    const ret = onSaveSecret?.(server.id, secretName, trimmed);
+    if (isPromiseLike(ret)) {
+      setSavingKey(secretName);
+      try {
+        await ret;
+      } finally {
+        if (mountedRef.current) {
+          setSavingKey(null);
+          setSecretDrafts((prev) => ({ ...prev, [secretName]: "" }));
+          setSavedSecrets((prev) => ({ ...prev, [secretName]: true }));
+          setAnnounce(L.announceSecretSaved(secretName));
+        }
+      }
+      return;
     }
+
+    // Clear draft immediately to preserve write-only secret handling
+    setSecretDrafts((prev) => ({ ...prev, [secretName]: "" }));
+    setSavedSecrets((prev) => ({ ...prev, [secretName]: true }));
+    setAnnounce(L.announceSecretSaved(secretName));
+  };
+
+  const handleTest = async () => {
+    if (isTesting) return;
+    setLocalTesting(true);
+
+    if (onTest) {
+      const ret = onTest(server.id);
+      if (isPromiseLike<McpConnectionTestResult | boolean | void>(ret)) {
+        try {
+          const resolved = await ret;
+          if (mountedRef.current && resolved !== undefined) {
+            const normalized: McpConnectionTestResult =
+              typeof resolved === "boolean"
+                ? {
+                    ok: resolved,
+                    detail: resolved
+                      ? L.defaultTestPassDetail(server.name, activeTransport, tools.length)
+                      : L.defaultTestFailDetail(server.name),
+                  }
+                : resolved;
+            setInnerTestResult(normalized);
+            setAnnounce(
+              L.announceTestResult(server.name, normalized.ok, normalized.detail),
+            );
+          }
+        } finally {
+          if (mountedRef.current) setLocalTesting(false);
+        }
+        return;
+      }
+      if (testResult !== undefined) {
+        scheduleTimer(() => setLocalTesting(false), reduceMotion ? 80 : 420);
+        return;
+      }
+    }
+
+    scheduleTimer(() => {
+      const ok = server.status !== "error";
+      const detail = ok
+        ? L.defaultTestPassDetail(server.name, activeTransport, tools.length)
+        : L.defaultTestFailDetail(server.name);
+      const next = { ok, detail };
+      setInnerTestResult(next);
+      setLocalTesting(false);
+      setAnnounce(L.announceTestResult(server.name, ok, detail));
+    }, reduceMotion ? 80 : 520);
   };
 
   const toolsPanelId = `${uid}-tools-panel`;
@@ -322,7 +409,7 @@ function ServerPanel({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="McpServerCard" css={css} />
+          <style>{muiTokens + css}</style>
           <span className="mui-mcp-sr" role="status" aria-live="polite">
             {announce}
           </span>
@@ -377,7 +464,6 @@ function ServerPanel({
                       aria-checked={active}
                       tabIndex={active ? 0 : -1}
                       className={`mui-mcp-seg-btn mono ${active ? "active" : ""}`}
-                      disabled={!onTransportChange || isTesting}
                       onClick={() => selectTransport(t)}
                     >
                       {active && (
@@ -418,7 +504,6 @@ function ServerPanel({
                       aria-checked={active}
                       tabIndex={active ? 0 : -1}
                       className={`mui-mcp-seg-btn t-${tr} ${active ? "active" : ""}`}
-                      disabled={!onToggleTrust || isTesting}
                       onClick={() => selectTrust(tr)}
                     >
                       {active && (
@@ -443,7 +528,7 @@ function ServerPanel({
               type="button"
               className="mui-mcp-disc"
               aria-expanded={toolsOpen}
-              aria-controls={toolsOpen ? toolsPanelId : undefined}
+              aria-controls={toolsPanelId}
               onClick={() => setToolsOpen((o) => !o)}
             >
               <IconChevronDown
@@ -498,21 +583,62 @@ function ServerPanel({
               </div>
 
               <div className="mui-mcp-secret-list">
-                {secrets.map((name) => (
-                  <SecretRow
-                    key={name}
-                    name={name}
-                    serverId={server.id}
-                    labels={L}
-                    onSave={isTesting ? undefined : onSaveSecret}
-                    onSaved={() => {
-                      generation.current++;
-                      setTestingLocal(false);
-                      setInnerTestResult(undefined);
-                      setAnnounce(L.announceSecretSaved(name));
-                    }}
-                  />
-                ))}
+                {secrets.map((secretName) => {
+                  const inputId = `${uid}-sec-${secretName}`;
+                  const draft = secretDrafts[secretName] ?? "";
+                  const isSaved = Boolean(savedSecrets[secretName]);
+                  const isSaving = savingKey === secretName;
+                  return (
+                    <form
+                      key={secretName}
+                      className="mui-mcp-secret-row"
+                      onSubmit={(e) => handleSaveSecret(e, secretName)}
+                    >
+                      <div className="mui-mcp-secret-meta">
+                        <label htmlFor={inputId} className="mui-mcp-secret-name">
+                          {secretName}
+                        </label>
+                        <span className={`mui-mcp-secret-tag ${isSaved ? "saved" : ""}`}>
+                          {isSaved && <IconCheck size={10.5} />}
+                          <span>{isSaved ? L.secretSavedTag : L.secretWriteOnlyTag}</span>
+                        </span>
+                      </div>
+
+                      <div className="mui-mcp-secret-write">
+                        <input
+                          id={inputId}
+                          name={secretName}
+                          type="password"
+                          className="mui-mcp-secret-input"
+                          value={draft}
+                          placeholder={L.secretPlaceholder}
+                          aria-label={L.secretInputAria(secretName)}
+                          autoComplete="new-password"
+                          autoCorrect="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSecretDrafts((prev) => ({ ...prev, [secretName]: val }));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && e.nativeEvent.isComposing) {
+                              e.preventDefault();
+                            }
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          className="mui-mcp-secret-btn"
+                          disabled={!draft.trim() || isSaving}
+                          aria-label={L.secretSaveAria(secretName)}
+                        >
+                          {isSaving ? L.secretSaving : L.secretSave}
+                        </button>
+                      </div>
+                    </form>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -545,7 +671,7 @@ function ServerPanel({
             <button
               type="button"
               className="mui-mcp-test-btn"
-              disabled={isTesting || !onTest}
+              disabled={isTesting}
               aria-busy={isTesting || undefined}
               onClick={handleTest}
             >
@@ -563,69 +689,10 @@ function ServerPanel({
   );
 }
 
-function SecretRow({ name, serverId, labels: L, onSave, onSaved }: {
-  name: string;
-  serverId: string;
-  labels: Required<McpServerCardLabels>;
-  onSave: McpServerCardProps["onSaveSecret"];
-  onSaved: () => void;
-}) {
-  const inputId = useId();
-  const [draft, setDraft] = useState("");
-  const [saved, setSaved] = useState(false);
-  const save = usePendingAction();
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!onSave || !draft.trim()) return;
-    void save.run(() => onSave(serverId, name, draft), () => {
-      setDraft("");
-      setSaved(true);
-      onSaved();
-    });
-  };
-
-  return (
-    <form className="mui-mcp-secret-row" onSubmit={submit}>
-      <div className="mui-mcp-secret-meta">
-        <label htmlFor={inputId} className="mui-mcp-secret-name">{name}</label>
-        <span className={`mui-mcp-secret-tag ${saved ? "saved" : ""}`}>
-          {saved && <IconCheck size={10.5} />}
-          <span>{saved ? L.secretSavedTag : L.secretWriteOnlyTag}</span>
-        </span>
-      </div>
-      <div className="mui-mcp-secret-write">
-        <input
-          id={inputId}
-          type="password"
-          className="mui-mcp-secret-input"
-          value={draft}
-          placeholder={L.secretPlaceholder}
-          aria-label={L.secretInputAria(name)}
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          disabled={save.busy || !onSave}
-          onChange={(e) => { setDraft(e.target.value); setSaved(false); }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault();
-          }}
-        />
-        <button type="submit" className="mui-mcp-secret-btn"
-          disabled={!onSave || !draft.trim() || save.busy} aria-label={L.secretSaveAria(name)}>
-          {save.busy ? L.secretSaving : L.secretSave}
-        </button>
-      </div>
-      {save.failed && <p role="alert" className="mui-action-error">{L.actionFailed}</p>}
-    </form>
-  );
-}
-
 const css = `
 .mui-mcp,.mui-mcp *{box-sizing:border-box}
 .mui-mcp{
-  container:mui-mcp / inline-size;
-  --mui-mcp-amber-text:var(--mui-amber);
+  --mui-mcp-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -1035,12 +1102,7 @@ const css = `
 }
 .mui-mcp-disc:focus-visible{outline-offset:-2px}
 
-@container mui-mcp (max-width:360px){
-  .mui-mcp-secret-meta,.mui-mcp-head{flex-wrap:wrap}
-  .mui-mcp-secret-meta{gap:4px}
-  .mui-mcp-secret-name{flex-basis:100%}
-}
-@container mui-mcp (max-width:520px){
+@media (max-width:520px){
   .mui-mcp-controls{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion: reduce){

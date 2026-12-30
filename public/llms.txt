@@ -16,7 +16,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 
 2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`.
 
-3. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
+3. Agent skill: `skills/mauvi-ui/SKILL.md` in the repo teaches coding agents which component fits which agent-UI problem.
 
 ## Docs
 
@@ -38,7 +38,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [AgentPlan](https://jzdkg.github.io/mauvi-ui/r/agent-plan.json): Execution plan: drag to reorder, double-click to rename, progress bar
 - [AgentQueue](https://jzdkg.github.io/mauvi-ui/r/agent-queue.json): Task queue: priority badges, drag reorder, worker slots, claim animation
 - [AgentTree](https://jzdkg.github.io/mauvi-ui/r/agent-tree.json): Live sub-agent tree: breathing status dots, cost roll-up, foldable branches
-- [ApprovalCard](https://jzdkg.github.io/mauvi-ui/r/approval-card.json): Action preview with risk level, in-card shortcuts, countdown and optional undo
+- [ApprovalCard](https://jzdkg.github.io/mauvi-ui/r/approval-card.json): Action approval card: risk badge, action preview, ⌘⏎/Esc, countdown, undo
 - [ArtifactPreview](https://jzdkg.github.io/mauvi-ui/r/artifact-preview.json): Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand
 - [AttachmentTray](https://jzdkg.github.io/mauvi-ui/r/attachment-tray.json): Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter
 - [AutonomyDial](https://jzdkg.github.io/mauvi-ui/r/autonomy-dial.json): Three-tier autonomy dial: actions move between "run automatically" and "ask me first"

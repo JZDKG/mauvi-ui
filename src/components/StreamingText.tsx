@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy, IconRefresh } from "./icons";
 
 export interface StreamingTextLabels {
@@ -142,7 +142,7 @@ export function StreamingText({
     { key: "normal", label: L.speedNormal, rate: 20 },
     { key: "fast", label: L.speedFast, rate: 48 },
   ] as const;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const groupId = useId();
   const tokens = useMemo(() => tokenize(text), [text]);
   const plainText = useMemo(() => tokens.map((t) => t.text).join(""), [tokens]);
@@ -286,7 +286,7 @@ export function StreamingText({
           animate={{ opacity: 1, y: 0 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="StreamingText" css={css} />
+          <style>{muiTokens + css}</style>
           <div className="mui-st-head">
             <span className="mui-st-model">
               <span className="mui-st-dot" aria-hidden="true" />

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconFile, IconTerminal } from "./icons";
 
 export type WorkItemStatus =
@@ -132,7 +132,7 @@ export function PlanWorkbench({
   labels,
 }: PlanWorkbenchProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const listRef = useRef<HTMLUListElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
   const [paths, setPaths] = useState<RailPath[]>([]);
@@ -443,8 +443,10 @@ export function PlanWorkbench({
   const pct = live.length ? Math.round((merged / live.length) * 100) : 0;
   const count = (s: WorkItemStatus) => items.filter((i) => i.status === s).length;
 
-  const unmetDeps = (it: WorkItem) =>
-    (it.dependsOn ?? []).filter((id) => byId.get(id)?.status !== "merged");
+  const unmetDeps = (it: WorkItem): WorkItem[] =>
+    (it.dependsOn ?? [])
+      .map((id) => byId.get(id))
+      .filter((d): d is WorkItem => !!d && d.status !== "merged");
 
   const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => void) | undefined, disabled = false) =>
     handler ? (
@@ -486,7 +488,7 @@ export function PlanWorkbench({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="PlanWorkbench" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-pw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -513,7 +515,6 @@ export function PlanWorkbench({
           <div
             className="mui-pw-bar"
             role="progressbar"
-            aria-label={L.title}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -576,10 +577,12 @@ export function PlanWorkbench({
             <AnimatePresence initial={false}>
               {items.map((it) => {
                 const unmet = unmetDeps(it);
-                const blocked = (it.status === "queued" || it.status === "review") && unmet.length > 0;
+                const blocked = it.status === "queued" && unmet.length > 0;
+                const unmetIds = new Set(unmet.map((u) => u.id));
                 const actions = actionsFor(it).filter(Boolean);
                 const depTitles = (it.dependsOn ?? [])
-                  .map((d) => byId.get(d)?.title ?? d)
+                  .filter((d) => !blocked || !unmetIds.has(d))
+                  .map((d) => byId.get(d)?.title)
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -604,11 +607,7 @@ export function PlanWorkbench({
                           {it.executor && <span className="mui-pw-exec">{it.executor}</span>}
                           {depTitles && (
                             <span className="mui-pw-dep" aria-label={L.dependsOnAria(depTitles)}>
-                              <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none"
-                                stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M2 2v5h8m-3-3 3 3-3 3" />
-                              </svg>
-                              {depTitles}
+                              ↳ {depTitles}
                             </span>
                           )}
                         </span>
@@ -625,7 +624,7 @@ export function PlanWorkbench({
                       </motion.span>
                     </div>
 
-                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((id) => byId.get(id)?.title ?? id).join(", "))}</p>}
+                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((u) => u.title).join(", "))}</p>}
 
                     {it.verifyCommand && (it.status === "verifying" || it.status === "review" || it.status === "failed") && (
                       <div className="mui-pw-cmd">
@@ -663,8 +662,7 @@ export function PlanWorkbench({
 const css = `
 .mui-pw,.mui-pw *{box-sizing:border-box}
 .mui-pw{
-  container:mui-pw / inline-size;
-  --mui-pw-amber-text:var(--mui-amber);
+  --mui-pw-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -678,13 +676,14 @@ const css = `
 .mui-pw-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .mui-pw-head{padding:12px 15px;border-bottom:1px solid var(--mui-border);background:var(--mui-surface)}
-.mui-pw-head-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mui-pw-head-top{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
 .mui-pw-title{font-weight:600}
 .mui-pw-count{font:600 11.5px/1 var(--mui-mono);color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-pw-switch{
-  margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 4px 0 2px;
-  border:0;background:transparent;color:var(--mui-text);font:600 12px/1 var(--mui-font);cursor:pointer;border-radius:8px;
+  margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 2px;
+  border:0;background:transparent;color:var(--mui-muted);font:550 11.5px/1 var(--mui-font);cursor:pointer;border-radius:8px;
 }
+.mui-pw-switch:hover{color:var(--mui-text)}
 .mui-pw-track{width:30px;height:18px;border-radius:99px;background:var(--mui-border-strong);padding:2px;display:inline-flex;transition:background var(--mui-dur-fast)}
 .mui-pw-thumb{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:var(--mui-shadow-sm);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-pw-switch.on .mui-pw-track{background:var(--mui-amber)}
@@ -728,7 +727,6 @@ const css = `
 .mui-pw-row{display:flex;align-items:flex-start;gap:10px;min-height:20px}
 .mui-pw-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .mui-pw-name{font-weight:600;overflow-wrap:anywhere}
-.mui-pw-dep svg{vertical-align:-1px;margin-right:3px}
 .mui-pw-meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mui-muted)}
 .mui-pw-exec{font-family:var(--mui-mono);font-size:11.5px}
 .mui-pw-pill{
@@ -748,7 +746,7 @@ const css = `
 .mui-pw-cmd svg{flex:none}
 .mui-pw-cmd code{min-width:0;font:12px/1.4 var(--mui-mono);color:var(--mui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-pw-conflicts{margin-top:8px}
-.mui-pw-micro{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mui-muted)}
+.mui-pw-micro{font-size:11.5px;font-weight:550;color:var(--mui-muted)}
 .mui-pw-files{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px}
 .mui-pw-file{
   display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 7px;border-radius:6px;
@@ -766,17 +764,11 @@ const css = `
 .mui-pw-btn:disabled{opacity:.45;cursor:not-allowed}
 .mui-pw-btn.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-pw-btn.primary:hover:not(:disabled){background:var(--mui-primary);opacity:.9}
-.mui-pw-btn.danger{color:var(--mui-red)}
+.mui-pw-btn.danger{color:var(--mui-muted)}
+.mui-pw-btn.danger:hover:not(:disabled),.mui-pw-btn.danger:focus-visible{color:var(--mui-red);background:var(--mui-red-soft);border-color:color-mix(in srgb,var(--mui-red) 28%,var(--mui-border))}
 .mui-pw-empty{margin:0;padding:22px 15px;text-align:center;color:var(--mui-muted)}
 
 .mui-pw-btn:focus-visible,.mui-pw-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-@container mui-pw (max-width:420px){
-  .mui-pw-row{flex-direction:column;gap:6px}
-  .mui-pw-main{width:100%;gap:3px}
-  .mui-pw-meta,.mui-pw-note{overflow-wrap:anywhere}
-  .mui-pw-card{padding-inline:10px}
-  .mui-pw-actions{flex-wrap:wrap}
-}
 @media (prefers-reduced-motion: reduce){
   .mui-pw-btn:active:not(:disabled){transform:none}
   .mui-pw-dot{animation:none!important}

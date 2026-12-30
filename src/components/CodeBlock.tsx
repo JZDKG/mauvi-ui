@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconCopy, IconX } from "./icons";
 
 export interface CodeBlockLabels {
@@ -57,8 +57,7 @@ function legacyCopy(text: string): boolean {
 }
 
 function highlightSegment(tok: string, keyPrefix: string): ReactNode[] {
-  // 只从标识符起点尝试匹配，避免长名称在没有左括号时被逐后缀扫描。
-  return tok.split(/(?<![\w$])([A-Za-z_$][\w$]*)(?=\s*\()/g).flatMap((part, i) => {
+  return tok.split(/([A-Za-z_$][\w$]*)(?=\s*\()/g).flatMap((part, i) => {
     if (i % 2 === 1 && /^[A-Za-z_$][\w$]*$/.test(part) && !KEYWORDS.test(part)) {
       return [<span key={`${keyPrefix}-f${i}`} className="mui-cb-fn">{part}</span>];
     }
@@ -167,7 +166,7 @@ export function CodeBlock({
       className={`mui-anim mui-cb ${shell ? "shell" : ""} ${showNums ? "has-nums" : "no-nums"}`}
       style={rootStyle}
     >
-      <ComponentStyles name="CodeBlock" css={css} />
+      <style>{muiTokens + css}</style>
       {!shell && (
         <div className="mui-cb-head">
           <span className="mui-cb-file">{filename ?? language ?? "code"}</span>

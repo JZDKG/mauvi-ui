@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export interface PromptVariable {
@@ -70,12 +70,32 @@ const DEFAULT_LABELS: Required<PromptEditorLabels> = {
   tokensStat: (tokens) => `~${tokens} tokens`,
 };
 
-const NO_VARIABLES: PromptVariable[] = [];
-const NO_VERSIONS: PromptVersion[] = [];
+const DEFAULT_PROMPT = [
+  "You are a {{role}} working inside repository {{repo_name}}.",
+  "Keep diffs minimal, verify every edge case, and format your final report as {{output_format}}.",
+].join("\n");
 
-function variableMap(variables: PromptVariable[]) {
-  return new Map(variables.map(({ name, value }) => [name, value]));
-}
+const DEFAULT_VARIABLES: PromptVariable[] = [
+  { name: "role", value: "Staff TypeScript Reviewer" },
+  { name: "repo_name", value: "mauvi-ui" },
+  { name: "output_format", value: "concise Markdown bullets" },
+];
+
+const DEFAULT_VERSIONS: PromptVersion[] = [
+  {
+    version: "v2.3",
+    label: "Previous",
+    content: [
+      "You are a {{role}} reviewing changes in {{repo_name}}.",
+      "Summarize any findings as plain text.",
+    ].join("\n"),
+  },
+  {
+    version: "v2.4",
+    label: "Current",
+    content: DEFAULT_PROMPT,
+  },
+];
 
 const VAR_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 const TONES = ["blue", "purple", "green", "amber"] as const;
@@ -114,25 +134,12 @@ interface DiffRow {
 }
 
 function computeLineDiff(before: string, after: string): DiffRow[] {
-  if (before === after) return [];
   const a = before.split("\n");
   const b = after.split("\n");
   const m = a.length;
   const n = b.length;
 
-  // Bound the LCS work on the input thread. For a large edit, show the
-  // replaced range directly, omitting the identical prefix and suffix.
-  if (m * n > 250_000 || m + n > 4000) {
-    let first = 0;
-    while (first < m && first < n && a[first] === b[first]) first++;
-    let tail = 0;
-    while (tail < Math.min(m, n) - first && a[m - tail - 1] === b[n - tail - 1]) tail++;
-    return [
-      ...a.slice(first, m - tail).map((text) => ({ type: "del" as const, text })),
-      ...b.slice(first, n - tail).map((text) => ({ type: "add" as const, text })),
-    ];
-  }
-
+  // LCS matrix for clean line-level diff
   const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
   for (let i = m - 1; i >= 0; i--) {
     for (let j = n - 1; j >= 0; j--) {
@@ -165,27 +172,40 @@ function computeLineDiff(before: string, after: string): DiffRow[] {
 export function PromptEditor({
   title,
   value: valueProp,
-  defaultValue = "",
-  variables: variablesProp = NO_VARIABLES,
+  defaultValue = DEFAULT_PROMPT,
+  variables: variablesProp = DEFAULT_VARIABLES,
   version: versionProp,
-  versions: versionsProp = NO_VERSIONS,
+  versions: versionsProp = DEFAULT_VERSIONS,
   defaultDiffOpen = false,
   onChange,
   onVariablesChange,
   labels,
 }: PromptEditorProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const uid = useId();
 
-  const [localText, setText] = useState(defaultValue);
-  const text = valueProp ?? localText;
-  const [varValues, setVarValues] = useState(() => variableMap(variablesProp));
+  const [text, setText] = useState<string>(valueProp ?? defaultValue);
+  const [varValues, setVarValues] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    variablesProp.forEach((v) => {
+      map[v.name] = v.value;
+    });
+    return map;
+  });
   const [diffOpen, setDiffOpen] = useState<boolean>(defaultDiffOpen);
   const [focusedVar, setFocusedVar] = useState<string | null>(null);
 
   useEffect(() => {
-    setVarValues(variableMap(variablesProp));
+    if (valueProp !== undefined) setText(valueProp);
+  }, [valueProp]);
+
+  useEffect(() => {
+    const map: Record<string, string> = {};
+    variablesProp.forEach((v) => {
+      map[v.name] = v.value;
+    });
+    setVarValues((prev) => ({ ...prev, ...map }));
   }, [variablesProp]);
 
   const detectedVars = useMemo(() => extractVariableNames(text), [text]);
@@ -204,10 +224,10 @@ export function PromptEditor({
   };
 
   const handleVarEdit = (name: string, nextVal: string) => {
-    const nextMap = new Map(varValues).set(name, nextVal);
+    const nextMap = { ...varValues, [name]: nextVal };
     setVarValues(nextMap);
     onVariablesChange?.(
-      detectedVars.map((n) => ({ name: n, value: nextMap.get(n) ?? "" })),
+      detectedVars.map((n) => ({ name: n, value: nextMap[n] ?? "" })),
     );
   };
 
@@ -262,8 +282,7 @@ export function PromptEditor({
       }
       const varName = m[1];
       const tone = toneMap.get(varName) ?? "blue";
-      const value = varValues.get(varName);
-      const sample = typeof value === "string" && value.trim() ? value : `{{${varName}}}`;
+      const sample = varValues[varName]?.trim() ? varValues[varName] : `{{${varName}}}`;
       const isFocused = focusedVar === varName;
       nodes.push(
         <span
@@ -285,14 +304,14 @@ export function PromptEditor({
   }, [text, toneMap, varValues, focusedVar]);
 
   const currentVersionTag =
-    versionProp ?? versionsProp[versionsProp.length - 1]?.version ?? "";
+    versionProp ?? versionsProp[versionsProp.length - 1]?.version ?? "v1.0";
   const prevVersionObj =
     versionsProp.length >= 2
       ? versionsProp[versionsProp.length - 2]
       : versionsProp[0];
   const diffRows = useMemo(
-    () => (diffOpen && prevVersionObj ? computeLineDiff(prevVersionObj.content, text) : []),
-    [diffOpen, prevVersionObj, text],
+    () => (prevVersionObj ? computeLineDiff(prevVersionObj.content, text) : []),
+    [prevVersionObj, text],
   );
   const hasDiffChanges = diffRows.some((r) => r.type !== "ctx");
 
@@ -307,12 +326,12 @@ export function PromptEditor({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="PromptEditor" css={css} />
+        <style>{muiTokens + css}</style>
 
         {/* Header: title, version badge, and diff comparison toggle */}
         <div className="mui-pe-head">
           <span className="mui-pe-title">{title ?? L.title}</span>
-          {currentVersionTag && <span className="mui-pe-ver">{currentVersionTag}</span>}
+          <span className="mui-pe-ver">{currentVersionTag}</span>
           <span className="mui-pe-spacer" />
           {prevVersionObj && (
             <button
@@ -415,7 +434,7 @@ export function PromptEditor({
                         id={inputId}
                         name={`var-${varName}`}
                         type="text"
-                        value={varValues.get(varName) ?? ""}
+                        value={varValues[varName] ?? ""}
                         placeholder={L.variablePlaceholder(varName)}
                         aria-label={L.variableInputAria(varName)}
                         className="mui-pe-var-input"
@@ -461,7 +480,6 @@ const css = `
 
 .mui-pe-head{
   display:flex;
-  flex-wrap:wrap;
   align-items:center;
   gap:8px;
   min-height:44px;
@@ -481,7 +499,6 @@ const css = `
 
 .mui-pe-diff-btn{
   display:inline-flex;
-  white-space:nowrap;
   align-items:center;
   gap:5px;
   min-height:26px;
