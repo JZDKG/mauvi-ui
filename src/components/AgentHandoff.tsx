@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
 export interface HandoffAgent {
@@ -52,8 +52,17 @@ const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
   simulateAccept: "Simulate accept",
 };
 
-const UNKNOWN_AGENT: HandoffAgent = { name: "—" };
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const DEFAULT_FROM: HandoffAgent = { name: "Researcher", role: "Discovery & spec", color: "var(--mui-purple)" };
+const DEFAULT_TO: HandoffAgent = { name: "Coder", role: "Implementation & tests", color: "var(--mui-blue)" };
+const DEFAULT_GOAL = "Implement the four workflow components per architecture notes and verify clean TypeScript compilation.";
+const DEFAULT_CONTEXT = [
+  "Visual language: crisp 1px hairline cards with token-based status accents",
+  "Scope: write modules in src/components/ without altering public exports",
+  "Include reduced-motion fallbacks and keyboard navigation",
+];
+const DEFAULT_FILES = ["ContextUsage.tsx", "AgentBoard.tsx", "AgentCheckpoints.tsx", "AgentHandoff.tsx"];
+const DEFAULT_MISSING = ["Raw exploratory chat transcript", "Verbal palette notes from kickoff call"];
+const EASE_OUT = muiMotion.ease.out;
 
 function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColor: string }) {
   return (
@@ -74,23 +83,22 @@ function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColo
 }
 
 export function AgentHandoff({
-  from = UNKNOWN_AGENT,
-  to = UNKNOWN_AGENT,
-  goal,
-  contextItems = [],
-  files = [],
-  missing = [],
+  from = DEFAULT_FROM,
+  to = DEFAULT_TO,
+  goal = DEFAULT_GOAL,
+  contextItems = DEFAULT_CONTEXT,
+  files = DEFAULT_FILES,
+  missing = DEFAULT_MISSING,
   status: statusProp,
   onAccept,
   labels,
 }: AgentHandoffProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
-  const [localStatus, setStatus] = useState<HandoffStatus>("pending");
-  const status = statusProp ?? localStatus;
+  const reduceMotion = useReducedMotion();
+  const [status, setStatus] = useState<HandoffStatus>(statusProp ?? "pending");
   const statusRef = useRef<HandoffStatus>(status);
   statusRef.current = status;
-  const acceptButton = useRef<HTMLButtonElement>(null);
+  const acceptedTextRef = useRef<HTMLSpanElement>(null);
   const focusRafRef = useRef<number | null>(null);
   const pendingFocusRef = useRef(false);
 
@@ -100,13 +108,29 @@ export function AgentHandoff({
     };
   }, []);
 
+  // 父级改 status 时同步；内部推进不被静态 prop 覆盖
+  useEffect(() => {
+    if (statusProp !== undefined) {
+      statusRef.current = statusProp;
+      setStatus(statusProp);
+    }
+  }, [statusProp]);
+
+  // 等待 AnimatePresence mode="wait" 切换挂载 accepted 文案后恢复焦点
+  useEffect(() => {
+    if (status !== "accepted" || !pendingFocusRef.current) return;
+    pendingFocusRef.current = false;
+    if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
+    focusRafRef.current = requestAnimationFrame(() => {
+      acceptedTextRef.current?.focus({ preventScroll: true });
+    });
+  }, [status]);
+
   const accept = () => {
     if (statusRef.current === "accepted") return;
-    pendingFocusRef.current = document.activeElement === acceptButton.current;
-    if (statusProp === undefined) {
-      statusRef.current = "accepted";
-      setStatus("accepted");
-    }
+    statusRef.current = "accepted";
+    pendingFocusRef.current = true;
+    setStatus("accepted");
     onAccept?.();
   };
 
@@ -120,7 +144,7 @@ export function AgentHandoff({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <ComponentStyles name="AgentHandoff" css={css} />
+      <style>{muiTokens + css}</style>
 
       <div className="mui-ah-flow">
         <AgentSide agent={from} fallbackColor="var(--mui-purple)" />
@@ -213,7 +237,7 @@ export function AgentHandoff({
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.18, ease: EASE_OUT }}
               >
                 <IconArcSpinner size={16} className="mui-ah-spinner" />
                 <span className="mui-ah-status-text">{L.waitingStatus}</span>
@@ -225,29 +249,24 @@ export function AgentHandoff({
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.18, ease: EASE_OUT }}
               >
                 <motion.span
                   className="mui-ah-accepted-check"
                   aria-hidden="true"
                   initial={reduceMotion ? false : { scale: 0.72, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }}
+                  transition={reduceMotion ? { duration: 0 } : muiMotion.spring.snappy}
                 >
                   <IconCheck size={12} />
                 </motion.span>
                 <span
                   ref={(el) => {
+                    acceptedTextRef.current = el;
                     if (el && pendingFocusRef.current) {
                       pendingFocusRef.current = false;
                       if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
-                      // AnimatePresence 先卸载等待文案，再挂载成功节点。若用户已移焦则不干预。
-                      focusRafRef.current = requestAnimationFrame(() => {
-                        focusRafRef.current = null;
-                        if (el.isConnected && (document.activeElement === document.body || document.activeElement === acceptButton.current)) {
-                          el.focus({ preventScroll: true });
-                        }
-                      });
+                      focusRafRef.current = requestAnimationFrame(() => el.focus({ preventScroll: true }));
                     }
                   }}
                   tabIndex={-1}
@@ -264,14 +283,13 @@ export function AgentHandoff({
           {status === "pending" && (
             <motion.button
               key="accept-btn"
-              ref={acceptButton}
               type="button"
               className="mui-ah-accept"
               onClick={accept}
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-              transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
+              transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.16, ease: EASE_OUT }}
             >
               {L.simulateAccept}
             </motion.button>
@@ -285,7 +303,6 @@ export function AgentHandoff({
 const css = `
 .mui-ah,.mui-ah *{box-sizing:border-box}
 .mui-ah{
-  container:mui-ah / inline-size;
   --mui-ah-amber-text:#b45309;
   --mui-ah-amber-border:color-mix(in srgb,var(--mui-amber) 32%,transparent);
   border:1px solid var(--mui-border);
@@ -295,7 +312,7 @@ const css = `
   padding:16px 18px;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-ah{
   --mui-ah-amber-text:var(--mui-amber);
@@ -347,8 +364,8 @@ const css = `
   border-top:2px solid var(--mui-blue);
   border-right:2px solid var(--mui-blue);
   transform:rotate(45deg);
-  transition:border-color .22s ease-out;
-  animation:mui-ah-slide 1.5s ease-out infinite;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
+  animation:mui-ah-slide 1.5s var(--mui-ease-out) infinite;
 }
 @keyframes mui-ah-slide{
   0%,100%{transform:rotate(45deg) translate(0,0)}
@@ -403,7 +420,7 @@ const css = `
   font-size:12px;
   line-height:1.35;
   overflow-wrap:anywhere;
-  transition:border-color .15s ease-out,background-color .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ah-file:hover{border-color:var(--mui-border-strong);background:var(--mui-surface-2)}
 .mui-ah-file svg{color:var(--mui-icon);flex:none}
@@ -431,14 +448,6 @@ const css = `
   border-top:1px solid var(--mui-border);
 }
 .mui-ah-status-wrap{flex:1;min-width:0;min-height:22px;display:flex;align-items:center}
-@container mui-ah (max-width:340px){
-  .mui-ah-flow{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:6px}
-  .mui-ah-agent{flex-direction:column;gap:6px;text-align:center}
-  .mui-ah-agent-text{max-width:100%}
-  .mui-ah-arrow{align-self:start;margin-top:12px}
-  .mui-ah-footer{flex-wrap:wrap}
-  .mui-ah-status-wrap{flex-basis:150px}
-}
 .mui-ah-status-inner{display:inline-flex;align-items:center;gap:9px;min-width:0}
 .mui-ah-spinner{animation:mui-ah-spin .85s linear infinite;flex:none}
 @keyframes mui-ah-spin{to{transform:rotate(360deg)}}
@@ -458,7 +467,7 @@ const css = `
   font:inherit;
   font-size:12.5px;
   font-weight:500;
-  transition:opacity .15s ease-out,transform .15s ease-out;
+  transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ah-accept:hover{opacity:.88}
 .mui-ah-accept:active{transform:scale(.97)}
@@ -476,7 +485,7 @@ const css = `
 }
 @media (prefers-reduced-motion: reduce){
   .mui-ah-arrow-line,.mui-ah-arrow-head,.mui-ah-spinner{animation:none!important}
-  .mui-ah-accept,.mui-ah-file{transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ah-accept,.mui-ah-file{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ah-accept:active{transform:none}
 }
 `;

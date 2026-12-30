@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 
 export interface SegmentedOption {
   value: string;
@@ -32,8 +32,8 @@ const DEFAULT_LABELS: Required<SegmentedControlLabels> = {
   ariaLabel: "Options",
 };
 
-const SLIDE_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
-const DRAG_SPRING = { type: "spring", stiffness: 620, damping: 42, mass: 0.6 } as const;
+const SLIDE_SPRING = muiMotion.spring.snappy;
+const DRAG_SPRING = muiMotion.spring.snappy;
 
 export function SegmentedControl({
   options,
@@ -46,7 +46,7 @@ export function SegmentedControl({
 }: SegmentedControlProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const ariaLabel = ariaLabelProp ?? L.ariaLabel;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const groupId = useId();
   const firstEnabledIdx = options.findIndex((o) => !o.disabled);
   const [inner, setInner] = useState(
@@ -204,7 +204,7 @@ export function SegmentedControl({
         role="tablist"
         aria-label={ariaLabel}
       >
-        <ComponentStyles name="SegmentedControl" css={css} />
+        <style>{muiTokens + css}</style>
       </div>
     );
   }
@@ -229,7 +229,7 @@ export function SegmentedControl({
           onPointerCancel={endDrag}
           onLostPointerCapture={endDrag}
         >
-          <ComponentStyles name="SegmentedControl" css={css} />
+          <style>{muiTokens + css}</style>
           {options.map((opt, i) => {
             const isDisabled = Boolean(opt.disabled);
             const active = !isDisabled && i === idx;
@@ -300,7 +300,7 @@ const css = `
   cursor:pointer;
   font:inherit;
   white-space:nowrap;
-  transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-seg-opt:hover:not(:disabled){color:var(--mui-text)}
 .mui-seg-opt.active{color:var(--mui-text);font-weight:600}
@@ -311,14 +311,13 @@ const css = `
   outline-offset:2px;
 }
 .mui-seg-content{
-  min-width:0;
   position:relative;
   z-index:1;
   display:inline-flex;
   align-items:center;
   justify-content:center;
   gap:6px;
-  transition:transform .12s ease-out;
+  transition:transform var(--mui-dur-instant) var(--mui-ease-out);
 }
 .mui-seg-opt:active:not(:disabled) .mui-seg-content{transform:scale(.97)}
 .mui-seg-ico{display:inline-flex;align-items:center}
@@ -369,10 +368,6 @@ const css = `
   border-color:var(--mui-border-strong);
 }
 /* track：轨道滑块 */
-.mui-seg-track,.mui-seg-underline{max-width:100%;align-items:stretch}
-.mui-seg-track .mui-seg-opt,.mui-seg-underline .mui-seg-opt{min-width:0;white-space:normal}
-.mui-seg-content>span{overflow-wrap:anywhere}
-.mui-seg-badge,.mui-seg-ico{flex:none}
 .mui-seg-track{
   padding:3px;
   border-radius:10px;
@@ -394,7 +389,7 @@ const css = `
 }
 .mui-seg-track .mui-seg-opt{
   min-height:26px;
-  padding:3px clamp(4px,calc(10vw - 28px),14px);
+  padding:0 14px;
   border-radius:7px;
 }
 /* underline：下划线 */
@@ -414,11 +409,11 @@ const css = `
 }
 .mui-seg-underline .mui-seg-opt{
   min-height:32px;
-  padding:3px clamp(3px,calc(8vw - 22px),10px);
+  padding:0 10px;
   border-radius:6px 6px 0 0;
 }
 @media (prefers-reduced-motion: reduce){
-  .mui-seg-opt{transition:color .15s ease-out,background-color .15s ease-out,border-color .15s ease-out!important}
+  .mui-seg-opt{transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-seg-content{transition:none!important}
   .mui-seg-opt:active:not(:disabled) .mui-seg-content{transform:none}
 }

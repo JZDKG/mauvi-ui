@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type ApprovalRisk = "low" | "medium" | "high";
@@ -21,7 +21,6 @@ export interface ApprovalCardLabels {
   approved?: string;
   denied?: string;
   undo?: string;
-  actionFailed?: string;
   approvedAnnouncement?: (title: string) => string;
   deniedAnnouncement?: (title: string) => string;
   undoneAnnouncement?: (title: string) => string;
@@ -29,8 +28,6 @@ export interface ApprovalCardLabels {
 }
 
 export interface ApprovalCardProps {
-  /** 每次审批请求使用唯一标识。省略时根据动作内容识别请求。 */
-  requestId?: string;
   title: string;
   agent?: string;
   risk: ApprovalRisk;
@@ -39,10 +36,8 @@ export interface ApprovalCardProps {
   previewLabel?: string;
   /** 倒计时秒数，默认 30，0 = 无倒计时 */
   timeoutSec?: number;
-  /** 同步完成或等待 Promise。返回 false 或抛错时保留待决状态。 */
-  onDecide?: (approved: boolean) => unknown;
-  /** 仅在宿主支持撤销时提供。返回 false 或拒绝 Promise 时保留原决定。 */
-  onUndo?: () => unknown;
+  onDecide?: (approved: boolean) => void;
+  onUndo?: () => void;
   labels?: ApprovalCardLabels;
 }
 
@@ -61,7 +56,6 @@ const DEFAULT_LABELS: Required<ApprovalCardLabels> = {
   approved: "Approved",
   denied: "Denied",
   undo: "Undo",
-  actionFailed: "Action failed. Please try again.",
   approvedAnnouncement: (title) => `Approved: ${title}`,
   deniedAnnouncement: (title) => `Denied: ${title}`,
   undoneAnnouncement: (title) => `Decision undone: ${title}`,
@@ -73,19 +67,14 @@ const RISK_DOT: Record<ApprovalRisk, string> = {
   medium: "var(--mui-amber)",
   high: "var(--mui-red)",
 };
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function isApplePlatform(): boolean {
   if (typeof navigator === "undefined") return true;
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 }
 
-export function ApprovalCard(props: ApprovalCardProps) {
-  const identity = props.requestId ?? JSON.stringify([props.agent, props.title, props.risk, props.preview, props.previewLabel]);
-  return <ApprovalRequest key={identity} {...props} />;
-}
-
-function ApprovalRequest({
+export function ApprovalCard({
   title,
   agent,
   risk,
@@ -100,20 +89,21 @@ function ApprovalRequest({
   const labelsRef = useRef(L);
   labelsRef.current = L;
   const riskLabel = risk === "low" ? L.riskLow : risk === "medium" ? L.riskMedium : L.riskHigh;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const safeTimeoutSec = Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : 0;
   const [decided, setDecided] = useState<boolean | null>(null);
   const [remainMs, setRemainMs] = useState(safeTimeoutSec * 1000);
   const [hover, setHover] = useState(false);
   const [focused, setFocused] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
-  const [isMac, setIsMac] = useState(false);
-  useEffect(() => { setIsMac(isApplePlatform()); }, []);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  // 同步锁同时覆盖连续按键、异步回执以及 AnimatePresence 保留的旧按钮。
-  const locked = useRef(false);
-  const decidedRef = useRef<boolean | null>(null);
+  const isMac = isApplePlatform();
+
+  const decidedRef = useRef(decided);
+  decidedRef.current = decided;
+  const hoverRef = useRef(hover);
+  hoverRef.current = hover;
+  const onDecideRef = useRef(onDecide);
+  onDecideRef.current = onDecide;
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingFocusRef = useRef<"approve" | "undo" | null>(null);
   const expiredAnnouncedRef = useRef(false);
@@ -127,7 +117,7 @@ function ApprovalRequest({
     }
   }, []);
 
-  const resolvedRef = useCallback((el: HTMLElement | null) => {
+  const undoBtnRef = useCallback((el: HTMLButtonElement | null) => {
     if (!el || pendingFocusRef.current !== "undo") return;
     pendingFocusRef.current = null;
     const active = document.activeElement;
@@ -136,35 +126,25 @@ function ApprovalRequest({
     }
   }, []);
 
-  const submit = async (next: boolean | null) => {
-    const undoing = next === null;
-    if (locked.current || (undoing ? !onUndo || decidedRef.current === null : decidedRef.current !== null)) return;
-    locked.current = true;
-    setBusy(true);
-    setFailed(false);
-    const hadFocus = rootRef.current?.contains(document.activeElement);
-    try {
-      const result = await (undoing ? onUndo?.() : onDecide?.(next));
-      if (result === false) {
-        setFailed(true);
-        return;
-      }
-      pendingFocusRef.current = hadFocus ? (undoing ? "approve" : "undo") : null;
-      decidedRef.current = next;
-      setDecided(next);
-      if (undoing) {
-        expiredAnnouncedRef.current = false;
-        setRemainMs(safeTimeoutSec * 1000);
-        setStatusMsg(labelsRef.current.undoneAnnouncement(title));
-      } else {
-        setStatusMsg(next ? labelsRef.current.approvedAnnouncement(title) : labelsRef.current.deniedAnnouncement(title));
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      locked.current = false;
-      setBusy(false);
-    }
+  const decide = (approved: boolean) => {
+    if (decidedRef.current !== null) return;
+    decidedRef.current = approved;
+    const hadFocus = !!rootRef.current?.contains(document.activeElement);
+    pendingFocusRef.current = hadFocus ? "undo" : null;
+    setDecided(approved);
+    setStatusMsg(approved ? labelsRef.current.approvedAnnouncement(title) : labelsRef.current.deniedAnnouncement(title));
+    onDecideRef.current?.(approved);
+  };
+
+  const undo = () => {
+    const hadFocus = !!rootRef.current?.contains(document.activeElement);
+    pendingFocusRef.current = hadFocus ? "approve" : null;
+    decidedRef.current = null;
+    expiredAnnouncedRef.current = false;
+    setDecided(null);
+    setRemainMs(safeTimeoutSec * 1000);
+    setStatusMsg(labelsRef.current.undoneAnnouncement(title));
+    onUndo?.();
   };
 
   // 父级变更 timeoutSec 时重置倒计时
@@ -178,7 +158,7 @@ function ApprovalRequest({
   }, [safeTimeoutSec]);
 
   const isExpired = safeTimeoutSec > 0 && remainMs <= 0;
-  const paused = hover || focused || busy;
+  const paused = hover || focused;
 
   // 倒计时：hover / focus / 已决定时暂停；用时间戳差值防止节流漂移；超时只变红提示，不自动决定
   useEffect(() => {
@@ -200,18 +180,38 @@ function ApprovalRequest({
     }
   }, [isExpired, decided, title]);
 
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (decided !== null || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
-    if (!(e.target instanceof HTMLElement) || e.target.closest(".mui-ac") !== e.currentTarget) return;
-    if (e.target.isContentEditable || e.target.closest("input,textarea,select,[role=combobox]")) return;
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      void submit(true);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      void submit(false);
-    }
-  };
+  // 快捷键：⌘/Ctrl+⏎ 批准，Esc 拒绝；安全作用域避免劫持输入框/弹窗/多张审批卡
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (decidedRef.current !== null || e.defaultPrevented || e.isComposing) return;
+      const root = rootRef.current;
+      if (!root) return;
+      const el = e.target;
+      if (el instanceof HTMLElement) {
+        if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable) return;
+        if (el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]')) return;
+        const ownerCard = el.closest(".mui-ac");
+        if (ownerCard) {
+          if (ownerCard !== root) return;
+        } else {
+          // 焦点不在任意审批卡内时：仅响应当前悬停卡，或页面唯一待决卡
+          if (!hoverRef.current) {
+            const pendingCards = document.querySelectorAll('.mui-ac[data-pending="true"]');
+            if (pendingCards.length !== 1 || pendingCards[0] !== root) return;
+          }
+        }
+      }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        decide(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        decide(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [title]);
 
   const expired = isExpired && decided === null;
   const pct = safeTimeoutSec > 0 ? Math.min(100, Math.max(0, (remainMs / (safeTimeoutSec * 1000)) * 100)) : 0;
@@ -224,8 +224,6 @@ function ApprovalRequest({
   return (
     <motion.div
       ref={rootRef}
-      onKeyDown={onKey}
-      aria-busy={busy}
       className={`mui-anim mui-ac ${decided !== null ? "resolved" : ""}`}
       data-pending={decided === null ? "true" : "false"}
       initial={reduceMotion ? false : { opacity: 0, y: 6 }}
@@ -240,8 +238,7 @@ function ApprovalRequest({
         }
       }}
     >
-      <ComponentStyles name="ApprovalCard" css={css} />
-      {failed && <div className="mui-ac-failed" role="alert">{L.actionFailed}</div>}
+      <style>{muiTokens + css}</style>
       <span className="mui-ac-sr" role="status" aria-live="polite">{statusMsg}</span>
       {safeTimeoutSec > 0 && decided === null && (
         <div className="mui-ac-track" aria-hidden="true">
@@ -279,10 +276,10 @@ function ApprovalRequest({
                 </>
               )}
               <div className="mui-ac-actions">
-                <button ref={approveBtnRef} type="button" className="mui-ac-btn primary" aria-disabled={busy} aria-keyshortcuts="Control+Enter Meta+Enter" onClick={() => submit(true)}>
+                <button ref={approveBtnRef} type="button" className="mui-ac-btn primary" onClick={() => decide(true)}>
                   {L.approve}
                 </button>
-                <button type="button" className="mui-ac-btn" aria-disabled={busy} aria-keyshortcuts="Escape" onClick={() => submit(false)}>
+                <button type="button" className="mui-ac-btn" onClick={() => decide(false)}>
                   {L.deny}
                 </button>
                 <span className="mui-ac-keys" aria-hidden="true">
@@ -310,23 +307,21 @@ function ApprovalRequest({
             transition={foldTransition}
             style={{ overflow: "hidden" }}
           >
-            <div className="mui-ac-resolved" ref={!onUndo ? resolvedRef : undefined} tabIndex={-1}>
+            <div className="mui-ac-resolved">
               <motion.span
                 className={`mui-ac-resolved-icon ${decided ? "ok" : "no"}`}
                 aria-hidden="true"
                 initial={reduceMotion ? false : { scale: 0.72, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }}
+                transition={reduceMotion ? { duration: 0 } : muiMotion.spring.snappy}
               >
                 {decided ? <IconCheck size={12} /> : <IconX size={12} />}
               </motion.span>
               <span className="mui-ac-resolved-text">{decided ? L.approved : L.denied}</span>
               <span className="mui-ac-resolved-title">{title}</span>
-              {onUndo && (
-                <button ref={resolvedRef} type="button" className="mui-ac-undo" aria-disabled={busy} onClick={() => submit(null)}>
-                  {L.undo}
-                </button>
-              )}
+              <button ref={undoBtnRef} type="button" className="mui-ac-undo" onClick={undo}>
+                {L.undo}
+              </button>
             </div>
           </motion.div>
         )}
@@ -347,7 +342,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ac.resolved{border-color:var(--mui-border)}
 [data-theme="dark"] .mui-ac{--mui-ac-amber-text:var(--mui-amber)}
@@ -358,13 +353,11 @@ const css = `
   width:100%;
   transform-origin:left;
   background:var(--mui-blue);
-  transition:transform .1s linear,background-color .22s ease-out;
+  transition:transform var(--mui-dur-instant) linear,background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ac-bar.warn{background:var(--mui-amber)}
 .mui-ac-bar.expired{background:var(--mui-red)}
 .mui-ac-fold{min-width:0}
-.mui-ac-failed{padding:12px 18px 0;color:var(--mui-red)}
-.mui-ac button[aria-disabled=true]{cursor:wait}
 .mui-ac-body{padding:16px 18px}
 .mui-ac-head{display:flex;align-items:flex-start;gap:10px}
 .mui-ac-title{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
@@ -425,7 +418,7 @@ const css = `
   font:inherit;
   font-size:13px;
   font-weight:500;
-  transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ac-btn:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ac-btn:active{transform:scale(.97)}
@@ -492,14 +485,14 @@ const css = `
   font:inherit;
   font-size:12.5px;
   font-weight:500;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ac-undo:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ac-undo:active{transform:scale(.97)}
 .mui-ac-undo:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){
-  .mui-ac,.mui-ac-bar{transition:background-color .15s ease-out,border-color .15s ease-out!important}
-  .mui-ac-btn,.mui-ac-undo{transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ac,.mui-ac-bar{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)!important}
+  .mui-ac-btn,.mui-ac-undo{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ac-btn:active,.mui-ac-undo:active{transform:none}
 }
 `;

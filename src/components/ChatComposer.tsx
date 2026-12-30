@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 
 export interface ComposerModel { id: string; name: string; tag?: string }
@@ -108,8 +108,8 @@ const DEFAULT_MODELS: ComposerModel[] = [
   { id: "mauvi-lite", name: "Mauvi Lite", tag: "Light" },
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const SWITCH_SPRING = muiMotion.spring.snappy;
 
 const Paperclip = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -160,7 +160,7 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const placeholder = placeholderProp ?? L.placeholder;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [text, setText] = useState(value ?? "");
   const [modelId, setModelId] = useState(models[0]?.id ?? "");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -440,7 +440,7 @@ export function ChatComposer({
 
   const enterTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.2, ease: EASE_OUT };
+    : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
   const canSend = text.trim().length > 0;
 
@@ -453,7 +453,7 @@ export function ChatComposer({
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <ComponentStyles name="ChatComposer" css={css} />
+        <style>{muiTokens + css}</style>
         <textarea
           ref={areaRef}
           className="mui-cc-area"
@@ -518,7 +518,7 @@ export function ChatComposer({
                   initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                   style={{ transformOrigin: "bottom left" }}
                 >
                   {models.map((m, idx) => (
@@ -563,7 +563,7 @@ export function ChatComposer({
                 aria-haspopup="dialog"
                 aria-expanded={mcpOpen}
                 aria-controls={mcpOpen ? mcpPanelId : undefined}
-                aria-describedby={`${mcpPanelId}-summary`}
+                aria-label={L.mcpButtonAria(enabledMcpCount)}
                 onClick={() => {
                   setMenuOpen(false);
                   setMcpOpen((o) => !o);
@@ -571,7 +571,7 @@ export function ChatComposer({
                 onKeyDown={onMcpTriggerKeyDown}
               >
                 <McpIcon />
-                <span>MCP</span>{" "}
+                <span>MCP</span>
                 <span
                   className={`mui-cc-mcp-badge ${
                     hasMcpError ? "is-error" : enabledMcpCount > 0 ? "is-on" : ""
@@ -581,7 +581,6 @@ export function ChatComposer({
                 </span>
               </button>
 
-              <span hidden id={`${mcpPanelId}-summary`}>{L.mcpButtonAria(enabledMcpCount)}</span>
               <AnimatePresence>
                 {mcpOpen && (
                   <motion.div
@@ -594,7 +593,7 @@ export function ChatComposer({
                     initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
-                    transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                     style={{ transformOrigin: "bottom left" }}
                   >
                     <div className="mui-cc-mcp-head">
@@ -700,7 +699,7 @@ export function ChatComposer({
                 strokeDasharray={circ}
                 initial={false}
                 animate={{ strokeDashoffset: circ * (1 - used) }}
-                transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.slower, ease: EASE_OUT }}
                 transform="rotate(-90 10 10)"
                 className="mui-cc-ring-arc"
               />
@@ -717,7 +716,7 @@ export function ChatComposer({
                   initial={reduceMotion ? false : { opacity: 0, y: 4, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3, scale: 0.96 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                 >
                   {L.contextUsedTooltip(pct)}
                   <span className={`mui-cc-ring-tip-state is-${ringState}`}>{ringHint}</span>
@@ -766,7 +765,7 @@ export function ChatComposer({
                   initial={reduceMotion ? false : { opacity: 0, scale: 0.65 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                 >
                   <span className="mui-cc-square" />
                 </motion.span>
@@ -777,7 +776,7 @@ export function ChatComposer({
                   initial={reduceMotion ? false : { opacity: 0, scale: 0.65, y: 2 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65, y: -2 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                 >
                   <ArrowUp />
                 </motion.span>
@@ -792,7 +791,7 @@ export function ChatComposer({
 
 const css = `
 .mui-cc,.mui-cc *{box-sizing:border-box}
-.mui-cc{--mui-cc-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:border-color .18s ease-out,box-shadow .18s ease-out}
+.mui-cc{--mui-cc-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out)}
 [data-theme="dark"] .mui-cc{--mui-cc-amber-text:var(--mui-amber)}
 .mui-cc.focused{border-color:var(--mui-blue);box-shadow:0 0 0 3px var(--mui-blue-soft),0 2px 6px rgba(0,0,0,.05)}
 @media (forced-colors: active){.mui-cc.focused{outline:2px solid Highlight;outline-offset:2px}}
@@ -800,28 +799,28 @@ const css = `
 .mui-cc-area::placeholder{color:var(--mui-faint)}
 .mui-cc-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
 .mui-cc-spacer{flex:1;min-width:4px}
-.mui-cc-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,transform .14s ease-out}
+.mui-cc-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-icon:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-icon:active{transform:scale(.97)}
 .mui-cc-icon:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-cc-model-wrap,.mui-cc-mcp-wrap{position:relative;min-width:0}
-.mui-cc-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,transform .14s ease-out}
+.mui-cc-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cc-model:hover:not(:disabled){background:var(--mui-surface-2)}
 .mui-cc-model:active:not(:disabled){transform:scale(.97)}
 .mui-cc-model:disabled{opacity:.5;cursor:default}
 .mui-cc-model:focus-visible,.mui-cc-mcp-btn:focus-visible,.mui-cc-mic:focus-visible,.mui-cc-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap}
-.mui-cc-chev{flex:none;color:var(--mui-faint);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.mui-cc-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-chev.open{transform:rotate(180deg)}
 .mui-cc-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:20;min-width:200px;padding:5px;border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-panel);box-shadow:var(--mui-shadow)}
-.mui-cc-opt{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;text-align:left;transition:background .14s ease-out}
+.mui-cc-opt{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;text-align:left;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-opt:hover{background:var(--mui-surface-2)}
 .mui-cc-opt.on{background:var(--mui-surface)}
 .mui-cc-opt:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px;background:var(--mui-surface-2)}
 .mui-cc-opt-name{flex:1;font-weight:500}
 .mui-cc-opt-check{display:grid;place-items:center;width:16px;color:var(--mui-blue)}
-.mui-cc-mcp-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background .15s ease-out,color .15s ease-out,transform .14s ease-out}
+.mui-cc-mcp-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-mcp-btn:hover,.mui-cc-mcp-btn.open{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-mcp-btn:active{transform:scale(.97)}
 .mui-cc-mcp-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-family:var(--mui-mono);font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
@@ -833,7 +832,7 @@ const css = `
 .mui-cc-mcp-meta{font-family:var(--mui-mono);font-size:11px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-cc-mcp-empty{padding:14px 4px 6px;font-size:12.5px;color:var(--mui-muted);text-align:center}
 .mui-cc-mcp-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:248px;overflow-y:auto}
-.mui-cc-mcp-item{padding:8px;border-radius:10px;background:var(--mui-surface);transition:background .14s ease-out,opacity .14s ease-out}
+.mui-cc-mcp-item{padding:8px;border-radius:10px;background:var(--mui-surface);transition:background var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-mcp-item.is-off{opacity:.72}
 .mui-cc-mcp-top{display:flex;align-items:center;gap:7px;min-width:0}
 .mui-cc-mcp-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--mui-faint)}
@@ -849,18 +848,18 @@ const css = `
 .mui-cc-mcp-state.is-connected{color:var(--mui-green-text)}
 .mui-cc-mcp-state.is-connecting{color:var(--mui-cc-amber-text)}
 .mui-cc-mcp-state.is-error{color:var(--mui-red)}
-.mui-cc-switch{position:relative;flex:none;width:34px;height:20px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .14s ease-out}
+.mui-cc-switch{position:relative;flex:none;width:34px;height:20px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-switch:active{transform:scale(.96)}
 .mui-cc-switch.on{background:var(--mui-primary);box-shadow:inset 0 0 0 1px var(--mui-primary)}
-.mui-cc-knob{position:absolute;top:2.5px;left:2.5px;width:15px;height:15px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color .18s ease-out}
+.mui-cc-knob{position:absolute;top:2.5px;left:2.5px;width:15px;height:15px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-switch.on .mui-cc-knob{background:var(--mui-primary-text)}
 .mui-cc-mcp-tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-left:14px}
 .mui-cc-mcp-tool{padding:1px 6px;border-radius:5px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-muted);font-family:var(--mui-mono);font-size:11px;line-height:1.45}
 .mui-cc-count{flex:none;font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-cc-ring{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 6px;margin:0 1px;border-radius:8px;cursor:default;transition:background .14s ease-out}
+.mui-cc-ring{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 6px;margin:0 1px;border-radius:8px;cursor:default;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-ring:hover{background:var(--mui-surface)}
 .mui-cc-ring:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-cc-ring-arc{transition:stroke .2s ease-out}
+.mui-cc-ring-arc{transition:stroke var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-pct{font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-cc-ring.is-warning .mui-cc-pct{color:var(--mui-cc-amber-text);font-weight:600}
 .mui-cc-ring.is-critical .mui-cc-pct{color:var(--mui-red);font-weight:600}
@@ -870,7 +869,7 @@ const css = `
 .mui-cc-ring-tip-state.is-normal{background:rgba(47,124,246,.22);color:#93c5fd}
 .mui-cc-ring-tip-state.is-warning{background:rgba(245,158,11,.22);color:#fcd34d}
 .mui-cc-ring-tip-state.is-critical{background:rgba(220,38,38,.25);color:#fca5a5}
-.mui-cc-mic{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;padding:0 7px;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;font:inherit;transition:background .15s ease-out,color .15s ease-out,border-radius .15s ease-out,transform .14s ease-out}
+.mui-cc-mic{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;padding:0 7px;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;font:inherit;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-radius var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-mic:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-mic:active{transform:scale(.97)}
 .mui-cc-mic.is-recording{padding:0 10px;border-radius:99px;background:var(--mui-red-soft);color:var(--mui-red);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-red) 28%,transparent)}
@@ -881,12 +880,12 @@ const css = `
 .mui-cc-wave i:nth-child(3){transform:scaleY(.7)}
 @media (prefers-reduced-motion: no-preference){
   .mui-cc-wave i{animation:mui-cc-wave .85s ease-in-out infinite}
-  .mui-cc-wave i:nth-child(2){animation-delay:.16s}
+  .mui-cc-wave i:nth-child(2){animation-delay:var(--mui-dur-fast)}
   .mui-cc-wave i:nth-child(3){animation-delay:.32s}
 }
 @keyframes mui-cc-wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
 .mui-cc-rec-time{font-family:var(--mui-mono);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
-.mui-cc-send{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;transition:background .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .14s ease-out}
+.mui-cc-send{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-send:hover:not(:disabled){opacity:.88}
 .mui-cc-send:active:not(:disabled){transform:scale(.97)}
 .mui-cc-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

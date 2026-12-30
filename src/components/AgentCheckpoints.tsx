@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconArcSpinner, IconCheck } from "./icons";
 
 export interface AgentCheckpoint {
@@ -55,7 +55,13 @@ const DEFAULT_LABELS: Required<AgentCheckpointsLabels> = {
   activeBranchAria: "New branch",
 };
 
-const EMPTY_CHECKPOINTS: AgentCheckpoint[] = [];
+const DEFAULT_CHECKPOINTS: AgentCheckpoint[] = [
+  { id: "start", label: "Initialized", timeLabel: "09:41", detail: "Accepted task: build four new agent workflow primitives" },
+  { id: "read", label: "Read spec", timeLabel: "09:42", detail: "Inspected shared.ts, icons.tsx, and existing motion tokens" },
+  { id: "code", label: "Generated code", timeLabel: "09:47", detail: "Wrote four self-contained component modules under src/components/" },
+  { id: "test", label: "Checks passed", timeLabel: "09:49", detail: "tsc --noEmit completed with 0 errors" },
+  { id: "deploy", label: "Staged preview", timeLabel: "09:52", detail: "Mounted on showcase page awaiting final sign-off" },
+];
 
 // 主轴与分叉轴像素几何（全部采用整数中心 X/Y，避免 DPR 缩放偏移）
 const MAIN_X = 10;       // 主轴中心 X（20px 宽轨道正中）
@@ -71,7 +77,7 @@ const checkpointsSignature = (list: AgentCheckpoint[]) =>
   JSON.stringify(list.map((c) => [c.id, c.label, c.timeLabel, c.detail]));
 
 export function AgentCheckpoints({
-  checkpoints = EMPTY_CHECKPOINTS,
+  checkpoints = DEFAULT_CHECKPOINTS,
   title: titleProp,
   onRewind,
   labels,
@@ -79,7 +85,7 @@ export function AgentCheckpoints({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
   const idPrefix = useId();
-  const shouldReduce = useHydratedReducedMotion();
+  const shouldReduce = useReducedMotion();
   const [nodes, setNodes] = useState<Node[]>(() => toNodes(checkpoints));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [abSpineHeight, setAbSpineHeight] = useState<number | null>(null);
@@ -249,7 +255,7 @@ export function AgentCheckpoints({
 
   return (
     <div className="mui-anim mui-ack">
-      <ComponentStyles name="AgentCheckpoints" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-ack-head">
         <span className="mui-ack-title">{title}</span>
         <span className="mui-ack-hint">{L.hint}</span>
@@ -432,7 +438,7 @@ export function AgentCheckpoints({
 
 const css = `
 .mui-ack,.mui-ack *{box-sizing:border-box}
-.mui-ack{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ack-in .25s ease-out both}
+.mui-ack{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ack-in .25s var(--mui-ease-out) both}
 @keyframes mui-ack-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .mui-ack-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
 .mui-ack-title{font-weight:600}
@@ -441,7 +447,7 @@ const css = `
 .mui-ack-list{list-style:none;margin:0;padding:0}
 .mui-ack-branch-zone{position:relative}
 .mui-ack-node{position:relative;display:flex;gap:12px;min-height:40px}
-.mui-ack-node>.mui-ack-body{animation:mui-ack-in .22s ease-out both}
+.mui-ack-node>.mui-ack-body{animation:mui-ack-in var(--mui-dur-base) var(--mui-ease-out) both}
 .mui-ack-branch-zone .mui-ack-node>.mui-ack-body{animation:none}
 .mui-ack-rail{position:relative;flex:none}
 .mui-ack-spine{position:absolute;width:2px;background:var(--mui-rail)}
@@ -450,15 +456,15 @@ const css = `
 .mui-ack-branch-stem{position:absolute;z-index:1;width:2px;background:var(--mui-blue);pointer-events:none}
 .mui-ack-branch-stem.full{top:0;bottom:0}
 .mui-ack-fork-svg{position:absolute;left:0;top:0;z-index:1;display:block;pointer-events:none;overflow:visible}
-.mui-ack-dot{position:absolute;z-index:2;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--mui-blue);color:var(--mui-primary-text);transition:background .2s ease-out,opacity .25s ease-out}
-.mui-ack-dot.status-current{background:var(--mui-bg);border:3px solid var(--mui-blue);animation:mui-ack-pulse 1.8s ease-out infinite}
+.mui-ack-dot{position:absolute;z-index:2;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--mui-blue);color:var(--mui-primary-text);transition:background var(--mui-dur-base) var(--mui-ease-out),opacity .25s var(--mui-ease-out)}
+.mui-ack-dot.status-current{background:var(--mui-bg);border:3px solid var(--mui-blue);animation:mui-ack-pulse 1.8s var(--mui-ease-out) infinite}
 @keyframes mui-ack-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mui-blue) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .mui-ack-dot.status-abandoned{background:var(--mui-bg);border:2px dashed var(--mui-border-strong);color:transparent;opacity:.65}
 .mui-ack-dot.status-running{background:var(--mui-bg)}
 .mui-ack-spinner{animation:mui-ack-spin .8s linear infinite}
 @keyframes mui-ack-spin{to{transform:rotate(360deg)}}
 .mui-ack-branch-body-anim{flex:1;min-width:0}
-.mui-ack-body{flex:1;min-width:0;margin:2px 0;border-radius:10px;transition:background .15s ease-out,opacity .3s ease-out}
+.mui-ack-body{flex:1;min-width:0;margin:2px 0;border-radius:10px;transition:background var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-slow) var(--mui-ease-out)}
 .mui-ack-node.abandoned .mui-ack-body{opacity:.48}
 .mui-ack-node.done .mui-ack-body:hover,.mui-ack-node.current .mui-ack-body:hover{background:var(--mui-surface-2)}
 .mui-ack-node.selected .mui-ack-body{background:var(--mui-blue-soft)}
@@ -473,7 +479,7 @@ const css = `
 .mui-ack-time{margin-left:auto;flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-ack-detail{display:block;margin:2px 0 0;font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere}
 .mui-ack-actions{padding:2px 10px 8px}
-.mui-ack-rewind{height:30px;padding:0 14px;border:0;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity .15s ease-out,transform .15s ease-out}
+.mui-ack-rewind{height:30px;padding:0 14px;border:0;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ack-rewind:hover{opacity:.85}
 .mui-ack-rewind:active{transform:scale(.97)}
 .mui-ack-rewind:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

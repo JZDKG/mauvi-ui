@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type AgentNodeStatus = "running" | "done" | "failed" | "waiting" | "idle";
@@ -105,7 +105,7 @@ function analyzeTree(root: AgentNode): TreeMeta {
 interface NodeViewProps {
   node: AgentNode;
   meta: TreeMeta;
-  collapsed: Set<string>;
+  collapsed: Record<string, boolean>;
   onToggle: (id: string) => void;
   idPrefix: string;
   ancestors: Set<AgentNode>;
@@ -121,7 +121,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, L, sta
   nextAncestors.add(node);
   const children = (node.children ?? []).filter((child) => !nextAncestors.has(child));
   const hasChildren = children.length > 0;
-  const isCollapsed = collapsed.has(node.id);
+  const isCollapsed = !!collapsed[node.id];
   const total = meta.totals.get(node.id) ?? safeCost(node.cost);
   const stats = meta.descStats.get(node.id) ?? [];
   const panelId = `${idPrefix}-${node.id}`;
@@ -198,7 +198,7 @@ function NodeView({ node, meta, collapsed, onToggle, idPrefix, ancestors, L, sta
                 <div className="mui-at-node is-child is-last">
                   <div className="mui-at-card-slot">
                     <button type="button" className="mui-at-summary" onClick={expandFromSummary}>
-                      {L.collapsedCount(stats.reduce((count, stat) => count + stat.n, 0))}
+                      {L.collapsedCount(children.length)}
                       {stats.map(({ s, n }) => (
                         <span key={s} className="mui-at-summary-stat">
                           <i className={`mui-at-dot small status-${s}`} aria-hidden="true" />
@@ -231,17 +231,15 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
     [L],
   );
   const idPrefix = useId();
-  const [collapsed, setCollapsed] = useState(() => new Set<string>());
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
 
   const meta = useMemo(() => analyzeTree(root), [root]);
 
   const toggle = (id: string) => {
-    const updated = new Set(collapsedRef.current);
-    const next = !updated.has(id);
-    if (next) updated.add(id);
-    else updated.delete(id);
+    const next = !collapsedRef.current[id];
+    const updated = { ...collapsedRef.current, [id]: next };
     collapsedRef.current = updated;
     setCollapsed(updated);
     onToggle?.(id, next);
@@ -249,7 +247,7 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
 
   return (
     <div className="mui-anim mui-at">
-      <ComponentStyles name="AgentTree" css={css} />
+      <style>{muiTokens + css}</style>
       <NodeView
         node={root}
         meta={meta}
@@ -266,7 +264,7 @@ export function AgentTree({ root, onToggle, labels }: AgentTreeProps) {
 
 const css = `
 .mui-at,.mui-at *{box-sizing:border-box}
-.mui-at{container:mui-at / inline-size;--mui-at-line:var(--mui-border-strong);font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-at{--mui-at-line:var(--mui-border-strong);font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-at-node{position:relative}
 /*
   精确整数连接线几何：
@@ -284,13 +282,7 @@ const css = `
 /* 末子级（含折叠摘要行）：单条连续圆角 L 形肘弯直达卡片高度 50%，下方绝不过冲 */
 .mui-at-node.is-child.is-last>.mui-at-card-slot::before{content:"";position:absolute;left:-14px;top:-8px;width:14px;height:calc(50% + 9px);border-left:2px solid var(--mui-at-line);border-bottom:2px solid var(--mui-at-line);border-bottom-left-radius:10px;pointer-events:none}
 /* 卡片仅淡入避免入场时边框与连接线分离 */
-.mui-at-card{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-at-in .26s ease-out both;transition:border-color .15s ease-out}
-.mui-at:has(.mui-at-toggle) .mui-at-card{display:grid;grid-template-columns:8px minmax(0,1fr) auto 26px}
-@container mui-at (max-width:420px){
-  .mui-at:has(.mui-at-toggle) .mui-at-card{grid-template-columns:8px minmax(0,1fr) 26px;row-gap:3px}
-  .mui-at-meta{grid-row:2;grid-column:2/-1}
-  .mui-at-toggle{grid-row:1;grid-column:3}
-}
+.mui-at-card{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-bg);box-shadow:var(--mui-shadow);animation:mui-at-in .26s var(--mui-ease-out) both;transition:border-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-at-card:hover{border-color:var(--mui-border-strong)}
 @keyframes mui-at-in{from{opacity:0}to{opacity:1}}
 .mui-at-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mui-faint)}
@@ -308,19 +300,19 @@ const css = `
 .mui-at-elapsed{color:var(--mui-muted)}
 .mui-at-cost{font-weight:600}
 .mui-at-subcost{font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-at-toggle{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-at-toggle{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast),transform var(--mui-dur-fast)}
 .mui-at-toggle:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-at-toggle:focus-visible,.mui-at-summary:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-at-toggle:active{transform:scale(.97)}
-.mui-at-toggle svg{transition:transform .22s ease-out;transform:rotate(-90deg)}
+.mui-at-toggle svg{transition:transform var(--mui-dur-base) var(--mui-ease-out);transform:rotate(-90deg)}
 .mui-at-toggle svg.open{transform:none}
-.mui-at-fold{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .26s ease-out,opacity .2s ease-out}
+.mui-at-fold{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .26s var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-at-fold.closed{grid-template-rows:0fr;opacity:0}
 .mui-at-fold-inner{overflow:hidden;min-height:0}
-.mui-at-summary-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s ease-out,opacity .2s ease-out}
+.mui-at-summary-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-slow) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-at-summary-fold.open{grid-template-rows:1fr;opacity:1}
 .mui-at-summary-fold-inner{overflow:hidden;min-height:0}
-.mui-at-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:8px 13px;border:1px dashed var(--mui-border-strong);border-radius:10px;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;text-align:left;transition:background .15s ease-out,color .15s,transform .15s}
+.mui-at-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:8px 13px;border:1px dashed var(--mui-border-strong);border-radius:10px;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;text-align:left;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast),transform var(--mui-dur-fast)}
 .mui-at-summary:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-at-summary:active{transform:scale(.97)}
 .mui-at-summary-stat{display:inline-flex;align-items:center;gap:5px}

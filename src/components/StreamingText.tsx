@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy, IconRefresh } from "./icons";
 
 export interface StreamingTextLabels {
@@ -63,8 +63,8 @@ const DEFAULT_LABELS: Required<StreamingTextLabels> = {
 const DEFAULT_TEXT =
   "Mauvi finished its health check: **all 3 executors are online** with zero backlog in the dispatch queue. The earlier build failure came from a `pnpm-lock.yaml` mismatch with `package.json`—dependencies were reinstalled automatically and **no manual action is needed**.";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const PILL_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const PILL_SPRING = muiMotion.spring.snappy;
 
 interface Token { text: string; bold: boolean; code: boolean }
 
@@ -142,7 +142,7 @@ export function StreamingText({
     { key: "normal", label: L.speedNormal, rate: 20 },
     { key: "fast", label: L.speedFast, rate: 48 },
   ] as const;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const groupId = useId();
   const tokens = useMemo(() => tokenize(text), [text]);
   const plainText = useMemo(() => tokens.map((t) => t.text).join(""), [tokens]);
@@ -286,7 +286,7 @@ export function StreamingText({
           animate={{ opacity: 1, y: 0 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
         >
-          <ComponentStyles name="StreamingText" css={css} />
+          <style>{muiTokens + css}</style>
           <div className="mui-st-head">
             <span className="mui-st-model">
               <span className="mui-st-dot" aria-hidden="true" />
@@ -396,12 +396,12 @@ const css = `
 .mui-st-body{min-height:72px;white-space:pre-wrap;word-break:break-word;color:var(--mui-text)}
 .mui-st-w{display:inline-block;max-width:100%;white-space:pre-wrap}
 @media (prefers-reduced-motion: no-preference){
-  .mui-st-w{animation:mui-st-word .18s ease-out both}
+  .mui-st-w{animation:mui-st-word var(--mui-dur-base) var(--mui-ease-out) both}
 }
 @keyframes mui-st-word{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 .mui-st-bold{font-weight:650}
 .mui-st-code{padding:1px 6px;margin:0 1px;border:1px solid var(--mui-border);border-radius:6px;background:var(--mui-surface-2);font:12px/1.5 var(--mui-mono);vertical-align:1px}
-.mui-st-cursor{display:inline-block;width:7px;height:14px;margin-left:2px;border-radius:1.5px;background:var(--mui-text);vertical-align:-2px;opacity:1;pointer-events:none;transition:opacity .18s ease-out}
+.mui-st-cursor{display:inline-block;width:7px;height:14px;margin-left:2px;border-radius:1.5px;background:var(--mui-text);vertical-align:-2px;opacity:1;pointer-events:none;transition:opacity var(--mui-dur-base) var(--mui-ease-out)}
 @media (prefers-reduced-motion: no-preference){
   .mui-st-cursor:not(.is-done){animation:mui-st-blink 1s steps(1) infinite}
 }
@@ -410,7 +410,7 @@ const css = `
 .mui-st-hint{color:var(--mui-muted)}
 .mui-st-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--mui-border)}
 .mui-st-seg{display:inline-flex;padding:2px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface)}
-.mui-st-seg-btn{position:relative;min-height:24px;padding:2px 11px;border:0;border-radius:6px;background:transparent;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:color .15s ease-out,transform .12s ease-out}
+.mui-st-seg-btn{position:relative;min-height:24px;padding:2px 11px;border:0;border-radius:6px;background:transparent;font:12.5px var(--mui-font);color:var(--mui-muted);cursor:pointer;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-st-seg-btn:hover{color:var(--mui-text)}
 .mui-st-seg-btn:active{transform:scale(.97)}
 .mui-st-seg-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
@@ -420,7 +420,7 @@ const css = `
 .mui-st-rate{font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-st-spacer{flex:1;min-width:4px}
 .mui-st-actions{display:inline-flex;align-items:center;gap:6px}
-.mui-st-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:0 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);white-space:nowrap;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .12s ease-out}
+.mui-st-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:0 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);white-space:nowrap;cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-st-btn:hover:not(:disabled){background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-st-btn:active:not(:disabled){transform:scale(.97)}
 .mui-st-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

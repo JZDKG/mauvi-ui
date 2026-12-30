@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconRefresh, IconX } from "./icons";
 
 export interface VoiceWaveformLabels {
@@ -31,15 +31,15 @@ export interface VoiceWaveformLabels {
 export interface VoiceWaveformProps {
   /** Controlled recording state; omit to use internal interactive state */
   recording?: boolean;
-  /** Initial recording state when uncontrolled (default false) */
+  /** Initial recording state when uncontrolled (default true for live demo) */
   defaultRecording?: boolean;
   /** Transcript text (streamed word-by-word during simulated recording/replay, or rendered directly) */
   transcript?: string;
   /** Optional explicit interim hypothesis text rendered in muted gray */
   interimTranscript?: string;
-  /** Number of vertical waveform bars (default 42) */
+  /** Number of vertical waveform bars (default 30) */
   barCount?: number;
-  /** Controlled elapsed seconds. Omit to use the built-in clock. */
+  /** Controlled or initial elapsed seconds */
   durationSec?: number;
   onToggle?: (recording: boolean) => void;
   onClear?: () => void;
@@ -72,7 +72,10 @@ const DEFAULT_LABELS: Required<VoiceWaveformLabels> = {
   clearedAnnouncement: "Cleared voice transcript",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const DEFAULT_SCRIPT =
+  "Run the integration suite inside an isolated sandbox, collect any failing snapshots, and draft a concise rollback plan before deploying.";
+
+const EASE_OUT = muiMotion.ease.out;
 
 const MicIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -96,7 +99,7 @@ function tokenizeSpeech(text: string): string[] {
 }
 
 function formatClock(sec: number): string {
-  const s = Number.isFinite(sec) ? Math.max(0, Math.floor(sec)) : 0;
+  const s = Math.max(0, Math.floor(sec));
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
   return `${mm}:${ss}`;
@@ -112,11 +115,11 @@ function staticBarScale(i: number, total: number, active: boolean): number {
 
 export function VoiceWaveform({
   recording: recordingProp,
-  defaultRecording = false,
-  transcript = "",
+  defaultRecording = true,
+  transcript = DEFAULT_SCRIPT,
   interimTranscript,
   barCount = 42,
-  durationSec,
+  durationSec = 0,
   onToggle,
   onClear,
   onReplay,
@@ -124,7 +127,7 @@ export function VoiceWaveform({
   labels,
 }: VoiceWaveformProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const safeBars = Math.min(48, Math.max(12, Math.round(barCount)));
 
   const tokens = useMemo(() => tokenizeSpeech(transcript), [transcript]);
@@ -141,8 +144,7 @@ export function VoiceWaveform({
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isReplaying, setIsReplaying] = useState<boolean>(false);
   const [cleared, setCleared] = useState<boolean>(false);
-  const [localElapsed, setElapsed] = useState(0);
-  const elapsed = isReplaying ? localElapsed : (durationSec ?? localElapsed);
+  const [elapsed, setElapsed] = useState<number>(durationSec);
   const [wordStep, setWordStep] = useState<number>(() =>
     reduceMotion || !(recordingProp ?? defaultRecording) ? wordIndices.length : 0,
   );
@@ -249,18 +251,17 @@ export function VoiceWaveform({
 
   // 1s elapsed timer while active
   useEffect(() => {
-    if (!waveMoving || (!isReplaying && durationSec !== undefined)) return;
+    if (!waveMoving) return;
     const id = window.setInterval(() => {
       setElapsed((s) => s + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [waveMoving, isReplaying, durationSec]);
+  }, [waveMoving]);
 
   // Typewriter word-by-word streaming dictation
   useEffect(() => {
-    // An explicit interim value controls live input, never replay.
-    if (!waveMoving || (!isReplaying && interimTranscript !== undefined)) return;
-    if (reduceMotion && wordStep !== wordIndices.length) {
+    if (!waveMoving || interimTranscript !== undefined) return;
+    if (reduceMotion) {
       setWordStep(wordIndices.length);
       return;
     }
@@ -269,7 +270,6 @@ export function VoiceWaveform({
       const doneTimer = window.setTimeout(() => {
         if (isReplaying) {
           setIsReplaying(false);
-          setAnnounce("");
         } else if (!isControlled) {
           setIsRecording(false);
           onToggleRef.current?.(false);
@@ -283,12 +283,12 @@ export function VoiceWaveform({
       setWordStep((w) => Math.min(wordIndices.length, w + 1));
     }, stepMs);
     return () => window.clearTimeout(id);
-  }, [waveMoving, wordStep, wordIndices.length, reduceMotion, interimTranscript, isReplaying, isControlled, transcript]);
+  }, [waveMoving, wordStep, wordIndices.length, reduceMotion, interimTranscript, isReplaying, isControlled]);
 
   // Compute finalized vs interim slices
   const { finalText, interimText } = useMemo(() => {
     if (cleared) return { finalText: "", interimText: "" };
-    if (!isReplaying && interimTranscript !== undefined) {
+    if (interimTranscript !== undefined) {
       return { finalText: transcript, interimText: interimTranscript };
     }
     if (wordIndices.length === 0 || wordStep <= 0) {
@@ -303,12 +303,14 @@ export function VoiceWaveform({
       finalWordCount > 0 ? wordIndices[finalWordCount - 1] + 1 : 0;
 
     const fin = tokens.slice(0, splitTokenIdx).join("");
-    const inter = tokens.slice(splitTokenIdx, endTokenIdx + 1).join("");
+    const inter = showInterim
+      ? tokens.slice(splitTokenIdx, endTokenIdx + 1).join("")
+      : tokens.slice(splitTokenIdx, endTokenIdx + 1).join("");
 
     return showInterim
       ? { finalText: fin, interimText: inter }
       : { finalText: fin + inter, interimText: "" };
-  }, [cleared, interimTranscript, transcript, wordIndices, wordStep, waveMoving, tokens, isReplaying]);
+  }, [cleared, interimTranscript, transcript, wordIndices, wordStep, waveMoving, tokens]);
 
   useEffect(() => {
     onTranscriptChangeRef.current?.(finalText, interimText);
@@ -328,18 +330,13 @@ export function VoiceWaveform({
   const stopSession = useCallback(() => {
     setIsReplaying(false);
     setIsPaused(false);
-    if (isReplaying) {
-      setAnnounce("");
-      setWordStep(wordIndices.length);
-      return;
-    }
     if (!cleared && wordStep === 0 && !isControlled) {
       setWordStep(wordIndices.length);
     }
     if (!isControlled) setIsRecording(false);
     setAnnounce(L.stoppedAnnouncement);
     onToggle?.(false);
-  }, [cleared, wordStep, isControlled, wordIndices.length, L.stoppedAnnouncement, onToggle, isReplaying]);
+  }, [cleared, wordStep, isControlled, wordIndices.length, L.stoppedAnnouncement, onToggle]);
 
   const handleMicToggle = () => {
     if (isRecording || isReplaying) {
@@ -350,8 +347,12 @@ export function VoiceWaveform({
   };
 
   const handlePauseResume = () => {
-    setIsPaused(!isPaused);
-    setAnnounce(isPaused ? L.startedAnnouncement : L.pausedAnnouncement);
+    setIsPaused((p) => {
+      const next = !p;
+      if (next) setAnnounce(L.pausedAnnouncement);
+      else setAnnounce(L.startedAnnouncement);
+      return next;
+    });
   };
 
   const handleReplay = () => {
@@ -361,7 +362,7 @@ export function VoiceWaveform({
     setElapsed(0);
     setWordStep(reduceMotion ? wordIndices.length : 0);
     setIsReplaying(!reduceMotion);
-    setAnnounce(reduceMotion ? "" : L.replayingAnnouncement);
+    setAnnounce(L.replayingAnnouncement);
     onReplay?.();
   };
 
@@ -401,7 +402,7 @@ export function VoiceWaveform({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="VoiceWaveform" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-vw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -461,7 +462,7 @@ export function VoiceWaveform({
                 <button
                   type="button"
                   className="mui-vw-btn"
-                  disabled={!transcript || isReplaying}
+                  disabled={cleared && !transcript}
                   onClick={handleReplay}
                 >
                   <IconRefresh size={12} />
@@ -520,7 +521,6 @@ export function VoiceWaveform({
 const css = `
 .mui-vw,.mui-vw *{box-sizing:border-box}
 .mui-vw{
-  container:mui-vw / inline-size;
   --mui-vw-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -557,7 +557,7 @@ const css = `
   align-items:center;
   justify-content:center;
   cursor:pointer;
-  transition:background-color .16s ease-out,border-color .16s ease-out,color .16s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vw-mic:hover{background:var(--mui-surface-2)}
 .mui-vw-mic:active{transform:scale(.95)}
@@ -576,7 +576,7 @@ const css = `
   pointer-events:none;
 }
 @media (prefers-reduced-motion: no-preference){
-  .mui-vw-mic-pulse{animation:mui-vw-ring 1.6s cubic-bezier(.22,1,.36,1) infinite}
+  .mui-vw-mic-pulse{animation:mui-vw-ring 1.6s var(--mui-ease-out) infinite}
 }
 @keyframes mui-vw-ring{
   0%{transform:scale(.88);opacity:.55}
@@ -630,20 +630,20 @@ const css = `
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:min(3px,1%);
+  gap:3px;
   width:100%;
   height:26px;
 }
 .mui-vw-col{
   flex:1;
-  min-width:1px;
+  min-width:2px;
   max-width:5px;
   height:100%;
   border-radius:99px;
   background:var(--mui-border-strong);
   transform-origin:50% 50%;
   will-change:transform;
-  transition:background-color .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-vw.state-rec .mui-vw-col,
 .mui-vw.state-replay .mui-vw-col{
@@ -671,7 +671,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vw-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-vw-btn:active:not(:disabled){transform:scale(.97)}
@@ -735,7 +735,7 @@ const css = `
   outline-offset:2px;
 }
 
-@container mui-vw (max-width:480px){
+@media (max-width:520px){
   .mui-vw-bar{flex-wrap:wrap}
   .mui-vw-controls{width:100%;justify-content:flex-end}
 }

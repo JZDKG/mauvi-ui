@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export type SettingType = "switch" | "select" | "slider" | "text";
@@ -30,9 +30,6 @@ export interface SettingsPanelLabels {
   title?: string;
   saving?: string;
   saved?: string;
-  saveFailed?: string;
-  pending?: string;
-  dangerFailed?: string;
   searchPlaceholder?: string;
   searchAria?: string;
   clearSearchAria?: string;
@@ -54,10 +51,10 @@ export interface SettingsPanelLabels {
 
 export interface SettingsPanelProps {
   groups?: SettingGroup[];
-  /** 返回 true 或成功的 Promise 确认保存，false 或抛错表示失败；无回执时仅更新本地值。 */
-  onChange?: (id: string, value: SettingValue) => unknown;
-  /** 仅提供此回调时显示危险区。确认方式同 onChange。 */
-  onDanger?: (action: DangerAction) => unknown;
+  /** 任一设置改动时回调（面板内即时保存指示为模拟） */
+  onChange?: (id: string, value: SettingValue) => void;
+  /** 危险区确认执行后回调 */
+  onDanger?: (action: DangerAction) => void;
   labels?: SettingsPanelLabels;
 }
 
@@ -65,9 +62,6 @@ const DEFAULT_LABELS: Required<SettingsPanelLabels> = {
   title: "Settings",
   saving: "Saving…",
   saved: "Saved",
-  saveFailed: "Save failed",
-  pending: "Working…",
-  dangerFailed: "Action failed",
   searchPlaceholder: "Search settings…",
   searchAria: "Search settings",
   clearSearchAria: "Clear search",
@@ -121,27 +115,10 @@ interface DangerSpec {
   confirm: string;
 }
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const SWITCH_SPRING = muiMotion.spring.snappy;
 
-type Receipt = "confirmed" | "failed" | "unknown";
-
-async function requestReceipt(run: () => unknown): Promise<Receipt> {
-  try {
-    const result = run();
-    if (typeof (result as PromiseLike<unknown> | undefined)?.then === "function") {
-      return (await result) === false ? "failed" : "confirmed";
-    }
-    return result === true ? "confirmed" : result === false ? "failed" : "unknown";
-  } catch {
-    return "failed";
-  }
-}
-
-function decimalPlaces(value: number) {
-  const [digits, exponent] = String(value).split("e");
-  return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent ?? 0));
-}
+type SaveState = "idle" | "saving" | "saved";
 
 function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
   return Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i.value])));
@@ -156,7 +133,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
     ],
     [L],
   );
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const baseId = useId();
   const modalTitleId = `${baseId}-danger-title`;
   const modalDescId = `${baseId}-danger-desc`;
@@ -164,15 +141,11 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   const [values, setValues] = useState<Record<string, SettingValue>>(() => flattenValues(groups));
   const prevPropValuesRef = useRef<Record<string, SettingValue>>(values);
   const [query, setQuery] = useState("");
-  const [saves, setSaves] = useState(() => new Map<string, Receipt | "saving">());
-  const saveRequests = useRef(new Map<string, symbol>());
-  const statuses = groups.flatMap((group) => group.items.map((item) => saves.get(item.id)));
-  const saveState = statuses.includes("failed") ? "failed"
-    : statuses.includes("saving") ? "saving" : statuses.includes("unknown") ? "idle"
-    : statuses.includes("confirmed") ? "saved" : "idle";
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   const [confirming, setConfirming] = useState<DangerSpec | null>(null);
-  const [dangerState, setDangerState] = useState<"pending" | "failed" | DangerAction | null>(null);
-  const armedAction = useRef<DangerAction | null>(null);
+  const [executed, setExecuted] = useState<string | null>(null);
+  const saveTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const executedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const dangerTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -180,25 +153,20 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   const overlayPressedRef = useRef(false);
 
   useEffect(() => {
-    if (saveState !== "saved") return;
-    const timer = setTimeout(() => setSaves(new Map()), 1700);
-    return () => clearTimeout(timer);
-  }, [saves, saveState]);
-
-  useEffect(() => {
-    if (!dangerState || dangerState === "pending") return;
-    const timer = setTimeout(() => setDangerState(null), 2800);
-    return () => clearTimeout(timer);
-  }, [dangerState]);
+    return () => {
+      saveTimers.current.forEach(clearTimeout);
+      if (executedTimer.current) clearTimeout(executedTimer.current);
+    };
+  }, []);
 
   // 同步外部 props 更新（仅同步发生变化的项，避免内联数组重渲染覆盖本地编辑）
   useEffect(() => {
     const nextPropValues = flattenValues(groups);
     const prevPropValues = prevPropValuesRef.current;
-    const patch: Record<string, SettingValue> = Object.create(null);
+    const patch: Record<string, SettingValue> = {};
     let changed = false;
     for (const [id, val] of Object.entries(nextPropValues)) {
-      if (!Object.hasOwn(prevPropValues, id) || !Object.is(prevPropValues[id], val)) {
+      if (!(id in prevPropValues) || !Object.is(prevPropValues[id], val)) {
         patch[id] = val;
         changed = true;
       }
@@ -222,34 +190,27 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       .filter((g) => g.items.length > 0);
   }, [groups, query]);
 
-  const update = async (id: string, value: SettingValue) => {
+  const update = (id: string, value: SettingValue) => {
     setValues((v) => ({ ...v, [id]: value }));
-    const request = Symbol();
-    saveRequests.current.set(id, request);
-    setSaves((prev) => {
-      const next = new Map(prev);
-      for (const [key, state] of next) {
-        if (state === "confirmed" || state === "unknown") next.delete(key);
-      }
-      return next.set(id, "saving");
-    });
-    const result = await requestReceipt(() => onChange?.(id, value));
-    if (saveRequests.current.get(id) !== request) return;
-    saveRequests.current.delete(id);
-    setSaves((prev) => new Map(prev).set(id, result));
+    onChange?.(id, value);
+    // 模拟即时保存：保存中 spinner → 已保存对勾 → 淡出
+    saveTimers.current.forEach(clearTimeout);
+    saveTimers.current = [];
+    setSaveState("saving");
+    saveTimers.current.push(setTimeout(() => setSaveState("saved"), 600));
+    saveTimers.current.push(setTimeout(() => setSaveState("idle"), 2300));
   };
 
-  const closeConfirmation = () => {
-    armedAction.current = null;
+  const runDanger = () => {
+    if (!confirming) return;
+    onDanger?.(confirming.action);
+    setExecuted(confirming.label);
     setConfirming(null);
-  };
-
-  const runDanger = async () => {
-    if (!onDanger || !confirming || armedAction.current !== confirming.action) return;
-    closeConfirmation();
-    setDangerState("pending");
-    const result = await requestReceipt(() => onDanger(confirming.action));
-    setDangerState(result === "confirmed" ? confirming.action : result === "failed" ? "failed" : null);
+    if (executedTimer.current) clearTimeout(executedTimer.current);
+    executedTimer.current = setTimeout(() => {
+      executedTimer.current = null;
+      setExecuted(null);
+    }, 2800);
   };
 
   useEffect(() => {
@@ -261,7 +222,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       const onKey = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
           e.preventDefault();
-          closeConfirmation();
+          setConfirming(null);
           return;
         }
         if (e.key === "Tab" && modalRef.current) {
@@ -294,7 +255,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   }, [confirming]);
 
   const renderControl = (item: SettingItem, controlId: string, labelId: string, descId?: string) => {
-    const value = Object.hasOwn(values, item.id) ? values[item.id] : item.value;
+    const value = values[item.id] ?? item.value;
     switch (item.type) {
       case "switch": {
         const on = value === true;
@@ -340,8 +301,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
         const safeStep = item.step && Number.isFinite(item.step) && item.step > 0 ? item.step : 1;
         const rawNum = typeof value === "number" ? value : Number(value);
         const safeNum = Math.min(max, Math.max(min, Number.isFinite(rawNum) ? rawNum : min));
-        const decimals = Math.max(decimalPlaces(min), decimalPlaces(safeStep));
-        const formatted = decimals <= 100 ? safeNum.toFixed(decimals) : String(safeNum);
+        const decimals = safeStep < 1 ? Math.max(1, (String(safeStep).split(".")[1] ?? "").length) : 0;
+        const formatted = decimals > 0 ? safeNum.toFixed(decimals) : String(Math.round(safeNum));
         const progressPct = max > min ? ((safeNum - min) / (max - min)) * 100 : 0;
         return (
           <span className="mui-sp-slider-wrap">
@@ -387,7 +348,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
     >
-      <ComponentStyles name="SettingsPanel" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-sp-head">
         <span className="mui-sp-title">{L.title}</span>
         <span className="mui-sp-save-slot" role="status" aria-live="polite">
@@ -418,7 +379,6 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
                 {L.saved}
               </motion.span>
             )}
-            {saveState === "failed" && <span key="failed" className="mui-sp-failed">{L.saveFailed}</span>}
           </AnimatePresence>
         </span>
       </div>
@@ -471,25 +431,20 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
         ))
       )}
 
-      {onDanger && <section className="mui-sp-danger">
+      <section className="mui-sp-danger">
         <h3 className="mui-sp-danger-title">{L.dangerZoneTitle}</h3>
         <AnimatePresence initial={false}>
-          {dangerState && (
+          {executed && (
             <motion.div
-              key={dangerState}
-              className={dangerState === "failed" ? "mui-sp-failed" : dangerState === "pending" ? "mui-sp-save" : "mui-sp-executed"}
+              key={executed}
+              className="mui-sp-executed"
               role="status"
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
             >
-              {dangerState === "failed" ? L.dangerFailed : dangerState === "pending" ? L.pending : (
-                <>
-                  <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>
-                  {L.executedPrefix(dangerState === "delete" ? L.dangerDeleteLabel : L.dangerClearLabel)}
-                </>
-              )}
+              <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>{L.executedPrefix(executed)}
             </motion.div>
           )}
         </AnimatePresence>
@@ -502,11 +457,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             <button
               type="button"
               className={`mui-sp-danger-btn${d.action === "delete" ? " solid" : ""}`}
-              disabled={dangerState === "pending"}
               onClick={(e) => {
                 dangerTriggerRef.current = e.currentTarget;
-                armedAction.current = d.action;
-                setDangerState(null);
                 setConfirming(d);
               }}
             >
@@ -514,7 +466,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             </button>
           </div>
         ))}
-      </section>}
+      </section>
 
       <AnimatePresence>
         {confirming && (
@@ -530,7 +482,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             }}
             onClick={(e) => {
               if (overlayPressedRef.current && e.target === e.currentTarget) {
-                closeConfirmation();
+                setConfirming(null);
               }
               overlayPressedRef.current = false;
             }}
@@ -555,7 +507,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
                   ref={cancelBtnRef}
                   type="button"
                   className="mui-sp-btn"
-                  onClick={closeConfirmation}
+                  onClick={() => setConfirming(null)}
                 >
                   {L.cancel}
                 </button>
@@ -584,12 +536,12 @@ const css = `
 @keyframes mui-sp-rot{to{transform:rotate(360deg)}}
 .mui-sp-search{position:relative;display:flex;align-items:center;margin-top:12px}
 .mui-sp-search-icon{position:absolute;left:10px;color:var(--mui-muted);pointer-events:none}
-.mui-sp-search input{width:100%;box-sizing:border-box;min-height:36px;padding:7px 34px 7px 32px;border:1px solid var(--mui-border);border-radius:9px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background-color .15s ease-out}
+.mui-sp-search input{width:100%;box-sizing:border-box;min-height:36px;padding:7px 34px 7px 32px;border:1px solid var(--mui-border);border-radius:9px;background:var(--mui-surface);font:13px var(--mui-font);color:var(--mui-text);transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-search input:focus{border-color:var(--mui-border-strong);background:var(--mui-bg)}
 .mui-sp-search input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-search input::placeholder{color:var(--mui-faint)}
 .mui-sp-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
-.mui-sp-search-clear{position:absolute;right:5px;display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-sp-search-clear{position:absolute;right:5px;display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-search-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-sp-search-clear:active{transform:scale(.97)}
 .mui-sp-search-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -602,14 +554,14 @@ const css = `
 label.mui-sp-row-label{cursor:pointer}
 .mui-sp-row-desc{margin-top:1px;font-size:12.5px;color:var(--mui-muted)}
 .mui-sp-row-control{flex:0 0 auto;max-width:100%}
-.mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .15s ease-out}
+.mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-switch:active{transform:scale(.97)}
 .mui-sp-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-switch.on{background:var(--mui-primary);box-shadow:inset 0 0 0 1px var(--mui-primary)}
-.mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color .18s ease-out}
+.mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color var(--mui-dur-base) var(--mui-ease-out)}
 .mui-sp-switch.on .mui-sp-knob{background:var(--mui-primary-text)}
 .mui-sp-select-wrap{position:relative;display:inline-block}
-.mui-sp-select{appearance:none;-webkit-appearance:none;min-height:32px;padding:5px 30px 5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}
+.mui-sp-select{appearance:none;-webkit-appearance:none;min-height:32px;padding:5px 30px 5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-select:hover{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-select:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-select:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
@@ -618,30 +570,28 @@ label.mui-sp-row-label{cursor:pointer}
 .mui-sp-slider{--sp-track:4px;--sp-thumb:14px;--sp-progress:0%;appearance:none;-webkit-appearance:none;width:140px;max-width:100%;min-block-size:24px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .mui-sp-slider:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:4px}
 .mui-sp-slider::-webkit-slider-runnable-track{height:var(--sp-track);border-radius:99px;background:linear-gradient(to right,var(--mui-primary) var(--sp-progress),var(--mui-surface-2) var(--sp-progress));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-border-strong) 55%,transparent)}
-.mui-sp-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--sp-thumb);height:var(--sp-thumb);margin-top:calc((var(--sp-track) - var(--sp-thumb)) / 2);border-radius:50%;border:1.5px solid var(--mui-primary);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);transition:transform .15s ease-out,border-color .15s ease-out}
+.mui-sp-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--sp-thumb);height:var(--sp-thumb);margin-top:calc((var(--sp-track) - var(--sp-thumb)) / 2);border-radius:50%;border:1.5px solid var(--mui-primary);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);transition:transform var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-slider::-webkit-slider-thumb:active{transform:scale(1.1)}
 .mui-sp-slider::-moz-range-track{height:var(--sp-track);border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-border-strong) 55%,transparent)}
 .mui-sp-slider::-moz-range-progress{height:var(--sp-track);border-radius:99px;background:var(--mui-primary)}
 .mui-sp-slider::-moz-range-thumb{width:var(--sp-thumb);height:var(--sp-thumb);border-radius:50%;border:1.5px solid var(--mui-primary);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm)}
 .mui-sp-slider-value{min-width:34px;text-align:right;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mui-text)}
-.mui-sp-text{width:180px;max-width:100%;box-sizing:border-box;min-height:32px;padding:5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);transition:border-color .15s ease-out,background-color .15s ease-out}
+.mui-sp-text{width:180px;max-width:100%;box-sizing:border-box;min-height:32px;padding:5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-text:hover{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-text:focus{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-sp-text:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-sp-noresult{margin-top:16px;padding:30px 16px;border:1px dashed var(--mui-border-strong);border-radius:12px;text-align:center}
 .mui-sp-noresult-title{font-weight:600;color:var(--mui-text)}
 .mui-sp-noresult-desc{margin:4px 0 12px;font-size:12.5px;color:var(--mui-muted)}
-.mui-sp-btn{min-height:30px;padding:0 14px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-sp-btn{min-height:30px;padding:0 14px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:500;color:var(--mui-text);cursor:pointer;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-btn:hover{background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-sp-btn:active{transform:scale(.97)}
 .mui-sp-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-danger{margin-top:20px;padding:4px 14px 6px;border:1px solid color-mix(in srgb,var(--mui-red) 34%,transparent);border-radius:14px;background:var(--mui-red-soft)}
 .mui-sp-danger-title{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--mui-red)}
-.mui-sp-failed{color:var(--mui-red);font-size:12px;font-weight:600}
-.mui-sp-danger-btn:disabled{cursor:wait}
 .mui-sp-danger .mui-sp-row{border-bottom-color:color-mix(in srgb,var(--mui-red) 16%,transparent)}
 .mui-sp-executed{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 11px;border-radius:8px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600}
-.mui-sp-danger-btn{flex:none;min-height:30px;padding:0 14px;border:1px solid color-mix(in srgb,var(--mui-red) 42%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-sp-danger-btn{flex:none;min-height:30px;padding:0 14px;border:1px solid color-mix(in srgb,var(--mui-red) 42%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-danger-btn:hover{background:color-mix(in srgb,var(--mui-red) 10%,var(--mui-bg));border-color:var(--mui-red)}
 .mui-sp-danger-btn:active{transform:scale(.97)}
 .mui-sp-danger-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -658,7 +608,7 @@ label.mui-sp-row-label{cursor:pointer}
 .mui-sp-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 @media (prefers-reduced-motion: reduce){
   .mui-sp-spin{animation:none!important}
-  .mui-sp-search-clear,.mui-sp-switch,.mui-sp-btn,.mui-sp-danger-btn,.mui-sp-select,.mui-sp-text{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-sp-search-clear,.mui-sp-switch,.mui-sp-btn,.mui-sp-danger-btn,.mui-sp-select,.mui-sp-text{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-sp-search-clear:active,.mui-sp-switch:active,.mui-sp-btn:active,.mui-sp-danger-btn:active{transform:none}
   .mui-sp-slider::-webkit-slider-thumb:active{transform:none}
 }

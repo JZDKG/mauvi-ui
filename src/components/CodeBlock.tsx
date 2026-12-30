@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { muiTokens, resolveLabels } from "./shared";
 import { IconCheck, IconCopy, IconX } from "./icons";
 
 export interface CodeBlockLabels {
@@ -57,8 +57,7 @@ function legacyCopy(text: string): boolean {
 }
 
 function highlightSegment(tok: string, keyPrefix: string): ReactNode[] {
-  // 只从标识符起点尝试匹配，避免长名称在没有左括号时被逐后缀扫描。
-  return tok.split(/(?<![\w$])([A-Za-z_$][\w$]*)(?=\s*\()/g).flatMap((part, i) => {
+  return tok.split(/([A-Za-z_$][\w$]*)(?=\s*\()/g).flatMap((part, i) => {
     if (i % 2 === 1 && /^[A-Za-z_$][\w$]*$/.test(part) && !KEYWORDS.test(part)) {
       return [<span key={`${keyPrefix}-f${i}`} className="mui-cb-fn">{part}</span>];
     }
@@ -167,7 +166,7 @@ export function CodeBlock({
       className={`mui-anim mui-cb ${shell ? "shell" : ""} ${showNums ? "has-nums" : "no-nums"}`}
       style={rootStyle}
     >
-      <ComponentStyles name="CodeBlock" css={css} />
+      <style>{muiTokens + css}</style>
       {!shell && (
         <div className="mui-cb-head">
           <span className="mui-cb-file">{filename ?? language ?? "code"}</span>
@@ -216,7 +215,7 @@ const css = `
   overflow:hidden;
   font:13px/1.5 var(--mui-font);
   color:var(--mui-text);
-  animation:mui-cb-in .2s cubic-bezier(.22,1,.36,1) both;
+  animation:mui-cb-in var(--mui-dur-base) var(--mui-ease-out) both;
 }
 [data-theme="dark"] .mui-cb{
   --mui-cb-kw:#a78bfa;
@@ -285,7 +284,7 @@ const css = `
   font-weight:500;
   line-height:1.4;
   white-space:nowrap;
-  transition:opacity .16s ease-out,transform .18s cubic-bezier(.22,1,.36,1);
+  transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-cb-tip.show{
   opacity:1;
@@ -312,7 +311,7 @@ const css = `
   background:none;
   color:var(--mui-icon);
   cursor:pointer;
-  transition:color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cb-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cb-copy:active{transform:scale(.97)}
@@ -323,7 +322,7 @@ const css = `
   grid-area:1/1;
   display:grid;
   place-items:center;
-  transition:opacity .16s ease-out,transform .18s cubic-bezier(.22,1,.36,1);
+  transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-cb-copy[data-state="idle"] .mui-cb-icon-copy{opacity:1;transform:scale(1)}
 .mui-cb-copy[data-state="idle"] .mui-cb-icon-ok,
@@ -376,8 +375,8 @@ const css = `
 .mui-cb-com{color:var(--mui-cb-com)}
 @media (prefers-reduced-motion: reduce){
   .mui-cb{animation:none}
-  .mui-cb-tip,.mui-cb-icon{transform:none!important;transition:opacity .15s ease-out!important}
-  .mui-cb-copy{transition:color .15s ease-out,background-color .15s ease-out!important}
+  .mui-cb-tip,.mui-cb-icon{transform:none!important;transition:opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
+  .mui-cb-copy{transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-cb-copy:active{transform:none}
 }
 `;

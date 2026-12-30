@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**48 open-source React components for AI agent interfaces.**
+**52 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -14,13 +14,19 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 ## Install
 
-Not on npm yet — copy the component files you need from `src/components/` into your project, together with the shared `shared.ts` and `icons.tsx`. One file per component, styles included.
+Not on npm yet. Three ways to get a component (React 19 required):
 
-Requires React 19. Components with richer motion use the [Motion](https://motion.dev) library — install it too if you use them:
+**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
-npm install motion
+npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 ```
+
+Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
+
+**2. Copy the file** — take what you need from `src/components/`, together with the shared `shared.ts` and `icons.tsx`. One file per component, styles included. Components with richer motion need `npm install motion`.
+
+**3. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
 ## Components
 
@@ -34,7 +40,7 @@ npm install motion
 | `AgentActivityLog` | Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now |
 | `SegmentedControl` | Segmented control in pills / track / underline forms, draggable, keyboard-friendly |
 | `NotificationStack` | Paper-stack notifications; the next card springs in when one is dismissed |
-| `ApprovalCard` | Action preview with risk level, in-card shortcuts, countdown and optional undo |
+| `ApprovalCard` | Action approval card: risk badge, action preview, ⌘⏎/Esc, countdown, undo |
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
 | `AgentTree` | Live sub-agent tree: breathing status dots, cost roll-up, foldable branches |
 | `TraceWaterfall` | Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary |
@@ -75,35 +81,33 @@ npm install motion
 | `ExecutorCard` | CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row |
 | `McpServerCard` | MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result |
 
+| `AgentMetroMap` | Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines |
+| `WebSearchTrail` | Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary |
+| `AttachmentTray` | Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter |
+| `EffortSlider` | Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes |
+
 ## Usage
 
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
 
-export function Example() {
-  return (
-    <>
-      <ToolCallCard
-        name="shell"
-        summary="Run pnpm test"
-        status="running"
-        args={{ cmd: "pnpm test" }}
-      />
+<ToolCallCard
+  name="shell"
+  summary="Run pnpm test"
+  status="running"
+  args={{ cmd: "pnpm test" }}
+/>
 
-      <DecisionInbox
-        items={[{
-          id: "1",
-          title: "Allow this shell command?",
-          detail: "pnpm build",
-          risk: "medium",
-          actions: ["Approve", "Reject"],
-        }]}
-        onDecide={(id, action) => console.log(id, action)}
-      />
-    </>
-  );
-}
+<DecisionInbox
+  items={[{
+    id: "1",
+    title: "Allow this shell command?",
+    detail: "pnpm build",
+    risk: "medium",
+    actions: ["Approve", "Reject"],
+  }]}
+  onDecide={(id, action) => console.log(id, action)}
+/>
 ```
 
 Dark mode:
@@ -112,15 +116,6 @@ Dark mode:
 <html data-theme="dark">
 ```
 
-## Integrating with a host application
-
-- Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
-- AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
-- AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
-- Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
-- Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.
-- For secret writes, wizard submissions, evidence archives and rework requests, return the Promise for the operation. Returning `false`, throwing or rejecting allows a retry. A synchronous handler that returns nothing confirms the operation immediately. Keep secrets out of props and logs.
-
 ## Local development
 
 ```bash
@@ -128,12 +123,27 @@ npm install
 npm run dev        # showcase page (interactive demos + props + code)
 npm run build      # typecheck + production build
 npm run typecheck  # typecheck only
-npx playwright install chromium
-npm test           # builds, package consumers, SSR and Chromium regressions
-npm pack           # prepack builds the library from a clean checkout
 ```
 
-The packed library requires React 19, React DOM 19 and Motion 15. The single-file workflow only needs Motion when a copied component imports it. Tests use the installed Chromium or the executable selected by `CHROMIUM_PATH`.
+## Motion tokens
+
+Every component moves on one timing system, defined in `shared.ts` — CSS variables (`--mui-dur-*`, `--mui-ease-*`) for stylesheet transitions and a `muiMotion` object for Motion:
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `duration.instant` | 0.10s | press feedback |
+| `duration.fast` | 0.15s | hover / color |
+| `duration.base` | 0.20s | enter / exit |
+| `duration.slow` | 0.28s | layout / expand |
+| `duration.slower` | 0.40s | emphasis |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | default deceleration |
+| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | moves |
+| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | overshoot settle |
+| `spring.snappy` | stiffness 500, damping 36 | pills, toggles, thumbs |
+| `spring.gentle` | stiffness 320, damping 30 | cards, layout |
+| `spring.settle` | stiffness 260, damping 26 | stacked entrances |
+
+Plus `stagger` (0.04s per item), `rise` (6px), `blur` (4px) and `press` (scale 0.97) for entrances. Retune the whole library by editing these tokens; `prefers-reduced-motion` is respected throughout.
 
 ## Design principles
 

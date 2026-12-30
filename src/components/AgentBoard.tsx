@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 
 export interface AgentBoardColumn {
@@ -69,7 +69,16 @@ const DEFAULT_COLUMNS: AgentBoardColumn[] = [
   { id: "done", label: "Done" },
 ];
 
-const EMPTY_CARDS: AgentBoardCard[] = [];
+const DEFAULT_CARDS: AgentBoardCard[] = [
+  { id: "c1", title: "Audit Mauvi routing graph", agent: "Researcher", columnId: "queued", elapsedLabel: "—", cost: 0 },
+  { id: "c2", title: "Add dark theme tokens", agent: "Designer", columnId: "queued", elapsedLabel: "—", cost: 0, priority: "low" },
+  { id: "c3", title: "Implement AgentBoard drag & drop", agent: "Coder", columnId: "running", elapsedLabel: "6m 12s", cost: 0.42, priority: "high" },
+  { id: "c4", title: "Run full TypeScript check", agent: "Tester", columnId: "running", elapsedLabel: "1m 48s", cost: 0.08 },
+  { id: "c5", title: "Push mauvi-ui release tag", agent: "Coder", columnId: "approval", elapsedLabel: "12m 03s", cost: 0.67, priority: "high" },
+  { id: "c6", title: "Prune legacy build artifacts", agent: "Ops", columnId: "approval", elapsedLabel: "3m 20s", cost: 0.11 },
+  { id: "c7", title: "Build interactive component showcase", agent: "Designer", columnId: "done", elapsedLabel: "18m 41s", cost: 1.24 },
+  { id: "c8", title: "Fix AutonomyDial arrow-key roving focus", agent: "Coder", columnId: "done", elapsedLabel: "9m 07s", cost: 0.53 },
+];
 
 const COLUMN_DOT: Record<string, string> = {
   queued: "var(--mui-faint)",
@@ -78,8 +87,8 @@ const COLUMN_DOT: Record<string, string> = {
   done: "var(--mui-green)",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const CARD_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.9 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const CARD_SPRING = muiMotion.spring.snappy;
 
 const formatCost = (cost: string | number) => {
   if (typeof cost === "number") return Number.isFinite(cost) ? `$${cost.toFixed(2)}` : "—";
@@ -99,13 +108,13 @@ type PendingFocus = {
 
 export function AgentBoard({
   columns = DEFAULT_COLUMNS,
-  cards: cardsProp = EMPTY_CARDS,
+  cards: cardsProp = DEFAULT_CARDS,
   onMove,
   labels,
 }: AgentBoardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [cards, setCards] = useState<AgentBoardCard[]>(cardsProp);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
@@ -223,9 +232,9 @@ export function AgentBoard({
         className="mui-anim mui-ab"
         initial={reduceMotion ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+        transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
       >
-        <ComponentStyles name="AgentBoard" css={css} />
+        <style>{muiTokens + css}</style>
         {columns.map((col, colIdx) => {
           const colCards = cardsByCol.get(col.id) ?? [];
           const approval = isApprovalColumn(col);
@@ -265,7 +274,7 @@ export function AgentBoard({
                   aria-label={L.columnCountAria(colCards.length)}
                   initial={reduceMotion ? false : { opacity: 0.6, scale: 0.86 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
                 >
                   {colCards.length}
                 </motion.span>
@@ -370,7 +379,7 @@ export function AgentBoard({
                       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduceMotion ? { opacity: 0 } : { opacity: 0 }}
-                      transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                      transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
                     >
                       {overColumnId === col.id ? L.dropHereActive : L.dropHereIdle}
                     </motion.div>
@@ -415,7 +424,7 @@ const css = `
   border:1px solid var(--mui-border);
   border-radius:14px;
   background:var(--mui-ab-col-bg);
-  transition:border-color .16s ease-out,background-color .16s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ab-col.over{
   border-style:dashed;
@@ -424,7 +433,7 @@ const css = `
 }
 .mui-ab-col-head{display:flex;align-items:center;gap:6px;padding:1px 3px 9px}
 .mui-ab-col-dot{width:7px;height:7px;border-radius:50%;flex:none}
-.mui-ab-col-dot.pulse{animation:mui-ab-pulse 1.8s ease-out infinite}
+.mui-ab-col-dot.pulse{animation:mui-ab-pulse 1.8s var(--mui-ease-out) infinite}
 @keyframes mui-ab-pulse{
   0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mui-blue) 45%,transparent)}
   70%{box-shadow:0 0 0 6px transparent}
@@ -466,7 +475,7 @@ const css = `
   background:var(--mui-ab-card-bg);
   box-shadow:var(--mui-shadow-sm);
   cursor:grab;
-  transition:border-color .15s ease-out,background-color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ab-card:hover{border-color:var(--mui-border-strong)}
 .mui-ab-card:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -513,7 +522,7 @@ const css = `
   color:var(--mui-muted);
   cursor:pointer;
   opacity:.6;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ab-card:hover .mui-ab-move-btn:not(:disabled),
 .mui-ab-card:focus-within .mui-ab-move-btn:not(:disabled){opacity:1}
@@ -547,7 +556,7 @@ const css = `
   color:var(--mui-muted);
   font-size:12px;
   text-align:center;
-  transition:border-color .15s ease-out,color .15s ease-out,background-color .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ab-empty.over{
   border-color:var(--mui-blue);
@@ -557,7 +566,7 @@ const css = `
 .mui-ab-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
 @media (prefers-reduced-motion: reduce){
   .mui-ab-col-dot.pulse{animation:none!important}
-  .mui-ab-card,.mui-ab-move-btn{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ab-card,.mui-ab-move-btn{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ab-card:active:not(.dragging),.mui-ab-move-btn:active:not(:disabled){transform:none}
 }
 `;

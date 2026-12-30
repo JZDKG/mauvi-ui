@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, animate, motion, useMotionValue } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type HealthRunStatus = "success" | "failed" | "retry";
@@ -75,9 +75,32 @@ const DEFAULT_LABELS: Required<AgentHealthCardLabels> = {
   recentErrorsHeading: "Recent errors",
 };
 
+const DEFAULT_RUNS: HealthRun[] = [
+  { status: "success", label: "09:02", detail: "Summarized session history · 1.6s" },
+  { status: "success", label: "09:14", detail: "Updated demo fixtures · 2.1s" },
+  { status: "success", label: "09:31", detail: "Typecheck passed · 0.9s" },
+  { status: "retry", label: "09:47", detail: "Transient socket jitter, succeeded on retry" },
+  { status: "success", label: "10:05", detail: "Refreshed showcase build · 1.8s" },
+  { status: "success", label: "10:22", detail: "Answered quota query · 1.2s" },
+  { status: "failed", label: "10:40", detail: "GitHub API timeout (30s)" },
+  { status: "success", label: "11:03", detail: "Compiled daily digest · 3.4s" },
+  { status: "success", label: "11:19", detail: "Patched ANSI parser · 2.6s" },
+  { status: "success", label: "11:36", detail: "Synced barrel exports · 1.1s" },
+  { status: "retry", label: "12:02", detail: "HTTP 429 rate limit, succeeded after backoff" },
+  { status: "success", label: "12:18", detail: "Reviewed PR #12 · 2.9s" },
+  { status: "success", label: "12:41", detail: "Published preview build · 1.7s" },
+  { status: "success", label: "13:05", detail: "Sent schedule reminder · 0.8s" },
+];
+
+const DEFAULT_ERRORS: HealthError[] = [
+  { title: "GitHub API timeout: GET /repos/JZDKG/mauvi-ui", time: "10:40" },
+  { title: "HTTP 429 rate limit — automatically retried with backoff", time: "12:02" },
+  { title: "Subprocess exited with code 1 (tsc type error)", time: "Yesterday 22:17" },
+];
+
 type HealthLevel = "healthy" | "degraded" | "critical";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 const clampPct = (v: number) => (Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
 
@@ -114,11 +137,11 @@ function useAnimatedPct(target: number, reduceMotion: boolean | null) {
 
 export function AgentHealthCard({
   name: nameProp,
-  successRate,
-  avgResponse = "—",
-  errorRate,
-  runs = [],
-  errors = [],
+  successRate = 94.6,
+  avgResponse = "1.8s",
+  errorRate = 3.2,
+  runs = DEFAULT_RUNS,
+  errors = DEFAULT_ERRORS,
   labels,
 }: AgentHealthCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
@@ -133,18 +156,16 @@ export function AgentHealthCard({
     degraded: L.levelDegraded,
     critical: L.levelCritical,
   };
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [activeBar, setActiveBar] = useState<number | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorsPanelId = useId();
   const tipIdBase = useId();
 
-  const hasSuccess = successRate !== undefined && Number.isFinite(successRate);
-  const hasError = errorRate !== undefined && Number.isFinite(errorRate);
-  const safeSuccess = hasSuccess ? clampPct(successRate) : 0;
-  const safeError = hasError ? clampPct(errorRate) : 0;
-  const level = hasSuccess && hasError ? healthLevel(safeSuccess, safeError) : null;
+  const safeSuccess = clampPct(successRate);
+  const safeError = clampPct(errorRate);
+  const level = healthLevel(safeSuccess, safeError);
 
   const successNum = useAnimatedPct(safeSuccess, reduceMotion);
   const errorNum = useAnimatedPct(safeError, reduceMotion);
@@ -185,8 +206,8 @@ export function AgentHealthCard({
 
   const activeRun = activeBar !== null ? runs[activeBar] : null;
   const activeTipId = activeBar !== null ? `${tipIdBase}-tip-${activeBar}` : undefined;
-  const barColor = level === null ? "var(--mui-muted)"
-    : level === "healthy"
+  const barColor =
+    level === "healthy"
       ? "var(--mui-green)"
       : level === "degraded"
         ? "var(--mui-amber)"
@@ -221,24 +242,20 @@ export function AgentHealthCard({
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="AgentHealthCard" css={css} />
+        <style>{muiTokens + css}</style>
         <div className="mui-ahc-head">
           <span className="mui-ahc-name">{name}</span>
-          {level && <span className={`mui-ahc-level ${level}`}>
+          <span className={`mui-ahc-level ${level}`}>
             <i className="mui-ahc-level-dot" aria-hidden="true" />
             {levelLabels[level]}
-          </span>}
+          </span>
         </div>
 
         <div className="mui-ahc-metrics">
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">
-              {hasSuccess ? (
-                <>
-                  <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
-                  <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
-                </>
-              ) : "—"}
+              <span className="mui-ahc-sr">{safeSuccess.toFixed(1)}%</span>
+              <span ref={successNum.ref} aria-hidden="true">{successNum.initial}</span>
             </div>
             <div className="mui-ahc-metric-label">{L.metricSuccessRate}</div>
           </div>
@@ -248,25 +265,21 @@ export function AgentHealthCard({
           </div>
           <div className="mui-ahc-metric">
             <div className="mui-ahc-metric-value">
-              {hasError ? (
-                <>
-                  <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
-                  <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
-                </>
-              ) : "—"}
+              <span className="mui-ahc-sr">{safeError.toFixed(1)}%</span>
+              <span ref={errorNum.ref} aria-hidden="true">{errorNum.initial}</span>
             </div>
             <div className="mui-ahc-metric-label">{L.metricErrorRate}</div>
           </div>
         </div>
 
-        {hasSuccess && <div
+        <div
           className="mui-ahc-rail"
           role="progressbar"
           aria-label={L.metricSuccessRate}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(safeSuccess)}
-          aria-valuetext={`${safeSuccess.toFixed(1)}%${level ? ", " + levelLabels[level] : ""}`}
+          aria-valuetext={`${safeSuccess.toFixed(1)}%, ${levelLabels[level]}`}
         >
           <motion.span
             className="mui-ahc-rail-fill"
@@ -275,7 +288,7 @@ export function AgentHealthCard({
             animate={{ scaleX: safeSuccess / 100 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.55, ease: EASE_OUT }}
           />
-        </div>}
+        </div>
 
         <div className="mui-ahc-runs-head">
           <span>{L.recentRunsHeading(runs.length)}</span>
@@ -405,7 +418,6 @@ export function AgentHealthCard({
 
 const css = `
 .mui-ahc{
-  container:mui-ahc / inline-size;
   --mui-ahc-amber-text:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -428,15 +440,14 @@ const css = `
 .mui-ahc-level.critical{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-ahc-level.critical .mui-ahc-level-dot{background:var(--mui-red)}
 .mui-ahc-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;padding:12px 0;border-top:1px solid var(--mui-border)}
-.mui-ahc-metric{padding:0 min(4cqi,14px);min-width:0}
+.mui-ahc-metric{padding:0 14px;min-width:0}
 .mui-ahc-metric:first-child{padding-left:0}
-.mui-ahc-metric:last-child{padding-right:0}
 .mui-ahc-metric + .mui-ahc-metric{border-left:1px solid var(--mui-border)}
-.mui-ahc-metric-value{font-size:clamp(20px,8cqi,24px);line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mui-text)}
+.mui-ahc-metric-value{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mui-text)}
 .mui-ahc-metric-label{margin-top:2px;font-size:12px;color:var(--mui-muted)}
 .mui-ahc-rail{height:4px;border-radius:99px;background:var(--mui-surface-2);overflow:hidden}
 .mui-ahc-rail-fill{display:block;width:100%;height:100%;border-radius:inherit;transform-origin:left center}
-.mui-ahc-runs-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--mui-text)}
+.mui-ahc-runs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--mui-text)}
 .mui-ahc-legend{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--mui-muted);white-space:nowrap}
 .mui-ahc-legend i{width:7px;height:7px;border-radius:2px;margin-left:7px}
 .mui-ahc-legend i:first-child{margin-left:0}
@@ -446,7 +457,7 @@ const css = `
 .mui-ahc-empty{margin-top:8px;padding:12px;border:1px dashed var(--mui-border-strong);border-radius:10px;font-size:12.5px;color:var(--mui-muted);text-align:center}
 .mui-ahc-bars-wrap{position:relative;margin-top:8px}
 .mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;min-height:32px}
-.mui-ahc-bar-btn{position:relative;flex:1;min-width:0;min-height:32px;display:flex;align-items:flex-end;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;transition:opacity .15s ease-out}
+.mui-ahc-bar-btn{position:relative;flex:1;min-width:0;min-height:32px;display:flex;align-items:flex-end;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;transition:opacity var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ahc-bar-btn.is-dimmed{opacity:.42}
 .mui-ahc-bar-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
 .mui-ahc-bar{display:block;width:100%;height:28px;border-radius:4px;transform-origin:bottom center}
@@ -455,7 +466,7 @@ const css = `
 .mui-ahc-bar.failed{background:var(--mui-red);height:14px}
 .mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:220px;padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;z-index:10;box-shadow:var(--mui-shadow)}
 .mui-ahc-tooltip span{opacity:.8}
-.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:6px 0;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s ease-out,transform .12s ease-out}
+.mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:8px 2px 2px;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-ahc-errors-toggle:hover{color:var(--mui-muted)}
 .mui-ahc-errors-toggle:active{transform:scale(.99)}
 .mui-ahc-errors-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;border-radius:6px}

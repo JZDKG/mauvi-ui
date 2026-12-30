@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy } from "./icons";
 
 export type ScheduleRunStatus = "success" | "failed" | "running" | "skipped";
@@ -19,8 +19,6 @@ export interface ScheduleCardLabels {
   toggleAria?: (name: string) => string;
   copyCronAria?: (cron: string) => string;
   copiedCron?: string;
-  copyFailed?: string;
-  runFailed?: string;
   nextRunHeading?: string;
   pausedCountdown?: string;
   runningNow?: string;
@@ -61,9 +59,7 @@ export interface ScheduleCardProps {
   /** Recent execution history rendered as interactive status dots */
   recentRuns?: ScheduleRunRecord[];
   onToggle?: (enabled: boolean) => void;
-  /** Return true or a resolving Promise to confirm, false or a rejection to retry.
-   * If the callback only notifies the host, update recentRuns to end the wait. */
-  onRunNow?: () => unknown;
+  onRunNow?: () => void;
   labels?: ScheduleCardLabels;
 }
 
@@ -73,15 +69,13 @@ const DEFAULT_LABELS: Required<ScheduleCardLabels> = {
   toggleAria: (name) => `Toggle schedule: ${name}`,
   copyCronAria: (cron) => `Copy cron expression ${cron}`,
   copiedCron: "Copied",
-  copyFailed: "Copy failed",
-  runFailed: "Run failed",
   nextRunHeading: "Next run in",
   pausedCountdown: "Schedule paused — automatic runs suspended",
-  runningNow: "Waiting for confirmation…",
+  runningNow: "Executing scheduled run…",
   dueNow: "Starting momentarily…",
   recentRunsHeading: "Recent runs",
   runNow: "Run now",
-  runningBtn: "Pending…",
+  runningBtn: "Running…",
   justNowLabel: "Just now",
   manualDoneDetail: "1.2s · Manual run completed",
   statusSuccess: "Succeeded",
@@ -92,12 +86,22 @@ const DEFAULT_LABELS: Required<ScheduleCardLabels> = {
     [timeLabel, statusLabel, detail].filter(Boolean).join(" · "),
   enabledAnnouncement: (name) => `Enabled schedule: ${name}`,
   pausedAnnouncement: (name) => `Paused schedule: ${name}`,
-  triggeredAnnouncement: (name) => `Requested an immediate run for ${name}`,
+  triggeredAnnouncement: (name) => `Triggered immediate run for ${name}`,
 };
 
-const NO_RUNS: ScheduleRunRecord[] = [];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+const DEFAULT_RECENT_RUNS: ScheduleRunRecord[] = [
+  { id: "r1", status: "success", timeLabel: "Mon 09:00", detail: "11.4s · Delivered digest" },
+  { id: "r2", status: "success", timeLabel: "Tue 09:00", detail: "9.8s · Delivered digest" },
+  { id: "r3", status: "failed", timeLabel: "Wed 09:00", detail: "30.0s · Slack webhook timeout" },
+  { id: "r4", status: "success", timeLabel: "Thu 09:00", detail: "12.1s · Recovered & sent" },
+  { id: "r5", status: "skipped", timeLabel: "Fri 09:00", detail: "No new commits in window" },
+  { id: "r6", status: "success", timeLabel: "Mon 09:00", detail: "10.6s · 4 PRs summarized" },
+  { id: "r7", status: "success", timeLabel: "Today 09:00", detail: "8.9s · 6 PRs summarized" },
+];
+
+const DEFAULT_OFFSET_MS = (2 * 3600 + 14 * 60 + 38) * 1000;
+const EASE_OUT = muiMotion.ease.out;
+const SWITCH_SPRING = muiMotion.spring.snappy;
 
 const ClockIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -114,11 +118,11 @@ const PlayIcon = () => (
 
 function resolveTargetMs(nextRun: Date | number | string | undefined, mountTime: number): { targetMs: number | null; staticText: string | null } {
   if (nextRun === undefined) {
-    return { targetMs: null, staticText: null };
+    return { targetMs: mountTime + DEFAULT_OFFSET_MS, staticText: null };
   }
   if (nextRun instanceof Date) {
     const t = nextRun.getTime();
-    return Number.isFinite(t) ? { targetMs: t, staticText: null } : { targetMs: null, staticText: null };
+    return Number.isFinite(t) ? { targetMs: t, staticText: null } : { targetMs: mountTime + DEFAULT_OFFSET_MS, staticText: null };
   }
   if (typeof nextRun === "number") {
     if (!Number.isFinite(nextRun) || nextRun <= 0) return { targetMs: mountTime, staticText: null };
@@ -134,7 +138,7 @@ function resolveTargetMs(nextRun: Date | number | string | undefined, mountTime:
 }
 
 function formatCountdown(remainMs: number): string {
-  const totalSec = Math.max(0, Math.ceil(remainMs / 1000));
+  const totalSec = Math.max(0, Math.floor(remainMs / 1000));
   const days = Math.floor(totalSec / 86400);
   const hours = Math.floor((totalSec % 86400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
@@ -151,122 +155,121 @@ function formatCountdown(remainMs: number): string {
 }
 
 export function ScheduleCard({
-  name = "",
-  cron = "",
-  description,
+  name = "Morning PR & CI Digest",
+  cron = "0 9 * * 1-5",
+  description = "Weekdays at 9:00 AM",
   enabled: enabledProp,
   defaultEnabled = true,
   nextRun,
-  timezone,
-  agent,
-  recentRuns: runs = NO_RUNS,
+  timezone = "UTC",
+  agent = "Reporter",
+  recentRuns: recentRunsProp = DEFAULT_RECENT_RUNS,
   onToggle,
   onRunNow,
   labels,
 }: ScheduleCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
 
-  const [localEnabled, setIsEnabled] = useState(defaultEnabled);
-  const isEnabled = enabledProp ?? localEnabled;
-  const [clock, setClock] = useState({ base: 0, now: 0 });
-  const [manualRunning, setManualRunning] = useState(false);
+  const mountRef = useRef<number>(Date.now());
+  const [isEnabled, setIsEnabled] = useState<boolean>(enabledProp ?? defaultEnabled);
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [runs, setRuns] = useState<ScheduleRunRecord[]>(recentRunsProp);
+  const [manualRunning, setManualRunning] = useState<boolean>(false);
   const [selectedRunIdx, setSelectedRunIdx] = useState<number | null>(null);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const [announce, setAnnounce] = useState("");
-  const copyTimer = useRef<number | undefined>(undefined);
-  const copyRequest = useRef(0);
-  const runRequest = useRef(0);
-  const pending = useRef(false);
-  const lastRun = runs.at(-1);
-  const prevEnabled = useRef(isEnabled);
+  const [cronCopied, setCronCopied] = useState<boolean>(false);
+  const [announce, setAnnounce] = useState<string>("");
 
-  // A relative nextRun belongs to the instant that input arrived. Pausing
-  // the clock must not change the target, but replacing the input must.
+  const timersRef = useRef<number[]>([]);
+
   useEffect(() => {
-    const now = Date.now();
-    setClock({ base: now, now });
+    if (enabledProp !== undefined) setIsEnabled(enabledProp);
+  }, [enabledProp]);
+
+  useEffect(() => {
+    setRuns(recentRunsProp);
+  }, [recentRunsProp]);
+
+  useEffect(() => {
+    mountRef.current = Date.now();
+    setNow(Date.now());
   }, [nextRun]);
-  const { targetMs, staticText } = resolveTargetMs(nextRun, clock.base);
-  const remainMs = targetMs === null ? 0 : Math.max(0, targetMs - clock.now);
+
+  // Live 1s countdown ticker while enabled
   useEffect(() => {
-    if (!isEnabled || targetMs === null) return;
-    const tick = () => {
-      const now = Date.now();
-      setClock((prev) => ({ ...prev, now }));
-    };
-    tick();
-    const id = window.setInterval(tick, 1000);
+    if (!isEnabled) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
     return () => window.clearInterval(id);
-  }, [isEnabled, targetMs]);
+  }, [isEnabled]);
 
-  useEffect(() => {
-    if (prevEnabled.current !== isEnabled) {
-      prevEnabled.current = isEnabled;
-      setAnnounce(isEnabled ? L.enabledAnnouncement(name) : L.pausedAnnouncement(name));
-    }
-  }, [isEnabled, L, name]);
+  useEffect(() => () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+  }, []);
 
-  useEffect(() => {
-    pending.current = false;
-    setManualRunning(false);
-    setSelectedRunIdx(null);
-    setAnnounce("");
-    return () => { runRequest.current++; };
-  }, [name, cron, lastRun?.id, lastRun?.status, lastRun?.timeLabel, runs.length]);
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+  };
 
-  useEffect(() => {
-    setCopyState("idle");
-    return () => {
-      copyRequest.current++;
-      window.clearTimeout(copyTimer.current);
-    };
-  }, [cron]);
+  const { targetMs, staticText } = useMemo(
+    () => resolveTargetMs(nextRun, mountRef.current),
+    [nextRun],
+  );
+
+  const remainMs = targetMs !== null ? Math.max(0, targetMs - now) : 0;
 
   const toggleSwitch = () => {
-    if (enabledProp === undefined) setIsEnabled(!isEnabled);
-    onToggle?.(!isEnabled);
+    const next = !isEnabled;
+    if (enabledProp === undefined) setIsEnabled(next);
+    if (next) {
+      setNow(Date.now());
+      setAnnounce(L.enabledAnnouncement(name));
+    } else {
+      setAnnounce(L.pausedAnnouncement(name));
+    }
+    onToggle?.(next);
   };
 
   const copyCron = async () => {
-    const request = ++copyRequest.current;
-    window.clearTimeout(copyTimer.current);
-    setCopyState("idle");
     try {
-      await navigator.clipboard.writeText(cron);
-      if (request !== copyRequest.current) return;
-      setCopyState("copied");
-      setAnnounce(L.copiedCron);
+      await navigator.clipboard?.writeText(cron);
     } catch {
-      if (request !== copyRequest.current) return;
-      setCopyState("failed");
-      setAnnounce(L.copyFailed);
+      // Clipboard unavailable
     }
-    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 1400);
+    setCronCopied(true);
+    scheduleTimer(() => setCronCopied(false), 1400);
   };
 
-  const triggerManualRun = async () => {
-    if (pending.current || !onRunNow) return;
-    const request = ++runRequest.current;
-    pending.current = true;
+  const triggerManualRun = () => {
+    if (manualRunning) return;
     setManualRunning(true);
     setAnnounce(L.triggeredAnnouncement(name));
-    try {
-      const result = onRunNow();
-      const asyncResult = result && typeof result === "object" && "then" in result;
-      if (!asyncResult && typeof result !== "boolean") return;
-      if ((await result) === false) throw new Error("Run declined");
-    } catch {
-      if (request === runRequest.current) setAnnounce(L.runFailed);
-    }
-    if (request === runRequest.current) {
-      pending.current = false;
+    onRunNow?.();
+
+    const pendingId = `manual-${Date.now()}`;
+    setRuns((prev) => [
+      ...prev.slice(-7),
+      { id: pendingId, status: "running", timeLabel: L.justNowLabel, detail: L.runningNow },
+    ]);
+
+    scheduleTimer(() => {
       setManualRunning(false);
-    }
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.id === pendingId
+            ? { ...r, status: "success", timeLabel: L.justNowLabel, detail: L.manualDoneDetail }
+            : r,
+        ),
+      );
+    }, 1250);
   };
 
-  const cronCopied = copyState === "copied";
-  const cronFeedback = cronCopied ? L.copiedCron : copyState === "failed" ? L.copyFailed : L.copyCronAria(cron);
   const statusLabels: Record<ScheduleRunStatus, string> = {
     success: L.statusSuccess,
     failed: L.statusFailed,
@@ -286,7 +289,7 @@ export function ScheduleCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="ScheduleCard" css={css} />
+        <style>{muiTokens + css}</style>
         <span className="mui-sc-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -302,17 +305,16 @@ export function ScheduleCard({
               {agent && <span className="mui-sc-agent">{agent}</span>}
             </div>
             <div className="mui-sc-cron-row">
-              {cron && <button
+              <button
                 type="button"
                 className={`mui-sc-cron ${cronCopied ? "copied" : ""}`}
                 aria-label={L.copyCronAria(cron)}
-                title={cronFeedback}
+                title={cronCopied ? L.copiedCron : L.copyCronAria(cron)}
                 onClick={copyCron}
               >
                 <code>{cron}</code>
                 {cronCopied ? <IconCheck size={11} /> : <IconCopy size={11} />}
-              </button>}
-              {copyState === "failed" && <span className="mui-sc-desc">{L.copyFailed}</span>}
+              </button>
               <span className="mui-sc-desc">
                 {description}
                 {timezone ? ` (${timezone})` : ""}
@@ -327,7 +329,6 @@ export function ScheduleCard({
             <button
               type="button"
               role="switch"
-              disabled={enabledProp !== undefined && !onToggle}
               aria-checked={isEnabled}
               aria-label={L.toggleAria(name)}
               className={`mui-sc-switch ${isEnabled ? "on" : ""}`}
@@ -343,9 +344,9 @@ export function ScheduleCard({
         </div>
 
         {/* Countdown readout strip */}
-        {(nextRun !== undefined || onRunNow) && <div className="mui-sc-countdown-box">
+        <div className="mui-sc-countdown-box">
           <div className="mui-sc-countdown-main">
-            {nextRun !== undefined && <span className="mui-sc-micro">{L.nextRunHeading}</span>}
+            <span className="mui-sc-micro">{L.nextRunHeading}</span>
             <AnimatePresence mode="wait" initial={false}>
               {manualRunning ? (
                 <motion.div
@@ -368,8 +369,8 @@ export function ScheduleCard({
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
                   transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT }}
                 >
-                  {targetMs === null || clock.base === 0 ? (
-                    <span>{staticText ?? ""}</span>
+                  {staticText ? (
+                    <span>{staticText}</span>
                   ) : remainMs > 0 ? (
                     <span className="mui-sc-digits">{formatCountdown(remainMs)}</span>
                   ) : (
@@ -391,7 +392,7 @@ export function ScheduleCard({
             </AnimatePresence>
           </div>
 
-          {onRunNow && <button
+          <button
             type="button"
             className="mui-sc-run-btn"
             disabled={manualRunning}
@@ -399,12 +400,11 @@ export function ScheduleCard({
           >
             <PlayIcon />
             <span>{manualRunning ? L.runningBtn : L.runNow}</span>
-          </button>}
-        </div>}
-        {announce === L.runFailed && <div className="mui-sc-countdown-box">{announce}</div>}
+          </button>
+        </div>
 
         {/* Footer: Recent execution status dots & summary */}
-        {runs.length > 0 && <div
+        <div
           className="mui-sc-foot"
           onMouseLeave={() => setSelectedRunIdx(null)}
         >
@@ -422,7 +422,7 @@ export function ScheduleCard({
                   onMouseEnter={() => setSelectedRunIdx(i)}
                   onFocus={() => setSelectedRunIdx(i)}
                   onBlur={() => setSelectedRunIdx(null)}
-                  onClick={() => setSelectedRunIdx(i)}
+                  onClick={() => setSelectedRunIdx((cur) => (cur === i ? null : i))}
                 >
                   <i className={`mui-sc-dot ${r.status}`} aria-hidden="true" />
                 </button>
@@ -439,7 +439,7 @@ export function ScheduleCard({
               {inspectedRun.detail && <span className="detail">· {inspectedRun.detail}</span>}
             </span>
           )}
-        </div>}
+        </div>
       </motion.div>
     </MotionConfig>
   );
@@ -457,7 +457,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-sc{--mui-sc-amber-text:var(--mui-amber)}
 .mui-sc-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -481,7 +481,7 @@ const css = `
   background:var(--mui-blue-soft);
   color:var(--mui-blue);
   flex:none;
-  transition:background-color .18s ease-out,color .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-sc.is-paused .mui-sc-icon{
   background:var(--mui-surface-2);
@@ -516,7 +516,7 @@ const css = `
   color:var(--mui-text);
   font:550 11.5px/1 var(--mui-mono);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-cron code{font:inherit}
 .mui-sc-cron svg{color:var(--mui-faint)}
@@ -542,7 +542,7 @@ const css = `
   font-size:12px;
   font-weight:550;
   color:var(--mui-muted);
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-state.on{color:var(--mui-green-text);font-weight:600}
 
@@ -557,7 +557,7 @@ const css = `
   box-shadow:inset 0 0 0 1px var(--mui-border-strong);
   cursor:pointer;
   flex:none;
-  transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-switch:active{transform:scale(.97)}
 .mui-sc-switch i{
@@ -645,7 +645,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-run-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-sc-run-btn:active:not(:disabled){transform:scale(.97)}
@@ -682,7 +682,7 @@ const css = `
   height:8px;
   border-radius:50%;
   display:block;
-  transition:transform .15s ease-out,box-shadow .15s ease-out;
+  transition:transform var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-dot-btn:hover .mui-sc-dot,
 .mui-sc-dot-btn.selected .mui-sc-dot{

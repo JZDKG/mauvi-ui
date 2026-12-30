@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export interface ModelOption {
@@ -62,7 +62,7 @@ const DEFAULT_MODELS: ModelOption[] = [
   { id: "qwen-local", name: "Qwen Local", desc: "Runs on-device — data stays local with zero marginal cost", speed: "Fast", price: "Free" },
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function speedClass(speed?: string): string {
   if (!speed) return "plain";
@@ -82,7 +82,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -98,31 +98,34 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
   const [statusMsg, setStatusMsg] = useState("");
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const current = models.find((m) => m.id === selected)
-    ?? (value === undefined ? models.find((m) => m.recommended) ?? models[0] : undefined);
-  const initialRows = useMemo<Row[]>(() => [
-    ...models.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
-    ...models.filter((m) => !m.recommended).map((model) => ({ model, group: L.groupAll })),
-  ], [models, L]);
+  const current = models.find((m) => m.id === selected) ?? models[0];
 
   const rows = useMemo<Row[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return initialRows;
-    return models
-      .filter((m) => m.name.toLowerCase().includes(q) || (m.desc ?? "").toLowerCase().includes(q))
-      .map((model) => ({ model, group: L.groupSearchResults }));
-  }, [models, query, initialRows, L]);
+    const match = (m: ModelOption) =>
+      !q || m.name.toLowerCase().includes(q) || (m.desc ?? "").toLowerCase().includes(q);
+    const filtered = models.filter(match);
+    if (q) return filtered.map((model) => ({ model, group: L.groupSearchResults }));
+    return [
+      ...filtered.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
+      ...filtered.map((model) => ({ model, group: L.groupAll })),
+    ];
+  }, [models, query, L]);
 
   const activeIndex = rows.length === 0 ? -1 : Math.min(Math.max(highlight, 0), rows.length - 1);
 
   const openPanel = (initialOffset?: "start" | "end") => {
     setQuery("");
+    const initialRows: Row[] = [
+      ...models.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
+      ...models.map((model) => ({ model, group: L.groupAll })),
+    ];
     if (initialOffset === "end" && initialRows.length > 0) {
       setHighlight(initialRows.length - 1);
     } else if (initialOffset === "start") {
       setHighlight(0);
     } else {
-      const idx = initialRows.findIndex((r) => r.model.id === current?.id);
+      const idx = initialRows.findIndex((r) => r.model.id === selected);
       setHighlight(idx >= 0 ? idx : 0);
     }
     setOpen(true);
@@ -271,7 +274,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
         }
       }}
     >
-      <ComponentStyles name="ModelPicker" css={css} />
+      <style>{muiTokens + css}</style>
       <span className="mui-mp-sr" role="status" aria-live="polite">{statusMsg}</span>
       <button
         ref={triggerRef}
@@ -300,7 +303,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.985 }}
-            transition={reduceMotion ? { duration: 0.1 } : { duration: 0.17, ease: EASE_OUT }}
+            transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.17, ease: EASE_OUT }}
             style={{ transformOrigin: "top left" }}
           >
             <div className="mui-mp-search">
@@ -374,7 +377,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
                       <div key={g.group} role="group" aria-labelledby={g.id}>
                         <div id={g.id} className="mui-mp-group" role="presentation">{g.group}</div>
                         {g.items.map(({ row, index: i }) => {
-                          const isSelected = row.model.id === current?.id;
+                          const isSelected = row.model.id === selected;
                           const isActive = i === activeIndex;
                           return (
                             <button
@@ -394,7 +397,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
                                   className={`mui-mp-row-hl ${isSelected ? "selected" : ""}`}
                                   layoutId={`${listboxId}-hl`}
                                   aria-hidden="true"
-                                  transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                                  transition={muiMotion.spring.snappy}
                                 />
                               )}
                               <span className="mui-mp-row-content">
@@ -412,7 +415,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
                                       className="mui-mp-check-icon"
                                       initial={reduceMotion ? false : { scale: 0.72, opacity: 0 }}
                                       animate={{ scale: 1, opacity: 1 }}
-                                      transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }}
+                                      transition={reduceMotion ? { duration: 0 } : muiMotion.spring.snappy}
                                     >
                                       <IconCheck size={15} />
                                     </motion.span>
@@ -452,7 +455,7 @@ const css = `
   color:var(--mui-text);
   cursor:pointer;
   font:inherit;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-trigger:hover{background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-mp-trigger.open{border-color:var(--mui-border-strong);background:var(--mui-surface)}
@@ -460,7 +463,7 @@ const css = `
 .mui-mp-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-mp-current{font-weight:600}
 .mui-mp-trigger-price{font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
-.mui-mp-chevron{color:var(--mui-muted);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.mui-mp-chevron{color:var(--mui-muted);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-mp-chevron.open{transform:rotate(180deg)}
 .mui-mp-speed{flex:none;padding:0 6px;border-radius:99px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap}
 .mui-mp-speed.fast{background:var(--mui-green-soft);color:var(--mui-green-text)}
@@ -486,7 +489,7 @@ const css = `
   gap:8px;
   padding:9px 10px 9px 12px;
   border-bottom:1px solid var(--mui-border);
-  transition:box-shadow .15s ease-out;
+  transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-search:focus-within{box-shadow:inset 0 -2px 0 var(--mui-blue)}
 @media (forced-colors: active){.mui-mp-search:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
@@ -506,7 +509,7 @@ const css = `
   background:none;
   color:var(--mui-muted);
   cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-mp-clear:active{transform:scale(.97)}
@@ -541,7 +544,7 @@ const css = `
   cursor:pointer;
   font:inherit;
   text-align:left;
-  transition:background-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-row:active{transform:scale(.985)}
 .mui-mp-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
@@ -592,7 +595,7 @@ const css = `
   font-size:12px;
   font-weight:500;
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-empty-reset:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-mp-empty-reset:active{transform:scale(.97)}
@@ -600,7 +603,7 @@ const css = `
 @media (prefers-reduced-motion: reduce){
   .mui-mp-row.highlight{background:var(--mui-surface-2)}
   .mui-mp-row.selected.highlight{background:var(--mui-blue-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-blue) 45%,transparent)}
-  .mui-mp-trigger,.mui-mp-clear,.mui-mp-row,.mui-mp-empty-reset,.mui-mp-chevron{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-mp-trigger,.mui-mp-clear,.mui-mp-row,.mui-mp-empty-reset,.mui-mp-chevron{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-mp-trigger:active,.mui-mp-clear:active,.mui-mp-row:active,.mui-mp-empty-reset:active{transform:none}
 }
 `;

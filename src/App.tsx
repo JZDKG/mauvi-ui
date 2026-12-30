@@ -1,60 +1,42 @@
-import { BatchSix } from "./BatchSix";
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
-import { MotionConfig } from "motion/react";
-import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
-import { IconArrowUpRight } from "./components/icons";
-import { CommandMenu } from "./components/CommandMenu";
-import { CodeBlock } from "./components/CodeBlock";
-import { ThinkingLoader } from "./components/ThinkingLoader";
-import { SegmentedControl } from "./components/SegmentedControl";
-import type { CommandItem, ComposerMcpServer, EmptyStateVariant, ScheduleRunRecord } from "./index";
-import { ComponentDirectory, Section, sourceUrl } from "./Showcase";
-import "./showcase.css";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MotionConfig, motion } from "motion/react";
+import {
+  ToolCallCard, ToolCallGroup, DecisionInbox, ThinkingLoader, MessageActions,
+  CodeBlock, AgentActivityLog, SegmentedControl, NotificationStack,
+  ApprovalCard, AgentInbox, AgentTree, TraceWaterfall,
+  AgentPlan, ChatComposer, AIAnswer, AutonomyDial,
+  ContextUsage, AgentBoard, AgentCheckpoints, AgentHandoff,
+  CostCard, ModelPicker, DiffView, CommandMenu,
+  AgentQueue, AgentHealthCard, FileTree, TerminalView,
+  StreamingText, UsageChart, SettingsPanel, EmptyState,
+  BrowserPreview, ArtifactPreview, AgentMemory, ScheduleCard,
+  VoiceWaveform, CitationSources, SandboxCard, PromptEditor,
+  QuestionWizard, PlanWorkbench, VerificationReport, DiffAnnotation,
+  BriefingDigest, SessionSidebar, ExecutorCard, McpServerCard,
+  AgentMetroMap, WebSearchTrail, AttachmentTray, EffortSlider,
+  type WorkItem,
+  type VerificationCheck,
+  type DiffAnnotationNote,
+  type AnnotationKind,
+  type BriefingItem,
+  type BriefingProposal,
+  type SessionItem,
+  type SessionGroupBy,
+  type ExecutorInfo,
+  type ExecutorSelfTestResult,
+  type ExecutorState,
+  type McpServerInfo,
+  type McpConnectionTestResult,
+  type McpTrustLevel,
+  type McpTransport,
+  type CommandItem,
+  type ComposerMcpServer,
+  type EmptyStateVariant,
+} from "./index";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 
-const AIAnswer = lazy(() => import("./components/AIAnswer").then((m) => ({ default: m.AIAnswer })));
-const AgentActivityLog = lazy(() => import("./components/AgentActivityLog").then((m) => ({ default: m.AgentActivityLog })));
-const AgentBoard = lazy(() => import("./components/AgentBoard").then((m) => ({ default: m.AgentBoard })));
-const AgentCheckpoints = lazy(() => import("./components/AgentCheckpoints").then((m) => ({ default: m.AgentCheckpoints })));
-const AgentHandoff = lazy(() => import("./components/AgentHandoff").then((m) => ({ default: m.AgentHandoff })));
-const AgentHealthCard = lazy(() => import("./components/AgentHealthCard").then((m) => ({ default: m.AgentHealthCard })));
-const AgentInbox = lazy(() => import("./components/AgentInbox").then((m) => ({ default: m.AgentInbox })));
-const AgentMemory = lazy(() => import("./components/AgentMemory").then((m) => ({ default: m.AgentMemory })));
-const AgentPlan = lazy(() => import("./components/AgentPlan").then((m) => ({ default: m.AgentPlan })));
-const AgentQueue = lazy(() => import("./components/AgentQueue").then((m) => ({ default: m.AgentQueue })));
-const AgentTree = lazy(() => import("./components/AgentTree").then((m) => ({ default: m.AgentTree })));
-const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => ({ default: m.ApprovalCard })));
-const ArtifactPreview = lazy(() => import("./components/ArtifactPreview").then((m) => ({ default: m.ArtifactPreview })));
-const AutonomyDial = lazy(() => import("./components/AutonomyDial").then((m) => ({ default: m.AutonomyDial })));
-const BrowserPreview = lazy(() => import("./components/BrowserPreview").then((m) => ({ default: m.BrowserPreview })));
-const ChatComposer = lazy(() => import("./components/ChatComposer").then((m) => ({ default: m.ChatComposer })));
-const CitationSources = lazy(() => import("./components/CitationSources").then((m) => ({ default: m.CitationSources })));
-const ContextUsage = lazy(() => import("./components/ContextUsage").then((m) => ({ default: m.ContextUsage })));
-const CostCard = lazy(() => import("./components/CostCard").then((m) => ({ default: m.CostCard })));
-const DecisionInbox = lazy(() => import("./components/DecisionInbox").then((m) => ({ default: m.DecisionInbox })));
-const DiffView = lazy(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
-const EmptyState = lazy(() => import("./components/EmptyState").then((m) => ({ default: m.EmptyState })));
-const FileTree = lazy(() => import("./components/FileTree").then((m) => ({ default: m.FileTree })));
-const MessageActions = lazy(() => import("./components/MessageActions").then((m) => ({ default: m.MessageActions })));
-const ModelPicker = lazy(() => import("./components/ModelPicker").then((m) => ({ default: m.ModelPicker })));
-const NotificationStack = lazy(() => import("./components/NotificationStack").then((m) => ({ default: m.NotificationStack })));
-const PromptEditor = lazy(() => import("./components/PromptEditor").then((m) => ({ default: m.PromptEditor })));
-const SandboxCard = lazy(() => import("./components/SandboxCard").then((m) => ({ default: m.SandboxCard })));
-const ScheduleCard = lazy(() => import("./components/ScheduleCard").then((m) => ({ default: m.ScheduleCard })));
-const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
-const StreamingText = lazy(() => import("./components/StreamingText").then((m) => ({ default: m.StreamingText })));
-const TerminalView = lazy(() => import("./components/TerminalView").then((m) => ({ default: m.TerminalView })));
-const TraceWaterfall = lazy(() => import("./components/TraceWaterfall").then((m) => ({ default: m.TraceWaterfall })));
-const UsageChart = lazy(() => import("./components/UsageChart").then((m) => ({ default: m.UsageChart })));
-const VoiceWaveform = lazy(() => import("./components/VoiceWaveform").then((m) => ({ default: m.VoiceWaveform })));
-
-const demoUsage = [
-  38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
-  39600, 28400, 45700, 70200, 81500, 63900, 51200, 42800, 36900, 55400,
-  72600, 88400, 67100, 49300, 34800, 46100, 59800, 74300, 69200, 52700,
-].map((value, i) => ({ label: `12/${i + 1}`, value }));
-const demoSave = () => new Promise<void>((resolve) => setTimeout(resolve, 600));
+const HERO_EASE = [0.22, 1, 0.36, 1] as const;
 
 const LANG_OPTIONS = [
   { value: "en", label: "EN" },
@@ -97,51 +79,525 @@ type ComposerNoteState =
   | { kind: "sent"; modelId: string; mcpCount: number; preview: string }
   | { kind: "stopped" };
 
-function MessageDemo() {
-  const { t, locale } = useI18n();
-  const [msgBusy, setMsgBusy] = useState(false);
-  const [msgVer, setMsgVer] = useState(0);
-  const replies = t.demos.messageActions.replies;
-  const activeReply = replies[msgVer % replies.length];
+function Section({
+  id,
+  name,
+  width,
+  onReset,
+  children,
+}: {
+  id: SectionId;
+  name: string;
+  width: number;
+  onReset?: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const copy = t.sections[id];
+
   return (
-    <div className="col">
-      <div className="user-bubble">{t.demos.messageActions.userPrompt}</div>
-      <div className="msg-card">
-        <div className="msg-model"><i />Mauvi · claude</div>
-        <p className={`msg-body ${msgBusy ? "busy" : ""}`} key={`${msgVer}-${locale}`}>
-          {activeReply}
-        </p>
-        <div className="msg-divider" />
-        <MessageActions
-          text={activeReply}
-          feedbackOptions={t.demos.messageActions.feedbackOptions}
-          onRegeneratingChange={setMsgBusy}
-          onVersionChange={setMsgVer}
-          labels={t.componentLabels.messageActions}
+    <section id={id} className="sec">
+      <div className="panel">
+        <div className="panel-inner" style={{ maxWidth: width }}>{children}</div>
+        {onReset && (
+          <button type="button" className="reset-btn" onClick={onReset}>
+            {t.sectionUi.resetDemo}
+          </button>
+        )}
+      </div>
+      <h2>{name} <span className="sec-zh">{copy.subtitle}</span></h2>
+      <p className="sec-desc">{copy.desc}</p>
+      <div className="sec-grid">
+        <table className="props">
+          <thead>
+            <tr>
+              <th scope="col">{t.sectionUi.propCol}</th>
+              <th scope="col">{t.sectionUi.typeCol}</th>
+              <th scope="col">{t.sectionUi.descCol}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {copy.props.map(([propName, propType, propDesc]) => (
+              <tr key={propName}>
+                <td><code>{propName}</code></td>
+                <td><code>{propType}</code></td>
+                <td>{propDesc}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <CodeBlock
+          code={copy.code}
+          filename={t.sectionUi.usageFilename(name)}
+          language="tsx"
+          showLineNumbers={false}
+          labels={t.componentLabels.codeBlock}
         />
+      </div>
+    </section>
+  );
+}
+
+function advanceItems(items: WorkItem[], paused: boolean, flaky: { current: boolean }): WorkItem[] {
+  const merged = new Set(items.filter((i) => i.status === "merged").map((i) => i.id));
+  return items.map((it) => {
+    if (it.status === "running") return { ...it, status: "verifying" };
+    if (it.status === "verifying") {
+      if (it.id === "p6" && flaky.current) {
+        flaky.current = false;
+        return { ...it, status: "failed" };
+      }
+      return { ...it, status: "review" };
+    }
+    if (it.status === "queued" && !paused && (it.dependsOn ?? []).every((d) => merged.has(d))) {
+      return { ...it, status: "running" };
+    }
+    return it;
+  });
+}
+
+function VerificationReportDemo() {
+  const { t } = useI18n();
+  const d = t.demos.verificationReport;
+  const [checks, setChecks] = useState<VerificationCheck[]>(d.checks);
+
+  const rerun = () =>
+    new Promise<void>((resolve) => {
+      setChecks((list) => list.map((c) => (c.status === "passed" ? c : { ...c, status: "running" })));
+      window.setTimeout(() => {
+        setChecks((list) =>
+          list.map((c) => {
+            if (c.status !== "running") return c;
+            if (c.id === "v3") return { ...c, status: "failed" };
+            return { ...c, status: "passed", category: undefined, screenshotUrl: undefined };
+          }),
+        );
+        resolve();
+      }, 1400);
+    });
+
+  return (
+    <>
+      <VerificationReport
+        checks={checks}
+        onRerun={rerun}
+        onArchiveEvidence={() => undefined}
+        labels={t.componentLabels.verificationReport}
+      />
+      <p className="demo-hint">{d.rerunNote}</p>
+    </>
+  );
+}
+
+function DiffAnnotationDemo() {
+  const { t } = useI18n();
+  const d = t.demos.diffAnnotation;
+  const [notes, setNotes] = useState<DiffAnnotationNote[]>(d.annotations);
+  const [sent, setSent] = useState(false);
+  const seq = useRef(0);
+
+  const add = (file: string, lineIndex: number, kind: AnnotationKind, text: string) => {
+    seq.current += 1;
+    setSent(false);
+    setNotes((list) => [...list, { id: `demo-${seq.current}`, file, lineIndex, kind, text }]);
+  };
+
+  return (
+    <>
+      <DiffAnnotation
+        files={d.files}
+        annotations={notes}
+        onAddAnnotation={add}
+        onSubmitRework={() => setSent(true)}
+        labels={t.componentLabels.diffAnnotation}
+      />
+      <p className="demo-hint" role="status">{sent ? d.submittedNote : d.hint}</p>
+    </>
+  );
+}
+
+function BriefingDigestDemo() {
+  const { t } = useI18n();
+  const d = t.demos.briefingDigest;
+  const [items, setItems] = useState<BriefingItem[]>(d.items);
+  const [proposals, setProposals] = useState<BriefingProposal[]>(d.proposals);
+  const [used, setUsed] = useState(d.quota.used);
+  const [addedExtra, setAddedExtra] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const openItem = (id: string) => {
+    const target = items.find((it) => it.id === id);
+    if (target) setNote(d.openedNote(target.title));
+  };
+
+  const confirmProposal = (id: string) => {
+    const target = proposals.find((p) => p.id === id);
+    setProposals((list) => list.filter((p) => p.id !== id));
+    if (target) setNote(d.confirmedNote(target.text));
+  };
+
+  const dismissProposal = (id: string) => {
+    const target = proposals.find((p) => p.id === id);
+    setProposals((list) => list.filter((p) => p.id !== id));
+    if (target) setNote(d.dismissedNote(target.text));
+  };
+
+  const simulateInterrupt = () => {
+    if (addedExtra) return;
+    setAddedExtra(true);
+    setItems((list) => [...list, d.extraItem]);
+    setUsed((u) => Math.min(d.quota.limit, u + 2));
+    setNote(d.openedNote(d.extraItem.title));
+  };
+
+  return (
+    <>
+      <BriefingDigest
+        items={items}
+        quota={{ used, limit: d.quota.limit }}
+        quietHours={d.quietHours}
+        proposals={proposals}
+        onOpenItem={openItem}
+        onConfirmProposal={confirmProposal}
+        onDismissProposal={dismissProposal}
+        labels={t.componentLabels.briefingDigest}
+      />
+      <div className="demo-controls">
+        <button
+          type="button"
+          className="demo-btn"
+          disabled={addedExtra}
+          onClick={simulateInterrupt}
+        >
+          {d.simulateInterrupt}
+        </button>
+      </div>
+      <p className="demo-hint" role="status">{note ?? d.hint}</p>
+    </>
+  );
+}
+
+function SessionSidebarDemo() {
+  const { t } = useI18n();
+  const d = t.demos.sessionSidebar;
+  const [sessions, setSessions] = useState<SessionItem[]>(d.sessions);
+  const [activeId, setActiveId] = useState<string>(d.sessions[0]?.id ?? "");
+  const [groupBy, setGroupBy] = useState<SessionGroupBy>("project");
+  const [query, setQuery] = useState("");
+  const [statusNote, setStatusNote] = useState<string>(d.statusIdle);
+
+  const activeSession = sessions.find((s) => s.id === activeId) ?? sessions[0];
+
+  const handleSelect = (id: string) => {
+    setActiveId(id);
+    setSessions((list) => list.map((s) => (s.id === id ? { ...s, unread: false } : s)));
+    const found = sessions.find((s) => s.id === id);
+    if (found) setStatusNote(d.statusSelected(found.title));
+  };
+
+  const handleRename = (id: string, nextTitle: string) => {
+    setSessions((list) => list.map((s) => (s.id === id ? { ...s, title: nextTitle } : s)));
+    setStatusNote(d.statusRenamed(nextTitle));
+  };
+
+  const removeSession = (id: string, mode: "archive" | "delete") => {
+    const found = sessions.find((s) => s.id === id);
+    setSessions((list) => {
+      const next = list.filter((s) => s.id !== id);
+      if (activeId === id) setActiveId(next[0]?.id ?? "");
+      return next;
+    });
+    if (found) {
+      setStatusNote(mode === "archive" ? d.statusArchived(found.title) : d.statusDeleted(found.title));
+    }
+  };
+
+  return (
+    <div className="ss-demo-shell">
+      <div className="ss-frame">
+        <div className="ss-frame-rail">
+          <SessionSidebar
+            sessions={sessions}
+            groupBy={groupBy}
+            activeId={activeSession?.id}
+            query={query}
+            onQueryChange={setQuery}
+            onSelect={handleSelect}
+            onRename={handleRename}
+            onArchive={(id) => removeSession(id, "archive")}
+            onDelete={(id) => removeSession(id, "delete")}
+            labels={t.componentLabels.sessionSidebar}
+          />
+        </div>
+        <div className="ss-frame-stage">
+          <div className="ss-stage-bar">
+            <span className="ss-stage-eyebrow">{d.frameEyebrow}</span>
+            <SegmentedControl
+              variant="track"
+              ariaLabel={d.groupByAria}
+              value={groupBy}
+              onChange={(v) => setGroupBy(v as SessionGroupBy)}
+              options={d.groupByOptions}
+              labels={t.componentLabels.segmentedControl}
+            />
+          </div>
+
+          {activeSession ? (
+            <div className="ss-stage-card">
+              <div className="ss-stage-meta">
+                {activeSession.project && (
+                  <span className="ss-stage-proj">{activeSession.project}</span>
+                )}
+                <span className={`ss-stage-exec ${activeSession.executorOnline !== false ? "on" : "off"}`}>
+                  <i aria-hidden="true" />
+                  {activeSession.executorOnline !== false ? d.onlineChip : d.offlineChip}
+                </span>
+              </div>
+              <h3 className="ss-stage-title">{activeSession.title}</h3>
+              <p className={`ss-stage-callout ${activeSession.attention ? "attn" : ""}`}>
+                {activeSession.attention ? d.attentionCallout : d.readyCallout}
+              </p>
+            </div>
+          ) : (
+            <div className="ss-stage-empty">{d.emptySelection}</div>
+          )}
+
+          <p className="ss-stage-note" role="status">{statusNote}</p>
+        </div>
       </div>
     </div>
   );
 }
 
-function ScheduleDemo() {
-  const { t, locale } = useI18n();
-  const [runs, setRuns] = useState<ScheduleRunRecord[]>(t.demos.scheduleCard.recentRuns);
-  return <ScheduleCard {...t.demos.scheduleCard} nextRun={8078} recentRuns={runs}
-    labels={t.componentLabels.scheduleCard}
-    onRunNow={async () => {
-      await demoSave();
-      setRuns(prev => [...prev.slice(-7), { id: String(Date.now()), status: "success",
-        timeLabel: locale === "zh" ? "刚刚" : "Just now", detail: locale === "zh" ? "演示运行完成" : "Demo run completed" }]);
-    }} />;
+function ExecutorCardDemo() {
+  const { t } = useI18n();
+  const d = t.demos.executorCard;
+  const [executors, setExecutors] = useState<ExecutorInfo[]>(d.presets);
+  const [activeId, setActiveId] = useState<string>(d.presets[0]?.id ?? "");
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, ExecutorSelfTestResult>>({});
+  const [lastActiveStates, setLastActiveStates] = useState<Record<string, ExecutorState>>(() =>
+    Object.fromEntries(d.presets.map((p) => [p.id, p.state === "disabled" ? "ready" : p.state])),
+  );
+  const [note, setNote] = useState<string | null>(null);
+
+  const current = executors.find((e) => e.id === activeId) ?? executors[0];
+
+  const handleProbe = (id: string) =>
+    new Promise<void>((resolve) => {
+      setProbingId(id);
+      window.setTimeout(() => {
+        setExecutors((list) =>
+          list.map((ex) => {
+            if (ex.id !== id) return ex;
+            const refreshed = d.probedReady(ex.label);
+            return {
+              ...ex,
+              path: ex.path ?? refreshed.path,
+              version: ex.version ?? refreshed.version,
+              model: ex.model ?? refreshed.model,
+              sandboxAvailable: true,
+              state: "ready",
+              errorReason: undefined,
+            };
+          }),
+        );
+        setLastActiveStates((prev) => ({ ...prev, [id]: "ready" }));
+        setProbingId(null);
+        const found = executors.find((e) => e.id === id);
+        if (found) setNote(d.noteProbed(found.label));
+        resolve();
+      }, 560);
+    });
+
+  const handleSelfTest = (id: string) =>
+    new Promise<ExecutorSelfTestResult>((resolve) => {
+      window.setTimeout(() => {
+        const target = executors.find((e) => e.id === id);
+        const ok = target?.state === "ready";
+        const res = ok
+          ? d.selfTestPass(target?.label ?? id, target?.model)
+          : d.selfTestFail(target?.label ?? id, target?.errorReason);
+        setResults((prev) => ({ ...prev, [id]: res }));
+        if (target) setNote(d.noteTested(target.label, ok));
+        resolve(res);
+      }, 560);
+    });
+
+  const handleToggleEnabled = (id: string, enabled: boolean) => {
+    const target = executors.find((e) => e.id === id);
+    setExecutors((list) =>
+      list.map((ex) => {
+        if (ex.id !== id) return ex;
+        if (!enabled) {
+          if (ex.state !== "disabled") {
+            setLastActiveStates((prev) => ({ ...prev, [id]: ex.state }));
+          }
+          return { ...ex, state: "disabled" };
+        }
+        return { ...ex, state: lastActiveStates[id] ?? "ready" };
+      }),
+    );
+    if (target) setNote(d.noteToggled(target.label, enabled));
+  };
+
+  return (
+    <div className="col">
+      <div className="empty-demo-switch">
+        <SegmentedControl
+          variant="track"
+          ariaLabel={d.switcherAria}
+          value={current.id}
+          onChange={setActiveId}
+          options={executors.map((ex) => ({ value: ex.id, label: ex.label }))}
+          labels={t.componentLabels.segmentedControl}
+        />
+      </div>
+      <ExecutorCard
+        executor={current}
+        probing={probingId === current.id}
+        selfTestResult={results[current.id]}
+        onProbe={handleProbe}
+        onSelfTest={handleSelfTest}
+        onToggleEnabled={handleToggleEnabled}
+        labels={t.componentLabels.executorCard}
+      />
+      <p className="demo-hint" role="status">{note ?? d.hint}</p>
+    </div>
+  );
+}
+
+function McpServerCardDemo() {
+  const { t } = useI18n();
+  const d = t.demos.mcpServerCard;
+  const [servers, setServers] = useState<McpServerInfo[]>(d.servers);
+  const [activeId, setActiveId] = useState<string>(d.servers[0]?.id ?? "");
+  const [results, setResults] = useState<Record<string, McpConnectionTestResult>>({});
+  const [hasValidSecret, setHasValidSecret] = useState<Record<string, boolean>>({
+    [d.servers[0]?.id ?? "github-mcp"]: true,
+  });
+  const [note, setNote] = useState<string | null>(null);
+
+  const current = servers.find((s) => s.id === activeId) ?? servers[0];
+
+  const handleToggleTrust = (id: string, trust: McpTrustLevel) => {
+    setServers((list) => list.map((s) => (s.id === id ? { ...s, trust } : s)));
+    const found = servers.find((s) => s.id === id);
+    if (found) setNote(d.noteTrust(found.name, trust));
+  };
+
+  const handleTransportChange = (id: string, transport: McpTransport) => {
+    setServers((list) => list.map((s) => (s.id === id ? { ...s, transport } : s)));
+  };
+
+  const handleSaveSecret = (id: string, secretName: string) => {
+    setHasValidSecret((prev) => ({ ...prev, [id]: true }));
+    setServers((list) =>
+      list.map((s) => (s.id === id && s.status === "error" ? { ...s, status: "connected" } : s)),
+    );
+    const found = servers.find((s) => s.id === id);
+    if (found) setNote(d.noteSecret(found.name, secretName));
+  };
+
+  const handleTest = (id: string) =>
+    new Promise<McpConnectionTestResult>((resolve) => {
+      window.setTimeout(() => {
+        const target = servers.find((s) => s.id === id);
+        const ok = Boolean(hasValidSecret[id]) && target?.status !== "error";
+        const res: McpConnectionTestResult = ok
+          ? {
+              ok: true,
+              detail: d.testOkDetail(
+                target?.name ?? id,
+                target?.transport ?? "http",
+                target?.tools?.length ?? 0,
+              ),
+            }
+          : {
+              ok: false,
+              detail: d.testErrDetail(target?.name ?? id),
+            };
+        setResults((prev) => ({ ...prev, [id]: res }));
+        if (target) setNote(d.noteTested(target.name, ok));
+        resolve(res);
+      }, 540);
+    });
+
+  return (
+    <div className="col">
+      <div className="empty-demo-switch">
+        <SegmentedControl
+          variant="track"
+          ariaLabel={d.switcherAria}
+          value={current.id}
+          onChange={setActiveId}
+          options={servers.map((s) => ({ value: s.id, label: s.name }))}
+          labels={t.componentLabels.segmentedControl}
+        />
+      </div>
+      <McpServerCard
+        server={current}
+        defaultToolsExpanded
+        testResult={results[current.id]}
+        onToggleTrust={handleToggleTrust}
+        onTransportChange={handleTransportChange}
+        onSaveSecret={handleSaveSecret}
+        onTest={handleTest}
+        labels={t.componentLabels.mcpServerCard}
+      />
+      <p className="demo-hint" role="status">{note ?? d.hint}</p>
+    </div>
+  );
+}
+
+function PlanWorkbenchDemo() {
+  const { t } = useI18n();
+  const d = t.demos.planWorkbench;
+  const [items, setItems] = useState<WorkItem[]>(d.items);
+  const [paused, setPaused] = useState(false);
+  const flaky = useRef(true);
+  const setStatus = (id: string, status: WorkItem["status"]) =>
+    setItems((list) => list.map((i) => (i.id === id ? { ...i, status } : i)));
+
+  return (
+    <>
+      <PlanWorkbench
+        items={items}
+        dispatchPaused={paused}
+        onToggleDispatch={setPaused}
+        onVerify={(id) => setStatus(id, "verifying")}
+        onReview={(id) => setStatus(id, "review")}
+        onMerge={(id) => setStatus(id, "merged")}
+        onDiscard={(id) => setStatus(id, "discarded")}
+        onRetry={(id) => setStatus(id, "running")}
+        labels={t.componentLabels.planWorkbench}
+      />
+      <div className="demo-controls">
+        <button type="button" className="demo-btn" onClick={() => setItems((l) => advanceItems(l, paused, flaky))}>
+          {d.advance}
+        </button>
+        <button
+          type="button"
+          className="demo-btn"
+          onClick={() => {
+            flaky.current = true;
+            setPaused(false);
+            setItems(d.items);
+          }}
+        >
+          {d.reset}
+        </button>
+      </div>
+      <p className="demo-hint">{d.advanceHint} {d.flakyNote}</p>
+    </>
+  );
 }
 
 function ShowcasePage() {
   const { locale, setLocale, t } = useI18n();
   const [dark, setDark] = useState(false);
-  const retryTimer = useRef<number | undefined>(undefined);
-  const sendTimer = useRef<number | undefined>(undefined);
-  const [agentInboxKey, setAgentInboxKey] = useState(0);
+  const [installCopied, setInstallCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [perm, setPerm] = useState("approve");
   const [fullLocked, setFullLocked] = useState(true);
   const [range, setRange] = useState("week");
@@ -153,6 +609,7 @@ function ShowcasePage() {
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
+  const [msgBusy, setMsgBusy] = useState(false);
   const [approvalKey, setApprovalKey] = useState(0);
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
@@ -165,7 +622,20 @@ function ShowcasePage() {
     { id: "github", name: "GitHub", status: "connected", enabled: true, tools: ["list_issues", "create_pr", "get_diff"] },
     { id: "postgres", name: "Postgres", status: "disconnected", enabled: false, tools: ["query_sql", "describe_table"] },
   ]);
+  const [msgVer, setMsgVer] = useState(0);
   const [ctxKey, setCtxKey] = useState(0);
+  const [attachKey, setAttachKey] = useState(0);
+  const [effortKey, setEffortKey] = useState(0);
+  const ctxQuota = useMemo(() => {
+    const q = t.demos.contextUsage.quota;
+    return {
+      used: q.used,
+      limit: q.limit,
+      label: q.label,
+      resetsAt: new Date(Date.now() + q.resetsInMinutes * 60000),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, ctxKey]);
   const [boardKey, setBoardKey] = useState(0);
   const [ckptKey, setCkptKey] = useState(0);
   const [handoffKey, setHandoffKey] = useState(0);
@@ -185,19 +655,34 @@ function ShowcasePage() {
   const [citationKey, setCitationKey] = useState(0);
   const [sandboxKey, setSandboxKey] = useState(0);
   const [promptKey, setPromptKey] = useState(0);
+  const [wizardKey, setWizardKey] = useState(0);
+  const [workbenchKey, setWorkbenchKey] = useState(0);
+  const [verifyKey, setVerifyKey] = useState(0);
+  const [annotateKey, setAnnotateKey] = useState(0);
+  const [briefingKey, setBriefingKey] = useState(0);
+  const [sidebarKey, setSidebarKey] = useState(0);
+  const [executorKey, setExecutorKey] = useState(0);
+  const [mcpCardKey, setMcpCardKey] = useState(0);
+  const [metroKey, setMetroKey] = useState(0);
+  const [searchTrailKey, setSearchTrailKey] = useState(0);
+  const [trailSearching, setTrailSearching] = useState(false);
+  const trailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
 
   useEffect(() => () => {
-    clearTimeout(retryTimer.current);
-    clearTimeout(sendTimer.current);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (trailTimerRef.current) clearTimeout(trailTimerRef.current);
   }, []);
 
-  useEffect(() => {
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, []);
+  const copyInstallCmd = () => {
+    navigator.clipboard?.writeText(t.hero.installCmd).catch(() => {});
+    setInstallCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setInstallCopied(false), 1600);
+  };
 
   const composerNote = (() => {
     const c = t.demos.chatComposer;
@@ -230,14 +715,34 @@ function ShowcasePage() {
     [t],
   );
 
+  const replies = t.demos.messageActions.replies;
+  const activeReply = replies[msgVer % replies.length];
   const activeEmpty = t.demos.emptyState.variants[emptyVariant];
+  const searchTrailQueries = useMemo(
+    () =>
+      trailSearching
+        ? t.demos.webSearchTrail.queries.map((q, idx, arr) =>
+            idx === arr.length - 1 ? { ...q, status: "searching" as const } : q,
+          )
+        : t.demos.webSearchTrail.queries,
+    [t, trailSearching],
+  );
 
   return (
     <div className="page">
+      <style>{pageCss}</style>
       <header className="topbar">
-        <div className="topbar-inner">
         <a className="brand" href="#top"><span className="brand-mark">M</span> Mauvi UI</a>
-        <ComponentDirectory />
+        <nav className="topnav" aria-label={t.topbar.navAriaLabel}>
+          {t.navGroups.map((g) => (
+            <span key={g.id} className="nav-group">
+              <span className="nav-label">{g.label}</span>
+              {g.items.map((s) => (
+                <a key={s.id} href={`#${s.id}`}>{s.label}</a>
+              ))}
+            </span>
+          ))}
+        </nav>
         <div className="top-actions">
           <div className="lang-switch">
             <SegmentedControl
@@ -255,7 +760,7 @@ function ShowcasePage() {
             type="button"
             className="ghost-btn"
             onClick={() => setDark((d) => !d)}
-            title={t.topbar.themeToggleAria}
+            aria-label={t.topbar.themeToggleAria}
           >
             {dark ? t.topbar.light : t.topbar.dark}
           </button>
@@ -268,16 +773,33 @@ function ShowcasePage() {
             {t.topbar.github}
           </a>
         </div>
-        </div>
       </header>
 
       <main id="top" className="wrap">
         <div className="hero">
-          <h1>{t.hero.title}</h1>
-          <p>{t.hero.subtitle}</p>
+          <motion.div
+            key={locale}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: HERO_EASE }}
+          >
+            <div className="hero-badge">{t.hero.badge}</div>
+            <h1>{t.hero.title}</h1>
+            <p>{t.hero.subtitle}</p>
+          </motion.div>
           <div className="hero-actions">
-            <a className="hero-cta primary" href="#tool-call-card">{t.hero.browseCta} <span aria-hidden>↓</span></a>
-            <a className="hero-cta" href={sourceUrl} target="_blank" rel="noreferrer">{t.hero.githubCta} <IconArrowUpRight size={15} /></a>
+            <button
+              type="button"
+              className="hero-install"
+              onClick={copyInstallCmd}
+              aria-label={t.hero.copyAria}
+            >
+              <code>{t.hero.installCmd}</code>
+              <span className={`hero-copy-tag ${installCopied ? "copied" : ""}`}>
+                {installCopied ? t.hero.copied : t.hero.copy}
+              </span>
+            </button>
+            <a className="hero-cta" href="#tool-call-card">{t.hero.browseCta}</a>
           </div>
           <div className="hero-demo">
             <ThinkingLoader key={`hero-${locale}`} phases={t.hero.phases} labels={t.componentLabels.thinkingLoader} />
@@ -289,7 +811,6 @@ function ShowcasePage() {
           name="ToolCallCard"
           width={460}
           onReset={() => {
-            clearTimeout(retryTimer.current);
             setToolStatus("error");
             setToolKey((k) => k + 1);
           }}
@@ -319,13 +840,13 @@ function ShowcasePage() {
                 summary={t.demos.toolCall.editSummary}
                 status={toolStatus}
                 durationMs={1840}
+                defaultOpen
                 args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
                 error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
                 result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
                 onRetry={() => {
                   setToolStatus("running");
-                  clearTimeout(retryTimer.current);
-                  retryTimer.current = window.setTimeout(() => setToolStatus("done"), 1600);
+                  setTimeout(() => setToolStatus("done"), 1600);
                 }}
                 labels={t.componentLabels.toolCallCard}
               />
@@ -363,7 +884,23 @@ function ShowcasePage() {
         </Section>
 
         <Section id="message-actions" name="MessageActions" width={400}>
-          <MessageDemo />
+          <div className="col">
+            <div className="user-bubble">{t.demos.messageActions.userPrompt}</div>
+            <div className="msg-card">
+              <div className="msg-model"><i />Mauvi · claude</div>
+              <p className={`msg-body ${msgBusy ? "busy" : ""}`} key={`${msgVer}-${locale}`}>
+                {activeReply}
+              </p>
+              <div className="msg-divider" />
+              <MessageActions
+                text={activeReply}
+                feedbackOptions={t.demos.messageActions.feedbackOptions}
+                onRegeneratingChange={setMsgBusy}
+                onVersionChange={setMsgVer}
+                labels={t.componentLabels.messageActions}
+              />
+            </div>
+          </div>
         </Section>
 
         <Section id="code-block" name="CodeBlock" width={480}>
@@ -477,7 +1014,6 @@ function ShowcasePage() {
               previewLabel="SHELL"
               preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"}
               timeoutSec={30}
-              onUndo={() => true}
               labels={t.componentLabels.approvalCard}
             />
             <ApprovalCard
@@ -487,14 +1023,13 @@ function ShowcasePage() {
               previewLabel="READ"
               preview={"read_file  ~/.config/mauvi/config.json"}
               timeoutSec={0}
-              onUndo={() => true}
               labels={t.componentLabels.approvalCard}
             />
           </div>
         </Section>
 
-        <Section id="agent-inbox" name="AgentInbox" width={520} onReset={() => setAgentInboxKey(k => k + 1)}>
-          <AgentInbox key={agentInboxKey} onAction={() => true}
+        <Section id="agent-inbox" name="AgentInbox" width={520}>
+          <AgentInbox
             title={t.demos.agentInbox.title}
             tasks={t.demos.agentInbox.tasks}
             labels={t.componentLabels.agentInbox}
@@ -579,11 +1114,9 @@ function ShowcasePage() {
                   mcpCount: enabledCount,
                   preview: `${text.slice(0, 26)}${text.length > 26 ? "…" : ""}`,
                 });
-                clearTimeout(sendTimer.current);
-                sendTimer.current = window.setTimeout(() => setGenerating(false), 3200);
+                setTimeout(() => setGenerating(false), 3200);
               }}
               onStop={() => {
-                clearTimeout(sendTimer.current);
                 setGenerating(false);
                 setComposerNoteState({ kind: "stopped" });
               }}
@@ -627,6 +1160,7 @@ function ShowcasePage() {
             key={`${ctxKey}-${locale}`}
             title={t.demos.contextUsage.title}
             segments={t.demos.contextUsage.segments}
+            quota={ctxQuota}
             labels={t.componentLabels.contextUsage}
           />
         </Section>
@@ -685,7 +1219,6 @@ function ShowcasePage() {
         >
           <CostCard
             key={`${costKey}-${locale}`}
-            monthCost={86.4} todayCost={4.72} yesterdayCost={3.91} budget={100}
             breakdown={t.demos.costCard.breakdown}
             labels={t.componentLabels.costCard}
           />
@@ -693,7 +1226,7 @@ function ShowcasePage() {
 
         <Section id="model-picker" name="ModelPicker" width={420}>
           <div className="row">
-            <span style={{ color: "var(--mui-muted)", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
+            <span style={{ color: "#737373", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
             <ModelPicker
               key={locale}
               models={t.demos.modelPicker.models}
@@ -738,7 +1271,6 @@ function ShowcasePage() {
 
         <Section id="agent-health-card" name="AgentHealthCard" width={520}>
           <AgentHealthCard
-            successRate={94.6} avgResponse="1.8s" errorRate={3.2}
             runs={t.demos.agentHealthCard.runs}
             errors={t.demos.agentHealthCard.errors}
             labels={t.componentLabels.agentHealthCard}
@@ -782,7 +1314,7 @@ function ShowcasePage() {
           width={620}
           onReset={() => setUsageKey((k) => k + 1)}
         >
-          <UsageChart data={demoUsage} key={usageKey} labels={t.componentLabels.usageChart} />
+          <UsageChart key={usageKey} labels={t.componentLabels.usageChart} />
         </Section>
 
         <Section
@@ -794,8 +1326,6 @@ function ShowcasePage() {
           <SettingsPanel
             key={`${settingsKey}-${locale}`}
             groups={t.demos.settingsPanel.groups}
-            onChange={demoSave}
-            onDanger={demoSave}
             labels={t.componentLabels.settingsPanel}
           />
         </Section>
@@ -850,6 +1380,7 @@ function ShowcasePage() {
           <ArtifactPreview
             key={`${artifactKey}-${locale}`}
             title={t.demos.artifactPreview.title}
+            version="v3"
             versions={t.demos.artifactPreview.versions}
             labels={t.componentLabels.artifactPreview}
           />
@@ -875,7 +1406,16 @@ function ShowcasePage() {
           width={540}
           onReset={() => setScheduleKey((k) => k + 1)}
         >
-          <ScheduleDemo key={scheduleKey} />
+          <ScheduleCard
+            key={`${scheduleKey}-${locale}`}
+            name={t.demos.scheduleCard.name}
+            cron={t.demos.scheduleCard.cron}
+            description={t.demos.scheduleCard.description}
+            timezone={t.demos.scheduleCard.timezone}
+            agent={t.demos.scheduleCard.agent}
+            recentRuns={t.demos.scheduleCard.recentRuns}
+            labels={t.componentLabels.scheduleCard}
+          />
         </Section>
 
         <Section
@@ -884,7 +1424,7 @@ function ShowcasePage() {
           width={560}
           onReset={() => setVoiceKey((k) => k + 1)}
         >
-          <VoiceWaveform defaultRecording
+          <VoiceWaveform
             key={`${voiceKey}-${locale}`}
             transcript={t.demos.voiceWaveform.transcript}
             labels={t.componentLabels.voiceWaveform}
@@ -915,7 +1455,6 @@ function ShowcasePage() {
             key={`${sandboxKey}-${locale}`}
             name={t.demos.sandboxCard.name}
             image={t.demos.sandboxCard.image}
-            cpu={38} memory={64} uptimeSec={104} defaultStatus="running"
             memoryDetail={t.demos.sandboxCard.memoryDetail}
             files={t.demos.sandboxCard.files}
             logs={t.demos.sandboxCard.logs}
@@ -939,7 +1478,143 @@ function ShowcasePage() {
           />
         </Section>
 
-        <BatchSix Section={Section} />
+        <Section
+          id="question-wizard"
+          name="QuestionWizard"
+          width={560}
+          onReset={() => setWizardKey((k) => k + 1)}
+        >
+          <QuestionWizard
+            key={`${wizardKey}-${locale}`}
+            variant="decision"
+            title={t.demos.questionWizard.title}
+            questions={t.demos.questionWizard.questions}
+            onSubmit={() => undefined}
+            labels={t.componentLabels.questionWizard}
+          />
+        </Section>
+
+        <Section
+          id="plan-workbench"
+          name="PlanWorkbench"
+          width={620}
+          onReset={() => setWorkbenchKey((k) => k + 1)}
+        >
+          <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="verification-report"
+          name="VerificationReport"
+          width={640}
+          onReset={() => setVerifyKey((k) => k + 1)}
+        >
+          <VerificationReportDemo key={`${verifyKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="diff-annotation"
+          name="DiffAnnotation"
+          width={720}
+          onReset={() => setAnnotateKey((k) => k + 1)}
+        >
+          <DiffAnnotationDemo key={`${annotateKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="briefing-digest"
+          name="BriefingDigest"
+          width={580}
+          onReset={() => setBriefingKey((k) => k + 1)}
+        >
+          <BriefingDigestDemo key={`${briefingKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="session-sidebar"
+          name="SessionSidebar"
+          width={740}
+          onReset={() => setSidebarKey((k) => k + 1)}
+        >
+          <SessionSidebarDemo key={`${sidebarKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="executor-card"
+          name="ExecutorCard"
+          width={560}
+          onReset={() => setExecutorKey((k) => k + 1)}
+        >
+          <ExecutorCardDemo key={`${executorKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="mcp-server-card"
+          name="McpServerCard"
+          width={580}
+          onReset={() => setMcpCardKey((k) => k + 1)}
+        >
+          <McpServerCardDemo key={`${mcpCardKey}-${locale}`} />
+        </Section>
+
+        <Section
+          id="agent-metro-map"
+          name="AgentMetroMap"
+          width={680}
+          onReset={() => setMetroKey((k) => k + 1)}
+        >
+          <AgentMetroMap
+            key={`${metroKey}-${locale}`}
+            lines={t.demos.agentMetroMap.lines}
+            onApprove={() => undefined}
+            labels={t.componentLabels.agentMetroMap}
+          />
+        </Section>
+
+        <Section
+          id="web-search-trail"
+          name="WebSearchTrail"
+          width={580}
+          onReset={() => {
+            if (trailTimerRef.current) clearTimeout(trailTimerRef.current);
+            setTrailSearching(true);
+            setSearchTrailKey((k) => k + 1);
+            trailTimerRef.current = setTimeout(() => setTrailSearching(false), 1600);
+          }}
+        >
+          <WebSearchTrail
+            key={`${searchTrailKey}-${locale}`}
+            queries={searchTrailQueries}
+            labels={t.componentLabels.webSearchTrail}
+          />
+        </Section>
+
+        <Section
+          id="attachment-tray"
+          name="AttachmentTray"
+          width={560}
+          onReset={() => setAttachKey((k) => k + 1)}
+        >
+          <AttachmentTray
+            key={`${attachKey}-${locale}`}
+            attachments={t.demos.attachmentTray.attachments}
+            labels={t.componentLabels.attachmentTray}
+          />
+        </Section>
+
+        <Section
+          id="effort-slider"
+          name="EffortSlider"
+          width={520}
+          onReset={() => setEffortKey((k) => k + 1)}
+        >
+          <EffortSlider
+            key={`${effortKey}-${locale}`}
+            levels={t.demos.effortSlider.levels}
+            defaultValue="medium"
+            labels={t.componentLabels.effortSlider}
+          />
+        </Section>
 
         <footer className="footer">
           <p>{t.footer.license}</p>
@@ -959,3 +1634,158 @@ export default function App() {
     </MotionConfig>
   );
 }
+
+const pageCss = `
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fafafa;color:#171717;transition:background .25s,color .25s}
+[data-theme="dark"] body{background:#111111;color:#f5f5f5}
+.page{min-height:100vh}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;padding:10px 24px;background:color-mix(in srgb,#fafafa 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid #e7e7e7}
+[data-theme="dark"] .topbar{background:color-mix(in srgb,#111111 85%,transparent);border-bottom-color:#2e2e2e}
+.brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;color:inherit;text-decoration:none;white-space:nowrap}
+.brand-mark{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#111;color:#fff;font-weight:700;font-size:13px}
+[data-theme="dark"] .brand-mark{background:#f5f5f5;color:#111}
+.topnav{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.topnav::-webkit-scrollbar{display:none}
+.topnav a{padding:5px 10px;border-radius:7px;color:#737373;text-decoration:none;font-size:13px;white-space:nowrap;transition:color .15s,background .15s}
+.topnav a:hover{color:inherit;background:rgba(0,0,0,.04)}
+.nav-group{display:flex;align-items:center;gap:2px;flex:none}
+.nav-label{font-size:11px;color:#a3a3a3;font-weight:600;margin:0 2px 0 10px;letter-spacing:.05em}
+.nav-group:first-child .nav-label{margin-left:0}
+[data-theme="dark"] .topnav a:hover{background:rgba(255,255,255,.06)}
+.top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.lang-switch{display:inline-flex;align-items:center}
+.lang-switch .mui-seg-track{padding:2px;border-radius:8px}
+.lang-switch .mui-seg-track .mui-seg-opt{min-height:24px;padding:0 10px;border-radius:6px;font-size:12px}
+.ghost-btn{height:30px;padding:0 12px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:inherit;cursor:pointer;font:inherit;font-size:13px;text-decoration:none;transition:background .15s,transform .15s;white-space:nowrap}
+[data-theme="dark"] .ghost-btn{background:#1c1c1c;border-color:#2e2e2e}
+.ghost-btn:hover{background:#f4f4f5}
+[data-theme="dark"] .ghost-btn:hover{background:#262626}
+.ghost-btn:active{transform:scale(.97)}
+.wrap{max-width:880px;margin:0 auto;padding:0 22px 64px}
+.hero{text-align:center;padding:64px 0 48px}
+.hero-badge{display:inline-block;padding:3px 12px;border:1px solid #e5e5e5;border-radius:99px;background:#fff;color:#737373;font-size:12px;font-weight:550}
+[data-theme="dark"] .hero-badge{background:#1c1c1c;border-color:#2e2e2e}
+.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.18;margin:20px 0 12px;letter-spacing:-.02em;font-weight:700}
+.hero p{max-width:580px;margin:0 auto;color:#737373;font-size:15px}
+.hero-actions{margin:24px auto 0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.hero-install{height:38px;padding:0 12px 0 16px;display:inline-flex;align-items:center;gap:10px;border:1px solid #111;border-radius:10px;background:#111;color:#f5f5f5;cursor:pointer;font-family:ui-monospace,Menlo,monospace;font-size:13.5px;transition:transform .15s,background .15s}
+.hero-install:hover{background:#222}
+.hero-install:active{transform:scale(.98)}
+[data-theme="dark"] .hero-install{background:#262626;border-color:#383838}
+[data-theme="dark"] .hero-install:hover{background:#2e2e2e}
+.hero-copy-tag{padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.12);color:#d4d4d4;font:500 11.5px/1.4 Inter,-apple-system,sans-serif;transition:background .15s,color .15s}
+.hero-copy-tag.copied{background:rgba(34,197,94,.22);color:#86efac}
+.hero-cta{height:38px;padding:0 16px;display:inline-flex;align-items:center;border-radius:10px;border:1px solid #e5e5e5;background:#fff;color:inherit;text-decoration:none;font-size:13.5px;font-weight:550;transition:background .15s,transform .15s}
+.hero-cta:hover{background:#f4f4f5}
+.hero-cta:active{transform:scale(.98)}
+[data-theme="dark"] .hero-cta{background:#1c1c1c;border-color:#2e2e2e}
+[data-theme="dark"] .hero-cta:hover{background:#262626}
+.hero-demo{margin-top:26px;display:flex;justify-content:center}
+.sec{padding:28px 0 12px;scroll-margin-top:64px}
+.panel{position:relative;border:1px solid #e7e7e7;border-radius:18px;background:#fff;padding:44px 32px}
+[data-theme="dark"] .panel{background:#171717;border-color:#2e2e2e}
+.panel-inner{margin:0 auto}
+.reset-btn{position:absolute;right:14px;bottom:12px;padding:3px 10px;border:0;border-radius:7px;background:none;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;transition:color .15s,background .15s}
+.reset-btn:hover{color:inherit;background:rgba(0,0,0,.04)}
+[data-theme="dark"] .reset-btn:hover{background:rgba(255,255,255,.06)}
+.sec h2{font-size:20px;margin:22px 0 4px;letter-spacing:-.01em;font-weight:650}
+.sec-zh{color:#737373;font-size:14px;font-weight:500;margin-left:6px}
+.sec-desc{color:#737373;margin:0 0 16px;max-width:660px;font-size:13.5px}
+.sec-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.props{width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;background:#fff}
+[data-theme="dark"] .props{background:#1c1c1c;border-color:#2e2e2e}
+.props th,.props td{text-align:left;padding:8px 12px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+[data-theme="dark"] .props th,[data-theme="dark"] .props td{border-bottom-color:#2e2e2e}
+.props th{font-size:11px;color:#737373;font-weight:600;letter-spacing:.04em}
+.props tr:last-child td{border-bottom:0}
+.props code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#404040}
+[data-theme="dark"] .props code{color:#d4d4d4}
+.col{display:grid;gap:14px}
+.user-bubble{justify-self:end;max-width:82%;padding:9px 14px;border-radius:14px;background:#f1f1f2;font-size:13.5px;line-height:1.55}
+[data-theme="dark"] .user-bubble{background:#262626}
+.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mini-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:inherit;cursor:pointer;font:inherit;font-size:13px;transition:background .15s,transform .15s}
+[data-theme="dark"] .mini-btn{background:#1c1c1c;border-color:#2e2e2e}
+.mini-btn:hover{background:#f4f4f5}
+[data-theme="dark"] .mini-btn:hover{background:#262626}
+.mini-btn:active{transform:scale(.97)}
+.msg-card{border:1px solid #e5e5e5;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);padding:16px 16px 4px}
+[data-theme="dark"] .msg-card{background:#1c1c1c;border-color:#2e2e2e}
+.msg-model{display:flex;align-items:center;gap:6px;font-size:11px;color:#737373;margin-bottom:8px}
+.msg-model i{width:6px;height:6px;border-radius:1.5px;background:#f59e0b}
+.msg-body{margin:0;font-size:13.5px;line-height:20px;transition:opacity .25s ease-out,filter .25s ease-out;animation:msg-in .3s ease-out both}
+.msg-body.busy{opacity:.35;filter:blur(1px)}
+@keyframes msg-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg-divider{height:1px;background:#e5e5e5;margin-top:12px}
+[data-theme="dark"] .msg-divider{background:#2e2e2e}
+.seg-card{border:1px solid #e5e5e5;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);padding:24px;display:grid;gap:28px}
+[data-theme="dark"] .seg-card{background:#1c1c1c;border-color:#2e2e2e}
+.seg-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.seg-head-row .seg-label{margin-bottom:0}
+.seg-label{font-size:12.5px;color:#737373;margin-bottom:8px}
+.seg-lock-btn{height:24px;padding:0 9px;border-radius:6px;border:1px solid #e5e5e5;background:#fafafa;color:#525252;cursor:pointer;font:inherit;font-size:11.5px;transition:background .15s,color .15s}
+.seg-lock-btn:hover{background:#f1f1f2;color:#171717}
+[data-theme="dark"] .seg-lock-btn{background:#262626;border-color:#333;color:#a3a3a3}
+[data-theme="dark"] .seg-lock-btn:hover{background:#2e2e2e;color:#f5f5f5}
+.empty-demo-wrap{display:grid;gap:12px}
+.empty-demo-switch{display:flex;justify-content:center}
+.demo-hint{font-size:12px;color:#737373;padding:0 4px}
+.footer{margin-top:56px;padding-top:24px;border-top:1px solid #e7e7e7;text-align:center;color:#737373;font-size:13px}
+[data-theme="dark"] .footer{border-top-color:#2e2e2e}
+.footer-sub{font-size:12px;color:#a3a3a3}
+:where(.topnav a,.ghost-btn,.hero-install,.hero-cta,.reset-btn,.mini-btn,.seg-lock-btn):focus-visible{outline:2px solid #2f7cf6;outline-offset:2px}
+.demo-controls{display:flex;gap:8px;margin-top:14px}
+.demo-btn{height:30px;padding:0 12px;border-radius:9px;border:1px solid #d4d4d4;background:#fff;color:#171717;font-weight:600;font-size:12.5px;font-family:inherit;cursor:pointer}
+.demo-btn:hover:not(:disabled){background:#f4f4f5}
+.demo-btn:disabled{opacity:.5;cursor:not-allowed}
+.demo-btn:focus-visible{outline:2px solid #2f7cf6;outline-offset:2px}
+[data-theme="dark"] .demo-btn{background:#1c1c1c;border-color:#404040;color:#f5f5f5}
+[data-theme="dark"] .demo-btn:hover:not(:disabled){background:#262626}
+.demo-hint{margin:8px 0 0;font-size:12px;color:#737373}
+.ss-demo-shell{width:100%}
+.ss-frame{display:grid;grid-template-columns:300px minmax(0,1fr);border:1px solid #e5e5e5;border-radius:18px;background:#fafafa;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+[data-theme="dark"] .ss-frame{background:#1c1c1c;border-color:#2e2e2e}
+.ss-frame-rail{padding:8px;border-right:1px solid #e5e5e5;background:#f4f4f5;display:flex}
+[data-theme="dark"] .ss-frame-rail{background:#161616;border-right-color:#2e2e2e}
+.ss-frame-rail .mui-ss{border-radius:13px}
+.ss-frame-stage{display:flex;flex-direction:column;gap:16px;padding:18px 20px;min-width:0}
+.ss-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ss-stage-bar .mui-seg-track{padding:2px;border-radius:8px}
+.ss-stage-bar .mui-seg-track .mui-seg-opt{min-height:24px;padding:0 10px;border-radius:6px;font-size:12px}
+.ss-stage-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#737373}
+.ss-stage-card{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #e5e5e5;border-radius:14px;background:#fff}
+[data-theme="dark"] .ss-stage-card{background:#1f1f1f;border-color:#2e2e2e}
+.ss-stage-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ss-stage-proj{padding:2px 8px;border-radius:6px;background:#f4f4f5;color:#525252;font:600 11.5px/1.4 ui-monospace,Menlo,monospace}
+[data-theme="dark"] .ss-stage-proj{background:#2a2a2a;color:#d4d4d4}
+.ss-stage-exec{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600}
+.ss-stage-exec i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.ss-stage-exec.on{background:#e7f6ec;color:#15803d}
+.ss-stage-exec.off{background:#f4f4f5;color:#737373}
+[data-theme="dark"] .ss-stage-exec.on{background:rgba(22,163,74,.16);color:#4ade80}
+[data-theme="dark"] .ss-stage-exec.off{background:#262626;color:#a3a3a3}
+.ss-stage-title{margin:0;font-size:16px;font-weight:650;line-height:1.35}
+.ss-stage-callout{margin:0;padding:10px 12px;border-radius:10px;background:#fafafa;border:1px solid #e5e5e5;color:#525252;font-size:12.5px;line-height:1.5}
+[data-theme="dark"] .ss-stage-callout{background:#171717;border-color:#2e2e2e;color:#a3a3a3}
+.ss-stage-callout.attn{background:#fffbeb;border-color:rgba(245,158,11,.35);color:#b45309}
+[data-theme="dark"] .ss-stage-callout.attn{background:rgba(245,158,11,.12);border-color:rgba(251,191,36,.3);color:#fbbf24}
+.ss-stage-empty{padding:28px 16px;border:1px dashed #d4d4d4;border-radius:14px;text-align:center;color:#737373;font-size:13px}
+[data-theme="dark"] .ss-stage-empty{border-color:#404040}
+.ss-stage-note{margin:auto 0 0;font-size:12px;color:#737373}
+@media(max-width:720px){
+  .topnav{display:none}
+  .topbar{justify-content:space-between}
+  .sec-grid{grid-template-columns:1fr}
+  .ss-frame{grid-template-columns:1fr}
+  .ss-frame-rail{border-right:0;border-bottom:1px solid #e5e5e5}
+  [data-theme="dark"] .ss-frame-rail{border-bottom-color:#2e2e2e}
+  .panel{padding:32px 16px}
+  .hero{padding:44px 0 36px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .msg-body{animation:none}
+}
+`;

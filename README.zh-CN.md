@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**48 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**52 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -10,9 +10,19 @@
 
 ## 安装
 
-尚未发布到 npm——直接复制 `src/components/` 下需要的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。
+尚未发布到 npm。三种获取方式（需要 React 19）：
 
-需要 React 19。带丰富动效的组件使用 [Motion](https://motion.dev) 库，用到时另行安装：`npm install motion`。
+**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+
+```bash
+npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
+```
+
+名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
+
+**2. 直接复制**——复制 `src/components/` 下需要的组件文件（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。带丰富动效的组件另行 `npm install motion`。
+
+**3. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
 ## 组件清单
 
@@ -26,7 +36,7 @@
 | `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
 | `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动、键盘与选项禁用 |
 | `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
-| `ApprovalCard` | 行动审批卡，含风险提示、动作预览、卡内快捷键、倒计时和可选撤销 |
+| `ApprovalCard` | 行动审批卡：风险徽章、动作预览、⌘⏎/Esc、倒计时条，决定后变形为已解决行可撤销 |
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
 | `AgentTree` | 子 Agent 实时树：状态呼吸点、成本向上汇总、分支折叠为摘要行 |
 | `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、树形父子连接线与子树折叠汇总、时间刻度、hover 详情、成本汇总 |
@@ -67,48 +77,47 @@
 | `ExecutorCard` | CLI 执行器生命周期卡：五态动画状态胶囊与图标、等宽路径/版本行、模型与沙箱可用性标签、弹簧启停开关、带加载动画的探测与自检及诊断结果行 |
 | `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
 
+| `AgentMetroMap` | 多 Agent 地铁图：每 Agent 一条线、步骤是站、双环交接站、有人审批站，hover 其他线变灰 |
+| `WebSearchTrail` | 搜索轨迹：query 沿 rail 落下、来源 chip 扇形展开、完成折叠成一行摘要 |
+| `AttachmentTray` | 附件托盘：tile 落入+上传环、解析 shimmer、截断徽标、重试/移除、n/max 计数 |
+| `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
+
 ## 用法示例
 
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
-import { AgentActivityLog } from "./components/AgentActivityLog";
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
 
-export function Example({ runId }: { runId: string }) {
-  return (
-    <>
-      <ToolCallCard
-        name="shell"
-        summary="运行 pnpm test"
-        status="running"
-        args={{ cmd: "pnpm test" }}
-      />
+// 工具调用
+<ToolCallCard
+  name="shell"
+  summary="运行 pnpm test"
+  status="running"
+  args={{ cmd: "pnpm test" }}
+/>
 
-      <DecisionInbox
-        items={[{
-          id: "1",
-          title: "允许运行这条 shell 命令？",
-          detail: "pnpm build",
-          risk: "medium",
-          actions: ["批准", "拒绝"],
-        }]}
-        onDecide={(id, action) => console.log(id, action)}
-      />
+// 审批收件箱
+<DecisionInbox
+  items={[{
+    id: "1",
+    title: "允许运行这条 shell 命令？",
+    detail: "pnpm build",
+    risk: "medium",
+    actions: ["批准", "拒绝"],
+  }]}
+  onDecide={(id, action) => console.log(id, action)}
+/>
 
-      <AgentActivityLog
-        runId={runId}
-        title="运行日志"
-        entries={[
-          { id: "1", kind: "read", agent: "主 Agent", action: "读取了", chip: "DESIGN.md" },
-          { id: "2", kind: "tool", agent: "子 Agent · 测试", action: "运行回归", lane: "测试" },
-          { id: "3", kind: "ask", agent: "主 Agent", action: "可以推送吗？", chip: "git push" },
-          { id: "4", kind: "done", agent: "主 Agent", action: "全部通过", merges: ["测试"] },
-        ]}
-        onAnswer={(entry, answer) => console.log(entry.id, answer)}
-      />
-    </>
-  );
-}
+// 活动日志（子 Agent 泳道 + 合并 + 提问）
+<AgentActivityLog
+  title="运行日志"
+  entries={[
+    { id: "1", kind: "read", agent: "主 Agent", action: "读取了", chip: "DESIGN.md" },
+    { id: "2", kind: "tool", agent: "子 Agent · 测试", action: "运行回归", lane: "测试" },
+    { id: "3", kind: "ask", agent: "主 Agent", action: "可以推送吗？", chip: "git push" },
+    { id: "4", kind: "done", agent: "主 Agent", action: "全部通过", merges: ["测试"] },
+  ]}
+  onAnswer={(entry, answer) => console.log(entry.id, answer)}
+/>
 ```
 
 深色模式：
@@ -116,15 +125,6 @@ export function Example({ runId }: { runId: string }) {
 ```html
 <html data-theme="dark">
 ```
-
-## 接入业务系统
-
-- 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
-- AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
-- AgentQueue 优先按 `workerId` 匹配。未指定时，旧字段 `agent` 先匹配执行器 ID，再匹配唯一名称。目标忙碌或无法确定时，任务继续排队。
-- 请显式传入指标、用量、运行记录和生成物内容。SandboxCard 的 `onStop`、`onRestart` 和 ScheduleCard 的 `onRunNow` 可返回布尔值或 Promise。同步回调无返回值时，请分别更新 `status` 或 `recentRuns` 以结束等待。SettingsPanel 在收到成功回执后显示成功，省略 `onDanger` 时隐藏危险操作。
-- `McpServerCard` 和 `ExecutorCard` 由外部传入配置，切换后须回传最新数据。接入 `onTest` 或 `onSelfTest` 后可检测，支持直接或通过 Promise 返回布尔值或 `{ ok, detail }`。若由外部管理结果，回调可不返回值，并更新 `testResult` 或 `selfTestResult`。
-- 保存密钥、提交问答、归档证据和提交返工时，异步回调要返回实际操作的 Promise。返回 `false`、抛错或拒绝 Promise 后可以重试。同步回调不返回值表示操作已完成。请勿把密钥写入组件属性或日志。
 
 ## 本地开发
 
@@ -134,14 +134,29 @@ npm run dev        # 启动落地展示页（组件演示 + props + 代码片段
 npm run build      # 类型检查 + 生产构建
 npm run preview    # 预览构建产物
 npm run typecheck  # 仅类型检查
-npx playwright install chromium
-npm test           # 构建、包消费、服务端渲染与 Chromium 回归
-npm pack           # prepack 自动构建组件库
 ```
 
 落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
 
-整包使用需要 React 19、React DOM 19 和 Motion 15。按文件复制时只需给依赖 Motion 的组件安装 Motion。测试可通过 `CHROMIUM_PATH` 选择浏览器可执行文件。
+## Motion tokens（动效令牌）
+
+全库共用一套动效参数，定义在 `shared.ts`：CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `duration.instant` | 0.10s | 按压反馈 |
+| `duration.fast` | 0.15s | hover / 颜色 |
+| `duration.base` | 0.20s | 入场 / 退场 |
+| `duration.slow` | 0.28s | 布局 / 展开 |
+| `duration.slower` | 0.40s | 强调 |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认减速 |
+| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | 位移 |
+| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | 过冲落位 |
+| `spring.snappy` | stiffness 500, damping 36 | pill、开关、滑块 |
+| `spring.gentle` | stiffness 320, damping 30 | 卡片、布局 |
+| `spring.settle` | stiffness 260, damping 26 | 堆叠入场 |
+
+另有 `stagger`（每项 0.04s）、`rise`（6px）、`blur`（4px）、`press`（缩放 0.97）。改这套 token 即全库换手感；全程尊重 `prefers-reduced-motion`。
 
 ## 设计原则
 

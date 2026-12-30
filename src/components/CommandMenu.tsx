@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import {
   IconCheck,
   IconFile,
@@ -130,8 +130,8 @@ const cmdInstances: {
   setOpen: (next: boolean) => void;
 }[] = [];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const HIGHLIGHT_SPRING = { type: "spring", stiffness: 520, damping: 38, mass: 0.72 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const HIGHLIGHT_SPRING = muiMotion.spring.snappy;
 
 export function CommandMenu({
   commands = DEFAULT_COMMANDS,
@@ -141,7 +141,7 @@ export function CommandMenu({
   labels,
 }: CommandMenuProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const [query, setQuery] = useState("");
@@ -197,7 +197,6 @@ export function CommandMenu({
         }
         return;
       }
-      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
       if (cmdInstances[0]?.id === id) {
         e.preventDefault();
         setOpenRef.current(true);
@@ -238,7 +237,7 @@ export function CommandMenu({
   useEffect(() => {
     if (!open) return;
     const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") {
         e.preventDefault();
         setOpenRef.current(false);
@@ -298,6 +297,11 @@ export function CommandMenu({
   };
 
   const onDialogKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      setOpen(false);
+      return;
+    }
     if (e.key === "Tab" && panelRef.current) {
       const focusables = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>(
@@ -343,6 +347,9 @@ export function CommandMenu({
       e.preventDefault();
       const cmd = activeIndex >= 0 ? flat[activeIndex] : undefined;
       if (cmd) run(cmd);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
     }
   };
 
@@ -350,7 +357,7 @@ export function CommandMenu({
 
   return (
     <div className="mui-anim mui-cm">
-      <ComponentStyles name="CommandMenu" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-cm-bar" inert={open ? true : undefined}>
         <button
           type="button"
@@ -542,9 +549,9 @@ export function CommandMenu({
 
 const css = `
 .mui-cm{display:inline-flex;align-items:center;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
-.mui-cm-bar{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;animation:mui-cm-in .2s ease-out both}
+.mui-cm-bar{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;animation:mui-cm-in var(--mui-dur-base) var(--mui-ease-out) both}
 @keyframes mui-cm-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.mui-cm-trigger{display:inline-flex;align-items:center;gap:8px;min-width:220px;min-height:36px;padding:7px 11px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-trigger{display:inline-flex;align-items:center;gap:8px;min-width:220px;min-height:36px;padding:7px 11px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-trigger:hover{background:var(--mui-bg);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-cm-trigger:active{transform:scale(.97)}
 .mui-cm-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -557,17 +564,17 @@ const css = `
 [data-theme="dark"] .mui-cm-overlay{background:rgba(0,0,0,.58)}
 .mui-cm-panel{width:min(520px,92vw);border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:0 18px 48px rgba(0,0,0,.16),var(--mui-shadow);overflow:hidden;overscroll-behavior:contain}
 [data-theme="dark"] .mui-cm-panel{box-shadow:0 20px 52px rgba(0,0,0,.5),var(--mui-shadow)}
-.mui-cm-search{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--mui-border);transition:box-shadow .15s ease-out}
+.mui-cm-search{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--mui-border);transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-search:focus-within{box-shadow:inset 0 -2px 0 var(--mui-blue)}
 @media (forced-colors: active){.mui-cm-search:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
 .mui-cm-search-icon{color:var(--mui-muted);flex:none}
 .mui-cm-input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--mui-text);font:inherit;font-size:14px}
 .mui-cm-input::placeholder{color:var(--mui-faint)}
-.mui-cm-clear{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;flex:none;transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-clear{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-muted);cursor:pointer;flex:none;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cm-clear:active{transform:scale(.97)}
 .mui-cm-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-cm-esc{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:24px;padding:0 6px;border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:6px;background:var(--mui-surface);color:var(--mui-muted);font:inherit;font-size:11px;font-weight:500;line-height:1;cursor:pointer;flex:none;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.mui-cm-esc{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:24px;padding:0 6px;border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:6px;background:var(--mui-surface);color:var(--mui-muted);font:inherit;font-size:11px;font-weight:500;line-height:1;cursor:pointer;flex:none;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-esc:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-cm-esc:active{transform:scale(.97)}
 .mui-cm-esc:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -575,12 +582,12 @@ const css = `
 .mui-cm-list::-webkit-scrollbar{width:6px}
 .mui-cm-list::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
 .mui-cm-group{padding:8px 9px 4px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--mui-muted)}
-.mui-cm-row{position:relative;isolation:isolate;display:block;width:100%;padding:8px 9px;border:0;border-radius:9px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13.5px;text-align:left;transition:background-color .15s ease-out,transform .15s ease-out}
+.mui-cm-row{position:relative;isolation:isolate;display:block;width:100%;padding:8px 9px;border:0;border-radius:9px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13.5px;text-align:left;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-row:active{transform:scale(.985)}
 .mui-cm-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
 .mui-cm-row-hl{position:absolute;inset:0;z-index:0;border-radius:9px;background:var(--mui-surface-2);pointer-events:none}
 .mui-cm-row-content{position:relative;z-index:1;display:flex;align-items:center;gap:10px}
-.mui-cm-row-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-icon);flex:none;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out}
+.mui-cm-row-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-icon);flex:none;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cm-row.highlight .mui-cm-row-icon{background:var(--mui-bg);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-cm-row-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-cm-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 8px;font-size:13px;color:var(--mui-muted)}
@@ -592,7 +599,7 @@ const css = `
 @media (prefers-reduced-motion: reduce){
   .mui-cm-bar{animation:none}
   .mui-cm-row.highlight{background:var(--mui-surface-2)}
-  .mui-cm-trigger,.mui-cm-clear,.mui-cm-esc,.mui-cm-row,.mui-cm-row-icon{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-cm-trigger,.mui-cm-clear,.mui-cm-esc,.mui-cm-row,.mui-cm-row-icon{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-cm-trigger:active,.mui-cm-clear:active,.mui-cm-esc:active,.mui-cm-row:active{transform:none}
 }
 `;

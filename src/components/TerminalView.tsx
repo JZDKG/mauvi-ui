@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
@@ -38,7 +38,6 @@ export interface TerminalViewLabels {
 
 export interface TerminalViewProps {
   title?: string;
-  /** 追加同一脚本时续播，替换时按 autoPlay 重新开始；复制仅包含当前已显示的输出。 */
   lines?: TerminalLine[];
   /** lines 的别名，二选一 */
   script?: TerminalLine[];
@@ -94,7 +93,7 @@ const ANSI_COLORS: Record<number, string> = {
 
 const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
 const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 let lastTermCopyMsg = "";
 
@@ -200,14 +199,9 @@ export function TerminalView({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const source = lines ?? script ?? DEFAULT_LINES;
-  const playback = useRef<{
-    source: TerminalLine[];
-    runId: number;
-    autoPlay: boolean;
-    reduceMotion: boolean | null;
-  } | null>(null);
+  const sourceRef = useRef(source);
   const bodyId = useId();
 
   const [shown, setShown] = useState<TerminalLine[]>([]);
@@ -228,6 +222,10 @@ export function TerminalView({
   const bodyRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
 
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
+
   const clearPlayTimers = () => {
     for (const id of timersRef.current) clearTimeout(id);
     timersRef.current.clear();
@@ -245,7 +243,6 @@ export function TerminalView({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      playback.current = null;
       tokenRef.current++;
       clearPlayTimers();
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -256,25 +253,9 @@ export function TerminalView({
 
   // 播放：命令逐字打字，输出逐行出现；reduced-motion 时直接呈现完整结果
   useEffect(() => {
-    const prev = playback.current;
-    const manual = runId !== (prev?.runId ?? 0);
-    const continuing = prev && !manual && autoPlay === prev.autoPlay && reduceMotion === prev.reduceMotion
-      && (prev.source === source || (prev.source.length <= source.length && prev.source.every((line, i) =>
-        line.type === source[i].type && line.text === source[i].text,
-      )));
-    playback.current = { source, runId, autoPlay, reduceMotion };
-    // 运行中的循环读取最新脚本；内容相同的内联数组或末尾追加不应重启计时。
-    if (continuing && (prev.source.length === source.length || phase !== "done")) return;
-    const start = continuing ? prev.source.length : 0;
+    if (!autoPlay && runId === 0) return;
     const token = ++tokenRef.current;
     clearPlayTimers();
-    if (!manual && !autoPlay && !continuing) {
-      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-      setPhaseMsg("");
-      setShown([]);
-      setPhase("idle");
-      return;
-    }
     const alive = () => tokenRef.current === token;
     const sleep = (ms: number) =>
       new Promise<void>((resolve) => {
@@ -285,34 +266,30 @@ export function TerminalView({
         timersRef.current.add(id);
       });
 
-    if (!start) {
-      nearBottomRef.current = true;
-      setNearBottom(true);
-    }
+    const currentLines = sourceRef.current;
+    nearBottomRef.current = true;
+    setNearBottom(true);
 
-    if (source.length === 0) {
+    if (currentLines.length === 0) {
       setShown([]);
-      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-      setPhaseMsg("");
       setPhase("done");
       return;
     }
 
     if (reduceMotion) {
-      setShown(source.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
+      setShown(currentLines.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
       setPhase("done");
       announcePhase(labelsRef.current.readyAnnouncement);
       return;
     }
 
-    if (!start) setShown([]);
+    setShown([]);
     setPhase("running");
     announcePhase(labelsRef.current.startedAnnouncement);
     void (async () => {
-      if (!start) await sleep(220);
-      for (let index = start; alive(); index++) {
-        const line = playback.current?.source[index];
-        if (!line) break;
+      await sleep(220);
+      for (const line of currentLines) {
+        if (!alive()) return;
         if (line.type === "command") {
           const chars = Array.from(stripAnsi(line.text));
           if (chars.length === 0) {
@@ -346,8 +323,11 @@ export function TerminalView({
       }
     })();
 
-    // 清理由新一轮播放、停止或卸载执行，追加行不终止当前循环。
-  }, [source, phase, runId, autoPlay, reduceMotion]);
+    return () => {
+      tokenRef.current++;
+      clearPlayTimers();
+    };
+  }, [runId, autoPlay, reduceMotion]);
 
   // 仅当用户未向上滚动时自动滚到底
   useEffect(() => {
@@ -389,7 +369,7 @@ export function TerminalView({
   const replay = () => setRunId((id) => id + 1);
 
   const copyAll = async () => {
-    const text = shown
+    const text = sourceRef.current
       .map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text)))
       .join("\n");
     let ok = false;
@@ -422,7 +402,7 @@ export function TerminalView({
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
-        <ComponentStyles name="TerminalView" css={css} />
+        <style>{muiTokens + css}</style>
         <div className="mui-tv-head">
           <span className="mui-tv-dots" aria-hidden="true">
             <i className="r" />
@@ -483,7 +463,6 @@ export function TerminalView({
             <button
               type="button"
               className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
-              disabled={shown.length === 0}
               onClick={() => void copyAll()}
               title={copyState === "fail" ? L.copyFailed : copyState === "ok" ? L.copied : L.copyAll}
               aria-label={copyState === "ok" ? L.copiedAll : copyState === "fail" ? L.copyFailed : L.copyAll}
@@ -605,11 +584,11 @@ const css = `
 .mui-tv-dots i.g{background:#28c840}
 .mui-tv-title{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap}
 .mui-tv-actions{display:inline-flex;align-items:center;gap:2px;flex:none}
-.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background .15s ease-out,color .15s ease-out,transform .12s ease-out}
+.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-btn:hover{background:#262626;color:#f5f5f5}
 .mui-tv-btn:active{transform:scale(.97)}
 .mui-tv-btn:focus-visible{outline:2px solid #5b9bff;outline-offset:1px}
-.mui-tv-btn-stop{transition:background .15s ease-out,color .15s ease-out}
+.mui-tv-btn-stop{transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tv-btn-stop:hover{color:#fca5a5}
 .mui-tv-btn-stop:active{transform:none}
 .mui-tv-btn.is-copied{color:#4ade80}
@@ -633,7 +612,7 @@ const css = `
 }
 @keyframes mui-tv-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
 .mui-tv-idle-hint{margin-left:10px;color:#8a8a8a}
-.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .12s ease-out}
+.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-jump:hover{background:#2a2a2a;color:#ffffff;border-color:#525252}
 .mui-tv-jump:active{transform:scale(.97)}
 .mui-tv-jump:focus-visible{outline:2px solid #5b9bff;outline-offset:2px}

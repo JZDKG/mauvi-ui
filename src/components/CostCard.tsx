@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef } from "react";
-import { animate, motion, useMotionValue } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 
 export interface CostBreakdownItem {
   label: string;
@@ -55,6 +55,13 @@ const DEFAULT_LABELS: Required<CostCardLabels> = {
   breakdownHeading: "By Model",
 };
 
+const DEFAULT_BREAKDOWN: CostBreakdownItem[] = [
+  { label: "Claude Sonnet", cost: 48.2 },
+  { label: "Codex", cost: 24.6 },
+  { label: "Gemini Flash", cost: 9.85 },
+  { label: "Local Models", cost: 3.75 },
+];
+
 const BAR_COLORS = [
   "var(--mui-blue)",
   "var(--mui-purple)",
@@ -63,23 +70,22 @@ const BAR_COLORS = [
   "var(--mui-red)",
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function CostCard({
-  monthCost,
-  todayCost,
-  yesterdayCost,
-  budget = 0,
-  breakdown = [],
+  monthCost = 86.4,
+  todayCost = 4.72,
+  yesterdayCost = 3.91,
+  budget = 100,
+  breakdown = DEFAULT_BREAKDOWN,
   currency = "$",
   labels,
 }: CostCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useHydratedReducedMotion();
-  const hasMonth = monthCost !== undefined && Number.isFinite(monthCost);
-  const safeMonth = hasMonth ? Math.max(0, monthCost) : 0;
-  const safeToday = todayCost !== undefined && Number.isFinite(todayCost) ? Math.max(0, todayCost) : null;
-  const safeYesterday = yesterdayCost !== undefined && Number.isFinite(yesterdayCost) ? Math.max(0, yesterdayCost) : null;
+  const reduceMotion = useReducedMotion();
+  const safeMonth = Number.isFinite(monthCost) ? Math.max(0, monthCost) : 0;
+  const safeToday = Number.isFinite(todayCost) ? Math.max(0, todayCost) : 0;
+  const safeYesterday = Number.isFinite(yesterdayCost) ? Math.max(0, yesterdayCost) : 0;
   const safeBudget = Number.isFinite(budget) ? budget : 0;
 
   const amountMv = useMotionValue(reduceMotion ? safeMonth : 0);
@@ -104,7 +110,7 @@ export function CostCard({
   }, [safeMonth, reduceMotion, amountMv]);
 
   const delta =
-    safeToday !== null && safeYesterday !== null && safeYesterday > 0 ? ((safeToday - safeYesterday) / safeYesterday) * 100 : null;
+    safeYesterday > 0 ? ((safeToday - safeYesterday) / safeYesterday) * 100 : null;
   const isFlat = delta !== null && Math.abs(delta) < 0.05;
   const up = delta !== null && delta >= 0.05;
 
@@ -133,7 +139,7 @@ export function CostCard({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <ComponentStyles name="CostCard" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-cost-head">
         <span className="mui-cost-title">{L.monthSpendTitle}</span>
         {delta !== null && (
@@ -150,26 +156,18 @@ export function CostCard({
       </div>
 
       <div className="mui-cost-amount">
-        {hasMonth ? (
-          <>
-            <span className="mui-cost-sr">{L.monthSpendSr(fmt(safeMonth))}</span>
-            <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
-            <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
-          </>
-        ) : "—"}
+        <span className="mui-cost-sr">{L.monthSpendSr(fmt(safeMonth))}</span>
+        <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
+        <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
       </div>
 
-      {(safeToday !== null || safeYesterday !== null) && (
-        <div className="mui-cost-today">
-          {safeToday !== null && <>{L.todayPrefix} <strong>{fmt(safeToday)}</strong></>}
-          {safeToday !== null && safeYesterday !== null && (
-            <span className="mui-cost-today-sep" aria-hidden="true">·</span>
-          )}
-          {safeYesterday !== null && L.yesterdayText(fmt(safeYesterday))}
-        </div>
-      )}
+      <div className="mui-cost-today">
+        {L.todayPrefix} <strong>{fmt(safeToday)}</strong>
+        <span className="mui-cost-today-sep" aria-hidden="true">·</span>
+        {L.yesterdayText(fmt(safeYesterday))}
+      </div>
 
-      {hasMonth && safeBudget > 0 && (
+      {safeBudget > 0 && (
         <div className="mui-cost-budget">
           <div
             className="mui-cost-budget-track"
@@ -279,7 +277,7 @@ const css = `
 .mui-cost-pill.down{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-cost-pill.flat{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-cost-pill-val{letter-spacing:-.01em}
-.mui-cost-pill-note{font-weight:500}
+.mui-cost-pill-note{font-weight:500;opacity:.8}
 .mui-cost-amount{
   display:flex;
   align-items:baseline;
@@ -317,7 +315,7 @@ const css = `
   height:100%;
   border-radius:99px;
   transform-origin:left center;
-  transition:background-color .22s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-cost-budget-meta{
   display:flex;
@@ -366,7 +364,7 @@ const css = `
   padding:5px 8px;
   margin:0 -8px;
   border-radius:8px;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cost-row:hover{background:var(--mui-surface)}
 .mui-cost-row-name{display:flex;align-items:center;gap:7px;min-width:0}
@@ -378,7 +376,7 @@ const css = `
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cost-row:hover .mui-cost-row-label{color:var(--mui-text)}
 .mui-cost-row-track{
@@ -404,7 +402,7 @@ const css = `
   white-space:nowrap;
 }
 @media (prefers-reduced-motion: reduce){
-  .mui-cost-budget-fill{transition:background-color .15s ease-out!important}
-  .mui-cost-row,.mui-cost-row-label{transition:background-color .15s ease-out,color .15s ease-out!important}
+  .mui-cost-budget-fill{transition:background-color var(--mui-dur-fast) var(--mui-ease-out)!important}
+  .mui-cost-row,.mui-cost-row-label{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
 }
 `;

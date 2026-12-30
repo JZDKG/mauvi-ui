@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { muiTokens, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
@@ -39,7 +39,7 @@ const DEFAULT_LABELS: Required<DecisionInboxLabels> = {
   decidedAnnouncement: (action, itemTitle) => `Selected "${action}": ${itemTitle}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function DecisionInbox({
   items: propItems,
@@ -55,10 +55,10 @@ export function DecisionInbox({
     medium: L.riskMedium,
     high: L.riskHigh,
   };
-  const reduceMotion = useHydratedReducedMotion();
+  const reduceMotion = useReducedMotion();
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
-  const [answers, setAnswers] = useState(() => new Map<string, string>());
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [manualOpenId, setManualOpenId] = useState<string | null>(null);
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
@@ -97,19 +97,26 @@ export function DecisionInbox({
       }
     }
     setAnswers((prev) => {
-      const next = new Map([...prev].filter(([id]) => present.has(id)));
-      return next.size === prev.size ? prev : next;
+      let changed = false;
+      const next = { ...prev };
+      for (const id of Object.keys(prev)) {
+        if (!present.has(id)) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
     });
     setManualOpenId((prev) => (prev && !present.has(prev) ? null : prev));
     setCollapsedId((prev) => (prev && !present.has(prev) ? null : prev));
   }, [propItems]);
 
   const items = propItems.filter((i) => !removedIds.has(i.id));
-  const remaining = items.filter((i) => !answers.has(i.id)).length;
-  const firstPendingId = items.find((i) => !answers.has(i.id))?.id ?? null;
+  const remaining = items.filter((i) => !answers[i.id]).length;
+  const firstPendingId = items.find((i) => !answers[i.id])?.id ?? null;
 
   const activeId = (() => {
-    if (manualOpenId && items.some((i) => i.id === manualOpenId && !answers.has(i.id))) {
+    if (manualOpenId && items.some((i) => i.id === manualOpenId && !answers[i.id])) {
       return manualOpenId;
     }
     if (firstPendingId && collapsedId === firstPendingId) {
@@ -124,9 +131,12 @@ export function DecisionInbox({
     if (items.some((i) => i.id === pending.decidedId)) return;
     pendingFocusRef.current = null;
     if (!pending.hadFocus) return;
-    // 延迟移除期间用户已主动切换焦点时，不能再把焦点移回列表。
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const nextPending = items.find((i) => !answers.has(i.id));
+    const focusLost =
+      !document.activeElement ||
+      document.activeElement === document.body ||
+      !rootRef.current?.contains(document.activeElement);
+    if (!focusLost) return;
+    const nextPending = items.find((i) => !answers[i.id]);
     if (nextPending) {
       triggerRefs.current.get(nextPending.id)?.focus();
     } else {
@@ -135,7 +145,7 @@ export function DecisionInbox({
   }, [items, answers]);
 
   const toggleItem = (id: string) => {
-    if (answers.has(id)) return;
+    if (answers[id]) return;
     if (activeId === id) {
       setManualOpenId(null);
       setCollapsedId(id === firstPendingId ? id : null);
@@ -146,10 +156,10 @@ export function DecisionInbox({
   };
 
   const decide = (item: DecisionItem, action: string) => {
-    if (answers.has(item.id) || timers.current.has(item.id)) return;
+    if (answers[item.id] || timers.current.has(item.id)) return;
     const hadFocus = !!rootRef.current?.contains(document.activeElement);
     pendingFocusRef.current = { decidedId: item.id, hadFocus };
-    setAnswers((m) => new Map(m).set(item.id, action));
+    setAnswers((m) => ({ ...m, [item.id]: action }));
     setStatusMsg(L.decidedAnnouncement(action, item.title));
     if (manualOpenId === item.id) setManualOpenId(null);
     if (collapsedId === item.id) setCollapsedId(null);
@@ -160,8 +170,8 @@ export function DecisionInbox({
       timers.current.delete(item.id);
       setRemovedIds((prev) => new Set(prev).add(item.id));
       setAnswers((m) => {
-        const next = new Map(m);
-        next.delete(item.id);
+        const next = { ...m };
+        delete next[item.id];
         return next;
       });
     }, delayMs);
@@ -170,15 +180,15 @@ export function DecisionInbox({
 
   const foldTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.22, ease: EASE_OUT };
+    : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
   const exitTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.24, ease: EASE_OUT };
+    : { duration: muiMotion.duration.slow, ease: EASE_OUT };
 
   return (
     <div ref={rootRef} className="mui-anim mui-di">
-      <ComponentStyles name="DecisionInbox" css={css} />
+      <style>{muiTokens + css}</style>
       <div className="mui-di-head">
         <IconAlert size={16} />
         <span className="mui-di-head-title" aria-live={title ? undefined : "polite"}>
@@ -216,8 +226,8 @@ export function DecisionInbox({
             </motion.div>
           ) : (
             items.map((item) => {
-              const answer = answers.get(item.id);
-              const isResolved = answers.has(item.id);
+              const answer = answers[item.id];
+              const isResolved = !!answer;
               const expanded = item.id === activeId || isResolved;
               const panelId = `${baseId}-panel-${item.id}`;
               return (
@@ -283,7 +293,7 @@ export function DecisionInbox({
                                     initial={reduceMotion ? false : { opacity: 0, y: 3, scale: 0.96 }}
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
                                   >
                                     <IconCheck size={13} />
                                     {answer}
@@ -295,7 +305,7 @@ export function DecisionInbox({
                                     initial={reduceMotion ? false : { opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
-                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                                   >
                                     <button
                                       type="button"
@@ -343,7 +353,7 @@ const css = `
 .mui-di-item{background:var(--mui-bg)}
 .mui-di-item:not(:last-child){border-bottom:1px solid var(--mui-border)}
 .mui-di-item-inner{min-width:0;padding:0}
-.mui-di-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:13px 16px 13px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .15s ease-out}
+.mui-di-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:13px 16px 13px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-di-trigger:hover{background:var(--mui-surface)}
 .mui-di-trigger[aria-disabled="true"]{cursor:default}
 .mui-di-trigger[aria-disabled="true"]:hover{background:none}
@@ -353,13 +363,13 @@ const css = `
 .mui-di-risk.risk-low{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-di-risk.risk-medium{background:var(--mui-amber-soft);color:var(--mui-di-amber-text)}
 .mui-di-risk.risk-high{background:var(--mui-red-soft);color:var(--mui-red)}
-.mui-di-chev{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-di-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-di-chev.open{transform:rotate(180deg)}
 .mui-di-fold-inner{min-width:0;padding:0 18px 14px}
 .mui-di-detail{font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
 .mui-di-actions{display:flex;align-items:center;min-height:28px;margin-top:12px}
 .mui-di-btn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-di-btn:hover{background:var(--mui-surface-2)}
 .mui-di-btn:active{transform:scale(.97)}
 .mui-di-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

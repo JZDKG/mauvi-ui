@@ -1,0 +1,454 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "mauvi-ui",
+  "homepage": "https://jzdkg.github.io/mauvi-ui/",
+  "items": [
+    {
+      "name": "ai-answer",
+      "type": "registry:ui",
+      "title": "AIAnswer",
+      "description": "Streaming answer with word-by-word reveal and citation chips",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-activity-log",
+      "type": "registry:ui",
+      "title": "AgentActivityLog",
+      "description": "Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now"
+    },
+    {
+      "name": "agent-board",
+      "type": "registry:ui",
+      "title": "AgentBoard",
+      "description": "Task board: queued / running / awaiting approval / done, drag cards across columns",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-checkpoints",
+      "type": "registry:ui",
+      "title": "AgentCheckpoints",
+      "description": "Run checkpoints: roll back and the abandoned path becomes a branch",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-handoff",
+      "type": "registry:ui",
+      "title": "AgentHandoff",
+      "description": "Task handoff card: target, context checklist, file chips, confirm receipt",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-health-card",
+      "type": "registry:ui",
+      "title": "AgentHealthCard",
+      "description": "Health card: success rate, latency, error rate, recent-run strip",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-inbox",
+      "type": "registry:ui",
+      "title": "AgentInbox",
+      "description": "Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-memory",
+      "type": "registry:ui",
+      "title": "AgentMemory",
+      "description": "Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-metro-map",
+      "type": "registry:ui",
+      "title": "AgentMetroMap",
+      "description": "Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-plan",
+      "type": "registry:ui",
+      "title": "AgentPlan",
+      "description": "Execution plan: drag to reorder, double-click to rename, progress bar",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-queue",
+      "type": "registry:ui",
+      "title": "AgentQueue",
+      "description": "Task queue: priority badges, drag reorder, worker slots, claim animation",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "agent-tree",
+      "type": "registry:ui",
+      "title": "AgentTree",
+      "description": "Live sub-agent tree: breathing status dots, cost roll-up, foldable branches"
+    },
+    {
+      "name": "approval-card",
+      "type": "registry:ui",
+      "title": "ApprovalCard",
+      "description": "Action approval card: risk badge, action preview, ⌘⏎/Esc, countdown, undo",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "artifact-preview",
+      "type": "registry:ui",
+      "title": "ArtifactPreview",
+      "description": "Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "attachment-tray",
+      "type": "registry:ui",
+      "title": "AttachmentTray",
+      "description": "Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "autonomy-dial",
+      "type": "registry:ui",
+      "title": "AutonomyDial",
+      "description": "Three-tier autonomy dial: actions move between \"run automatically\" and \"ask me first\"",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "briefing-digest",
+      "type": "registry:ui",
+      "title": "BriefingDigest",
+      "description": "Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "browser-preview",
+      "type": "registry:ui",
+      "title": "BrowserPreview",
+      "description": "Agent browser preview: window chrome, lock URL bar, keyframe cursor clicks with ripple highlights, snapshot strip, replay",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "chat-composer",
+      "type": "registry:ui",
+      "title": "ChatComposer",
+      "description": "Prompt composer: auto-grow, model picker, voice input, MCP toggles, context ring",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "citation-sources",
+      "type": "registry:ui",
+      "title": "CitationSources",
+      "description": "Cited answer & source cards: numbered `[1][2]` badges, focus-safe hover/click preview card, linked highlights, collapsible list",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "code-block",
+      "type": "registry:ui",
+      "title": "CodeBlock",
+      "description": "Code block with header, line numbers, syntax tinting, highlighted lines, shell variant"
+    },
+    {
+      "name": "command-menu",
+      "type": "registry:ui",
+      "title": "CommandMenu",
+      "description": "Command palette: ⌘K, fuzzy search, grouped commands",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "context-usage",
+      "type": "registry:ui",
+      "title": "ContextUsage",
+      "description": "Segmented context-usage bar with legend highlighting and overflow warning",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "cost-card",
+      "type": "registry:ui",
+      "title": "CostCard",
+      "description": "Cost card: rolling big number, budget bar, per-model breakdown",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "decision-inbox",
+      "type": "registry:ui",
+      "title": "DecisionInbox",
+      "description": "Approval inbox: accordion items that collapse into a confirmation pill once answered",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "diff-annotation",
+      "type": "registry:ui",
+      "title": "DiffAnnotation",
+      "description": "Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "diff-view",
+      "type": "registry:ui",
+      "title": "DiffView",
+      "description": "Code diff: per-file add/remove counts, red/green lines, copy diff",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "effort-slider",
+      "type": "registry:ui",
+      "title": "EffortSlider",
+      "description": "Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "empty-state",
+      "type": "registry:ui",
+      "title": "EmptyState",
+      "description": "Empty states: no tasks / no results / error, line-art illustrations"
+    },
+    {
+      "name": "executor-card",
+      "type": "registry:ui",
+      "title": "ExecutorCard",
+      "description": "CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "file-tree",
+      "type": "registry:ui",
+      "title": "FileTree",
+      "description": "File tree: animated expand/collapse, extension colors, git status marks"
+    },
+    {
+      "name": "mcp-server-card",
+      "type": "registry:ui",
+      "title": "McpServerCard",
+      "description": "MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "message-actions",
+      "type": "registry:ui",
+      "title": "MessageActions",
+      "description": "Bare icon action bar with tooltips, feedback chips, version switching"
+    },
+    {
+      "name": "model-picker",
+      "type": "registry:ui",
+      "title": "ModelPicker",
+      "description": "Model picker: search, recommended group, speed/price tags, keyboard nav",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "notification-stack",
+      "type": "registry:ui",
+      "title": "NotificationStack",
+      "description": "Paper-stack notifications; the next card springs in when one is dismissed",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "plan-workbench",
+      "type": "registry:ui",
+      "title": "PlanWorkbench",
+      "description": "Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "prompt-editor",
+      "type": "registry:ui",
+      "title": "PromptEditor",
+      "description": "Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "question-wizard",
+      "type": "registry:ui",
+      "title": "QuestionWizard",
+      "description": "Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "sandbox-card",
+      "type": "registry:ui",
+      "title": "SandboxCard",
+      "description": "Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "schedule-card",
+      "type": "registry:ui",
+      "title": "ScheduleCard",
+      "description": "Recurring schedule card: cron badge + plain-English cadence, spring switch, live ticking countdown, recent-run status dots",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "segmented-control",
+      "type": "registry:ui",
+      "title": "SegmentedControl",
+      "description": "Segmented control in pills / track / underline forms, draggable, keyboard-friendly",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "session-sidebar",
+      "type": "registry:ui",
+      "title": "SessionSidebar",
+      "description": "Agent session sidebar: search filter, project/time grouping with sticky headers, spring active rail, unread dot & attention badge, hover inline rename/archive/delete-confirm, executor status footer",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "settings-panel",
+      "type": "registry:ui",
+      "title": "SettingsPanel",
+      "description": "Settings: grouped switches/selects/sliders, instant-save feedback, danger zone",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "streaming-text",
+      "type": "registry:ui",
+      "title": "StreamingText",
+      "description": "Streaming text: word fade-in, speed control, pause/resume",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "terminal-view",
+      "type": "registry:ui",
+      "title": "TerminalView",
+      "description": "Terminal: typewriter output, ANSI colors, stop/replay/copy",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "thinking-loader",
+      "type": "registry:ui",
+      "title": "ThinkingLoader",
+      "description": "Small thinking pill with rolling phase labels",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "tool-call-card",
+      "type": "registry:ui",
+      "title": "ToolCallCard",
+      "description": "One-line tool call: icon, monospace name, status and duration; expands to ARGUMENTS / RESULT"
+    },
+    {
+      "name": "trace-waterfall",
+      "type": "registry:ui",
+      "title": "TraceWaterfall",
+      "description": "Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "usage-chart",
+      "type": "registry:ui",
+      "title": "UsageChart",
+      "description": "Usage chart: 7/30-day bars, line overlay, peak label",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "verification-report",
+      "type": "registry:ui",
+      "title": "VerificationReport",
+      "description": "Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "voice-waveform",
+      "type": "registry:ui",
+      "title": "VoiceWaveform",
+      "description": "Voice dictation waveform: pulsing mic control, real-time rAF bars, timer, interim/final streaming transcript, replay & clear",
+      "dependencies": [
+        "motion"
+      ]
+    },
+    {
+      "name": "web-search-trail",
+      "type": "registry:ui",
+      "title": "WebSearchTrail",
+      "description": "Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary",
+      "dependencies": [
+        "motion"
+      ]
+    }
+  ]
+}
