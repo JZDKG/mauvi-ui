@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import {
   IconCheck,
   IconFile,
@@ -141,7 +141,7 @@ export function CommandMenu({
   labels,
 }: CommandMenuProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = openProp ?? internalOpen;
   const [query, setQuery] = useState("");
@@ -197,6 +197,7 @@ export function CommandMenu({
         }
         return;
       }
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
       if (cmdInstances[0]?.id === id) {
         e.preventDefault();
         setOpenRef.current(true);
@@ -237,7 +238,7 @@ export function CommandMenu({
   useEffect(() => {
     if (!open) return;
     const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") {
         e.preventDefault();
         setOpenRef.current(false);
@@ -297,11 +298,6 @@ export function CommandMenu({
   };
 
   const onDialogKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-      e.preventDefault();
-      setOpen(false);
-      return;
-    }
     if (e.key === "Tab" && panelRef.current) {
       const focusables = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>(
@@ -347,9 +343,6 @@ export function CommandMenu({
       e.preventDefault();
       const cmd = activeIndex >= 0 ? flat[activeIndex] : undefined;
       if (cmd) run(cmd);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      setOpen(false);
     }
   };
 
@@ -357,7 +350,7 @@ export function CommandMenu({
 
   return (
     <div className="mui-anim mui-cm">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="CommandMenu" css={css} />
       <div className="mui-cm-bar" inert={open ? true : undefined}>
         <button
           type="button"

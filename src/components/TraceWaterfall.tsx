@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, formatMs, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, formatMs, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type TraceSpanType = "llm" | "tool" | "agent";
@@ -139,92 +139,76 @@ interface SpanTreeNode {
   depth: number;
   orderIndex: number;
   descendantCount: number;
-  descendantDurationMs: number;
-  descendantIds: Set<string>;
 }
 
-function buildSpanTree(spans: TraceSpan[]): {
-  roots: SpanTreeNode[];
-  nodeMap: Map<string, SpanTreeNode>;
-  hasTree: boolean;
-} {
-  const byId = new Map<string, TraceSpan>();
-  for (const s of spans) {
-    if (!byId.has(s.id)) byId.set(s.id, s);
-  }
-
-  const validParentOf = new Map<string, string>();
-  for (const s of spans) {
-    if (!s.parentId || s.parentId === s.id || !byId.has(s.parentId)) continue;
-    const seen = new Set<string>([s.id]);
-    let cur: string | undefined = s.parentId;
-    let cyclic = false;
-    while (cur && byId.has(cur)) {
-      if (seen.has(cur)) {
-        cyclic = true;
-        break;
-      }
-      seen.add(cur);
-      const nextParent: string | undefined = byId.get(cur)?.parentId;
-      if (!nextParent || nextParent === cur) break;
-      cur = nextParent;
-    }
-    if (!cyclic) validParentOf.set(s.id, s.parentId);
-  }
-
-  const hasTree = validParentOf.size > 0;
-  const childrenMap = new Map<string, TraceSpan[]>();
-  const rootSpans: TraceSpan[] = [];
-
-  for (const s of spans) {
-    const pid = validParentOf.get(s.id);
-    if (pid) {
-      const list = childrenMap.get(pid);
-      if (list) list.push(s);
-      else childrenMap.set(pid, [s]);
-    } else {
-      rootSpans.push(s);
-    }
-  }
-
+// 每个节点最多检查一次父链。缺失、自引用或循环的父链退化为顶层行。
+function buildSpanTree(spans: TraceSpan[]) {
   const nodeMap = new Map<string, SpanTreeNode>();
-  let seq = 0;
-
-  const buildNode = (
-    span: TraceSpan,
-    depth: number,
-  ): { node: SpanTreeNode; intervals: [number, number][] } => {
-    const orderIndex = seq++;
-    const rawChildren = childrenMap.get(span.id) ?? [];
-    const childNodes: SpanTreeNode[] = [];
-    const descIntervals: [number, number][] = [];
-    const descendantIds = new Set<string>();
-
-    for (const childSpan of rawChildren) {
-      const cStart = safeNonNeg(childSpan.startMs);
-      const cDur = safeNonNeg(childSpan.durationMs);
-      const built = buildNode(childSpan, depth + 1);
-      childNodes.push(built.node);
-      descendantIds.add(childSpan.id);
-      for (const id of built.node.descendantIds) descendantIds.add(id);
-      descIntervals.push([cStart, cStart + cDur], ...built.intervals);
+  for (const span of spans) {
+    if (nodeMap.has(span.id)) continue;
+    nodeMap.set(span.id, { span, children: [], depth: 0, orderIndex: 0, descendantCount: 0 });
+  }
+  const valid = new Map<SpanTreeNode, boolean>();
+  for (const start of nodeMap.values()) {
+    if (valid.has(start)) continue;
+    const path: SpanTreeNode[] = [];
+    let current: SpanTreeNode | undefined = start;
+    while (current && !valid.has(current)) {
+      path.push(current);
+      valid.set(current, false); // 暂标记为无效，沿当前链再次遇到即为环
+      const parentId: string | undefined = current.span.parentId;
+      current = parentId !== undefined && parentId !== current.span.id ? nodeMap.get(parentId) : undefined;
     }
+    if (!current || valid.get(current)) {
+      for (const node of path) valid.set(node, true);
+    }
+  }
 
-    const node: SpanTreeNode = {
-      span,
-      children: childNodes,
-      depth,
-      orderIndex,
-      descendantCount: descendantIds.size,
-      descendantDurationMs: mergeIntervalsDuration(descIntervals),
-      descendantIds,
-    };
-    nodeMap.set(span.id, node);
-    return { node, intervals: descIntervals };
-  };
+  const roots: SpanTreeNode[] = [];
+  for (const node of nodeMap.values()) {
+    const { parentId, id } = node.span;
+    const parent = parentId !== undefined && parentId !== id && valid.get(node) ? nodeMap.get(parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
 
-  const roots = rootSpans.map((s) => buildNode(s, 0).node);
-  return { roots, nodeMap, hasTree };
+  // 先序布局使每棵子树占用一个连续区间，无需在每一层复制后代 ID。
+  const order: SpanTreeNode[] = [];
+  const stack = roots.slice().reverse();
+  while (stack.length) {
+    const node = stack.pop()!;
+    node.orderIndex = order.length;
+    order.push(node);
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      const child = node.children[i];
+      child.depth = node.depth + 1;
+      stack.push(child);
+    }
+  }
+  for (let i = order.length - 1; i >= 0; i--) {
+    const node = order[i];
+    for (const child of node.children) node.descendantCount += child.descendantCount + 1;
+  }
+  return { roots, nodeMap, order, hasTree: order.length !== roots.length };
+}
+
+function collapsedDurations(order: SpanTreeNode[], collapsedIds: Set<string>) {
+  const durations = new Map<string, number>();
+  if (!collapsedIds.size) return durations;
+  // 只为实际显示的折叠摘要合并时间区间。嵌套的子树由外层摘要一次覆盖。
+  for (let i = 0; i < order.length; i++) {
+    const { span, descendantCount } = order[i];
+    if (!descendantCount || !collapsedIds.has(span.id)) continue;
+    const intervals: [number, number][] = [];
+    const end = i + descendantCount;
+    while (i < end) {
+      const child = order[++i].span;
+      const start = safeNonNeg(child.startMs);
+      intervals.push([start, start + safeNonNeg(child.durationMs)]);
+    }
+    durations.set(span.id, mergeIntervalsDuration(intervals));
+  }
+  return durations;
 }
 
 export function TraceWaterfall({
@@ -240,7 +224,7 @@ export function TraceWaterfall({
     tool: { label: L.typeTool, color: TYPE_COLORS.tool },
     agent: { label: L.typeAgent, color: TYPE_COLORS.agent },
   };
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const idPrefix = useId();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
@@ -252,7 +236,8 @@ export function TraceWaterfall({
   const toggleRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { roots, nodeMap, hasTree } = useMemo(() => buildSpanTree(spans), [spans]);
+  const { roots, nodeMap, order, hasTree } = useMemo(() => buildSpanTree(spans), [spans]);
+  const durations = useMemo(() => collapsedDurations(order, collapsedIds), [order, collapsedIds]);
 
   const { displayTotal, scaleTotal, totalCost, marks, slowestId, slowestDuration, typeCounts } = useMemo(() => {
     let maxEnd = 0;
@@ -261,7 +246,7 @@ export function TraceWaterfall({
     let maxId: string | null = null;
     const counts: Record<TraceSpanType, number> = { llm: 0, tool: 0, agent: 0 };
 
-    for (const s of spans) {
+    for (const { span: s } of order) {
       const start = safeNonNeg(s.startMs);
       const dur = safeNonNeg(s.durationMs);
       const end = start + dur;
@@ -279,11 +264,11 @@ export function TraceWaterfall({
       scaleTotal: scale,
       totalCost: Number(costSum.toFixed(6)),
       marks: ticks(scale),
-      slowestId: spans.length > 1 && maxDur > 0 ? maxId : null,
+      slowestId: order.length > 1 && maxDur > 0 ? maxId : null,
       slowestDuration: maxDur,
       typeCounts: counts,
     };
-  }, [spans]);
+  }, [order]);
 
   const cancelHide = () => {
     if (hideTimerRef.current !== null) {
@@ -303,7 +288,9 @@ export function TraceWaterfall({
   const toggleCollapse = (id: string, restoreFocus = false) => {
     const targetNode = nodeMap.get(id);
     const nextCollapsed = !collapsedIds.has(id);
-    if (nextCollapsed && activeId && targetNode?.descendantIds.has(activeId)) {
+    const active = activeId !== null ? nodeMap.get(activeId) : undefined;
+    if (nextCollapsed && active && targetNode && active.orderIndex > targetNode.orderIndex &&
+        active.orderIndex <= targetNode.orderIndex + targetNode.descendantCount) {
       cancelHide();
       setActiveId(null);
     }
@@ -364,6 +351,19 @@ export function TraceWaterfall({
     ? { duration: 0 }
     : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
+  // 超过视觉缩进上限后按先序平铺剩余行，保留折叠语义，避免深链渲染栈溢出。
+  const rowsUnder = (node: SpanTreeNode) => {
+    if (node.depth < MAX_VISUAL_DEPTH) return node.children;
+    const rows: SpanTreeNode[] = [];
+    const end = node.orderIndex + node.descendantCount;
+    for (let i = node.orderIndex + 1; i <= end; i++) {
+      const child = order[i];
+      rows.push(child);
+      if (collapsedIds.has(child.span.id)) i += child.descendantCount;
+    }
+    return rows;
+  };
+
   const renderNode = (
     node: SpanTreeNode,
     isLast: boolean,
@@ -372,6 +372,7 @@ export function TraceWaterfall({
     const { span, children, depth, orderIndex } = node;
     const hasChildren = children.length > 0;
     const isCollapsed = hasChildren && collapsedIds.has(span.id);
+    const summaryDuration = isCollapsed ? formatMs(durations.get(span.id) ?? 0) : "";
     const effDepth = Math.min(depth, MAX_VISUAL_DEPTH);
     const parentEffDepth = Math.min(Math.max(depth - 1, 0), MAX_VISUAL_DEPTH);
 
@@ -395,7 +396,7 @@ export function TraceWaterfall({
     const isSlowest = slowestId === span.id;
     const meta = typeMeta[span.type];
     const tipId = `${idPrefix}-tip-${span.id}`;
-    const childrenPanelId = `${idPrefix}-sub-${span.id}`;
+    const childrenPanelId = depth <= MAX_VISUAL_DEPTH ? `${idPrefix}-sub-${span.id}` : undefined;
     const tipBelow = isFirstTopRow;
     const sharePct = displayTotal > 0 ? Math.round((duration / displayTotal) * 100) : 0;
     const descParts = [
@@ -404,7 +405,7 @@ export function TraceWaterfall({
       span.tokens !== undefined ? `${fmtTokens(span.tokens)} tokens` : null,
       span.cost !== undefined && span.cost > 0 ? fmtCost(span.cost) : null,
       isSlowest ? L.slowestBadge : null,
-      isCollapsed ? L.collapsedDesc(node.descendantCount, formatMs(node.descendantDurationMs)) : null,
+      isCollapsed ? L.collapsedDesc(node.descendantCount, summaryDuration) : null,
     ].filter((x): x is string => Boolean(x));
 
     return (
@@ -481,11 +482,11 @@ export function TraceWaterfall({
                     animate={{ opacity: 1, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
-                    aria-label={L.foldPillAria(span.label, node.descendantCount, formatMs(node.descendantDurationMs))}
-                    title={L.foldPillTitle(node.descendantCount, formatMs(node.descendantDurationMs))}
+                    aria-label={L.foldPillAria(span.label, node.descendantCount, summaryDuration)}
+                    title={L.foldPillTitle(node.descendantCount, summaryDuration)}
                     onClick={() => toggleCollapse(span.id, true)}
                   >
-                    {L.foldPillText(node.descendantCount, formatMs(node.descendantDurationMs))}
+                    {L.foldPillText(node.descendantCount, summaryDuration)}
                   </motion.button>
                 )}
               </AnimatePresence>
@@ -570,7 +571,7 @@ export function TraceWaterfall({
                     {hasChildren && isCollapsed && (
                       <span className="mui-tw-tip-meta">
                         <span>{L.tooltipCollapsedCount(node.descendantCount)}</span>
-                        <span>{L.tooltipChildrenDuration(formatMs(node.descendantDurationMs))}</span>
+                        <span>{L.tooltipChildrenDuration(summaryDuration)}</span>
                       </span>
                     )}
                   </motion.span>
@@ -580,7 +581,7 @@ export function TraceWaterfall({
           </div>
         </div>
 
-        {hasChildren && (
+        {hasChildren && childrenPanelId && (
           <AnimatePresence initial={false}>
             {!isCollapsed && (
               <motion.div
@@ -599,8 +600,8 @@ export function TraceWaterfall({
                       }
                 }
               >
-                {children.map((child, ci) =>
-                  renderNode(child, ci === children.length - 1, false),
+                {rowsUnder(node).map((child, ci, rows) =>
+                  renderNode(child, ci === rows.length - 1, false),
                 )}
               </motion.div>
             )}
@@ -618,10 +619,10 @@ export function TraceWaterfall({
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="TraceWaterfall" css={css} />
         <div className="mui-tw-head">
           <span className="mui-tw-title">{L.title}</span>
-          <span className="mui-tw-count" aria-label={L.spanCountAria(spans.length)}>{spans.length}</span>
+          <span className="mui-tw-count" aria-label={L.spanCountAria(order.length)}>{order.length}</span>
           {slowestId && (
             <span className="mui-tw-slowest-chip" title={L.slowestChipTitle(formatMs(slowestDuration))}>
               <i className="mui-tw-slowest-dot" aria-hidden="true" />
@@ -650,17 +651,13 @@ export function TraceWaterfall({
               <div className="mui-tw-row mui-tw-axis" aria-hidden="true">
                 <span className="mui-tw-axis-label">{L.axisSpanLabel}</span>
                 <span className="mui-tw-track">
-                  {marks.map((t, ti) => {
-                    const isFirst = ti === 0;
+                  {marks.map((t) => {
                     const isLast = (t / scaleTotal) >= 0.96;
                     return (
                       <span
                         key={t}
-                        className="mui-tw-tick"
-                        style={{
-                          left: `${(t / scaleTotal) * 100}%`,
-                          transform: isFirst ? "none" : isLast ? "translateX(-100%)" : "translateX(-50%)",
-                        }}
+                        className={`mui-tw-tick${isLast ? " is-end" : ""}`}
+                        style={{ left: `${(t / scaleTotal) * 100}%` }}
                       >
                         {formatMs(t)}
                       </span>
@@ -716,11 +713,18 @@ const css = `
 .mui-tw-elbow.is-last{top:0;height:15.5px}
 .mui-tw-row{position:relative;display:grid;grid-template-columns:var(--mui-tw-col) 1fr;column-gap:12px;align-items:center;height:30px;padding:0 4px;margin:0 -4px;border-radius:8px;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-row.is-active{background:var(--mui-surface)}
+.mui-tw-axis .mui-tw-track{container:mui-tw-axis / inline-size}
 .mui-tw-axis{height:22px;margin-bottom:2px}
 .mui-tw-axis:hover,.mui-tw-axis.is-active{background:none}
 .mui-tw-axis-label{font-size:10.5px;font-weight:600;letter-spacing:.05em;color:var(--mui-faint)}
 .mui-tw-track{position:relative;height:100%;min-height:24px}
 .mui-tw-tick{position:absolute;top:2px;font-size:11px;color:var(--mui-faint);font-family:var(--mui-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mui-tw-tick:not(:first-child){transform:translateX(-50%)}
+.mui-tw-tick.is-end{transform:translateX(-100%)}
+@container mui-tw-axis (max-width:230px){
+  .mui-tw-tick:not(:first-child,:last-child){display:none}
+  .mui-tw-tick:last-child:not(:first-child){transform:translateX(-100%)}
+}
 .mui-tw-label{position:relative;z-index:3;display:flex;align-items:center;gap:7px;min-width:0}
 .mui-tw-label.is-tree{gap:5px}
 .mui-tw-toggle{position:relative;flex:none;display:inline-grid;place-items:center;width:15px;height:15px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-muted);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
@@ -729,7 +733,7 @@ const css = `
 .mui-tw-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-tw-chev{transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-tw-chev.closed{transform:rotate(-90deg)}
-.mui-tw-dot-slot{flex:none;display:inline-grid;place-items:center;width:15px;height:15px}
+.mui-tw-dot-slot{flex:none;display:inline-grid;place-items:center end;width:11px;height:15px}
 .mui-tw-type-dot{flex:none;width:7px;height:7px;border-radius:50%}
 .mui-tw-label-text{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted);transition:color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-row.is-active .mui-tw-label-text{color:var(--mui-text)}

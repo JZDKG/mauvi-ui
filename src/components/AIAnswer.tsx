@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
 export interface AnswerSource { title: string; domain: string }
@@ -49,7 +49,7 @@ const EASE_OUT = muiMotion.ease.out;
 
 export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi", labels }: AIAnswerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   // 分词：引用角标 / 英文词 / 空白 / 单个汉字或标点（u 标志保护代理对 / emoji）
   const tokens = useMemo(
     () => text.match(/\[[0-9]+\]|[A-Za-z]+(?:'[A-Za-z]+)?|\s+|./gsu) ?? [],
@@ -286,7 +286,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AIAnswer" css={css} />
       <div className="mui-aa-model">
         <span className={`mui-aa-dot${isStreamingActive ? " live" : ""}`} aria-hidden="true" />
         <span className="mui-aa-model-name">{modelLabel}</span>

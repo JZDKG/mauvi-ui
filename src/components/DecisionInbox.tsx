@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
@@ -55,10 +55,10 @@ export function DecisionInbox({
     medium: L.riskMedium,
     high: L.riskHigh,
   };
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState(() => new Map<string, string>());
   const [manualOpenId, setManualOpenId] = useState<string | null>(null);
   const [collapsedId, setCollapsedId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
@@ -97,26 +97,19 @@ export function DecisionInbox({
       }
     }
     setAnswers((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const id of Object.keys(prev)) {
-        if (!present.has(id)) {
-          delete next[id];
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
+      const next = new Map([...prev].filter(([id]) => present.has(id)));
+      return next.size === prev.size ? prev : next;
     });
     setManualOpenId((prev) => (prev && !present.has(prev) ? null : prev));
     setCollapsedId((prev) => (prev && !present.has(prev) ? null : prev));
   }, [propItems]);
 
   const items = propItems.filter((i) => !removedIds.has(i.id));
-  const remaining = items.filter((i) => !answers[i.id]).length;
-  const firstPendingId = items.find((i) => !answers[i.id])?.id ?? null;
+  const remaining = items.filter((i) => !answers.has(i.id)).length;
+  const firstPendingId = items.find((i) => !answers.has(i.id))?.id ?? null;
 
   const activeId = (() => {
-    if (manualOpenId && items.some((i) => i.id === manualOpenId && !answers[i.id])) {
+    if (manualOpenId && items.some((i) => i.id === manualOpenId && !answers.has(i.id))) {
       return manualOpenId;
     }
     if (firstPendingId && collapsedId === firstPendingId) {
@@ -131,12 +124,9 @@ export function DecisionInbox({
     if (items.some((i) => i.id === pending.decidedId)) return;
     pendingFocusRef.current = null;
     if (!pending.hadFocus) return;
-    const focusLost =
-      !document.activeElement ||
-      document.activeElement === document.body ||
-      !rootRef.current?.contains(document.activeElement);
-    if (!focusLost) return;
-    const nextPending = items.find((i) => !answers[i.id]);
+    // 延迟移除期间用户已主动切换焦点时，不能再把焦点移回列表。
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const nextPending = items.find((i) => !answers.has(i.id));
     if (nextPending) {
       triggerRefs.current.get(nextPending.id)?.focus();
     } else {
@@ -145,7 +135,7 @@ export function DecisionInbox({
   }, [items, answers]);
 
   const toggleItem = (id: string) => {
-    if (answers[id]) return;
+    if (answers.has(id)) return;
     if (activeId === id) {
       setManualOpenId(null);
       setCollapsedId(id === firstPendingId ? id : null);
@@ -156,10 +146,10 @@ export function DecisionInbox({
   };
 
   const decide = (item: DecisionItem, action: string) => {
-    if (answers[item.id] || timers.current.has(item.id)) return;
+    if (answers.has(item.id) || timers.current.has(item.id)) return;
     const hadFocus = !!rootRef.current?.contains(document.activeElement);
     pendingFocusRef.current = { decidedId: item.id, hadFocus };
-    setAnswers((m) => ({ ...m, [item.id]: action }));
+    setAnswers((m) => new Map(m).set(item.id, action));
     setStatusMsg(L.decidedAnnouncement(action, item.title));
     if (manualOpenId === item.id) setManualOpenId(null);
     if (collapsedId === item.id) setCollapsedId(null);
@@ -170,8 +160,8 @@ export function DecisionInbox({
       timers.current.delete(item.id);
       setRemovedIds((prev) => new Set(prev).add(item.id));
       setAnswers((m) => {
-        const next = { ...m };
-        delete next[item.id];
+        const next = new Map(m);
+        next.delete(item.id);
         return next;
       });
     }, delayMs);
@@ -188,7 +178,7 @@ export function DecisionInbox({
 
   return (
     <div ref={rootRef} className="mui-anim mui-di">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="DecisionInbox" css={css} />
       <div className="mui-di-head">
         <IconAlert size={16} />
         <span className="mui-di-head-title" aria-live={title ? undefined : "polite"}>
@@ -226,8 +216,8 @@ export function DecisionInbox({
             </motion.div>
           ) : (
             items.map((item) => {
-              const answer = answers[item.id];
-              const isResolved = !!answer;
+              const answer = answers.get(item.id);
+              const isResolved = answers.has(item.id);
               const expanded = item.id === activeId || isResolved;
               const panelId = `${baseId}-panel-${item.id}`;
               return (

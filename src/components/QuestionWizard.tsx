@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "./icons";
 
 export type QuestionWizardVariant = "question" | "plan" | "decision";
@@ -32,6 +32,7 @@ export interface WizardAnswer {
 }
 
 export interface QuestionWizardLabels {
+  actionFailed?: string;
   variantQuestion?: string;
   variantPlan?: string;
   variantDecision?: string;
@@ -65,7 +66,7 @@ export interface QuestionWizardProps {
   variant?: QuestionWizardVariant;
   /** Heading shown beside the variant badge */
   title?: string;
-  onSubmit: (answers: WizardAnswer[]) => void;
+  onSubmit: (answers: WizardAnswer[]) => unknown;
   onSkip?: (id: string) => void;
   onCancel?: () => void;
   submitting?: boolean;
@@ -73,6 +74,7 @@ export interface QuestionWizardProps {
 }
 
 const DEFAULT_LABELS: Required<QuestionWizardLabels> = {
+  actionFailed: "Could not complete the request. Please try again.",
   variantQuestion: "Question",
   variantPlan: "Plan review",
   variantDecision: "Decision",
@@ -110,101 +112,105 @@ function isAnswered(d: Draft | undefined): boolean {
   return !!d && (!!d.optionId || !!d.text?.trim());
 }
 
-export function QuestionWizard({
+export function QuestionWizard(props: QuestionWizardProps) {
+  // Discard answers and pending submissions when a different form replaces this one.
+  const schema = props.questions.map((q) => [q.id, q.required, q.allowFreeText, q.options?.map((o) => o.id)]);
+  return <Wizard key={JSON.stringify(schema)} {...props} />;
+}
+
+function Wizard({
   questions,
   variant = "question",
   title,
   onSubmit,
   onSkip,
   onCancel,
-  submitting = false,
+  submitting: externalBusy = false,
   labels,
 }: QuestionWizardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
   const total = questions.length;
+  const submission = usePendingAction();
+  const submitting = externalBusy || submission.busy;
   const reviewIndex = total; // final step
 
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [maxStep, setMaxStep] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [skipped, setSkipped] = useState<Record<string, boolean>>({});
+  const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
+  const [skipped, setSkipped] = useState(() => new Set<string>());
   const [done, setDone] = useState(false);
   const [announce, setAnnounce] = useState("");
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const firstRender = useRef(true);
+  const focusNext = useRef(false);
+  const headingRef = (node: HTMLHeadingElement | null) => {
+    if (!node || !focusNext.current) return;
+    focusNext.current = false;
+    node.focus({ preventScroll: true });
+  };
 
-  const q = step < total ? questions[step] : undefined;
-  const draft = q ? drafts[q.id] : undefined;
-  const answeredCount = questions.filter((x) => isAnswered(drafts[x.id])).length;
-
-  // Move focus to the step heading & announce when the step changes
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    if (done) return;
-    headingRef.current?.focus({ preventScroll: true });
-    if (step < total) setAnnounce(L.announceStep(step + 1, total, questions[step].title));
-    else setAnnounce(L.reviewTitle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, done]);
+  const q = questions[step];
+  const draft = q && drafts.get(q.id);
+  const answeredCount = questions.filter((x) => isAnswered(drafts.get(x.id))).length;
+  const missing = questions.findIndex((x) => x.required && !isAnswered(drafts.get(x.id)));
+  const canReach = (index: number) => missing === -1 || index <= missing;
 
   const goTo = (next: number) => {
     const clamped = Math.max(0, Math.min(reviewIndex, next));
-    if (clamped === step) return;
+    if (submitting || clamped === step || !canReach(clamped)) return;
+    focusNext.current = true;
+    setAnnounce(clamped < total ? L.announceStep(clamped + 1, total, questions[clamped].title) : L.reviewTitle);
     setDir(clamped > step ? 1 : -1);
     setStep(clamped);
     setMaxStep((m) => Math.max(m, clamped));
   };
 
-  const selectOption = (qid: string, optionId: string) => {
-    setSkipped((s) => ({ ...s, [qid]: false }));
-    setDrafts((d) => ({ ...d, [qid]: { optionId } }));
-  };
-  const setText = (qid: string, text: string) => {
-    setSkipped((s) => ({ ...s, [qid]: false }));
-    setDrafts((d) => ({ ...d, [qid]: text ? { text } : {} }));
+  const changeDraft = (id: string, value: Draft) => {
+    setSkipped((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    setDrafts((prev) => new Map(prev).set(id, value));
   };
 
   const canAdvance = !q || !q.required || isAnswered(draft);
 
   const handleSkip = () => {
     if (!q || q.required) return;
-    setSkipped((s) => ({ ...s, [q.id]: true }));
-    setDrafts((d) => ({ ...d, [q.id]: {} }));
+    setSkipped((prev) => new Set(prev).add(q.id));
+    setDrafts((prev) => new Map(prev).set(q.id, {}));
     onSkip?.(q.id);
     goTo(step + 1);
   };
 
   const handleSubmit = () => {
-    if (submitting) return;
+    if (submitting || missing !== -1 || !total) return;
     const answers: WizardAnswer[] = questions.map((x) => {
-      const d = drafts[x.id];
+      const d = drafts.get(x.id);
       if (d?.optionId) return { questionId: x.id, optionId: d.optionId };
       if (d?.text?.trim()) return { questionId: x.id, text: d.text.trim() };
       return { questionId: x.id, skipped: true };
     });
-    onSubmit(answers);
-    setDone(true);
-    setAnnounce(L.announceSubmitted);
+    void submission.run(() => onSubmit(answers), () => {
+      setDone(true);
+      setAnnounce(L.announceSubmitted);
+    });
   };
 
   const answerText = (x: WizardQuestion): { text: string; muted: boolean } => {
-    const d = drafts[x.id];
+    const d = drafts.get(x.id);
     if (d?.optionId) {
       const o = x.options?.find((opt) => opt.id === d.optionId);
       return { text: o?.label ?? d.optionId, muted: false };
     }
     if (d?.text?.trim()) return { text: d.text.trim(), muted: false };
-    return { text: skipped[x.id] ? L.skippedValue : L.unansweredValue, muted: true };
+    return { text: skipped.has(x.id) ? L.skippedValue : L.unansweredValue, muted: true };
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (done) return;
+    if (done || submitting || e.nativeEvent.isComposing) return;
     if (e.key === "Escape" && onCancel) {
       e.stopPropagation();
       onCancel();
@@ -216,7 +222,10 @@ export function QuestionWizard({
       const opt = q.options?.[Number(e.key) - 1];
       if (opt) {
         e.preventDefault();
-        selectOption(q.id, opt.id);
+        changeDraft(q.id, { optionId: opt.id });
+        e.currentTarget.querySelectorAll<HTMLButtonElement>(".mui-qw-opt")[Number(e.key) - 1]?.focus();
+      } else if (Number(e.key) === (q.options?.length ?? 0) + 1) {
+        e.currentTarget.querySelector<HTMLInputElement>(".mui-qw-input")?.focus();
       }
     }
   };
@@ -227,7 +236,7 @@ export function QuestionWizard({
   const slide = reduceMotion ? 0 : 28;
 
   const renderQuestion = (x: WizardQuestion) => {
-    const d = drafts[x.id];
+    const d = drafts.get(x.id);
     const opts = x.options ?? [];
     const freeText = x.allowFreeText ?? opts.length === 0;
     const freeNumber = opts.length + 1;
@@ -250,7 +259,16 @@ export function QuestionWizard({
                   role="radio"
                   aria-checked={on}
                   className={`mui-qw-opt${on ? " on" : ""}`}
-                  onClick={() => selectOption(x.id, o.id)}
+                  tabIndex={on || (!d?.optionId && i === 0) ? 0 : -1}
+                  onClick={() => changeDraft(x.id, { optionId: o.id })}
+                  onKeyDown={(e) => {
+                    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+                    e.preventDefault();
+                    const delta = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+                    const next = (i + delta + opts.length) % opts.length;
+                    changeDraft(x.id, { optionId: opts[next].id });
+                    e.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+                  }}
                 >
                   <span className="mui-qw-num" aria-hidden="true">
                     {on ? <IconCheck size={12} /> : i + 1}
@@ -282,9 +300,9 @@ export function QuestionWizard({
               autoComplete="off"
               value={d?.text ?? ""}
               placeholder={L.freeTextPlaceholder}
-              onChange={(e) => setText(x.id, e.target.value)}
+              onChange={(e) => changeDraft(x.id, { text: e.target.value })}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing && isAnswered(drafts[x.id])) {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && isAnswered(drafts.get(x.id))) {
                   e.preventDefault();
                   goTo(step + 1);
                 }
@@ -331,7 +349,7 @@ export function QuestionWizard({
         aria-label={title ?? variantLabel}
         onKeyDown={onKeyDown}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="QuestionWizard" css={css} />
         <span className="mui-qw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -351,7 +369,7 @@ export function QuestionWizard({
                   <IconCheck size={13} />
                 </span>
                 <span className="mui-qw-done-title">{L.doneTitle(answeredCount, total)}</span>
-                <button type="button" className="mui-qw-link" onClick={() => { setDone(false); goTo(reviewIndex); }}>
+                <button type="button" className="mui-qw-link" onClick={() => { focusNext.current = true; setDone(false); goTo(reviewIndex); }}>
                   {L.reopen}
                 </button>
               </div>
@@ -382,7 +400,7 @@ export function QuestionWizard({
                   {L.progress(Math.min(step + 1, total + 1), total + 1)}
                 </span>
                 {onCancel && (
-                  <button type="button" className="mui-qw-x" onClick={onCancel} aria-label={L.cancel}>
+                  <button type="button" className="mui-qw-x" disabled={submitting} onClick={onCancel} aria-label={L.cancel}>
                     <IconX size={14} />
                   </button>
                 )}
@@ -392,7 +410,7 @@ export function QuestionWizard({
                 {Array.from({ length: total + 1 }, (_, i) => {
                   const state: "done" | "current" | "todo" = i === step ? "current" : i < step ? "done" : "todo";
                   const label = i < total ? questions[i].title : L.reviewTitle;
-                  const reachable = i <= maxStep;
+                  const reachable = !submitting && i <= maxStep && canReach(i);
                   return (
                     <li key={i} className="mui-qw-dot-li">
                       <button
@@ -408,7 +426,7 @@ export function QuestionWizard({
                 })}
               </ol>
 
-              <div className="mui-qw-stage">
+              <div className="mui-qw-stage" inert={submitting}>
                 <AnimatePresence mode="wait" initial={false} custom={dir}>
                   <motion.div
                     key={step}
@@ -429,6 +447,7 @@ export function QuestionWizard({
                 </AnimatePresence>
               </div>
 
+              {submission.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
               <div className="mui-qw-foot">
                 <button type="button" className="mui-qw-btn ghost" onClick={() => goTo(step - 1)} disabled={step === 0 || submitting}>
                   <IconChevronLeft size={13} />
@@ -436,17 +455,17 @@ export function QuestionWizard({
                 </button>
                 <span className="mui-qw-spacer" />
                 {q && !q.required && (
-                  <button type="button" className="mui-qw-btn ghost" onClick={handleSkip}>
+                  <button type="button" className="mui-qw-btn ghost" disabled={submitting} onClick={handleSkip}>
                     {L.skip}
                   </button>
                 )}
                 {q ? (
-                  <button type="button" className="mui-qw-btn primary" disabled={!canAdvance} onClick={() => goTo(step + 1)}>
+                  <button type="button" className="mui-qw-btn primary" disabled={submitting || !canAdvance} onClick={() => goTo(step + 1)}>
                     <span>{step === total - 1 ? L.review : L.next}</span>
                     <IconChevronRight size={13} />
                   </button>
                 ) : (
-                  <button type="button" className="mui-qw-btn primary" disabled={submitting} onClick={handleSubmit}>
+                  <button type="button" className="mui-qw-btn primary" disabled={submitting || missing !== -1 || !total} onClick={handleSubmit}>
                     <span>{submitting ? L.submitting : L.submit}</span>
                   </button>
                 )}
@@ -462,6 +481,7 @@ export function QuestionWizard({
 const css = `
 .mui-qw,.mui-qw *{box-sizing:border-box}
 .mui-qw{
+  container:mui-qw / inline-size;
   --mui-qw-accent:var(--mui-blue);
   --mui-qw-accent-soft:var(--mui-blue-soft);
   border:1px solid var(--mui-border);
@@ -483,7 +503,7 @@ const css = `
   border:1px solid color-mix(in srgb,var(--mui-qw-accent) 35%,transparent);
 }
 .mui-qw-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mui-qw-progress-text{margin-left:auto;font:600 11.5px/1 var(--mui-mono);color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-qw-progress-text{flex:none;white-space:nowrap;margin-left:auto;font:600 11.5px/1 var(--mui-mono);color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-qw-x{
   display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;
   border:0;background:transparent;color:var(--mui-muted);cursor:pointer;
@@ -553,7 +573,7 @@ const css = `
 }
 .mui-qw-link:hover{background:var(--mui-blue-soft)}
 
-.mui-qw-foot{display:flex;align-items:center;gap:8px;padding:12px 15px 14px}
+.mui-qw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 15px 14px}
 .mui-qw-spacer{flex:1}
 .mui-qw-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 13px;border-radius:9px;
@@ -579,7 +599,11 @@ const css = `
   outline:2px solid var(--mui-blue);outline-offset:2px;
 }
 .mui-qw-free:has(.mui-qw-input:focus-visible){outline:2px solid var(--mui-blue);outline-offset:2px}
-@media (max-width:480px){
+@container mui-qw (max-width:380px){
+  .mui-qw-head{flex-wrap:wrap}
+  .mui-qw-title{order:1;width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+@container mui-qw (max-width:480px){
   .mui-qw-kbd{display:none}
   .mui-qw-hint{display:none}
 }

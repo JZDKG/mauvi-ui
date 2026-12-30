@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type ApprovalRisk = "low" | "medium" | "high";
@@ -21,6 +21,7 @@ export interface ApprovalCardLabels {
   approved?: string;
   denied?: string;
   undo?: string;
+  actionFailed?: string;
   approvedAnnouncement?: (title: string) => string;
   deniedAnnouncement?: (title: string) => string;
   undoneAnnouncement?: (title: string) => string;
@@ -28,6 +29,8 @@ export interface ApprovalCardLabels {
 }
 
 export interface ApprovalCardProps {
+  /** 每次审批请求使用唯一标识。省略时根据动作内容识别请求。 */
+  requestId?: string;
   title: string;
   agent?: string;
   risk: ApprovalRisk;
@@ -36,8 +39,10 @@ export interface ApprovalCardProps {
   previewLabel?: string;
   /** 倒计时秒数，默认 30，0 = 无倒计时 */
   timeoutSec?: number;
-  onDecide?: (approved: boolean) => void;
-  onUndo?: () => void;
+  /** 同步完成或等待 Promise。返回 false 或抛错时保留待决状态。 */
+  onDecide?: (approved: boolean) => unknown;
+  /** 仅在宿主支持撤销时提供。返回 false 或拒绝 Promise 时保留原决定。 */
+  onUndo?: () => unknown;
   labels?: ApprovalCardLabels;
 }
 
@@ -56,6 +61,7 @@ const DEFAULT_LABELS: Required<ApprovalCardLabels> = {
   approved: "Approved",
   denied: "Denied",
   undo: "Undo",
+  actionFailed: "Action failed. Please try again.",
   approvedAnnouncement: (title) => `Approved: ${title}`,
   deniedAnnouncement: (title) => `Denied: ${title}`,
   undoneAnnouncement: (title) => `Decision undone: ${title}`,
@@ -74,7 +80,12 @@ function isApplePlatform(): boolean {
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 }
 
-export function ApprovalCard({
+export function ApprovalCard(props: ApprovalCardProps) {
+  const identity = props.requestId ?? JSON.stringify([props.agent, props.title, props.risk, props.preview, props.previewLabel]);
+  return <ApprovalRequest key={identity} {...props} />;
+}
+
+function ApprovalRequest({
   title,
   agent,
   risk,
@@ -89,21 +100,20 @@ export function ApprovalCard({
   const labelsRef = useRef(L);
   labelsRef.current = L;
   const riskLabel = risk === "low" ? L.riskLow : risk === "medium" ? L.riskMedium : L.riskHigh;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const safeTimeoutSec = Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : 0;
   const [decided, setDecided] = useState<boolean | null>(null);
   const [remainMs, setRemainMs] = useState(safeTimeoutSec * 1000);
   const [hover, setHover] = useState(false);
   const [focused, setFocused] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
-  const isMac = isApplePlatform();
-
-  const decidedRef = useRef(decided);
-  decidedRef.current = decided;
-  const hoverRef = useRef(hover);
-  hoverRef.current = hover;
-  const onDecideRef = useRef(onDecide);
-  onDecideRef.current = onDecide;
+  const [isMac, setIsMac] = useState(false);
+  useEffect(() => { setIsMac(isApplePlatform()); }, []);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // 同步锁同时覆盖连续按键、异步回执以及 AnimatePresence 保留的旧按钮。
+  const locked = useRef(false);
+  const decidedRef = useRef<boolean | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const pendingFocusRef = useRef<"approve" | "undo" | null>(null);
   const expiredAnnouncedRef = useRef(false);
@@ -117,7 +127,7 @@ export function ApprovalCard({
     }
   }, []);
 
-  const undoBtnRef = useCallback((el: HTMLButtonElement | null) => {
+  const resolvedRef = useCallback((el: HTMLElement | null) => {
     if (!el || pendingFocusRef.current !== "undo") return;
     pendingFocusRef.current = null;
     const active = document.activeElement;
@@ -126,25 +136,35 @@ export function ApprovalCard({
     }
   }, []);
 
-  const decide = (approved: boolean) => {
-    if (decidedRef.current !== null) return;
-    decidedRef.current = approved;
-    const hadFocus = !!rootRef.current?.contains(document.activeElement);
-    pendingFocusRef.current = hadFocus ? "undo" : null;
-    setDecided(approved);
-    setStatusMsg(approved ? labelsRef.current.approvedAnnouncement(title) : labelsRef.current.deniedAnnouncement(title));
-    onDecideRef.current?.(approved);
-  };
-
-  const undo = () => {
-    const hadFocus = !!rootRef.current?.contains(document.activeElement);
-    pendingFocusRef.current = hadFocus ? "approve" : null;
-    decidedRef.current = null;
-    expiredAnnouncedRef.current = false;
-    setDecided(null);
-    setRemainMs(safeTimeoutSec * 1000);
-    setStatusMsg(labelsRef.current.undoneAnnouncement(title));
-    onUndo?.();
+  const submit = async (next: boolean | null) => {
+    const undoing = next === null;
+    if (locked.current || (undoing ? !onUndo || decidedRef.current === null : decidedRef.current !== null)) return;
+    locked.current = true;
+    setBusy(true);
+    setFailed(false);
+    const hadFocus = rootRef.current?.contains(document.activeElement);
+    try {
+      const result = await (undoing ? onUndo?.() : onDecide?.(next));
+      if (result === false) {
+        setFailed(true);
+        return;
+      }
+      pendingFocusRef.current = hadFocus ? (undoing ? "approve" : "undo") : null;
+      decidedRef.current = next;
+      setDecided(next);
+      if (undoing) {
+        expiredAnnouncedRef.current = false;
+        setRemainMs(safeTimeoutSec * 1000);
+        setStatusMsg(labelsRef.current.undoneAnnouncement(title));
+      } else {
+        setStatusMsg(next ? labelsRef.current.approvedAnnouncement(title) : labelsRef.current.deniedAnnouncement(title));
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
   };
 
   // 父级变更 timeoutSec 时重置倒计时
@@ -158,7 +178,7 @@ export function ApprovalCard({
   }, [safeTimeoutSec]);
 
   const isExpired = safeTimeoutSec > 0 && remainMs <= 0;
-  const paused = hover || focused;
+  const paused = hover || focused || busy;
 
   // 倒计时：hover / focus / 已决定时暂停；用时间戳差值防止节流漂移；超时只变红提示，不自动决定
   useEffect(() => {
@@ -180,38 +200,18 @@ export function ApprovalCard({
     }
   }, [isExpired, decided, title]);
 
-  // 快捷键：⌘/Ctrl+⏎ 批准，Esc 拒绝；安全作用域避免劫持输入框/弹窗/多张审批卡
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (decidedRef.current !== null || e.defaultPrevented || e.isComposing) return;
-      const root = rootRef.current;
-      if (!root) return;
-      const el = e.target;
-      if (el instanceof HTMLElement) {
-        if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable) return;
-        if (el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]')) return;
-        const ownerCard = el.closest(".mui-ac");
-        if (ownerCard) {
-          if (ownerCard !== root) return;
-        } else {
-          // 焦点不在任意审批卡内时：仅响应当前悬停卡，或页面唯一待决卡
-          if (!hoverRef.current) {
-            const pendingCards = document.querySelectorAll('.mui-ac[data-pending="true"]');
-            if (pendingCards.length !== 1 || pendingCards[0] !== root) return;
-          }
-        }
-      }
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        decide(true);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        decide(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [title]);
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (decided !== null || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
+    if (!(e.target instanceof HTMLElement) || e.target.closest(".mui-ac") !== e.currentTarget) return;
+    if (e.target.isContentEditable || e.target.closest("input,textarea,select,[role=combobox]")) return;
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void submit(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      void submit(false);
+    }
+  };
 
   const expired = isExpired && decided === null;
   const pct = safeTimeoutSec > 0 ? Math.min(100, Math.max(0, (remainMs / (safeTimeoutSec * 1000)) * 100)) : 0;
@@ -224,6 +224,8 @@ export function ApprovalCard({
   return (
     <motion.div
       ref={rootRef}
+      onKeyDown={onKey}
+      aria-busy={busy}
       className={`mui-anim mui-ac ${decided !== null ? "resolved" : ""}`}
       data-pending={decided === null ? "true" : "false"}
       initial={reduceMotion ? false : { opacity: 0, y: 6 }}
@@ -238,7 +240,8 @@ export function ApprovalCard({
         }
       }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="ApprovalCard" css={css} />
+      {failed && <div className="mui-ac-failed" role="alert">{L.actionFailed}</div>}
       <span className="mui-ac-sr" role="status" aria-live="polite">{statusMsg}</span>
       {safeTimeoutSec > 0 && decided === null && (
         <div className="mui-ac-track" aria-hidden="true">
@@ -276,10 +279,10 @@ export function ApprovalCard({
                 </>
               )}
               <div className="mui-ac-actions">
-                <button ref={approveBtnRef} type="button" className="mui-ac-btn primary" onClick={() => decide(true)}>
+                <button ref={approveBtnRef} type="button" className="mui-ac-btn primary" aria-disabled={busy} aria-keyshortcuts="Control+Enter Meta+Enter" onClick={() => submit(true)}>
                   {L.approve}
                 </button>
-                <button type="button" className="mui-ac-btn" onClick={() => decide(false)}>
+                <button type="button" className="mui-ac-btn" aria-disabled={busy} aria-keyshortcuts="Escape" onClick={() => submit(false)}>
                   {L.deny}
                 </button>
                 <span className="mui-ac-keys" aria-hidden="true">
@@ -307,7 +310,7 @@ export function ApprovalCard({
             transition={foldTransition}
             style={{ overflow: "hidden" }}
           >
-            <div className="mui-ac-resolved">
+            <div className="mui-ac-resolved" ref={!onUndo ? resolvedRef : undefined} tabIndex={-1}>
               <motion.span
                 className={`mui-ac-resolved-icon ${decided ? "ok" : "no"}`}
                 aria-hidden="true"
@@ -319,9 +322,11 @@ export function ApprovalCard({
               </motion.span>
               <span className="mui-ac-resolved-text">{decided ? L.approved : L.denied}</span>
               <span className="mui-ac-resolved-title">{title}</span>
-              <button ref={undoBtnRef} type="button" className="mui-ac-undo" onClick={undo}>
-                {L.undo}
-              </button>
+              {onUndo && (
+                <button ref={resolvedRef} type="button" className="mui-ac-undo" aria-disabled={busy} onClick={() => submit(null)}>
+                  {L.undo}
+                </button>
+              )}
             </div>
           </motion.div>
         )}
@@ -358,6 +363,8 @@ const css = `
 .mui-ac-bar.warn{background:var(--mui-amber)}
 .mui-ac-bar.expired{background:var(--mui-red)}
 .mui-ac-fold{min-width:0}
+.mui-ac-failed{padding:12px 18px 0;color:var(--mui-red)}
+.mui-ac button[aria-disabled=true]{cursor:wait}
 .mui-ac-body{padding:16px 18px}
 .mui-ac-head{display:flex;align-items:flex-start;gap:10px}
 .mui-ac-title{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}

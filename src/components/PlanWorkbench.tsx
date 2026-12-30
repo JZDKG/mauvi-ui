@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
 import { IconFile, IconTerminal } from "./icons";
 
 export type WorkItemStatus =
@@ -132,7 +132,7 @@ export function PlanWorkbench({
   labels,
 }: PlanWorkbenchProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const listRef = useRef<HTMLUListElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
   const [paths, setPaths] = useState<RailPath[]>([]);
@@ -443,10 +443,8 @@ export function PlanWorkbench({
   const pct = live.length ? Math.round((merged / live.length) * 100) : 0;
   const count = (s: WorkItemStatus) => items.filter((i) => i.status === s).length;
 
-  const unmetDeps = (it: WorkItem): WorkItem[] =>
-    (it.dependsOn ?? [])
-      .map((id) => byId.get(id))
-      .filter((d): d is WorkItem => !!d && d.status !== "merged");
+  const unmetDeps = (it: WorkItem) =>
+    (it.dependsOn ?? []).filter((id) => byId.get(id)?.status !== "merged");
 
   const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => void) | undefined, disabled = false) =>
     handler ? (
@@ -488,7 +486,7 @@ export function PlanWorkbench({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="PlanWorkbench" css={css} />
         <span className="mui-pw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -515,6 +513,7 @@ export function PlanWorkbench({
           <div
             className="mui-pw-bar"
             role="progressbar"
+            aria-label={L.title}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -577,10 +576,10 @@ export function PlanWorkbench({
             <AnimatePresence initial={false}>
               {items.map((it) => {
                 const unmet = unmetDeps(it);
-                const blocked = it.status === "queued" && unmet.length > 0;
+                const blocked = (it.status === "queued" || it.status === "review") && unmet.length > 0;
                 const actions = actionsFor(it).filter(Boolean);
                 const depTitles = (it.dependsOn ?? [])
-                  .map((d) => byId.get(d)?.title)
+                  .map((d) => byId.get(d)?.title ?? d)
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -605,7 +604,11 @@ export function PlanWorkbench({
                           {it.executor && <span className="mui-pw-exec">{it.executor}</span>}
                           {depTitles && (
                             <span className="mui-pw-dep" aria-label={L.dependsOnAria(depTitles)}>
-                              ↳ {depTitles}
+                              <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none"
+                                stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M2 2v5h8m-3-3 3 3-3 3" />
+                              </svg>
+                              {depTitles}
                             </span>
                           )}
                         </span>
@@ -622,7 +625,7 @@ export function PlanWorkbench({
                       </motion.span>
                     </div>
 
-                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((u) => u.title).join(", "))}</p>}
+                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((id) => byId.get(id)?.title ?? id).join(", "))}</p>}
 
                     {it.verifyCommand && (it.status === "verifying" || it.status === "review" || it.status === "failed") && (
                       <div className="mui-pw-cmd">
@@ -660,7 +663,8 @@ export function PlanWorkbench({
 const css = `
 .mui-pw,.mui-pw *{box-sizing:border-box}
 .mui-pw{
-  --mui-pw-amber-text:#b45309;
+  container:mui-pw / inline-size;
+  --mui-pw-amber-text:var(--mui-amber);
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -724,6 +728,7 @@ const css = `
 .mui-pw-row{display:flex;align-items:flex-start;gap:10px;min-height:20px}
 .mui-pw-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .mui-pw-name{font-weight:600;overflow-wrap:anywhere}
+.mui-pw-dep svg{vertical-align:-1px;margin-right:3px}
 .mui-pw-meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mui-muted)}
 .mui-pw-exec{font-family:var(--mui-mono);font-size:11.5px}
 .mui-pw-pill{
@@ -765,6 +770,13 @@ const css = `
 .mui-pw-empty{margin:0;padding:22px 15px;text-align:center;color:var(--mui-muted)}
 
 .mui-pw-btn:focus-visible,.mui-pw-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+@container mui-pw (max-width:420px){
+  .mui-pw-row{flex-direction:column;gap:6px}
+  .mui-pw-main{width:100%;gap:3px}
+  .mui-pw-meta,.mui-pw-note{overflow-wrap:anywhere}
+  .mui-pw-card{padding-inline:10px}
+  .mui-pw-actions{flex-wrap:wrap}
+}
 @media (prefers-reduced-motion: reduce){
   .mui-pw-btn:active:not(:disabled){transform:none}
   .mui-pw-dot{animation:none!important}

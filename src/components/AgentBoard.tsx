@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 
 export interface AgentBoardColumn {
@@ -69,16 +69,7 @@ const DEFAULT_COLUMNS: AgentBoardColumn[] = [
   { id: "done", label: "Done" },
 ];
 
-const DEFAULT_CARDS: AgentBoardCard[] = [
-  { id: "c1", title: "Audit Mauvi routing graph", agent: "Researcher", columnId: "queued", elapsedLabel: "—", cost: 0 },
-  { id: "c2", title: "Add dark theme tokens", agent: "Designer", columnId: "queued", elapsedLabel: "—", cost: 0, priority: "low" },
-  { id: "c3", title: "Implement AgentBoard drag & drop", agent: "Coder", columnId: "running", elapsedLabel: "6m 12s", cost: 0.42, priority: "high" },
-  { id: "c4", title: "Run full TypeScript check", agent: "Tester", columnId: "running", elapsedLabel: "1m 48s", cost: 0.08 },
-  { id: "c5", title: "Push mauvi-ui release tag", agent: "Coder", columnId: "approval", elapsedLabel: "12m 03s", cost: 0.67, priority: "high" },
-  { id: "c6", title: "Prune legacy build artifacts", agent: "Ops", columnId: "approval", elapsedLabel: "3m 20s", cost: 0.11 },
-  { id: "c7", title: "Build interactive component showcase", agent: "Designer", columnId: "done", elapsedLabel: "18m 41s", cost: 1.24 },
-  { id: "c8", title: "Fix AutonomyDial arrow-key roving focus", agent: "Coder", columnId: "done", elapsedLabel: "9m 07s", cost: 0.53 },
-];
+const EMPTY_CARDS: AgentBoardCard[] = [];
 
 const COLUMN_DOT: Record<string, string> = {
   queued: "var(--mui-faint)",
@@ -108,13 +99,13 @@ type PendingFocus = {
 
 export function AgentBoard({
   columns = DEFAULT_COLUMNS,
-  cards: cardsProp = DEFAULT_CARDS,
+  cards: cardsProp = EMPTY_CARDS,
   onMove,
   labels,
 }: AgentBoardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [cards, setCards] = useState<AgentBoardCard[]>(cardsProp);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
@@ -234,7 +225,7 @@ export function AgentBoard({
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="AgentBoard" css={css} />
         {columns.map((col, colIdx) => {
           const colCards = cardsByCol.get(col.id) ?? [];
           const approval = isApprovalColumn(col);

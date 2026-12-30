@@ -4,7 +4,7 @@
 //   public/r/registry.json   — registry catalog
 //   registry.json            — repo-root registry index
 // Run: node scripts/build-registry.mjs
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,15 +25,28 @@ const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && f !== "ic
 const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
 const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
 
-mkdirSync(join(root, "public/r"), { recursive: true });
+const check = process.argv.includes("--check");
+if (!check) mkdirSync(join(root, "public/r"), { recursive: true });
+function output(path, content) {
+  const filename = join(root, path);
+  if (!check) return writeFileSync(filename, content);
+  if (!existsSync(filename) || readFileSync(filename, "utf8") !== content) {
+    throw new Error(`${path} is out of date. Run npm run registry.`);
+  }
+}
+
+function sourceFile(name, type, content) {
+  return { path: `src/components/${name}`, type, target: `components/mauvi-ui/${name}`, content };
+}
+
 const items = [];
 for (const file of files) {
   const name = file.replace(/\.tsx$/, "");
   const slug = kebab(name);
   const src = readFileSync(join(compDir, file), "utf8");
-  const itemFiles = [{ path: `components/mauvi-ui/${file}`, type: "registry:ui", target: `components/mauvi-ui/${file}`, content: src }];
-  if (src.includes('from "./shared"')) itemFiles.push({ path: "components/mauvi-ui/shared.ts", type: "registry:lib", target: "components/mauvi-ui/shared.ts", content: shared });
-  if (src.includes('from "./icons"')) itemFiles.push({ path: "components/mauvi-ui/icons.tsx", type: "registry:lib", target: "components/mauvi-ui/icons.tsx", content: icons });
+  const itemFiles = [sourceFile(file, "registry:ui", src)];
+  if (src.includes('from "./shared"')) itemFiles.push(sourceFile("shared.ts", "registry:lib", shared));
+  if (src.includes('from "./icons"')) itemFiles.push(sourceFile("icons.tsx", "registry:lib", icons));
   const item = {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
     name: slug,
@@ -43,13 +56,14 @@ for (const file of files) {
     ...(src.includes('from "motion/react"') ? { dependencies: ["motion"] } : {}),
     files: itemFiles,
   };
-  writeFileSync(join(root, `public/r/${slug}.json`), JSON.stringify(item, null, 2) + "\n");
-  items.push({ name: slug, type: "registry:ui", title: name, description: item.description, ...(item.dependencies ? { dependencies: item.dependencies } : {}) });
+  output(`public/r/${slug}.json`, JSON.stringify(item, null, 2) + "\n");
+  const { $schema, ...metadata } = item;
+  items.push({ ...metadata, files: itemFiles.map(({ content, ...file }) => file) });
 }
 
 const catalog = { $schema: "https://ui.shadcn.com/schema/registry.json", name: "mauvi-ui", homepage: `${SITE}/`, items };
-writeFileSync(join(root, "public/r/registry.json"), JSON.stringify(catalog, null, 2) + "\n");
-writeFileSync(join(root, "registry.json"), JSON.stringify(catalog, null, 2) + "\n");
+output("public/r/registry.json", JSON.stringify(catalog, null, 2) + "\n");
+output("registry.json", JSON.stringify(catalog, null, 2) + "\n");
 
 const lines = [
   "# Mauvi UI",
@@ -70,7 +84,7 @@ const lines = [
   "",
   `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\` and \`icons.tsx\`.`,
   "",
-  `3. Agent skill: \`skills/mauvi-ui/SKILL.md\` in the repo teaches coding agents which component fits which agent-UI problem.`,
+  `3. [Agent skill](${REPO}/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.`,
   "",
   "## Docs",
   "",
@@ -83,5 +97,5 @@ const lines = [
   ...items.map((i) => `- [${i.title}](${SITE}/r/${i.name}.json): ${i.description}`),
   "",
 ];
-writeFileSync(join(root, "public/llms.txt"), lines.join("\n"));
-console.log(`registry: ${items.length} items -> public/r/, llms.txt written`);
+output("public/llms.txt", lines.join("\n"));
+console.log(`registry: ${items.length} items ${check ? "verified" : "generated"}`);

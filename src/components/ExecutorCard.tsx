@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { useMemo, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconRefresh, IconTerminal, IconX } from "./icons";
 
 export type ExecutorState =
@@ -28,6 +28,7 @@ export interface ExecutorSelfTestResult {
 }
 
 export interface ExecutorCardLabels {
+  actionFailed?: string;
   stateReady?: string;
   stateNotInstalled?: string;
   stateNotLoggedIn?: string;
@@ -60,8 +61,8 @@ export interface ExecutorCardLabels {
 
 export interface ExecutorCardProps {
   executor: ExecutorInfo;
-  onProbe?: (id: string) => void | Promise<unknown>;
-  onSelfTest?: (id: string) => void | Promise<ExecutorSelfTestResult | void>;
+  onProbe?: (id: string) => boolean | void | Promise<unknown>;
+  onSelfTest?: (id: string) => ExecutorSelfTestResult | boolean | void | Promise<ExecutorSelfTestResult | boolean | void>;
   onToggleEnabled?: (id: string, enabled: boolean) => void;
   selfTestResult?: ExecutorSelfTestResult;
   probing?: boolean;
@@ -69,6 +70,7 @@ export interface ExecutorCardProps {
 }
 
 const DEFAULT_LABELS: Required<ExecutorCardLabels> = {
+  actionFailed: "Could not complete the request. Please try again.",
   stateReady: "Ready",
   stateNotInstalled: "Not installed",
   stateNotLoggedIn: "Not logged in",
@@ -91,7 +93,7 @@ const DEFAULT_LABELS: Required<ExecutorCardLabels> = {
   selfTesting: "Testing…",
   selfTestPassed: "Self-test passed",
   selfTestFailed: "Self-test failed",
-  defaultPassDetail: (label) => `${label} CLI responded in 42ms · auth & stdio verified`,
+  defaultPassDetail: (label) => `${label} responded`,
   defaultFailDetail: (label, state) =>
     state === "not-logged-in"
       ? `${label} session missing — run login in your terminal`
@@ -205,11 +207,12 @@ function PulseCheckIcon() {
   );
 }
 
-function isPromiseLike<T>(v: unknown): v is PromiseLike<T> {
-  return typeof v === "object" && v !== null && typeof (v as PromiseLike<T>).then === "function";
+export function ExecutorCard(props: ExecutorCardProps) {
+  const { id, state, model, path, version } = props.executor;
+  return <ExecutorPanel key={JSON.stringify([id, state, model, path, version])} {...props} />;
 }
 
-export function ExecutorCard({
+function ExecutorPanel({
   executor,
   onProbe,
   onSelfTest,
@@ -219,61 +222,18 @@ export function ExecutorCard({
   labels,
 }: ExecutorCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
 
-  const [innerState, setInnerState] = useState<ExecutorState>(executor.state);
-  const lastActiveStateRef = useRef<ExecutorState>(
-    executor.state === "disabled" ? "ready" : executor.state,
-  );
+  const [probeFailed, setProbeFailed] = useState(false);
   const [localProbing, setLocalProbing] = useState(false);
   const [selfTesting, setSelfTesting] = useState(false);
-  const [innerTestResult, setInnerTestResult] = useState<ExecutorSelfTestResult | undefined>(
-    undefined,
-  );
+  const [innerTestResult, setInnerTestResult] = useState<ExecutorSelfTestResult>();
   const [announce, setAnnounce] = useState("");
-
-  const mountedRef = useRef(true);
-  const timersRef = useRef<number[]>([]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-    };
-  }, []);
-
-  useEffect(() => {
-    setInnerState(executor.state);
-    if (executor.state !== "disabled") {
-      lastActiveStateRef.current = executor.state;
-    }
-  }, [executor.id, executor.state]);
-
-  // Clear local test result if executor id changes
-  useEffect(() => {
-    setInnerTestResult(undefined);
-  }, [executor.id]);
-
-  // If controlled selfTestResult updates while local spinner is active, settle immediately
-  useEffect(() => {
-    if (selfTestResult !== undefined) {
-      setSelfTesting(false);
-    }
-  }, [selfTestResult]);
-
-  const scheduleTimer = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(() => {
-      timersRef.current = timersRef.current.filter((t) => t !== id);
-      if (mountedRef.current) fn();
-    }, ms);
-    timersRef.current.push(id);
-  };
-
-  const effectiveState = innerState;
+  const effectiveState = executor.state;
   const isEnabled = effectiveState !== "disabled";
-  const isProbing = Boolean(probing || localProbing);
-  const displayedResult = selfTestResult ?? innerTestResult;
+  const isProbing = probing || localProbing;
+  const busy = isProbing || selfTesting;
+  const displayedResult = busy || !isEnabled || probeFailed ? undefined : innerTestResult ?? selfTestResult;
 
   const stateLabels: Record<ExecutorState, string> = {
     ready: L.stateReady,
@@ -283,80 +243,42 @@ export function ExecutorCard({
     error: L.stateError,
   };
 
-  const handleToggle = () => {
-    const nextEnabled = !isEnabled;
-    if (!onToggleEnabled) {
-      const nextState = nextEnabled ? lastActiveStateRef.current : "disabled";
-      setInnerState(nextState);
-    } else {
-      const optimisticState = nextEnabled ? lastActiveStateRef.current : "disabled";
-      setInnerState(optimisticState);
-      onToggleEnabled(executor.id, nextEnabled);
-    }
-    setAnnounce(
-      nextEnabled ? L.announceEnabled(executor.label) : L.announceDisabled(executor.label),
-    );
-  };
-
   const handleProbe = async () => {
-    if (isProbing) return;
-    const ret = onProbe?.(executor.id);
-    if (isPromiseLike(ret)) {
-      setLocalProbing(true);
-      try {
-        await ret;
-      } finally {
-        if (mountedRef.current) {
-          setLocalProbing(false);
-          setAnnounce(L.announceProbed(executor.label));
-        }
-      }
-      return;
-    }
-    if (!probing) {
-      setLocalProbing(true);
-      scheduleTimer(() => {
-        setLocalProbing(false);
-        setAnnounce(L.announceProbed(executor.label));
-      }, reduceMotion ? 80 : 480);
+    if (busy || !onProbe) return;
+    setProbeFailed(false);
+    setLocalProbing(true);
+    setInnerTestResult(undefined);
+    try {
+      if ((await onProbe(executor.id)) === false) throw new Error();
+      setAnnounce(L.announceProbed(executor.label));
+    } catch {
+      setProbeFailed(true);
+    } finally {
+      setLocalProbing(false);
     }
   };
 
   const handleSelfTest = async () => {
-    if (selfTesting || isProbing || !isEnabled) return;
+    if (busy || !isEnabled || !onSelfTest) return;
+    setProbeFailed(false);
     setSelfTesting(true);
-
-    if (onSelfTest) {
-      const ret = onSelfTest(executor.id);
-      if (isPromiseLike<ExecutorSelfTestResult | void>(ret)) {
-        try {
-          const resolved = await ret;
-          if (mountedRef.current && resolved && typeof resolved.ok === "boolean") {
-            setInnerTestResult(resolved);
-            setAnnounce(L.announceSelfTest(executor.label, resolved.ok, resolved.detail));
-          }
-        } finally {
-          if (mountedRef.current) setSelfTesting(false);
-        }
-        return;
-      }
-      scheduleTimer(() => {
-        setSelfTesting(false);
-      }, reduceMotion ? 80 : 420);
-      return;
-    }
-
-    // Uncontrolled fallback simulation
-    scheduleTimer(() => {
-      const ok = effectiveState === "ready";
-      const detail = ok
-        ? L.defaultPassDetail(executor.label)
-        : executor.errorReason || L.defaultFailDetail(executor.label, effectiveState);
-      const next = { ok, detail };
-      setInnerTestResult(next);
+    setInnerTestResult(undefined);
+    try {
+      const response = await onSelfTest(executor.id);
+      if (response === undefined) return;
+      const result = typeof response === "boolean"
+        ? { ok: response, detail: response
+          ? L.defaultPassDetail(executor.label)
+          : L.defaultFailDetail(executor.label, effectiveState) }
+        : response;
+      setInnerTestResult(result);
+      setAnnounce(L.announceSelfTest(executor.label, result.ok, result.detail));
+    } catch {
+      setInnerTestResult({ ok: false, detail: L.actionFailed });
+      setAnnounce(L.actionFailed);
+    } finally {
       setSelfTesting(false);
-      setAnnounce(L.announceSelfTest(executor.label, ok, detail));
-    }, reduceMotion ? 80 : 540);
+    }
   };
 
   const sandboxKind =
@@ -385,7 +307,7 @@ export function ExecutorCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="ExecutorCard" css={css} />
         <span className="mui-ex-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -427,7 +349,8 @@ export function ExecutorCard({
               aria-checked={isEnabled}
               aria-label={L.toggleAria(executor.label)}
               className={`mui-ex-switch ${isEnabled ? "on" : ""}`}
-              onClick={handleToggle}
+              disabled={busy || !onToggleEnabled}
+              onClick={() => onToggleEnabled?.(executor.id, !isEnabled)}
             >
               <motion.i
                 aria-hidden="true"
@@ -515,12 +438,13 @@ export function ExecutorCard({
           )}
         </AnimatePresence>
 
+        {probeFailed && <p role="alert" className="mui-action-error">{L.actionFailed}</p>}
         {/* Action footer: Probe & Self-test buttons with spinners */}
         <div className="mui-ex-foot">
           <button
             type="button"
             className="mui-ex-btn"
-            disabled={isProbing}
+            disabled={busy || !onProbe || !isEnabled}
             aria-busy={isProbing || undefined}
             onClick={handleProbe}
           >
@@ -531,7 +455,7 @@ export function ExecutorCard({
           <button
             type="button"
             className={`mui-ex-btn ${effectiveState === "ready" ? "primary" : ""}`}
-            disabled={selfTesting || isProbing || !isEnabled}
+            disabled={busy || !onSelfTest || !isEnabled}
             aria-busy={selfTesting || undefined}
             onClick={handleSelfTest}
           >
@@ -551,7 +475,8 @@ export function ExecutorCard({
 const css = `
 .mui-ex,.mui-ex *{box-sizing:border-box}
 .mui-ex{
-  --mui-ex-amber-text:#b45309;
+  container:mui-ex / inline-size;
+  --mui-ex-amber-text:var(--mui-amber);
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -890,7 +815,15 @@ const css = `
   outline-offset:2px;
 }
 
-@media (max-width:480px){
+@container mui-ex (max-width:370px){
+  .mui-ex-id{flex-basis:100%}
+  .mui-ex-row{flex-direction:column;align-items:stretch;gap:4px}
+  .mui-ex-row-main{gap:5px}
+  .mui-ex-key{width:auto}
+  .mui-ex-val{white-space:normal;overflow-wrap:anywhere}
+  .mui-ex-foot{flex-wrap:wrap}
+}
+@container mui-ex (max-width:480px){
   .mui-ex-head{flex-wrap:wrap}
   .mui-ex-toggle{margin-left:auto}
   .mui-ex-chips{margin-left:0}

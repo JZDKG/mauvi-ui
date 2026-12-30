@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -13,6 +13,10 @@ export interface PlanStep {
 }
 
 export interface AgentPlanLabels {
+  statusTodo?: string;
+  statusRunning?: string;
+  statusDone?: string;
+  statusFailed?: string;
   title?: string;
   reorderAria?: (stepTitle: string, position: number) => string;
   editInputAria?: string;
@@ -51,6 +55,10 @@ export interface AgentPlanProps {
 
 const DEFAULT_LABELS: Required<AgentPlanLabels> = {
   title: "Execution Plan",
+  statusTodo: "To do",
+  statusRunning: "Running",
+  statusDone: "Completed",
+  statusFailed: "Failed",
   reorderAria: (stepTitle, position) => `Reorder "${stepTitle}" (item ${position})`,
   editInputAria: "Edit step",
   editHintTitle: "Double-click or press Enter to edit",
@@ -139,6 +147,12 @@ function PlanRow({
 }: PlanRowProps) {
   const dragControls = useDragControls();
 
+  const statusLabels: Record<PlanStepStatus, string> = {
+    todo: L.statusTodo,
+    running: L.statusRunning,
+    done: L.statusDone,
+    failed: L.statusFailed,
+  };
   const statusIcon = () => {
     if (s.status === "running") return <IconArcSpinner size={16} className="mui-ap-spin" />;
     if (s.status === "done") return <span className="mui-ap-badge done"><IconCheck size={11} /></span>;
@@ -193,7 +207,7 @@ function PlanRow({
           <Grip />
         </button>
 
-        <span className="mui-ap-status" aria-hidden="true">
+        <span className="mui-ap-status" role="img" aria-label={statusLabels[s.status]}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={s.status}
@@ -273,7 +287,7 @@ function PlanRow({
 export function AgentPlan({ steps: initial, running, onChange, title: titleProp, labels }: AgentPlanProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [steps, setSteps] = useState(initial);
   const [dragId, setDragId] = useState<string | null>(null);
   const [grabbedId, setGrabbedId] = useState<string | null>(null);
@@ -486,7 +500,7 @@ export function AgentPlan({ steps: initial, running, onChange, title: titleProp,
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="AgentPlan" css={css} />
         <div className="mui-ap-head">
           <span className="mui-ap-title">{title}</span>
           <span className="mui-ap-count" aria-label={L.countAria(done, total)}>
@@ -573,7 +587,7 @@ export function AgentPlan({ steps: initial, running, onChange, title: titleProp,
 
 const css = `
 .mui-ap,.mui-ap *{box-sizing:border-box}
-.mui-ap{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ap{container:mui-ap / inline-size;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-ap.is-dragging,.mui-ap.is-dragging *{cursor:grabbing!important}
 .mui-ap-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;padding:0 16px}
 .mui-ap-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
@@ -612,7 +626,16 @@ const css = `
 .mui-ap-retry:hover{background:var(--mui-red-soft)}
 .mui-ap-retry:active{transform:scale(.97)}
 .mui-ap-elapsed{flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-ap-action{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ap-action{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform .14s ease-out}
+@container mui-ap (max-width:370px){
+  .mui-ap-row-inner{display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto 22px 22px;gap:4px 6px}
+  .mui-ap-name,.mui-ap-input{grid-column:3/-1}
+  .mui-ap-elapsed{grid-row:2;grid-column:3;padding-left:2px}
+  .mui-ap-retry{grid-row:2;grid-column:4}
+  .mui-ap-action{grid-row:2;opacity:1}
+  .mui-ap-edit{grid-column:5}
+  .mui-ap-del{grid-column:6}
+}
 .mui-ap-row:hover .mui-ap-action,.mui-ap-row:focus-within .mui-ap-action,.mui-ap-action:focus-visible{opacity:1}
 .mui-ap-edit:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ap-del:hover{color:var(--mui-red);background:var(--mui-red-soft)}

@@ -19,7 +19,7 @@ export async function fixture(page: Page) {
 export async function mount(page: Page, name: string, props: Props = {}, callbacks: string[] = []) {
   await fixture(page);
   await page.evaluate((args) => window.mount(...args), [name, props, callbacks] as const);
-  await page.locator("main > div").first().waitFor({ state: "attached" });
+  await page.locator("main > :not(style)").first().waitFor({ state: "attached" });
 }
 
 export async function update(page: Page, props: Props) {

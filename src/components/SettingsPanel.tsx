@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export type SettingType = "switch" | "select" | "slider" | "text";
@@ -30,6 +30,9 @@ export interface SettingsPanelLabels {
   title?: string;
   saving?: string;
   saved?: string;
+  saveFailed?: string;
+  pending?: string;
+  dangerFailed?: string;
   searchPlaceholder?: string;
   searchAria?: string;
   clearSearchAria?: string;
@@ -51,10 +54,10 @@ export interface SettingsPanelLabels {
 
 export interface SettingsPanelProps {
   groups?: SettingGroup[];
-  /** 任一设置改动时回调（面板内即时保存指示为模拟） */
-  onChange?: (id: string, value: SettingValue) => void;
-  /** 危险区确认执行后回调 */
-  onDanger?: (action: DangerAction) => void;
+  /** 返回 true 或成功的 Promise 确认保存，false 或抛错表示失败；无回执时仅更新本地值。 */
+  onChange?: (id: string, value: SettingValue) => unknown;
+  /** 仅提供此回调时显示危险区。确认方式同 onChange。 */
+  onDanger?: (action: DangerAction) => unknown;
   labels?: SettingsPanelLabels;
 }
 
@@ -62,6 +65,9 @@ const DEFAULT_LABELS: Required<SettingsPanelLabels> = {
   title: "Settings",
   saving: "Saving…",
   saved: "Saved",
+  saveFailed: "Save failed",
+  pending: "Working…",
+  dangerFailed: "Action failed",
   searchPlaceholder: "Search settings…",
   searchAria: "Search settings",
   clearSearchAria: "Clear search",
@@ -118,7 +124,24 @@ interface DangerSpec {
 const EASE_OUT = muiMotion.ease.out;
 const SWITCH_SPRING = muiMotion.spring.snappy;
 
-type SaveState = "idle" | "saving" | "saved";
+type Receipt = "confirmed" | "failed" | "unknown";
+
+async function requestReceipt(run: () => unknown): Promise<Receipt> {
+  try {
+    const result = run();
+    if (typeof (result as PromiseLike<unknown> | undefined)?.then === "function") {
+      return (await result) === false ? "failed" : "confirmed";
+    }
+    return result === true ? "confirmed" : result === false ? "failed" : "unknown";
+  } catch {
+    return "failed";
+  }
+}
+
+function decimalPlaces(value: number) {
+  const [digits, exponent] = String(value).split("e");
+  return Math.max(0, (digits.split(".")[1]?.length ?? 0) - Number(exponent ?? 0));
+}
 
 function flattenValues(groups: SettingGroup[]): Record<string, SettingValue> {
   return Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i.value])));
@@ -133,7 +156,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
     ],
     [L],
   );
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const baseId = useId();
   const modalTitleId = `${baseId}-danger-title`;
   const modalDescId = `${baseId}-danger-desc`;
@@ -141,11 +164,15 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   const [values, setValues] = useState<Record<string, SettingValue>>(() => flattenValues(groups));
   const prevPropValuesRef = useRef<Record<string, SettingValue>>(values);
   const [query, setQuery] = useState("");
-  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [saves, setSaves] = useState(() => new Map<string, Receipt | "saving">());
+  const saveRequests = useRef(new Map<string, symbol>());
+  const statuses = groups.flatMap((group) => group.items.map((item) => saves.get(item.id)));
+  const saveState = statuses.includes("failed") ? "failed"
+    : statuses.includes("saving") ? "saving" : statuses.includes("unknown") ? "idle"
+    : statuses.includes("confirmed") ? "saved" : "idle";
   const [confirming, setConfirming] = useState<DangerSpec | null>(null);
-  const [executed, setExecuted] = useState<string | null>(null);
-  const saveTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const executedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dangerState, setDangerState] = useState<"pending" | "failed" | DangerAction | null>(null);
+  const armedAction = useRef<DangerAction | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const dangerTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -153,20 +180,25 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   const overlayPressedRef = useRef(false);
 
   useEffect(() => {
-    return () => {
-      saveTimers.current.forEach(clearTimeout);
-      if (executedTimer.current) clearTimeout(executedTimer.current);
-    };
-  }, []);
+    if (saveState !== "saved") return;
+    const timer = setTimeout(() => setSaves(new Map()), 1700);
+    return () => clearTimeout(timer);
+  }, [saves, saveState]);
+
+  useEffect(() => {
+    if (!dangerState || dangerState === "pending") return;
+    const timer = setTimeout(() => setDangerState(null), 2800);
+    return () => clearTimeout(timer);
+  }, [dangerState]);
 
   // 同步外部 props 更新（仅同步发生变化的项，避免内联数组重渲染覆盖本地编辑）
   useEffect(() => {
     const nextPropValues = flattenValues(groups);
     const prevPropValues = prevPropValuesRef.current;
-    const patch: Record<string, SettingValue> = {};
+    const patch: Record<string, SettingValue> = Object.create(null);
     let changed = false;
     for (const [id, val] of Object.entries(nextPropValues)) {
-      if (!(id in prevPropValues) || !Object.is(prevPropValues[id], val)) {
+      if (!Object.hasOwn(prevPropValues, id) || !Object.is(prevPropValues[id], val)) {
         patch[id] = val;
         changed = true;
       }
@@ -190,27 +222,34 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       .filter((g) => g.items.length > 0);
   }, [groups, query]);
 
-  const update = (id: string, value: SettingValue) => {
+  const update = async (id: string, value: SettingValue) => {
     setValues((v) => ({ ...v, [id]: value }));
-    onChange?.(id, value);
-    // 模拟即时保存：保存中 spinner → 已保存对勾 → 淡出
-    saveTimers.current.forEach(clearTimeout);
-    saveTimers.current = [];
-    setSaveState("saving");
-    saveTimers.current.push(setTimeout(() => setSaveState("saved"), 600));
-    saveTimers.current.push(setTimeout(() => setSaveState("idle"), 2300));
+    const request = Symbol();
+    saveRequests.current.set(id, request);
+    setSaves((prev) => {
+      const next = new Map(prev);
+      for (const [key, state] of next) {
+        if (state === "confirmed" || state === "unknown") next.delete(key);
+      }
+      return next.set(id, "saving");
+    });
+    const result = await requestReceipt(() => onChange?.(id, value));
+    if (saveRequests.current.get(id) !== request) return;
+    saveRequests.current.delete(id);
+    setSaves((prev) => new Map(prev).set(id, result));
   };
 
-  const runDanger = () => {
-    if (!confirming) return;
-    onDanger?.(confirming.action);
-    setExecuted(confirming.label);
+  const closeConfirmation = () => {
+    armedAction.current = null;
     setConfirming(null);
-    if (executedTimer.current) clearTimeout(executedTimer.current);
-    executedTimer.current = setTimeout(() => {
-      executedTimer.current = null;
-      setExecuted(null);
-    }, 2800);
+  };
+
+  const runDanger = async () => {
+    if (!onDanger || !confirming || armedAction.current !== confirming.action) return;
+    closeConfirmation();
+    setDangerState("pending");
+    const result = await requestReceipt(() => onDanger(confirming.action));
+    setDangerState(result === "confirmed" ? confirming.action : result === "failed" ? "failed" : null);
   };
 
   useEffect(() => {
@@ -222,7 +261,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       const onKey = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
           e.preventDefault();
-          setConfirming(null);
+          closeConfirmation();
           return;
         }
         if (e.key === "Tab" && modalRef.current) {
@@ -255,7 +294,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   }, [confirming]);
 
   const renderControl = (item: SettingItem, controlId: string, labelId: string, descId?: string) => {
-    const value = values[item.id] ?? item.value;
+    const value = Object.hasOwn(values, item.id) ? values[item.id] : item.value;
     switch (item.type) {
       case "switch": {
         const on = value === true;
@@ -301,8 +340,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
         const safeStep = item.step && Number.isFinite(item.step) && item.step > 0 ? item.step : 1;
         const rawNum = typeof value === "number" ? value : Number(value);
         const safeNum = Math.min(max, Math.max(min, Number.isFinite(rawNum) ? rawNum : min));
-        const decimals = safeStep < 1 ? Math.max(1, (String(safeStep).split(".")[1] ?? "").length) : 0;
-        const formatted = decimals > 0 ? safeNum.toFixed(decimals) : String(Math.round(safeNum));
+        const decimals = Math.max(decimalPlaces(min), decimalPlaces(safeStep));
+        const formatted = decimals <= 100 ? safeNum.toFixed(decimals) : String(safeNum);
         const progressPct = max > min ? ((safeNum - min) / (max - min)) * 100 : 0;
         return (
           <span className="mui-sp-slider-wrap">
@@ -348,7 +387,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="SettingsPanel" css={css} />
       <div className="mui-sp-head">
         <span className="mui-sp-title">{L.title}</span>
         <span className="mui-sp-save-slot" role="status" aria-live="polite">
@@ -379,6 +418,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
                 {L.saved}
               </motion.span>
             )}
+            {saveState === "failed" && <span key="failed" className="mui-sp-failed">{L.saveFailed}</span>}
           </AnimatePresence>
         </span>
       </div>
@@ -431,20 +471,25 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
         ))
       )}
 
-      <section className="mui-sp-danger">
+      {onDanger && <section className="mui-sp-danger">
         <h3 className="mui-sp-danger-title">{L.dangerZoneTitle}</h3>
         <AnimatePresence initial={false}>
-          {executed && (
+          {dangerState && (
             <motion.div
-              key={executed}
-              className="mui-sp-executed"
+              key={dangerState}
+              className={dangerState === "failed" ? "mui-sp-failed" : dangerState === "pending" ? "mui-sp-save" : "mui-sp-executed"}
               role="status"
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
             >
-              <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>{L.executedPrefix(executed)}
+              {dangerState === "failed" ? L.dangerFailed : dangerState === "pending" ? L.pending : (
+                <>
+                  <span className="mui-sp-save-check" aria-hidden><IconCheck size={11} /></span>
+                  {L.executedPrefix(dangerState === "delete" ? L.dangerDeleteLabel : L.dangerClearLabel)}
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -457,8 +502,11 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             <button
               type="button"
               className={`mui-sp-danger-btn${d.action === "delete" ? " solid" : ""}`}
+              disabled={dangerState === "pending"}
               onClick={(e) => {
                 dangerTriggerRef.current = e.currentTarget;
+                armedAction.current = d.action;
+                setDangerState(null);
                 setConfirming(d);
               }}
             >
@@ -466,7 +514,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             </button>
           </div>
         ))}
-      </section>
+      </section>}
 
       <AnimatePresence>
         {confirming && (
@@ -482,7 +530,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             }}
             onClick={(e) => {
               if (overlayPressedRef.current && e.target === e.currentTarget) {
-                setConfirming(null);
+                closeConfirmation();
               }
               overlayPressedRef.current = false;
             }}
@@ -507,7 +555,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
                   ref={cancelBtnRef}
                   type="button"
                   className="mui-sp-btn"
-                  onClick={() => setConfirming(null)}
+                  onClick={closeConfirmation}
                 >
                   {L.cancel}
                 </button>
@@ -589,6 +637,8 @@ label.mui-sp-row-label{cursor:pointer}
 .mui-sp-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-danger{margin-top:20px;padding:4px 14px 6px;border:1px solid color-mix(in srgb,var(--mui-red) 34%,transparent);border-radius:14px;background:var(--mui-red-soft)}
 .mui-sp-danger-title{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--mui-red)}
+.mui-sp-failed{color:var(--mui-red);font-size:12px;font-weight:600}
+.mui-sp-danger-btn:disabled{cursor:wait}
 .mui-sp-danger .mui-sp-row{border-bottom-color:color-mix(in srgb,var(--mui-red) 16%,transparent)}
 .mui-sp-executed{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 11px;border-radius:8px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600}
 .mui-sp-danger-btn{flex:none;min-height:30px;padding:0 14px;border:1px solid color-mix(in srgb,var(--mui-red) 42%,transparent);border-radius:8px;background:var(--mui-bg);font:12.5px var(--mui-font);font-weight:600;color:var(--mui-red);cursor:pointer;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}

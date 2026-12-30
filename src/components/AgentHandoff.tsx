@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
 export interface HandoffAgent {
@@ -52,16 +52,7 @@ const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
   simulateAccept: "Simulate accept",
 };
 
-const DEFAULT_FROM: HandoffAgent = { name: "Researcher", role: "Discovery & spec", color: "var(--mui-purple)" };
-const DEFAULT_TO: HandoffAgent = { name: "Coder", role: "Implementation & tests", color: "var(--mui-blue)" };
-const DEFAULT_GOAL = "Implement the four workflow components per architecture notes and verify clean TypeScript compilation.";
-const DEFAULT_CONTEXT = [
-  "Visual language: crisp 1px hairline cards with token-based status accents",
-  "Scope: write modules in src/components/ without altering public exports",
-  "Include reduced-motion fallbacks and keyboard navigation",
-];
-const DEFAULT_FILES = ["ContextUsage.tsx", "AgentBoard.tsx", "AgentCheckpoints.tsx", "AgentHandoff.tsx"];
-const DEFAULT_MISSING = ["Raw exploratory chat transcript", "Verbal palette notes from kickoff call"];
+const UNKNOWN_AGENT: HandoffAgent = { name: "—" };
 const EASE_OUT = muiMotion.ease.out;
 
 function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColor: string }) {
@@ -83,22 +74,23 @@ function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColo
 }
 
 export function AgentHandoff({
-  from = DEFAULT_FROM,
-  to = DEFAULT_TO,
-  goal = DEFAULT_GOAL,
-  contextItems = DEFAULT_CONTEXT,
-  files = DEFAULT_FILES,
-  missing = DEFAULT_MISSING,
+  from = UNKNOWN_AGENT,
+  to = UNKNOWN_AGENT,
+  goal,
+  contextItems = [],
+  files = [],
+  missing = [],
   status: statusProp,
   onAccept,
   labels,
 }: AgentHandoffProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
-  const [status, setStatus] = useState<HandoffStatus>(statusProp ?? "pending");
+  const reduceMotion = useHydratedReducedMotion();
+  const [localStatus, setStatus] = useState<HandoffStatus>("pending");
+  const status = statusProp ?? localStatus;
   const statusRef = useRef<HandoffStatus>(status);
   statusRef.current = status;
-  const acceptedTextRef = useRef<HTMLSpanElement>(null);
+  const acceptButton = useRef<HTMLButtonElement>(null);
   const focusRafRef = useRef<number | null>(null);
   const pendingFocusRef = useRef(false);
 
@@ -108,29 +100,13 @@ export function AgentHandoff({
     };
   }, []);
 
-  // 父级改 status 时同步；内部推进不被静态 prop 覆盖
-  useEffect(() => {
-    if (statusProp !== undefined) {
-      statusRef.current = statusProp;
-      setStatus(statusProp);
-    }
-  }, [statusProp]);
-
-  // 等待 AnimatePresence mode="wait" 切换挂载 accepted 文案后恢复焦点
-  useEffect(() => {
-    if (status !== "accepted" || !pendingFocusRef.current) return;
-    pendingFocusRef.current = false;
-    if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
-    focusRafRef.current = requestAnimationFrame(() => {
-      acceptedTextRef.current?.focus({ preventScroll: true });
-    });
-  }, [status]);
-
   const accept = () => {
     if (statusRef.current === "accepted") return;
-    statusRef.current = "accepted";
-    pendingFocusRef.current = true;
-    setStatus("accepted");
+    pendingFocusRef.current = document.activeElement === acceptButton.current;
+    if (statusProp === undefined) {
+      statusRef.current = "accepted";
+      setStatus("accepted");
+    }
     onAccept?.();
   };
 
@@ -144,7 +120,7 @@ export function AgentHandoff({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AgentHandoff" css={css} />
 
       <div className="mui-ah-flow">
         <AgentSide agent={from} fallbackColor="var(--mui-purple)" />
@@ -262,11 +238,16 @@ export function AgentHandoff({
                 </motion.span>
                 <span
                   ref={(el) => {
-                    acceptedTextRef.current = el;
                     if (el && pendingFocusRef.current) {
                       pendingFocusRef.current = false;
                       if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
-                      focusRafRef.current = requestAnimationFrame(() => el.focus({ preventScroll: true }));
+                      // AnimatePresence 先卸载等待文案，再挂载成功节点。若用户已移焦则不干预。
+                      focusRafRef.current = requestAnimationFrame(() => {
+                        focusRafRef.current = null;
+                        if (el.isConnected && (document.activeElement === document.body || document.activeElement === acceptButton.current)) {
+                          el.focus({ preventScroll: true });
+                        }
+                      });
                     }
                   }}
                   tabIndex={-1}
@@ -283,6 +264,7 @@ export function AgentHandoff({
           {status === "pending" && (
             <motion.button
               key="accept-btn"
+              ref={acceptButton}
               type="button"
               className="mui-ah-accept"
               onClick={accept}
@@ -303,6 +285,7 @@ export function AgentHandoff({
 const css = `
 .mui-ah,.mui-ah *{box-sizing:border-box}
 .mui-ah{
+  container:mui-ah / inline-size;
   --mui-ah-amber-text:#b45309;
   --mui-ah-amber-border:color-mix(in srgb,var(--mui-amber) 32%,transparent);
   border:1px solid var(--mui-border);
@@ -448,6 +431,14 @@ const css = `
   border-top:1px solid var(--mui-border);
 }
 .mui-ah-status-wrap{flex:1;min-width:0;min-height:22px;display:flex;align-items:center}
+@container mui-ah (max-width:340px){
+  .mui-ah-flow{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:6px}
+  .mui-ah-agent{flex-direction:column;gap:6px;text-align:center}
+  .mui-ah-agent-text{max-width:100%}
+  .mui-ah-arrow{align-self:start;margin-top:12px}
+  .mui-ah-footer{flex-wrap:wrap}
+  .mui-ah-status-wrap{flex-basis:150px}
+}
 .mui-ah-status-inner{display:inline-flex;align-items:center;gap:9px;min-width:0}
 .mui-ah-spinner{animation:mui-ah-spin .85s linear infinite;flex:none}
 @keyframes mui-ah-spin{to{transform:rotate(360deg)}}

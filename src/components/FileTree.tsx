@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState } from "react";
-import { muiTokens, resolveLabels } from "./shared";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ComponentStyles, resolveLabels } from "./shared";
 import { IconChevronRight, IconSearch, IconX } from "./icons";
 
 export type GitStatus = "M" | "A" | "D";
@@ -139,6 +139,47 @@ function FolderIcon() {
   );
 }
 
+/** Keep descendants only for the duration of the close transition. */
+function FolderContents({ open, id, depth, children }: {
+  open: boolean;
+  id: string;
+  depth: number;
+  children: () => React.ReactNode;
+}) {
+  const [retained, setRetained] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setRetained(true);
+      return;
+    }
+    if (!retained) return;
+    // A transition might not run, e.g. under reduced motion or inside a hidden panel.
+    const timer = setTimeout(() => setRetained(false), 260);
+    return () => clearTimeout(timer);
+  }, [open, retained]);
+
+  return (
+    <div
+      className={`mui-ft-fold ${open ? "open" : ""}`}
+      inert={!open}
+      onTransitionEnd={(e) => {
+        if (!open && e.target === e.currentTarget && e.propertyName === "grid-template-rows") {
+          setRetained(false);
+        }
+      }}
+    >
+      <div
+        id={id}
+        role="group"
+        className="mui-ft-fold-inner"
+        style={{ ["--mui-ft-guide-x" as string]: `${14 + depth * 16}px` }}
+      >
+        {(open || retained) && children()}
+      </div>
+    </div>
+  );
+}
+
 export function FileTree({
   nodes = DEFAULT_NODES,
   title = "mauvi-ui",
@@ -157,7 +198,14 @@ export function FileTree({
   const rowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const trimmedQuery = query.trim();
+  useEffect(() => {
+    if (!searchable) {
+      setQuery("");
+      setFocusIdx(0);
+    }
+  }, [searchable]);
+
+  const trimmedQuery = searchable ? query.trim() : "";
   const searching = trimmedQuery.length > 0;
 
   // 搜索时扁平列出匹配路径；否则按展开状态展开可见行
@@ -354,17 +402,10 @@ export function FileTree({
             idx,
             groupId,
           )}
-          {isFolder && (
-            <div className={`mui-ft-fold ${isOpen ? "open" : ""}`} inert={!isOpen}>
-              <div
-                id={groupId}
-                role="group"
-                className="mui-ft-fold-inner"
-                style={{ ["--mui-ft-guide-x" as string]: `${14 + depth * 16}px` }}
-              >
-                {renderTree(node.children!, path, depth + 1)}
-              </div>
-            </div>
+          {groupId && (
+            <FolderContents open={isOpen} id={groupId} depth={depth}>
+              {() => renderTree(node.children!, path, depth + 1)}
+            </FolderContents>
           )}
         </div>
       );
@@ -372,7 +413,7 @@ export function FileTree({
 
   return (
     <div className="mui-anim mui-ft">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="FileTree" css={css} />
       <div className="mui-ft-head">
         <span className="mui-ft-title">{title}</span>
         {searchable && (
@@ -464,7 +505,7 @@ const css = `
 .mui-ft-chevron{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ft-chevron.open{transform:rotate(90deg)}
 .mui-ft-chevron-spacer{flex:none;width:13px}
-.mui-ft-folder{flex:none;display:inline-flex;color:var(--mui-blue)}
+.mui-ft-folder{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;color:var(--mui-blue)}
 .mui-ft-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font:700 8.5px var(--mui-mono);letter-spacing:-.02em}
 .mui-ft-badge.ts{background:rgba(47,124,246,.14);color:var(--mui-blue)}
 .mui-ft-badge.tsx{background:rgba(20,184,166,.14);color:#0d9488}

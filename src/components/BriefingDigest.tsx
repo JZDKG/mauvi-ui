@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export type BriefingItemKind = "decision" | "approval" | "info";
@@ -27,6 +27,7 @@ export interface BriefingProposal {
 }
 
 export interface BriefingDigestLabels {
+  actionFailed?: string;
   title?: string;
   decisionsCount?: (count: number) => string;
   approvalsCount?: (count: number) => string;
@@ -59,13 +60,14 @@ export interface BriefingDigestProps {
   quota?: BriefingQuota;
   quietHours?: string;
   proposals?: BriefingProposal[];
-  onConfirmProposal?: (id: string) => void;
-  onDismissProposal?: (id: string) => void;
+  onConfirmProposal?: (id: string) => unknown;
+  onDismissProposal?: (id: string) => unknown;
   onOpenItem?: (id: string) => void;
   labels?: BriefingDigestLabels;
 }
 
 const DEFAULT_LABELS: Required<BriefingDigestLabels> = {
+  actionFailed: "Could not complete the request. Please try again.",
   title: "Briefing digest",
   decisionsCount: (c) => `${c} ${c === 1 ? "decision" : "decisions"}`,
   approvalsCount: (c) => `${c} ${c === 1 ? "approval" : "approvals"}`,
@@ -150,10 +152,11 @@ export function BriefingDigest({
   labels,
 }: BriefingDigestProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
 
-  const [handledProposals, setHandledProposals] = useState<Record<string, "confirm" | "dismiss">>({});
+  const [handledProposals, setHandledProposals] = useState(() => new Map<string, string>());
+  const decision = usePendingAction();
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -162,20 +165,11 @@ export function BriefingDigest({
   const pendingProposalFocusRef = useRef<string | null>(null);
   const pendingFallbackFocusRef = useRef(false);
 
-  // Sync local handled map when parent updates proposals so reset or re-used IDs appear properly
   useEffect(() => {
-    const present = new Set(proposals.map((p) => p.id));
+    const current = new Map(proposals.map((p) => [p.id, p.text]));
     setHandledProposals((prev) => {
-      let changed = false;
-      const next: Record<string, "confirm" | "dismiss"> = {};
-      for (const id of Object.keys(prev)) {
-        if (present.has(id)) {
-          next[id] = prev[id];
-        } else {
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
+      const next = new Map([...prev].filter(([id, text]) => current.get(id) === text));
+      return next.size === prev.size ? prev : next;
     });
   }, [proposals]);
 
@@ -205,7 +199,7 @@ export function BriefingDigest({
   }, [items]);
 
   const visibleProposals = useMemo(
-    () => proposals.filter((p) => !(p.id in handledProposals)),
+    () => proposals.filter((p) => handledProposals.get(p.id) !== p.text),
     [proposals, handledProposals],
   );
 
@@ -233,26 +227,21 @@ export function BriefingDigest({
   };
 
   const resolveProposal = (proposal: BriefingProposal, action: "confirm" | "dismiss") => {
-    const idx = visibleProposals.findIndex((p) => p.id === proposal.id);
-    const activeEl = typeof document !== "undefined" ? document.activeElement : null;
-    const cardEl = confirmBtnRefs.current.get(proposal.id)?.closest(".mui-bd-prop");
-    if (activeEl && cardEl?.contains(activeEl)) {
-      const remaining = visibleProposals.filter((p) => p.id !== proposal.id);
-      if (remaining.length > 0) {
-        pendingProposalFocusRef.current = remaining[Math.min(idx, remaining.length - 1)].id;
-      } else {
-        pendingFallbackFocusRef.current = true;
+    const handler = action === "confirm" ? onConfirmProposal : onDismissProposal;
+    if (!handler || handledProposals.get(proposal.id) === proposal.text) return;
+    void decision.run(() => handler(proposal.id), () => {
+      const idx = visibleProposals.findIndex((p) => p.id === proposal.id);
+      const card = confirmBtnRefs.current.get(proposal.id)?.closest(".mui-bd-prop");
+      if (card?.contains(document.activeElement)) {
+        const remaining = visibleProposals.filter((p) => p.id !== proposal.id);
+        if (remaining.length) pendingProposalFocusRef.current = remaining[Math.min(idx, remaining.length - 1)].id;
+        else pendingFallbackFocusRef.current = true;
       }
-    }
-
-    setHandledProposals((prev) => ({ ...prev, [proposal.id]: action }));
-    if (action === "confirm") {
-      setAnnounce(L.announceProposalConfirmed(proposal.text));
-      onConfirmProposal?.(proposal.id);
-    } else {
-      setAnnounce(L.announceProposalDismissed(proposal.text));
-      onDismissProposal?.(proposal.id);
-    }
+      setHandledProposals((prev) => new Map(prev).set(proposal.id, proposal.text));
+      setAnnounce(action === "confirm"
+        ? L.announceProposalConfirmed(proposal.text)
+        : L.announceProposalDismissed(proposal.text));
+    });
   };
 
   const quotaMetrics = useMemo(() => {
@@ -281,7 +270,7 @@ export function BriefingDigest({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <style>{muiTokens + css}</style>
+          <ComponentStyles name="BriefingDigest" css={css} />
           <span className="mui-bd-sr" role="status" aria-live="polite" aria-atomic="true">
             {announce}
           </span>
@@ -405,7 +394,7 @@ export function BriefingDigest({
                           }}
                           type="button"
                           className={`mui-bd-row interactive ${isOpened ? "is-selected" : ""}`}
-                          aria-label={L.openItemAria(item.title)}
+                          title={L.openItemAria(item.title)}
                           onClick={() => handleOpenItem(item)}
                         >
                           {rowInner}
@@ -470,6 +459,7 @@ export function BriefingDigest({
                               }}
                               type="button"
                               className="mui-bd-btn primary"
+                              disabled={decision.busy || !onConfirmProposal}
                               aria-label={L.confirmProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "confirm")}
                             >
@@ -479,6 +469,7 @@ export function BriefingDigest({
                             <button
                               type="button"
                               className="mui-bd-btn"
+                              disabled={decision.busy || !onDismissProposal}
                               aria-label={L.dismissProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "dismiss")}
                             >
@@ -494,6 +485,7 @@ export function BriefingDigest({
               </motion.div>
             )}
           </AnimatePresence>
+          {decision.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
         </motion.section>
       </LayoutGroup>
     </MotionConfig>
@@ -503,7 +495,7 @@ export function BriefingDigest({
 const css = `
 .mui-bd,.mui-bd *{box-sizing:border-box}
 .mui-bd{
-  --mui-bd-amber-text:#b45309;
+  --mui-bd-amber-text:var(--mui-amber);
   position:relative;
   width:100%;
   container:mui-bd / inline-size;
@@ -855,35 +847,6 @@ const css = `
 .mui-bd-btn.primary:hover{
   background:var(--mui-primary);
   opacity:.88;
-}
-
-@media (max-width: 479.98px){
-  .mui-bd-row{
-    row-gap:4px;
-    padding:10px 9px;
-  }
-  .mui-bd-kind-icon{
-    margin-top:1px;
-  }
-  .mui-bd-item-title{
-    grid-column:2 / 5;
-    grid-row:1;
-  }
-  .mui-bd-p1{
-    grid-column:2;
-    grid-row:2;
-    align-self:center;
-    margin:0 6px 0 0;
-  }
-  .mui-bd-item-sub{
-    grid-column:3;
-    grid-row:2;
-  }
-  .mui-bd-item-tail{
-    grid-column:4;
-    grid-row:2;
-    margin-left:8px;
-  }
 }
 
 @container mui-bd (max-width: 479.98px){

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels, muiMotion } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArcSpinner, IconChevronDown, IconSearch } from "./icons";
 
 export type SearchQueryStatus = "searching" | "done";
@@ -68,77 +68,7 @@ const FAVICON_PALETTE = [
   "#db2777",
 ];
 
-const DEFAULT_QUERIES: SearchTrailQuery[] = [
-  {
-    id: "q1",
-    query: "sliding window rate limiter Retry-After RFC 6585",
-    status: "done",
-    sources: [
-      {
-        id: "s1",
-        title: "RFC 6585 — 429 Too Many Requests",
-        domain: "datatracker.ietf.org",
-        faviconColor: "#2f7cf6",
-      },
-      {
-        id: "s2",
-        title: "Retry-After HTTP Header Semantics",
-        domain: "developer.mozilla.org",
-        faviconColor: "#0891b2",
-      },
-    ],
-  },
-  {
-    id: "q2",
-    query: "redis lua token bucket atomic burst quota",
-    status: "done",
-    sources: [
-      {
-        id: "s3",
-        title: "Rate Limiting with Redis & Lua",
-        domain: "redis.io",
-        faviconColor: "#dc2626",
-      },
-      {
-        id: "s4",
-        title: "Distributed Token Bucket Architecture",
-        domain: "cloudflare.com",
-        faviconColor: "#f59e0b",
-      },
-    ],
-  },
-  {
-    id: "q3",
-    query: "motion/react stagger reducedMotion disclosure accessibility",
-    status: "done",
-    sources: [
-      {
-        id: "s5",
-        title: "MotionConfig & Reduced Motion",
-        domain: "motion.dev",
-        faviconColor: "#8b5cf6",
-      },
-      {
-        id: "s6",
-        title: "Staggered Variants & Spring Physics",
-        domain: "motion.dev",
-        faviconColor: "#2f7cf6",
-      },
-      {
-        id: "s7",
-        title: "WCAG 2.2 Motion & Disclosure Guidance",
-        domain: "w3.org",
-        faviconColor: "#16a34a",
-      },
-      {
-        id: "s8",
-        title: "Accessible React 19 UI Primitives",
-        domain: "react.dev",
-        faviconColor: "#0891b2",
-      },
-    ],
-  },
-];
+const DEFAULT_QUERIES: SearchTrailQuery[] = [];
 
 // Integer-pixel left rail geometry matching AgentActivityLog (#83c7fe --mui-rail)
 const RAIL_CENTER_X = 5;
@@ -166,7 +96,7 @@ export function WebSearchTrail({
   labels,
 }: WebSearchTrailProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
   const panelId = `${uid}-panel`;
 
@@ -175,8 +105,6 @@ export function WebSearchTrail({
   const [announce, setAnnounce] = useState("");
 
   const hasEnteredRef = useRef(false);
-  const summaryBtnRef = useRef<HTMLButtonElement>(null);
-  const collapseBtnRef = useRef<HTMLButtonElement>(null);
   const pendingFocusRef = useRef<"summary" | "collapse" | null>(null);
 
   useEffect(() => {
@@ -205,19 +133,13 @@ export function WebSearchTrail({
 
   const summaryText = L.summary(queries.length, totalSources);
 
-  useEffect(() => {
-    if (!pendingFocusRef.current) return;
-    const target = pendingFocusRef.current;
+  // AnimatePresence mounts the next control only after the previous one exits.
+  function restoreFocus(node: HTMLButtonElement | null, target: "summary" | "collapse") {
+    if (!node || pendingFocusRef.current !== target) return;
     pendingFocusRef.current = null;
-    const raf = window.requestAnimationFrame(() => {
-      if (target === "summary") {
-        summaryBtnRef.current?.focus({ preventScroll: true });
-      } else {
-        collapseBtnRef.current?.focus({ preventScroll: true });
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [isCollapsed]);
+    setAnnounce(target === "summary" ? L.collapsedAnnouncement(summaryText) : L.expandedAnnouncement);
+    if (document.activeElement === document.body) node.focus({ preventScroll: true });
+  }
 
   const handleToggle = (nextCollapsed: boolean) => {
     if (!allDone) return;
@@ -225,16 +147,13 @@ export function WebSearchTrail({
     if (!isControlled) {
       setInternalCollapsed(nextCollapsed);
     }
-    setAnnounce(
-      nextCollapsed ? L.collapsedAnnouncement(summaryText) : L.expandedAnnouncement,
-    );
     onToggle?.(nextCollapsed);
   };
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="mui-anim mui-wst" role="group" aria-label={L.trailAria}>
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="WebSearchTrail" css={css} />
         <span className="mui-wst-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -243,17 +162,16 @@ export function WebSearchTrail({
           {isCollapsed ? (
             <motion.button
               key="summary"
-              ref={summaryBtnRef}
+              ref={(node) => restoreFocus(node, "summary")}
               type="button"
               className="mui-wst-summary-bar"
               aria-expanded={false}
-              aria-controls={panelId}
               aria-label={L.expandAria(summaryText)}
               onClick={() => handleToggle(false)}
               initial={reduceMotion ? false : { opacity: 0, y: -4, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
+              transition={{ duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT }}
             >
               <span className="mui-wst-sum-icon" aria-hidden="true">
                 <IconSearch size={14} />
@@ -280,7 +198,7 @@ export function WebSearchTrail({
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
+              transition={{ duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT }}
             >
               <div className="mui-wst-head">
                 <span className="mui-wst-head-icon" aria-hidden="true">
@@ -299,7 +217,7 @@ export function WebSearchTrail({
 
                 {allDone && (
                   <button
-                    ref={collapseBtnRef}
+                    ref={(node) => restoreFocus(node, "collapse")}
                     type="button"
                     className="mui-wst-fold-btn"
                     aria-expanded={true}
@@ -325,7 +243,7 @@ export function WebSearchTrail({
                     const chipCount = q.sources.length;
                     const mid = (chipCount - 1) / 2;
                     const rowStaggerDelay =
-                      reduceMotion || hasEnteredRef.current ? 0 : qIdx * 0.085;
+                      reduceMotion || hasEnteredRef.current ? 0 : Math.min(10, qIdx * 2) * muiMotion.stagger;
 
                     return (
                       <li
@@ -364,7 +282,7 @@ export function WebSearchTrail({
                               initial={reduceMotion ? false : { scale: 0.5, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
                               transition={{
-                                duration: reduceMotion ? 0 : 0.22,
+                                duration: reduceMotion ? 0 : muiMotion.duration.base,
                                 delay: rowStaggerDelay,
                                 ease: EASE_OUT,
                               }}
@@ -377,13 +295,14 @@ export function WebSearchTrail({
                           initial={reduceMotion ? false : { opacity: 0, y: -10 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{
-                            duration: reduceMotion ? 0 : 0.28,
+                            duration: reduceMotion ? 0 : muiMotion.duration.slow,
                             delay: rowStaggerDelay,
                             ease: EASE_OUT,
                           }}
                         >
                           <div
                             className="mui-wst-query-line"
+                            role="group"
                             aria-label={
                               isSearching
                                 ? L.querySearchingAria(q.query)
@@ -406,9 +325,9 @@ export function WebSearchTrail({
                           {chipCount > 0 && (
                             <div className={`mui-wst-sources${isSpread ? " is-spread" : ""}`}>
                               {q.sources.map((src, sIdx) => {
-                                const rel = sIdx - mid;
+                                const rel = Math.max(-2, Math.min(2, sIdx - mid));
                                 const tuckStep = chipCount > 3 ? 8 : 6;
-                                const fanX = reduceMotion ? 0 : -sIdx * tuckStep;
+                                const fanX = reduceMotion ? 0 : -Math.min(sIdx * tuckStep, 12);
                                 const fanY = reduceMotion
                                   ? 0
                                   : Math.abs(rel) * 1.4 + (sIdx % 2 === 1 ? 1.2 : 0);
@@ -417,7 +336,7 @@ export function WebSearchTrail({
                                 const chipEnterDelay =
                                   reduceMotion || hasEnteredRef.current
                                     ? 0
-                                    : qIdx * 0.085 + 0.07 + sIdx * 0.035;
+                                    : Math.min(10, qIdx * 2 + 2 + sIdx) * muiMotion.stagger;
                                 const badgeColor = colorForSource(src);
 
                                 return (
@@ -433,7 +352,7 @@ export function WebSearchTrail({
                                     animate={{
                                       opacity: 1,
                                       x: isSpread ? 0 : fanX,
-                                      y: isSpread ? -3 : fanY,
+                                      y: isSpread && !reduceMotion ? -3 : fanY,
                                       rotate: isSpread ? 0 : fanRotate,
                                       scale: 1,
                                     }}
@@ -442,12 +361,9 @@ export function WebSearchTrail({
                                         ? undefined
                                         : { y: -6, scale: 1.025, zIndex: 20 }
                                     }
-                                    transition={{
-                                      type: "spring",
-                                      visualDuration: reduceMotion ? 0 : 0.26,
-                                      bounce: 0.16,
-                                      delay: chipEnterDelay,
-                                    }}
+                                    transition={reduceMotion
+                                      ? { duration: 0 }
+                                      : { ...muiMotion.spring.gentle, delay: chipEnterDelay }}
                                   >
                                     <span
                                       className="mui-wst-fav"
@@ -480,6 +396,7 @@ export function WebSearchTrail({
 const css = `
 .mui-wst,.mui-wst *{box-sizing:border-box}
 .mui-wst{
+  container:mui-wst / inline-size;
   font:13px/1.5 var(--mui-font);
   color:var(--mui-text);
 }
@@ -640,7 +557,7 @@ const css = `
 .mui-wst-chip{
   position:relative;
   display:inline-flex;align-items:center;gap:6px;
-  max-width:240px;height:26px;padding:0 9px 0 6px;
+  max-width:min(240px,100%);height:26px;padding:0 9px 0 6px;
   border-radius:8px;border:1px solid var(--mui-border);
   background:var(--mui-panel);
   box-shadow:var(--mui-shadow-sm);
@@ -665,10 +582,14 @@ const css = `
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .mui-wst-chip-domain{
-  flex:none;font:500 11px/1 var(--mui-mono);color:var(--mui-muted);
+  flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11px/1 var(--mui-mono);color:var(--mui-muted);
 }
 
+@container mui-wst (max-width: 320px){
+  .mui-wst-fold-btn span,.mui-wst-sum-dots{display:none}
+  .mui-wst-fold-btn{padding:0 6px}
+}
 @media (prefers-reduced-motion: reduce){
-  .mui-wst-spinner{animation-duration:5s!important}
+  .mui-wst-spinner{animation:none!important}
 }
 `;

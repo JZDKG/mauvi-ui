@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { muiTokens, resolveLabels } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion } from "./shared";
 import { IconCheck } from "./icons";
 
 export type ActivityKind = "read" | "edit" | "tool" | "message" | "ask" | "done" | "error";
@@ -38,6 +38,8 @@ export interface AgentActivityLogProps {
   title?: string;
   /** 头栏灰色任务名 */
   task?: string;
+  /** 每次运行使用唯一标识，以便重置展示进度与已答问题。未提供时使用 task。 */
+  runId?: string;
   entries: ActivityEntry[];
   stagger?: boolean;
   /** 入场节奏 ms/条，默认 1100（直播感） */
@@ -74,11 +76,6 @@ const CURVE_R = 8;     // 分叉/合并肘弯圆角半径
 
 const laneXOf = (idx: number) => MAIN_X + (idx + 1) * LANE_STEP;
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 function PixelMark({ seed }: { seed: string }) {
   const color = CHIP_COLORS[[...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % CHIP_COLORS.length];
   return (
@@ -106,53 +103,60 @@ interface RowRailPlan {
   mergeLanes: number[];      // 当前行合并回主轨的车道索引
 }
 
-export function AgentActivityLog({
+function ActivityQuestion({ entry, onAnswer, labels }: {
+  entry: ActivityEntry;
+  onAnswer: AgentActivityLogProps["onAnswer"];
+  labels: Required<AgentActivityLogLabels>;
+}) {
+  // 生命周期由运行、条目和问题内容共同决定。条目移除即销毁，避免历史回答污染新问题。
+  const [answer, setAnswer] = useState<"approved" | "denied" | null>(null);
+  const submitted = useRef(false);
+  const respond = (choice: "approved" | "denied") => {
+    if (submitted.current) return;
+    submitted.current = true;
+    setAnswer(choice);
+    onAnswer?.(entry, choice);
+  };
+  return answer ? (
+    <span className={`mui-log-answered ${answer}`} role="status">
+      {answer === "approved" ? <><IconCheck size={12} /> {labels.approved}</> : labels.deferred}
+    </span>
+  ) : (
+    <span className="mui-log-ask-btns">
+      <button type="button" className="primary" onClick={() => respond("approved")}>{labels.approve}</button>
+      <button type="button" onClick={() => respond("denied")}>{labels.deny}</button>
+    </span>
+  );
+}
+
+export function AgentActivityLog(props: AgentActivityLogProps) {
+  return <ActivityRun key={props.runId ?? props.task} {...props} />;
+}
+
+function ActivityRun({
   title: titleProp, task, entries, stagger = true, intervalMs = 1100, onAnswer, labels,
 }: AgentActivityLogProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const validInterval = Number.isFinite(intervalMs) && intervalMs > 0;
-  const shouldStagger = stagger && validInterval && !prefersReducedMotion();
-  const [shown, setShown] = useState(shouldStagger ? 0 : entries.length);
-  const [answers, setAnswers] = useState<Record<string, "approved" | "denied">>({});
-  const answeredIdsRef = useRef<Set<string>>(new Set());
-  const listRef = useRef<HTMLDivElement>(null);
-  const prevFirstIdRef = useRef<string | undefined>(entries[0]?.id);
-  const prevShownRef = useRef<number>(shown);
-
-  const firstId = entries[0]?.id;
+  const reduced = useHydratedReducedMotion();
+  const shouldStagger = stagger && Number.isFinite(intervalMs) && intervalMs > 0 && !reduced;
   const entryCount = entries.length;
+  const [cursor, setCursor] = useState(shouldStagger ? 0 : entryCount);
+  const shown = shouldStagger ? Math.min(cursor, entryCount) : entryCount;
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevShownRef = useRef(shown);
+  const hasPending = shown < entryCount;
 
   useEffect(() => {
-    const listReplaced = firstId !== prevFirstIdRef.current;
-    prevFirstIdRef.current = firstId;
+    setCursor((cur) => shouldStagger ? Math.min(cur, entryCount) : entryCount);
+  }, [entryCount, shouldStagger]);
 
-    if (!stagger || !Number.isFinite(intervalMs) || intervalMs <= 0 || prefersReducedMotion()) {
-      setShown(entryCount);
-      return;
-    }
-    if (entryCount === 0) {
-      setShown(0);
-      return;
-    }
-    // 列表整体替换时重置从 0 播放；追加条目时保留已展示条目，避免整列闪烁重放
-    if (listReplaced) {
-      setShown(0);
-    } else {
-      setShown((s) => Math.min(s, entryCount));
-    }
-
-    const t = window.setInterval(() => {
-      setShown((s) => {
-        if (s >= entryCount) {
-          window.clearInterval(t);
-          return s;
-        }
-        return s + 1;
-      });
-    }, intervalMs);
-    return () => window.clearInterval(t);
-  }, [entryCount, firstId, stagger, intervalMs]);
+  // 使用独立的展示节拍，即使消息追加比入场间隔更快也能持续前进。
+  useEffect(() => {
+    if (!hasPending) return;
+    const timer = window.setInterval(() => setCursor((cur) => cur + 1), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [hasPending, intervalMs]);
 
   useEffect(() => {
     const prev = prevShownRef.current;
@@ -162,10 +166,10 @@ export function AgentActivityLog({
     if (el && typeof el.scrollTo === "function") {
       el.scrollTo({
         top: el.scrollHeight,
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        behavior: reduced ? "auto" : "smooth",
       });
     }
-  }, [shown]);
+  }, [shown, reduced]);
 
   const laneMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -196,7 +200,7 @@ export function AgentActivityLog({
   const laneColor = (lane?: string) =>
     lane ? laneColorByIdx(laneMap.get(lane) ?? -1) : "var(--mui-blue)";
 
-  const visible = entries.slice(0, shown);
+  const visible = useMemo(() => entries.slice(0, shown), [entries, shown]);
   const running = visible.some((e) => e.status === "running") || shown < entries.length;
 
   // 逐行计算无缝轨道拓扑：主轨、并行子车道、分叉弧线、合并弧线与分组行直通线段
@@ -313,16 +317,9 @@ export function AgentActivityLog({
     });
   }, [visible, laneMap, lastLaneRefMap]);
 
-  const answer = (entry: ActivityEntry, a: "approved" | "denied") => {
-    if (answers[entry.id] || answeredIdsRef.current.has(entry.id)) return;
-    answeredIdsRef.current.add(entry.id);
-    setAnswers((m) => ({ ...m, [entry.id]: a }));
-    onAnswer?.(entry, a);
-  };
-
   return (
     <div className="mui-anim mui-log">
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="AgentActivityLog" css={css} />
       <div className="mui-log-head">
         <span className="mui-log-title">{title}</span>
         {task && <span className="mui-log-task">{task}</span>}
@@ -476,16 +473,12 @@ export function AgentActivityLog({
                     </div>
                     {e.quote && <div className="mui-log-quote">{e.quote}</div>}
                     {e.kind === "ask" && (
-                      answers[e.id] ? (
-                        <span className={`mui-log-answered ${answers[e.id]}`}>
-                          {answers[e.id] === "approved" ? <><IconCheck size={12} /> {L.approved}</> : L.deferred}
-                        </span>
-                      ) : (
-                        <span className="mui-log-ask-btns">
-                          <button type="button" className="primary" onClick={() => answer(e, "approved")}>{L.approve}</button>
-                          <button type="button" onClick={() => answer(e, "denied")}>{L.deny}</button>
-                        </span>
-                      )
+                      <ActivityQuestion
+                        key={JSON.stringify([e.agent, e.action, e.chip, e.after, e.quote])}
+                        entry={e}
+                        onAnswer={onAnswer}
+                        labels={L}
+                      />
                     )}
                   </div>
                 </div>
@@ -501,7 +494,7 @@ export function AgentActivityLog({
 
 const css = `
 .mui-log,.mui-log *{box-sizing:border-box}
-.mui-log{--mui-lane-0:#8b5cf6;--mui-lane-1:#0891b2;--mui-lane-2:#db2777;--mui-lane-3:#65a30d;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.5 var(--mui-font);color:var(--mui-text);overflow:hidden}
+.mui-log{--mui-lane-0:#7145d4;--mui-lane-1:#076f86;--mui-lane-2:#b61c61;--mui-lane-3:#48760b;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.5 var(--mui-font);color:var(--mui-text);overflow:hidden}
 [data-theme="dark"] .mui-log{--mui-lane-0:#a78bfa;--mui-lane-1:#22d3ee;--mui-lane-2:#f472b6;--mui-lane-3:#a3e635}
 .mui-log-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--mui-border)}
 .mui-log-title{flex:none;font-size:13px;font-weight:600}

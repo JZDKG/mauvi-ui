@@ -10,13 +10,47 @@
       "description": "Streaming answer with word-by-word reveal and citation chips",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AIAnswer.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AIAnswer.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
       "name": "agent-activity-log",
       "type": "registry:ui",
       "title": "AgentActivityLog",
-      "description": "Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now"
+      "description": "Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now",
+      "files": [
+        {
+          "path": "src/components/AgentActivityLog.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentActivityLog.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "agent-board",
@@ -25,6 +59,23 @@
       "description": "Task board: queued / running / awaiting approval / done, drag cards across columns",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentBoard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentBoard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -34,6 +85,23 @@
       "description": "Run checkpoints: roll back and the abandoned path becomes a branch",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentCheckpoints.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentCheckpoints.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -43,6 +111,23 @@
       "description": "Task handoff card: target, context checklist, file chips, confirm receipt",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentHandoff.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentHandoff.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -52,6 +137,23 @@
       "description": "Health card: success rate, latency, error rate, recent-run strip",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentHealthCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentHealthCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -61,6 +163,23 @@
       "description": "Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentInbox.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentInbox.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -70,6 +189,23 @@
       "description": "Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentMemory.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentMemory.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -79,6 +215,23 @@
       "description": "Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentMetroMap.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentMetroMap.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -88,6 +241,23 @@
       "description": "Execution plan: drag to reorder, double-click to rename, progress bar",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentPlan.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentPlan.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -97,21 +267,72 @@
       "description": "Task queue: priority badges, drag reorder, worker slots, claim animation",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AgentQueue.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentQueue.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
       "name": "agent-tree",
       "type": "registry:ui",
       "title": "AgentTree",
-      "description": "Live sub-agent tree: breathing status dots, cost roll-up, foldable branches"
+      "description": "Live sub-agent tree: breathing status dots, cost roll-up, foldable branches",
+      "files": [
+        {
+          "path": "src/components/AgentTree.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentTree.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "approval-card",
       "type": "registry:ui",
       "title": "ApprovalCard",
-      "description": "Action approval card: risk badge, action preview, ⌘⏎/Esc, countdown, undo",
+      "description": "Action preview with risk level, in-card shortcuts, countdown and optional undo",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ApprovalCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ApprovalCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -121,6 +342,23 @@
       "description": "Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ArtifactPreview.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ArtifactPreview.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -130,6 +368,23 @@
       "description": "Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AttachmentTray.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AttachmentTray.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -139,6 +394,18 @@
       "description": "Three-tier autonomy dial: actions move between \"run automatically\" and \"ask me first\"",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/AutonomyDial.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AutonomyDial.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
@@ -148,6 +415,23 @@
       "description": "Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/BriefingDigest.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/BriefingDigest.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -157,6 +441,23 @@
       "description": "Agent browser preview: window chrome, lock URL bar, keyframe cursor clicks with ripple highlights, snapshot strip, replay",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/BrowserPreview.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/BrowserPreview.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -166,6 +467,23 @@
       "description": "Prompt composer: auto-grow, model picker, voice input, MCP toggles, context ring",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ChatComposer.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ChatComposer.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -175,13 +493,47 @@
       "description": "Cited answer & source cards: numbered `[1][2]` badges, focus-safe hover/click preview card, linked highlights, collapsible list",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/CitationSources.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/CitationSources.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
       "name": "code-block",
       "type": "registry:ui",
       "title": "CodeBlock",
-      "description": "Code block with header, line numbers, syntax tinting, highlighted lines, shell variant"
+      "description": "Code block with header, line numbers, syntax tinting, highlighted lines, shell variant",
+      "files": [
+        {
+          "path": "src/components/CodeBlock.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/CodeBlock.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "command-menu",
@@ -190,6 +542,23 @@
       "description": "Command palette: ⌘K, fuzzy search, grouped commands",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/CommandMenu.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/CommandMenu.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -199,6 +568,23 @@
       "description": "Segmented context-usage bar with legend highlighting and overflow warning",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ContextUsage.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ContextUsage.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -208,6 +594,18 @@
       "description": "Cost card: rolling big number, budget bar, per-model breakdown",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/CostCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/CostCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
@@ -217,6 +615,23 @@
       "description": "Approval inbox: accordion items that collapse into a confirmation pill once answered",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/DecisionInbox.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/DecisionInbox.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -226,6 +641,23 @@
       "description": "Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/DiffAnnotation.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/DiffAnnotation.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -235,6 +667,23 @@
       "description": "Code diff: per-file add/remove counts, red/green lines, copy diff",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/DiffView.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/DiffView.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -244,13 +693,37 @@
       "description": "Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/EffortSlider.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/EffortSlider.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
       "name": "empty-state",
       "type": "registry:ui",
       "title": "EmptyState",
-      "description": "Empty states: no tasks / no results / error, line-art illustrations"
+      "description": "Empty states: no tasks / no results / error, line-art illustrations",
+      "files": [
+        {
+          "path": "src/components/EmptyState.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/EmptyState.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
     },
     {
       "name": "executor-card",
@@ -259,13 +732,47 @@
       "description": "CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ExecutorCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ExecutorCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
       "name": "file-tree",
       "type": "registry:ui",
       "title": "FileTree",
-      "description": "File tree: animated expand/collapse, extension colors, git status marks"
+      "description": "File tree: animated expand/collapse, extension colors, git status marks",
+      "files": [
+        {
+          "path": "src/components/FileTree.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/FileTree.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "mcp-server-card",
@@ -274,13 +781,47 @@
       "description": "MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/McpServerCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/McpServerCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
       "name": "message-actions",
       "type": "registry:ui",
       "title": "MessageActions",
-      "description": "Bare icon action bar with tooltips, feedback chips, version switching"
+      "description": "Bare icon action bar with tooltips, feedback chips, version switching",
+      "files": [
+        {
+          "path": "src/components/MessageActions.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/MessageActions.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "model-picker",
@@ -289,6 +830,23 @@
       "description": "Model picker: search, recommended group, speed/price tags, keyboard nav",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ModelPicker.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ModelPicker.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -298,6 +856,23 @@
       "description": "Paper-stack notifications; the next card springs in when one is dismissed",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/NotificationStack.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/NotificationStack.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -307,6 +882,23 @@
       "description": "Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/PlanWorkbench.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanWorkbench.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -316,6 +908,23 @@
       "description": "Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/PromptEditor.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PromptEditor.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -325,6 +934,23 @@
       "description": "Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/QuestionWizard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/QuestionWizard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -334,6 +960,23 @@
       "description": "Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/SandboxCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/SandboxCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -343,6 +986,23 @@
       "description": "Recurring schedule card: cron badge + plain-English cadence, spring switch, live ticking countdown, recent-run status dots",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ScheduleCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ScheduleCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -352,6 +1012,18 @@
       "description": "Segmented control in pills / track / underline forms, draggable, keyboard-friendly",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/SegmentedControl.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/SegmentedControl.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
@@ -361,6 +1033,23 @@
       "description": "Agent session sidebar: search filter, project/time grouping with sticky headers, spring active rail, unread dot & attention badge, hover inline rename/archive/delete-confirm, executor status footer",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/SessionSidebar.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/SessionSidebar.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -370,6 +1059,23 @@
       "description": "Settings: grouped switches/selects/sliders, instant-save feedback, danger zone",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/SettingsPanel.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/SettingsPanel.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -379,6 +1085,23 @@
       "description": "Streaming text: word fade-in, speed control, pause/resume",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/StreamingText.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/StreamingText.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -388,6 +1111,23 @@
       "description": "Terminal: typewriter output, ANSI colors, stop/replay/copy",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/TerminalView.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/TerminalView.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -397,13 +1137,42 @@
       "description": "Small thinking pill with rolling phase labels",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/ThinkingLoader.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ThinkingLoader.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
       "name": "tool-call-card",
       "type": "registry:ui",
       "title": "ToolCallCard",
-      "description": "One-line tool call: icon, monospace name, status and duration; expands to ARGUMENTS / RESULT"
+      "description": "One-line tool call: icon, monospace name, status and duration; expands to ARGUMENTS / RESULT",
+      "files": [
+        {
+          "path": "src/components/ToolCallCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ToolCallCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
     },
     {
       "name": "trace-waterfall",
@@ -412,6 +1181,23 @@
       "description": "Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/TraceWaterfall.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/TraceWaterfall.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -421,6 +1207,18 @@
       "description": "Usage chart: 7/30-day bars, line overlay, peak label",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/UsageChart.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/UsageChart.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
       ]
     },
     {
@@ -430,6 +1228,23 @@
       "description": "Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/VerificationReport.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/VerificationReport.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -439,6 +1254,23 @@
       "description": "Voice dictation waveform: pulsing mic control, real-time rAF bars, timer, interim/final streaming transcript, replay & clear",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/VoiceWaveform.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/VoiceWaveform.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     },
     {
@@ -448,6 +1280,23 @@
       "description": "Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary",
       "dependencies": [
         "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/WebSearchTrail.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/WebSearchTrail.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        }
       ]
     }
   ]
