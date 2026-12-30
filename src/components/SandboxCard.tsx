@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconFile, IconRefresh, IconTerminal } from "./icons";
 
 export type SandboxStatus = "running" | "stopped" | "starting";
@@ -13,6 +13,8 @@ export interface SandboxFileChange {
 }
 
 export interface SandboxCardLabels {
+  pending?: string;
+  actionFailed?: string;
   statusRunning?: string;
   statusStopped?: string;
   statusStarting?: string;
@@ -52,12 +54,16 @@ export interface SandboxCardProps {
   files?: SandboxFileChange[];
   /** Terminal stdout lines streamed into the console snippet */
   logs?: string[];
-  onStop?: () => void;
-  onRestart?: () => void;
+  /** Return true or a resolving Promise to confirm, false or a rejection to retry.
+   * A notification without confirmation waits for a controlled status update. */
+  onStop?: () => unknown;
+  onRestart?: () => unknown;
   labels?: SandboxCardLabels;
 }
 
 const DEFAULT_LABELS: Required<SandboxCardLabels> = {
+  pending: "Waiting for confirmation…",
+  actionFailed: "Action failed",
   statusRunning: "Running",
   statusStopped: "Stopped",
   statusStarting: "Starting",
@@ -76,19 +82,6 @@ const DEFAULT_LABELS: Required<SandboxCardLabels> = {
   stoppedAnnouncement: (name) => `Stopped sandbox ${name}`,
   restartedAnnouncement: (name) => `Restarted sandbox ${name}`,
 };
-
-const DEFAULT_FILES: SandboxFileChange[] = [
-  { path: "src/gateway/rateLimiter.ts", additions: 42, deletions: 8 },
-  { path: "src/gateway/rateLimiter.test.ts", additions: 64, deletions: 0 },
-  { path: "src/config/limits.json", additions: 5, deletions: 3 },
-];
-
-const DEFAULT_LOGS: string[] = [
-  "$ pnpm test src/gateway/rateLimiter.test.ts",
-  "✓ sliding-window burst cap allows 120 req/min (14ms)",
-  "✓ emits Retry-After header when bucket saturates (9ms)",
-  "Test Files  1 passed (1) · Duration 418ms",
-];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -121,127 +114,87 @@ function formatUptime(sec: number): string {
 }
 
 export function SandboxCard({
-  name = "sbx-worker-04",
-  image = "node:22-slim",
+  name = "",
+  image,
   status: statusProp,
   defaultStatus = "running",
-  cpu = 38,
-  memory = 64,
-  memoryDetail = "328 / 512 MB",
-  uptimeSec = 104,
-  files = DEFAULT_FILES,
-  logs = DEFAULT_LOGS,
+  cpu,
+  memory,
+  memoryDetail,
+  uptimeSec,
+  files = [],
+  logs = [],
   onStop,
   onRestart,
   labels,
 }: SandboxCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
 
-  const [status, setStatus] = useState<SandboxStatus>(statusProp ?? defaultStatus);
-  const [uptime, setUptime] = useState<number>(uptimeSec);
-  const [cpuJitter, setCpuJitter] = useState<number>(0);
-  const [visibleCount, setVisibleCount] = useState<number>(() =>
-    reduceMotion ? logs.length : Math.min(1, logs.length),
-  );
-  const [extraLines, setExtraLines] = useState<string[]>([]);
-  const [streamGeneration, setStreamGeneration] = useState<number>(0);
-  const [announce, setAnnounce] = useState<string>("");
-
-  const timersRef = useRef<number[]>([]);
+  const [localStatus, setStatus] = useState<SandboxStatus>(defaultStatus);
+  const status = statusProp ?? localStatus;
+  const [uptime, setUptime] = useState(Number.isFinite(uptimeSec) ? uptimeSec ?? 0 : 0);
+  const [action, setAction] = useState<"idle" | "pending" | "failed">("idle");
+  const requestRef = useRef(0);
+  const busyRef = useRef(false);
   const termBoxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (statusProp !== undefined) setStatus(statusProp);
-  }, [statusProp]);
+    busyRef.current = false;
+    setAction("idle");
+    return () => { requestRef.current++; };
+  }, [name, statusProp]);
 
-  useEffect(() => () => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-  }, []);
-
-  // Reset log streaming when logs prop or streamGeneration changes
-  useEffect(() => {
-    if (reduceMotion) {
-      setVisibleCount(logs.length);
-      return;
-    }
-    setVisibleCount(Math.min(1, logs.length));
-    if (logs.length <= 1) return;
-
-    let idx = 1;
-    const iv = window.setInterval(() => {
-      idx += 1;
-      setVisibleCount(Math.min(logs.length, idx));
-      if (idx >= logs.length) window.clearInterval(iv);
-    }, 260);
-    return () => window.clearInterval(iv);
-  }, [logs, streamGeneration, reduceMotion]);
-
-  // Auto-scroll terminal snippet as lines arrive
+  // Append live lines immediately. A simulated interval would restart on
+  // every new array and prevent streaming when updates arrive quickly.
   useEffect(() => {
     const el = termBoxRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [visibleCount, extraLines.length]);
+  }, [logs.length, logs.at(-1)]);
 
-  // Live 1s uptime ticker & subtle CPU breath while running
   useEffect(() => {
-    if (status !== "running") {
-      setCpuJitter(0);
-      return;
-    }
-    const iv = window.setInterval(() => {
-      setUptime((u) => u + 1);
-      setCpuJitter((j) => (j === 0 ? 3 : j === 3 ? -2 : 0));
-    }, 1000);
-    return () => window.clearInterval(iv);
-  }, [status]);
+    setUptime(Number.isFinite(uptimeSec) ? uptimeSec ?? 0 : 0);
+  }, [name, uptimeSec]);
+  useEffect(() => {
+    if (status !== "running" || uptimeSec === undefined) return;
+    const id = window.setInterval(() => setUptime((u) => u + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [status, uptimeSec]);
 
-  const handleStop = () => {
-    if (status === "stopped") return;
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-    if (statusProp === undefined) setStatus("stopped");
-    setExtraLines((prev) => [...prev.slice(-3), L.stoppedLogLine]);
-    setAnnounce(L.stoppedAnnouncement(name));
-    onStop?.();
+  const requestAction = async (next: "running" | "stopped") => {
+    if (busyRef.current || status === "starting") return;
+    const handler = next === "running" ? onRestart : onStop;
+    if (!handler && statusProp !== undefined) return;
+    const request = ++requestRef.current;
+    busyRef.current = true;
+    setAction("pending");
+    try {
+      if (handler) {
+        const result = handler();
+        const asyncResult = result && typeof result === "object" && "then" in result;
+        if (!asyncResult && typeof result !== "boolean") return;
+        if ((await result) === false) throw new Error("Operation declined");
+      }
+      if (request !== requestRef.current) return;
+      if (statusProp === undefined) {
+        setStatus(next);
+        if (next === "running") setUptime(0);
+      }
+      setAction("idle");
+    } catch {
+      if (request === requestRef.current) setAction("failed");
+    }
+    if (request === requestRef.current) busyRef.current = false;
   };
 
-  const handleRestart = () => {
-    if (status === "starting") return;
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-    onRestart?.();
-
-    if (reduceMotion) {
-      if (statusProp === undefined) setStatus("running");
-      setUptime(0);
-      setExtraLines([L.restartedLogLine]);
-      setVisibleCount(logs.length);
-      setAnnounce(L.restartedAnnouncement(name));
-      return;
-    }
-
-    if (statusProp === undefined) setStatus("starting");
-    const id = window.setTimeout(() => {
-      if (statusProp === undefined) setStatus("running");
-      setUptime(0);
-      setExtraLines([L.restartedLogLine]);
-      setStreamGeneration((g) => g + 1);
-      setAnnounce(L.restartedAnnouncement(name));
-    }, 420);
-    timersRef.current.push(id);
-  };
-
-  const activeCpu = status === "running" ? clampPct(cpu + cpuJitter) : status === "starting" ? 14 : 0;
-  const activeMem = status === "running" ? clampPct(memory) : status === "starting" ? 22 : 0;
+  const activeCpu = clampPct(cpu ?? 0);
+  const activeMem = clampPct(memory ?? 0);
   const statusLabel =
     status === "running"
       ? L.statusRunning
       : status === "starting"
         ? L.statusStarting
         : L.statusStopped;
-
-  const shownLogs = [...logs.slice(0, visibleCount), ...extraLines];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -251,9 +204,9 @@ export function SandboxCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
-        <span className="mui-sb-sr" role="status" aria-live="polite">
-          {announce}
+        <ComponentStyles name="SandboxCard" css={css} />
+        <span role="status" aria-live="polite" className={action === "idle" ? "mui-sb-sr" : "mui-sb-feedback"}>
+          {action === "pending" ? L.pending : action === "failed" ? L.actionFailed : ""}
         </span>
 
         {/* Header: environment name, runtime tag, status badge, uptime, Stop/Restart */}
@@ -271,28 +224,28 @@ export function SandboxCard({
           </div>
 
           <div className="mui-sb-actions">
-            <span className="mui-sb-uptime">{formatUptime(uptime)}</span>
-            {status === "running" && (
-              <button type="button" className="mui-sb-btn danger" onClick={handleStop}>
+            {uptimeSec !== undefined && <span className="mui-sb-uptime">{formatUptime(uptime)}</span>}
+            {status === "running" && (statusProp === undefined || onStop) && (
+              <button type="button" className="mui-sb-btn danger" disabled={action === "pending"} onClick={() => requestAction("stopped")}>
                 <StopIcon />
                 <span>{L.stop}</span>
               </button>
             )}
-            <button
+            {(statusProp === undefined || onRestart) && <button
               type="button"
               className={`mui-sb-btn ${status === "stopped" ? "primary" : ""}`}
-              disabled={status === "starting"}
-              onClick={handleRestart}
+              disabled={action === "pending" || status === "starting"}
+              onClick={() => requestAction("running")}
             >
               <IconRefresh size={12} className={status === "starting" ? "spin" : undefined} />
               <span>{status === "starting" ? L.startingBtn : L.restart}</span>
-            </button>
+            </button>}
           </div>
         </div>
 
         {/* Resource utilization meters: CPU & Memory */}
-        <div className="mui-sb-metrics">
-          <div className="mui-sb-meter-card">
+        {(cpu !== undefined || memory !== undefined || memoryDetail) && <div className="mui-sb-metrics">
+          {cpu !== undefined && <div className="mui-sb-meter-card">
             <div className="mui-sb-meter-top">
               <span className="mui-sb-micro">{L.cpuLabel}</span>
               <span className="mui-sb-meter-val">{activeCpu}%</span>
@@ -312,17 +265,18 @@ export function SandboxCard({
                 transition={{ duration: reduceMotion ? 0 : 0.32, ease: EASE_OUT }}
               />
             </div>
-          </div>
+          </div>}
 
-          <div className="mui-sb-meter-card">
+          {(memory !== undefined || memoryDetail) && <div className="mui-sb-meter-card">
             <div className="mui-sb-meter-top">
               <span className="mui-sb-micro">{L.memoryLabel}</span>
               <span className="mui-sb-meter-val">
-                {status === "running" && memoryDetail ? `${memoryDetail} · ` : ""}
-                {activeMem}%
+                {memoryDetail}
+                {memoryDetail && memory !== undefined && " · "}
+                {memory !== undefined && <>{activeMem}%</>}
               </span>
             </div>
-            <div
+            {memory !== undefined && <div
               className="mui-sb-track"
               role="progressbar"
               aria-valuemin={0}
@@ -336,9 +290,9 @@ export function SandboxCard({
                 animate={{ scaleX: activeMem / 100 }}
                 transition={{ duration: reduceMotion ? 0 : 0.32, ease: EASE_OUT }}
               />
-            </div>
-          </div>
-        </div>
+            </div>}
+          </div>}
+        </div>}
 
         {/* File change summary list */}
         {files.length > 0 && (
@@ -364,20 +318,20 @@ export function SandboxCard({
         )}
 
         {/* Streaming terminal output snippet */}
-        <div className="mui-sb-term-wrap">
+        {logs.length > 0 && <div className="mui-sb-term-wrap">
           <div className="mui-sb-term-head">
             <IconTerminal size={12} />
             <span>{L.terminalHeading}</span>
           </div>
           <div ref={termBoxRef} className="mui-sb-term" tabIndex={0} aria-label={L.terminalHeading}>
             <AnimatePresence initial={false}>
-              {shownLogs.map((line, i) => {
+              {logs.map((line, i) => {
                 const isCmd = line.trimStart().startsWith("$");
                 const isPass = line.trimStart().startsWith("✓");
                 const isSys = line.trimStart().startsWith("[sandbox]");
                 return (
                   <motion.div
-                    key={`${streamGeneration}-${i}-${line}`}
+                    key={`${i}-${line}`}
                     className={`mui-sb-line ${
                       isCmd ? "cmd" : isPass ? "pass" : isSys ? "sys" : ""
                     }`}
@@ -391,7 +345,7 @@ export function SandboxCard({
               })}
             </AnimatePresence>
           </div>
-        </div>
+        </div>}
       </motion.div>
     </MotionConfig>
   );
@@ -413,6 +367,7 @@ const css = `
 [data-theme="dark"] .mui-sb{--mui-sb-amber-text:var(--mui-amber)}
 .mui-sb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
+.mui-sb-feedback{display:block;padding:8px 15px;color:var(--mui-text)}
 .mui-sb-head{
   display:flex;
   align-items:center;

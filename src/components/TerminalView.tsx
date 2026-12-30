@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
@@ -38,6 +38,7 @@ export interface TerminalViewLabels {
 
 export interface TerminalViewProps {
   title?: string;
+  /** 追加同一脚本时续播，替换时按 autoPlay 重新开始；复制仅包含当前已显示的输出。 */
   lines?: TerminalLine[];
   /** lines 的别名，二选一 */
   script?: TerminalLine[];
@@ -199,9 +200,14 @@ export function TerminalView({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const source = lines ?? script ?? DEFAULT_LINES;
-  const sourceRef = useRef(source);
+  const playback = useRef<{
+    source: TerminalLine[];
+    runId: number;
+    autoPlay: boolean;
+    reduceMotion: boolean | null;
+  } | null>(null);
   const bodyId = useId();
 
   const [shown, setShown] = useState<TerminalLine[]>([]);
@@ -222,10 +228,6 @@ export function TerminalView({
   const bodyRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
 
-  useEffect(() => {
-    sourceRef.current = source;
-  }, [source]);
-
   const clearPlayTimers = () => {
     for (const id of timersRef.current) clearTimeout(id);
     timersRef.current.clear();
@@ -243,6 +245,7 @@ export function TerminalView({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      playback.current = null;
       tokenRef.current++;
       clearPlayTimers();
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -253,9 +256,25 @@ export function TerminalView({
 
   // 播放：命令逐字打字，输出逐行出现；reduced-motion 时直接呈现完整结果
   useEffect(() => {
-    if (!autoPlay && runId === 0) return;
+    const prev = playback.current;
+    const manual = runId !== (prev?.runId ?? 0);
+    const continuing = prev && !manual && autoPlay === prev.autoPlay && reduceMotion === prev.reduceMotion
+      && (prev.source === source || (prev.source.length <= source.length && prev.source.every((line, i) =>
+        line.type === source[i].type && line.text === source[i].text,
+      )));
+    playback.current = { source, runId, autoPlay, reduceMotion };
+    // 运行中的循环读取最新脚本；内容相同的内联数组或末尾追加不应重启计时。
+    if (continuing && (prev.source.length === source.length || phase !== "done")) return;
+    const start = continuing ? prev.source.length : 0;
     const token = ++tokenRef.current;
     clearPlayTimers();
+    if (!manual && !autoPlay && !continuing) {
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+      setPhaseMsg("");
+      setShown([]);
+      setPhase("idle");
+      return;
+    }
     const alive = () => tokenRef.current === token;
     const sleep = (ms: number) =>
       new Promise<void>((resolve) => {
@@ -266,30 +285,34 @@ export function TerminalView({
         timersRef.current.add(id);
       });
 
-    const currentLines = sourceRef.current;
-    nearBottomRef.current = true;
-    setNearBottom(true);
+    if (!start) {
+      nearBottomRef.current = true;
+      setNearBottom(true);
+    }
 
-    if (currentLines.length === 0) {
+    if (source.length === 0) {
       setShown([]);
+      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+      setPhaseMsg("");
       setPhase("done");
       return;
     }
 
     if (reduceMotion) {
-      setShown(currentLines.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
+      setShown(source.map((l) => (l.type === "command" ? { type: "command", text: stripAnsi(l.text) } : l)));
       setPhase("done");
       announcePhase(labelsRef.current.readyAnnouncement);
       return;
     }
 
-    setShown([]);
+    if (!start) setShown([]);
     setPhase("running");
     announcePhase(labelsRef.current.startedAnnouncement);
     void (async () => {
-      await sleep(220);
-      for (const line of currentLines) {
-        if (!alive()) return;
+      if (!start) await sleep(220);
+      for (let index = start; alive(); index++) {
+        const line = playback.current?.source[index];
+        if (!line) break;
         if (line.type === "command") {
           const chars = Array.from(stripAnsi(line.text));
           if (chars.length === 0) {
@@ -323,11 +346,8 @@ export function TerminalView({
       }
     })();
 
-    return () => {
-      tokenRef.current++;
-      clearPlayTimers();
-    };
-  }, [runId, autoPlay, reduceMotion]);
+    // 清理由新一轮播放、停止或卸载执行，追加行不终止当前循环。
+  }, [source, phase, runId, autoPlay, reduceMotion]);
 
   // 仅当用户未向上滚动时自动滚到底
   useEffect(() => {
@@ -369,7 +389,7 @@ export function TerminalView({
   const replay = () => setRunId((id) => id + 1);
 
   const copyAll = async () => {
-    const text = sourceRef.current
+    const text = shown
       .map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text)))
       .join("\n");
     let ok = false;
@@ -402,7 +422,7 @@ export function TerminalView({
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="TerminalView" css={css} />
         <div className="mui-tv-head">
           <span className="mui-tv-dots" aria-hidden="true">
             <i className="r" />
@@ -463,6 +483,7 @@ export function TerminalView({
             <button
               type="button"
               className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
+              disabled={shown.length === 0}
               onClick={() => void copyAll()}
               title={copyState === "fail" ? L.copyFailed : copyState === "ok" ? L.copied : L.copyAll}
               aria-label={copyState === "ok" ? L.copiedAll : copyState === "fail" ? L.copyFailed : L.copyAll}

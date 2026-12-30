@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconFile } from "./icons";
 
 export interface DiffLine {
@@ -184,7 +184,7 @@ function DiffRow({ line }: { line: DiffLine }) {
 export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const uid = useId();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [copyState, setCopyState] = useState<{ key: string; ok: boolean } | null>(null);
@@ -242,7 +242,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
   if (prepared.length === 0) {
     return (
       <div className="mui-anim mui-dv">
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="DiffView" css={css} />
         <div className="mui-dv-empty">{L.empty}</div>
       </div>
     );
@@ -259,7 +259,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="DiffView" css={css} />
       <span className="mui-dv-sr" role="status" aria-live="polite">{statusMsg}</span>
       {prepared.map(({ file, key, segments }, fi) => {
         const isCollapsed = !!collapsed[key];

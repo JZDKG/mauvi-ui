@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconAlert, IconCheck } from "./icons";
 
 export interface ContextSegment {
@@ -57,13 +57,7 @@ const PALETTE = [
   "var(--mui-red)",
 ];
 
-const DEFAULT_SEGMENTS: ContextSegment[] = [
-  { id: "system", label: "System prompt", tokens: 18000 },
-  { id: "memory", label: "Memory", tokens: 12000 },
-  { id: "files", label: "Files", tokens: 46000 },
-  { id: "conversation", label: "Conversation", tokens: 62000 },
-  { id: "tools", label: "Tool outputs", tokens: 38000 },
-];
+const EMPTY_SEGMENTS: ContextSegment[] = [];
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -91,7 +85,7 @@ const isCompressible = (s: ContextSegment) =>
   /对话|工具/.test(s.label);
 
 export function ContextUsage({
-  segments: segmentsProp = DEFAULT_SEGMENTS,
+  segments: segmentsProp = EMPTY_SEGMENTS,
   limit = 200000,
   title: titleProp,
   onCompress,
@@ -99,7 +93,7 @@ export function ContextUsage({
 }: ContextUsageProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const propSig = segmentsSignature(segmentsProp);
   const [segments, setSegments] = useState<ContextSegment[]>(() => sanitizeSegments(segmentsProp));
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -266,7 +260,7 @@ export function ContextUsage({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="ContextUsage" css={css} />
       <div className="mui-cu-head">
         <span className="mui-cu-title">{title}</span>
         <span className="mui-cu-usage">
@@ -400,6 +394,7 @@ export function ContextUsage({
 const css = `
 .mui-cu,.mui-cu *{box-sizing:border-box}
 .mui-cu{
+  container:mui-cu / inline-size;
   --mui-cu-amber-text:#b45309;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -410,7 +405,7 @@ const css = `
   color:var(--mui-text);
 }
 [data-theme="dark"] .mui-cu{--mui-cu-amber-text:var(--mui-amber)}
-.mui-cu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.mui-cu-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:12px}
 .mui-cu-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-cu-title{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cu-usage{
@@ -513,6 +508,11 @@ const css = `
   font-weight:600;
   white-space:nowrap;
   transition:opacity .15s ease-out,transform .15s ease-out;
+}
+@container mui-cu (max-width:350px){
+  .mui-cu-warn{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+  .mui-cu-warn-icon{margin-top:2px}
+  .mui-cu-btn{grid-column:2;justify-self:start}
 }
 .mui-cu-btn:hover{opacity:.88}
 .mui-cu-btn:disabled{opacity:.6;cursor:default}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 
 export interface ComposerModel { id: string; name: string; tag?: string }
@@ -160,7 +160,7 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const placeholder = placeholderProp ?? L.placeholder;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [text, setText] = useState(value ?? "");
   const [modelId, setModelId] = useState(models[0]?.id ?? "");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -453,7 +453,7 @@ export function ChatComposer({
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="ChatComposer" css={css} />
         <textarea
           ref={areaRef}
           className="mui-cc-area"
@@ -563,7 +563,7 @@ export function ChatComposer({
                 aria-haspopup="dialog"
                 aria-expanded={mcpOpen}
                 aria-controls={mcpOpen ? mcpPanelId : undefined}
-                aria-label={L.mcpButtonAria(enabledMcpCount)}
+                aria-describedby={`${mcpPanelId}-summary`}
                 onClick={() => {
                   setMenuOpen(false);
                   setMcpOpen((o) => !o);
@@ -571,7 +571,7 @@ export function ChatComposer({
                 onKeyDown={onMcpTriggerKeyDown}
               >
                 <McpIcon />
-                <span>MCP</span>
+                <span>MCP</span>{" "}
                 <span
                   className={`mui-cc-mcp-badge ${
                     hasMcpError ? "is-error" : enabledMcpCount > 0 ? "is-on" : ""
@@ -581,6 +581,7 @@ export function ChatComposer({
                 </span>
               </button>
 
+              <span hidden id={`${mcpPanelId}-summary`}>{L.mcpButtonAria(enabledMcpCount)}</span>
               <AnimatePresence>
                 {mcpOpen && (
                   <motion.div

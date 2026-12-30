@@ -1,25 +1,60 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MotionConfig, motion } from "motion/react";
-import {
-  ToolCallCard, ToolCallGroup, DecisionInbox, ThinkingLoader, MessageActions,
-  CodeBlock, AgentActivityLog, SegmentedControl, NotificationStack,
-  ApprovalCard, AgentInbox, AgentTree, TraceWaterfall,
-  AgentPlan, ChatComposer, AIAnswer, AutonomyDial,
-  ContextUsage, AgentBoard, AgentCheckpoints, AgentHandoff,
-  CostCard, ModelPicker, DiffView, CommandMenu,
-  AgentQueue, AgentHealthCard, FileTree, TerminalView,
-  StreamingText, UsageChart, SettingsPanel, EmptyState,
-  BrowserPreview, ArtifactPreview, AgentMemory, ScheduleCard,
-  VoiceWaveform, CitationSources, SandboxCard, PromptEditor,
-  type CommandItem,
-  type ComposerMcpServer,
-  type EmptyStateVariant,
-} from "./index";
 import { BatchSix } from "./BatchSix";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { MotionConfig } from "motion/react";
+import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
+import { IconArrowUpRight } from "./components/icons";
+import { CommandMenu } from "./components/CommandMenu";
+import { CodeBlock } from "./components/CodeBlock";
+import { ThinkingLoader } from "./components/ThinkingLoader";
+import { SegmentedControl } from "./components/SegmentedControl";
+import type { CommandItem, ComposerMcpServer, EmptyStateVariant, ScheduleRunRecord } from "./index";
+import { ComponentDirectory, Section, sourceUrl } from "./Showcase";
+import "./showcase.css";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 
-const HERO_EASE = [0.22, 1, 0.36, 1] as const;
+const AIAnswer = lazy(() => import("./components/AIAnswer").then((m) => ({ default: m.AIAnswer })));
+const AgentActivityLog = lazy(() => import("./components/AgentActivityLog").then((m) => ({ default: m.AgentActivityLog })));
+const AgentBoard = lazy(() => import("./components/AgentBoard").then((m) => ({ default: m.AgentBoard })));
+const AgentCheckpoints = lazy(() => import("./components/AgentCheckpoints").then((m) => ({ default: m.AgentCheckpoints })));
+const AgentHandoff = lazy(() => import("./components/AgentHandoff").then((m) => ({ default: m.AgentHandoff })));
+const AgentHealthCard = lazy(() => import("./components/AgentHealthCard").then((m) => ({ default: m.AgentHealthCard })));
+const AgentInbox = lazy(() => import("./components/AgentInbox").then((m) => ({ default: m.AgentInbox })));
+const AgentMemory = lazy(() => import("./components/AgentMemory").then((m) => ({ default: m.AgentMemory })));
+const AgentPlan = lazy(() => import("./components/AgentPlan").then((m) => ({ default: m.AgentPlan })));
+const AgentQueue = lazy(() => import("./components/AgentQueue").then((m) => ({ default: m.AgentQueue })));
+const AgentTree = lazy(() => import("./components/AgentTree").then((m) => ({ default: m.AgentTree })));
+const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => ({ default: m.ApprovalCard })));
+const ArtifactPreview = lazy(() => import("./components/ArtifactPreview").then((m) => ({ default: m.ArtifactPreview })));
+const AutonomyDial = lazy(() => import("./components/AutonomyDial").then((m) => ({ default: m.AutonomyDial })));
+const BrowserPreview = lazy(() => import("./components/BrowserPreview").then((m) => ({ default: m.BrowserPreview })));
+const ChatComposer = lazy(() => import("./components/ChatComposer").then((m) => ({ default: m.ChatComposer })));
+const CitationSources = lazy(() => import("./components/CitationSources").then((m) => ({ default: m.CitationSources })));
+const ContextUsage = lazy(() => import("./components/ContextUsage").then((m) => ({ default: m.ContextUsage })));
+const CostCard = lazy(() => import("./components/CostCard").then((m) => ({ default: m.CostCard })));
+const DecisionInbox = lazy(() => import("./components/DecisionInbox").then((m) => ({ default: m.DecisionInbox })));
+const DiffView = lazy(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
+const EmptyState = lazy(() => import("./components/EmptyState").then((m) => ({ default: m.EmptyState })));
+const FileTree = lazy(() => import("./components/FileTree").then((m) => ({ default: m.FileTree })));
+const MessageActions = lazy(() => import("./components/MessageActions").then((m) => ({ default: m.MessageActions })));
+const ModelPicker = lazy(() => import("./components/ModelPicker").then((m) => ({ default: m.ModelPicker })));
+const NotificationStack = lazy(() => import("./components/NotificationStack").then((m) => ({ default: m.NotificationStack })));
+const PromptEditor = lazy(() => import("./components/PromptEditor").then((m) => ({ default: m.PromptEditor })));
+const SandboxCard = lazy(() => import("./components/SandboxCard").then((m) => ({ default: m.SandboxCard })));
+const ScheduleCard = lazy(() => import("./components/ScheduleCard").then((m) => ({ default: m.ScheduleCard })));
+const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const StreamingText = lazy(() => import("./components/StreamingText").then((m) => ({ default: m.StreamingText })));
+const TerminalView = lazy(() => import("./components/TerminalView").then((m) => ({ default: m.TerminalView })));
+const TraceWaterfall = lazy(() => import("./components/TraceWaterfall").then((m) => ({ default: m.TraceWaterfall })));
+const UsageChart = lazy(() => import("./components/UsageChart").then((m) => ({ default: m.UsageChart })));
+const VoiceWaveform = lazy(() => import("./components/VoiceWaveform").then((m) => ({ default: m.VoiceWaveform })));
+
+const demoUsage = [
+  38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
+  39600, 28400, 45700, 70200, 81500, 63900, 51200, 42800, 36900, 55400,
+  72600, 88400, 67100, 49300, 34800, 46100, 59800, 74300, 69200, 52700,
+].map((value, i) => ({ label: `12/${i + 1}`, value }));
+const demoSave = () => new Promise<void>((resolve) => setTimeout(resolve, 600));
 
 const LANG_OPTIONS = [
   { value: "en", label: "EN" },
@@ -62,70 +97,51 @@ type ComposerNoteState =
   | { kind: "sent"; modelId: string; mcpCount: number; preview: string }
   | { kind: "stopped" };
 
-function Section({
-  id,
-  name,
-  width,
-  onReset,
-  children,
-}: {
-  id: SectionId;
-  name: string;
-  width: number;
-  onReset?: () => void;
-  children: ReactNode;
-}) {
-  const { t } = useI18n();
-  const copy = t.sections[id];
-
+function MessageDemo() {
+  const { t, locale } = useI18n();
+  const [msgBusy, setMsgBusy] = useState(false);
+  const [msgVer, setMsgVer] = useState(0);
+  const replies = t.demos.messageActions.replies;
+  const activeReply = replies[msgVer % replies.length];
   return (
-    <section id={id} className="sec">
-      <div className="panel">
-        <div className="panel-inner" style={{ maxWidth: width }}>{children}</div>
-        {onReset && (
-          <button type="button" className="reset-btn" onClick={onReset}>
-            {t.sectionUi.resetDemo}
-          </button>
-        )}
-      </div>
-      <h2>{name} <span className="sec-zh">{copy.subtitle}</span></h2>
-      <p className="sec-desc">{copy.desc}</p>
-      <div className="sec-grid">
-        <table className="props">
-          <thead>
-            <tr>
-              <th scope="col">{t.sectionUi.propCol}</th>
-              <th scope="col">{t.sectionUi.typeCol}</th>
-              <th scope="col">{t.sectionUi.descCol}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {copy.props.map(([propName, propType, propDesc]) => (
-              <tr key={propName}>
-                <td><code>{propName}</code></td>
-                <td><code>{propType}</code></td>
-                <td>{propDesc}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <CodeBlock
-          code={copy.code}
-          filename={t.sectionUi.usageFilename(name)}
-          language="tsx"
-          showLineNumbers={false}
-          labels={t.componentLabels.codeBlock}
+    <div className="col">
+      <div className="user-bubble">{t.demos.messageActions.userPrompt}</div>
+      <div className="msg-card">
+        <div className="msg-model"><i />Mauvi · claude</div>
+        <p className={`msg-body ${msgBusy ? "busy" : ""}`} key={`${msgVer}-${locale}`}>
+          {activeReply}
+        </p>
+        <div className="msg-divider" />
+        <MessageActions
+          text={activeReply}
+          feedbackOptions={t.demos.messageActions.feedbackOptions}
+          onRegeneratingChange={setMsgBusy}
+          onVersionChange={setMsgVer}
+          labels={t.componentLabels.messageActions}
         />
       </div>
-    </section>
+    </div>
   );
+}
+
+function ScheduleDemo() {
+  const { t, locale } = useI18n();
+  const [runs, setRuns] = useState<ScheduleRunRecord[]>(t.demos.scheduleCard.recentRuns);
+  return <ScheduleCard {...t.demos.scheduleCard} nextRun={8078} recentRuns={runs}
+    labels={t.componentLabels.scheduleCard}
+    onRunNow={async () => {
+      await demoSave();
+      setRuns(prev => [...prev.slice(-7), { id: String(Date.now()), status: "success",
+        timeLabel: locale === "zh" ? "刚刚" : "Just now", detail: locale === "zh" ? "演示运行完成" : "Demo run completed" }]);
+    }} />;
 }
 
 function ShowcasePage() {
   const { locale, setLocale, t } = useI18n();
   const [dark, setDark] = useState(false);
-  const [installCopied, setInstallCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimer = useRef<number | undefined>(undefined);
+  const sendTimer = useRef<number | undefined>(undefined);
+  const [agentInboxKey, setAgentInboxKey] = useState(0);
   const [perm, setPerm] = useState("approve");
   const [fullLocked, setFullLocked] = useState(true);
   const [range, setRange] = useState("week");
@@ -137,7 +153,6 @@ function ShowcasePage() {
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
-  const [msgBusy, setMsgBusy] = useState(false);
   const [approvalKey, setApprovalKey] = useState(0);
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
@@ -150,7 +165,6 @@ function ShowcasePage() {
     { id: "github", name: "GitHub", status: "connected", enabled: true, tools: ["list_issues", "create_pr", "get_diff"] },
     { id: "postgres", name: "Postgres", status: "disconnected", enabled: false, tools: ["query_sql", "describe_table"] },
   ]);
-  const [msgVer, setMsgVer] = useState(0);
   const [ctxKey, setCtxKey] = useState(0);
   const [boardKey, setBoardKey] = useState(0);
   const [ckptKey, setCkptKey] = useState(0);
@@ -177,15 +191,13 @@ function ShowcasePage() {
   }, [dark]);
 
   useEffect(() => () => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    clearTimeout(retryTimer.current);
+    clearTimeout(sendTimer.current);
   }, []);
 
-  const copyInstallCmd = () => {
-    navigator.clipboard?.writeText(t.hero.installCmd).catch(() => {});
-    setInstallCopied(true);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setInstallCopied(false), 1600);
-  };
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
 
   const composerNote = (() => {
     const c = t.demos.chatComposer;
@@ -218,25 +230,14 @@ function ShowcasePage() {
     [t],
   );
 
-  const replies = t.demos.messageActions.replies;
-  const activeReply = replies[msgVer % replies.length];
   const activeEmpty = t.demos.emptyState.variants[emptyVariant];
 
   return (
     <div className="page">
-      <style>{pageCss}</style>
       <header className="topbar">
+        <div className="topbar-inner">
         <a className="brand" href="#top"><span className="brand-mark">M</span> Mauvi UI</a>
-        <nav className="topnav" aria-label={t.topbar.navAriaLabel}>
-          {t.navGroups.map((g) => (
-            <span key={g.id} className="nav-group">
-              <span className="nav-label">{g.label}</span>
-              {g.items.map((s) => (
-                <a key={s.id} href={`#${s.id}`}>{s.label}</a>
-              ))}
-            </span>
-          ))}
-        </nav>
+        <ComponentDirectory />
         <div className="top-actions">
           <div className="lang-switch">
             <SegmentedControl
@@ -254,7 +255,7 @@ function ShowcasePage() {
             type="button"
             className="ghost-btn"
             onClick={() => setDark((d) => !d)}
-            aria-label={t.topbar.themeToggleAria}
+            title={t.topbar.themeToggleAria}
           >
             {dark ? t.topbar.light : t.topbar.dark}
           </button>
@@ -267,33 +268,16 @@ function ShowcasePage() {
             {t.topbar.github}
           </a>
         </div>
+        </div>
       </header>
 
       <main id="top" className="wrap">
         <div className="hero">
-          <motion.div
-            key={locale}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: HERO_EASE }}
-          >
-            <div className="hero-badge">{t.hero.badge}</div>
-            <h1>{t.hero.title}</h1>
-            <p>{t.hero.subtitle}</p>
-          </motion.div>
+          <h1>{t.hero.title}</h1>
+          <p>{t.hero.subtitle}</p>
           <div className="hero-actions">
-            <button
-              type="button"
-              className="hero-install"
-              onClick={copyInstallCmd}
-              aria-label={t.hero.copyAria}
-            >
-              <code>{t.hero.installCmd}</code>
-              <span className={`hero-copy-tag ${installCopied ? "copied" : ""}`}>
-                {installCopied ? t.hero.copied : t.hero.copy}
-              </span>
-            </button>
-            <a className="hero-cta" href="#tool-call-card">{t.hero.browseCta}</a>
+            <a className="hero-cta primary" href="#tool-call-card">{t.hero.browseCta} <span aria-hidden>↓</span></a>
+            <a className="hero-cta" href={sourceUrl} target="_blank" rel="noreferrer">{t.hero.githubCta} <IconArrowUpRight size={15} /></a>
           </div>
           <div className="hero-demo">
             <ThinkingLoader key={`hero-${locale}`} phases={t.hero.phases} labels={t.componentLabels.thinkingLoader} />
@@ -305,6 +289,7 @@ function ShowcasePage() {
           name="ToolCallCard"
           width={460}
           onReset={() => {
+            clearTimeout(retryTimer.current);
             setToolStatus("error");
             setToolKey((k) => k + 1);
           }}
@@ -334,13 +319,13 @@ function ShowcasePage() {
                 summary={t.demos.toolCall.editSummary}
                 status={toolStatus}
                 durationMs={1840}
-                defaultOpen
                 args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
                 error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
                 result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
                 onRetry={() => {
                   setToolStatus("running");
-                  setTimeout(() => setToolStatus("done"), 1600);
+                  clearTimeout(retryTimer.current);
+                  retryTimer.current = window.setTimeout(() => setToolStatus("done"), 1600);
                 }}
                 labels={t.componentLabels.toolCallCard}
               />
@@ -378,23 +363,7 @@ function ShowcasePage() {
         </Section>
 
         <Section id="message-actions" name="MessageActions" width={400}>
-          <div className="col">
-            <div className="user-bubble">{t.demos.messageActions.userPrompt}</div>
-            <div className="msg-card">
-              <div className="msg-model"><i />Mauvi · claude</div>
-              <p className={`msg-body ${msgBusy ? "busy" : ""}`} key={`${msgVer}-${locale}`}>
-                {activeReply}
-              </p>
-              <div className="msg-divider" />
-              <MessageActions
-                text={activeReply}
-                feedbackOptions={t.demos.messageActions.feedbackOptions}
-                onRegeneratingChange={setMsgBusy}
-                onVersionChange={setMsgVer}
-                labels={t.componentLabels.messageActions}
-              />
-            </div>
-          </div>
+          <MessageDemo />
         </Section>
 
         <Section id="code-block" name="CodeBlock" width={480}>
@@ -508,6 +477,7 @@ function ShowcasePage() {
               previewLabel="SHELL"
               preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"}
               timeoutSec={30}
+              onUndo={() => true}
               labels={t.componentLabels.approvalCard}
             />
             <ApprovalCard
@@ -517,13 +487,14 @@ function ShowcasePage() {
               previewLabel="READ"
               preview={"read_file  ~/.config/mauvi/config.json"}
               timeoutSec={0}
+              onUndo={() => true}
               labels={t.componentLabels.approvalCard}
             />
           </div>
         </Section>
 
-        <Section id="agent-inbox" name="AgentInbox" width={520}>
-          <AgentInbox
+        <Section id="agent-inbox" name="AgentInbox" width={520} onReset={() => setAgentInboxKey(k => k + 1)}>
+          <AgentInbox key={agentInboxKey} onAction={() => true}
             title={t.demos.agentInbox.title}
             tasks={t.demos.agentInbox.tasks}
             labels={t.componentLabels.agentInbox}
@@ -608,9 +579,11 @@ function ShowcasePage() {
                   mcpCount: enabledCount,
                   preview: `${text.slice(0, 26)}${text.length > 26 ? "…" : ""}`,
                 });
-                setTimeout(() => setGenerating(false), 3200);
+                clearTimeout(sendTimer.current);
+                sendTimer.current = window.setTimeout(() => setGenerating(false), 3200);
               }}
               onStop={() => {
+                clearTimeout(sendTimer.current);
                 setGenerating(false);
                 setComposerNoteState({ kind: "stopped" });
               }}
@@ -712,6 +685,7 @@ function ShowcasePage() {
         >
           <CostCard
             key={`${costKey}-${locale}`}
+            monthCost={86.4} todayCost={4.72} yesterdayCost={3.91} budget={100}
             breakdown={t.demos.costCard.breakdown}
             labels={t.componentLabels.costCard}
           />
@@ -719,7 +693,7 @@ function ShowcasePage() {
 
         <Section id="model-picker" name="ModelPicker" width={420}>
           <div className="row">
-            <span style={{ color: "#737373", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
+            <span style={{ color: "var(--mui-muted)", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
             <ModelPicker
               key={locale}
               models={t.demos.modelPicker.models}
@@ -764,6 +738,7 @@ function ShowcasePage() {
 
         <Section id="agent-health-card" name="AgentHealthCard" width={520}>
           <AgentHealthCard
+            successRate={94.6} avgResponse="1.8s" errorRate={3.2}
             runs={t.demos.agentHealthCard.runs}
             errors={t.demos.agentHealthCard.errors}
             labels={t.componentLabels.agentHealthCard}
@@ -807,7 +782,7 @@ function ShowcasePage() {
           width={620}
           onReset={() => setUsageKey((k) => k + 1)}
         >
-          <UsageChart key={usageKey} labels={t.componentLabels.usageChart} />
+          <UsageChart data={demoUsage} key={usageKey} labels={t.componentLabels.usageChart} />
         </Section>
 
         <Section
@@ -819,6 +794,8 @@ function ShowcasePage() {
           <SettingsPanel
             key={`${settingsKey}-${locale}`}
             groups={t.demos.settingsPanel.groups}
+            onChange={demoSave}
+            onDanger={demoSave}
             labels={t.componentLabels.settingsPanel}
           />
         </Section>
@@ -873,7 +850,6 @@ function ShowcasePage() {
           <ArtifactPreview
             key={`${artifactKey}-${locale}`}
             title={t.demos.artifactPreview.title}
-            version="v3"
             versions={t.demos.artifactPreview.versions}
             labels={t.componentLabels.artifactPreview}
           />
@@ -899,16 +875,7 @@ function ShowcasePage() {
           width={540}
           onReset={() => setScheduleKey((k) => k + 1)}
         >
-          <ScheduleCard
-            key={`${scheduleKey}-${locale}`}
-            name={t.demos.scheduleCard.name}
-            cron={t.demos.scheduleCard.cron}
-            description={t.demos.scheduleCard.description}
-            timezone={t.demos.scheduleCard.timezone}
-            agent={t.demos.scheduleCard.agent}
-            recentRuns={t.demos.scheduleCard.recentRuns}
-            labels={t.componentLabels.scheduleCard}
-          />
+          <ScheduleDemo key={scheduleKey} />
         </Section>
 
         <Section
@@ -917,7 +884,7 @@ function ShowcasePage() {
           width={560}
           onReset={() => setVoiceKey((k) => k + 1)}
         >
-          <VoiceWaveform
+          <VoiceWaveform defaultRecording
             key={`${voiceKey}-${locale}`}
             transcript={t.demos.voiceWaveform.transcript}
             labels={t.componentLabels.voiceWaveform}
@@ -948,6 +915,7 @@ function ShowcasePage() {
             key={`${sandboxKey}-${locale}`}
             name={t.demos.sandboxCard.name}
             image={t.demos.sandboxCard.image}
+            cpu={38} memory={64} uptimeSec={104} defaultStatus="running"
             memoryDetail={t.demos.sandboxCard.memoryDetail}
             files={t.demos.sandboxCard.files}
             logs={t.demos.sandboxCard.logs}
@@ -991,128 +959,3 @@ export default function App() {
     </MotionConfig>
   );
 }
-
-const pageCss = `
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fafafa;color:#171717;transition:background .25s,color .25s}
-[data-theme="dark"] body{background:#111111;color:#f5f5f5}
-.page{min-height:100vh}
-.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:20px;padding:10px 24px;background:color-mix(in srgb,#fafafa 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid #e7e7e7}
-[data-theme="dark"] .topbar{background:color-mix(in srgb,#111111 85%,transparent);border-bottom-color:#2e2e2e}
-.brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;color:inherit;text-decoration:none;white-space:nowrap}
-.brand-mark{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#111;color:#fff;font-weight:700;font-size:13px}
-[data-theme="dark"] .brand-mark{background:#f5f5f5;color:#111}
-.topnav{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
-.topnav::-webkit-scrollbar{display:none}
-.topnav a{padding:5px 10px;border-radius:7px;color:#737373;text-decoration:none;font-size:13px;white-space:nowrap;transition:color .15s,background .15s}
-.topnav a:hover{color:inherit;background:rgba(0,0,0,.04)}
-.nav-group{display:flex;align-items:center;gap:2px;flex:none}
-.nav-label{font-size:11px;color:#a3a3a3;font-weight:600;margin:0 2px 0 10px;letter-spacing:.05em}
-.nav-group:first-child .nav-label{margin-left:0}
-[data-theme="dark"] .topnav a:hover{background:rgba(255,255,255,.06)}
-.top-actions{display:flex;align-items:center;gap:8px;flex:none}
-.lang-switch{display:inline-flex;align-items:center}
-.lang-switch .mui-seg-track{padding:2px;border-radius:8px}
-.lang-switch .mui-seg-track .mui-seg-opt{min-height:24px;padding:0 10px;border-radius:6px;font-size:12px}
-.ghost-btn{height:30px;padding:0 12px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:inherit;cursor:pointer;font:inherit;font-size:13px;text-decoration:none;transition:background .15s,transform .15s;white-space:nowrap}
-[data-theme="dark"] .ghost-btn{background:#1c1c1c;border-color:#2e2e2e}
-.ghost-btn:hover{background:#f4f4f5}
-[data-theme="dark"] .ghost-btn:hover{background:#262626}
-.ghost-btn:active{transform:scale(.97)}
-.wrap{max-width:880px;margin:0 auto;padding:0 22px 64px}
-.hero{text-align:center;padding:64px 0 48px}
-.hero-badge{display:inline-block;padding:3px 12px;border:1px solid #e5e5e5;border-radius:99px;background:#fff;color:#737373;font-size:12px;font-weight:550}
-[data-theme="dark"] .hero-badge{background:#1c1c1c;border-color:#2e2e2e}
-.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.18;margin:20px 0 12px;letter-spacing:-.02em;font-weight:700}
-.hero p{max-width:580px;margin:0 auto;color:#737373;font-size:15px}
-.hero-actions{margin:24px auto 0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-.hero-install{height:38px;padding:0 12px 0 16px;display:inline-flex;align-items:center;gap:10px;border:1px solid #111;border-radius:10px;background:#111;color:#f5f5f5;cursor:pointer;font-family:ui-monospace,Menlo,monospace;font-size:13.5px;transition:transform .15s,background .15s}
-.hero-install:hover{background:#222}
-.hero-install:active{transform:scale(.98)}
-[data-theme="dark"] .hero-install{background:#262626;border-color:#383838}
-[data-theme="dark"] .hero-install:hover{background:#2e2e2e}
-.hero-copy-tag{padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.12);color:#d4d4d4;font:500 11.5px/1.4 Inter,-apple-system,sans-serif;transition:background .15s,color .15s}
-.hero-copy-tag.copied{background:rgba(34,197,94,.22);color:#86efac}
-.hero-cta{height:38px;padding:0 16px;display:inline-flex;align-items:center;border-radius:10px;border:1px solid #e5e5e5;background:#fff;color:inherit;text-decoration:none;font-size:13.5px;font-weight:550;transition:background .15s,transform .15s}
-.hero-cta:hover{background:#f4f4f5}
-.hero-cta:active{transform:scale(.98)}
-[data-theme="dark"] .hero-cta{background:#1c1c1c;border-color:#2e2e2e}
-[data-theme="dark"] .hero-cta:hover{background:#262626}
-.hero-demo{margin-top:26px;display:flex;justify-content:center}
-.sec{padding:28px 0 12px;scroll-margin-top:64px}
-.panel{position:relative;border:1px solid #e7e7e7;border-radius:18px;background:#fff;padding:44px 32px}
-[data-theme="dark"] .panel{background:#171717;border-color:#2e2e2e}
-.panel-inner{margin:0 auto}
-.reset-btn{position:absolute;right:14px;bottom:12px;padding:3px 10px;border:0;border-radius:7px;background:none;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;transition:color .15s,background .15s}
-.reset-btn:hover{color:inherit;background:rgba(0,0,0,.04)}
-[data-theme="dark"] .reset-btn:hover{background:rgba(255,255,255,.06)}
-.sec h2{font-size:20px;margin:22px 0 4px;letter-spacing:-.01em;font-weight:650}
-.sec-zh{color:#737373;font-size:14px;font-weight:500;margin-left:6px}
-.sec-desc{color:#737373;margin:0 0 16px;max-width:660px;font-size:13.5px}
-.sec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-.props{table-layout:fixed;overflow-wrap:anywhere;width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;background:#fff}
-[data-theme="dark"] .props{background:#1c1c1c;border-color:#2e2e2e}
-.props th,.props td{text-align:left;padding:8px 12px;border-bottom:1px solid #e5e5e5;vertical-align:top}
-[data-theme="dark"] .props th,[data-theme="dark"] .props td{border-bottom-color:#2e2e2e}
-.props th{font-size:11px;color:#737373;font-weight:600;letter-spacing:.04em}
-.props tr:last-child td{border-bottom:0}
-.props code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#404040}
-[data-theme="dark"] .props code{color:#d4d4d4}
-.col{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.user-bubble{justify-self:end;max-width:82%;padding:9px 14px;border-radius:14px;background:#f1f1f2;font-size:13.5px;line-height:1.55}
-[data-theme="dark"] .user-bubble{background:#262626}
-.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.mini-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:inherit;cursor:pointer;font:inherit;font-size:13px;transition:background .15s,transform .15s}
-[data-theme="dark"] .mini-btn{background:#1c1c1c;border-color:#2e2e2e}
-.mini-btn:hover{background:#f4f4f5}
-[data-theme="dark"] .mini-btn:hover{background:#262626}
-.mini-btn:active{transform:scale(.97)}
-.msg-card{border:1px solid #e5e5e5;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);padding:16px 16px 4px}
-[data-theme="dark"] .msg-card{background:#1c1c1c;border-color:#2e2e2e}
-.msg-model{display:flex;align-items:center;gap:6px;font-size:11px;color:#737373;margin-bottom:8px}
-.msg-model i{width:6px;height:6px;border-radius:1.5px;background:#f59e0b}
-.msg-body{margin:0;font-size:13.5px;line-height:20px;transition:opacity .25s ease-out,filter .25s ease-out;animation:msg-in .3s ease-out both}
-.msg-body.busy{opacity:.35;filter:blur(1px)}
-@keyframes msg-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.msg-divider{height:1px;background:#e5e5e5;margin-top:12px}
-[data-theme="dark"] .msg-divider{background:#2e2e2e}
-.seg-card{border:1px solid #e5e5e5;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);padding:24px;display:grid;gap:28px}
-[data-theme="dark"] .seg-card{background:#1c1c1c;border-color:#2e2e2e}
-.seg-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.seg-head-row .seg-label{margin-bottom:0}
-.seg-label{font-size:12.5px;color:#737373;margin-bottom:8px}
-.seg-lock-btn{height:24px;padding:0 9px;border-radius:6px;border:1px solid #e5e5e5;background:#fafafa;color:#525252;cursor:pointer;font:inherit;font-size:11.5px;transition:background .15s,color .15s}
-.seg-lock-btn:hover{background:#f1f1f2;color:#171717}
-[data-theme="dark"] .seg-lock-btn{background:#262626;border-color:#333;color:#a3a3a3}
-[data-theme="dark"] .seg-lock-btn:hover{background:#2e2e2e;color:#f5f5f5}
-.empty-demo-wrap{display:grid;gap:12px}
-.empty-demo-switch{display:flex;justify-content:center}
-.demo-hint{font-size:12px;color:#737373;padding:0 4px}
-.footer{margin-top:56px;padding-top:24px;border-top:1px solid #e7e7e7;text-align:center;color:#737373;font-size:13px}
-[data-theme="dark"] .footer{border-top-color:#2e2e2e}
-.footer-sub{font-size:12px;color:#a3a3a3}
-:where(.topnav a,.ghost-btn,.hero-install,.hero-cta,.reset-btn,.mini-btn,.seg-lock-btn):focus-visible{outline:2px solid #2f7cf6;outline-offset:2px}
-@media(max-width:720px){
-  .topnav{display:none}
-  .topbar{justify-content:space-between}
-  .sec-grid{grid-template-columns:minmax(0,1fr)}
-  .panel{padding:30px 12px 52px}
-  .wrap{padding-inline:14px}
-  .topbar{padding-inline:12px;gap:6px}
-  .seg-card,.empty-demo-wrap{grid-template-columns:minmax(0,1fr)}
-  .seg-card{padding:10px;overflow-x:auto}
-  .seg-head-row{flex-wrap:wrap}
-  .props th,.props td{padding:8px}
-  .sec-desc{overflow-wrap:anywhere}
-  .hero{padding:44px 0 36px}
-}
-@media(max-width:440px){
-  .top-actions a.ghost-btn{display:none}
-}
-.sec :is(.sec-desc,.sec-zh,.reset-btn,.demo-hint,.props th){color:var(--mui-muted)}
-@media (prefers-reduced-motion: reduce){
-  html{scroll-behavior:auto}
-  .msg-body{animation:none}
-}
-`;

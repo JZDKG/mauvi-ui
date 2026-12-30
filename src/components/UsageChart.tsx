@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 export interface UsagePoint { label: string; value: number }
 
@@ -46,16 +46,10 @@ const DEFAULT_LABELS: Required<UsageChartLabels> = {
   barAria: (label, formattedValue, unit) => `${label}: ${formattedValue} ${unit}`,
 };
 
-const DEFAULT_30: UsagePoint[] = [
-  38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
-  39600, 28400, 45700, 70200, 81500, 63900, 51200, 42800, 36900, 55400,
-  72600, 88400, 67100, 49300, 34800, 46100, 59800, 74300, 69200, 52700,
-].map((value, i) => ({ label: `12/${i + 1}`, value }));
-
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const PILL_SPRING = { type: "spring", stiffness: 480, damping: 36, mass: 0.72 } as const;
 
-/** 数值格式化：1234 → 1.2k，1234567 → 1.23M */
+/** 数值格式化：1234 → 1,234，1234567 → 1.23M */
 export function formatUsage(n: number): string {
   if (!Number.isFinite(n)) return "0";
   if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")}M`;
@@ -75,7 +69,7 @@ export function UsageChart({
   data7, data30, data, range: initialRange = 7, unit = "tokens", showLine: initialLine = true, labels,
 }: UsageChartProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const groupId = useId();
   const tipIdBase = useId();
 
@@ -99,8 +93,8 @@ export function UsageChart({
 
   const points = useMemo<UsagePoint[]>(() => {
     const raw = range === 7
-      ? (data7 ?? data?.slice(-7) ?? DEFAULT_30.slice(-7))
-      : (data30 ?? data?.slice(-30) ?? DEFAULT_30);
+      ? (data7 ?? data?.slice(-7) ?? [])
+      : (data30 ?? data?.slice(-30) ?? []);
     return raw.map((p) => ({
       ...p,
       value: Number.isFinite(p.value) && p.value > 0 ? p.value : 0,
@@ -178,7 +172,6 @@ export function UsageChart({
           .map((p, i) => `${((i + 0.5) / points.length) * 100},${100 - barH(p.value)}`)
           .join(" ")
       : "";
-  const gap = range === 7 ? 10 : 4;
 
   const moveFocus = (nextIdx: number) => {
     if (points.length === 0) return;
@@ -232,7 +225,7 @@ export function UsageChart({
           animate={{ opacity: 1, y: 0 }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
         >
-          <style>{muiTokens + css}</style>
+          <ComponentStyles name="UsageChart" css={css} />
           <div className="mui-uc-head">
             <div>
               <div className="mui-uc-title">{L.title(range)}</div>
@@ -305,7 +298,7 @@ export function UsageChart({
                   </div>
                 ))}
 
-                <div key={range} className="mui-uc-bars" style={{ gap }}>
+                <div key={range} className="mui-uc-bars" data-range={range}>
                   {points.map((p, i) => {
                     const h = barH(p.value);
                     const isPeak = i === peakIdx;
@@ -417,7 +410,7 @@ export function UsageChart({
                   )}
                 </AnimatePresence>
               </div>
-              <div className="mui-uc-xlabels" style={{ gap }} aria-hidden="true">
+              <div className="mui-uc-xlabels" data-range={range} aria-hidden="true">
                 {points.map((p, i) => (
                   <span key={`${p.label}-${i}`} className={`mui-uc-xlabel${hover === i ? " hover" : ""}`}>
                     {range === 7 || i % 5 === 0 || i === points.length - 1 ? p.label : ""}
@@ -433,7 +426,7 @@ export function UsageChart({
 }
 
 const css = `
-.mui-uc{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px 18px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-uc{container:mui-uc / inline-size;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:16px 18px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-uc-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-uc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .mui-uc-title{font-size:14px;font-weight:600;color:var(--mui-text)}
@@ -460,7 +453,9 @@ const css = `
 .mui-uc-bars{position:absolute;inset:0;display:flex;align-items:stretch}
 .mui-uc-col{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;min-width:0;border-radius:6px;cursor:pointer}
 .mui-uc-col:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:4}
-.mui-uc-bar{display:block;width:100%;max-width:38px;border-radius:5px 5px 2px 2px;background:var(--mui-rail);opacity:.78;transform-origin:bottom center;transition:background-color .15s ease-out,opacity .15s ease-out}
+.mui-uc-bars[data-range="7"]{--mui-uc-gap:10px}
+.mui-uc-bars[data-range="30"]{--mui-uc-gap:4px}
+.mui-uc-bar{display:block;width:max(50%,calc(100% - var(--mui-uc-gap)));max-width:38px;border-radius:5px 5px 2px 2px;background:var(--mui-rail);opacity:.78;transform-origin:bottom center;transition:background-color .15s ease-out,opacity .15s ease-out}
 .mui-uc-bar.dimmed{opacity:.42}
 .mui-uc-bar.peak{background:var(--mui-blue);opacity:1}
 .mui-uc-bar.hover{background:var(--mui-blue);opacity:1}
@@ -469,7 +464,11 @@ const css = `
 .mui-uc-tip-label{font-size:11px;font-weight:500;color:var(--mui-muted)}
 .mui-uc-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .mui-uc-xlabels{display:flex;margin:8px 0 0 42px}
-.mui-uc-xlabel{flex:1;min-width:0;text-align:center;font-size:10.5px;color:var(--mui-muted);white-space:nowrap;font-variant-numeric:tabular-nums;transition:color .15s ease-out}
+.mui-uc-xlabel{flex:1;min-width:0;display:flex;justify-content:center;font-size:10.5px;color:var(--mui-muted);white-space:nowrap;font-variant-numeric:tabular-nums;transition:color .15s ease-out}
+@container mui-uc (max-width:320px){
+  .mui-uc-xlabels[data-range="7"] .mui-uc-xlabel:nth-child(even):not(:last-child),
+  .mui-uc-xlabels[data-range="30"] .mui-uc-xlabel:not(:nth-child(10n+1),:last-child){visibility:hidden}
+}
 .mui-uc-xlabel.hover{color:var(--mui-text);font-weight:600}
 .mui-uc-empty{margin-top:14px;padding:38px 16px;border:1px dashed var(--mui-border-strong);border-radius:12px;text-align:center}
 .mui-uc-empty-title{font-weight:600;color:var(--mui-text)}
