@@ -1,8 +1,8 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
 import { IconChevronDown, IconFile } from "./icons";
 
 export type AnnotationKind = "fix" | "question" | "nit";
@@ -30,6 +30,7 @@ export interface DiffAnnotationNote {
 }
 
 export interface DiffAnnotationLabels {
+  actionFailed?: string;
   kindFix?: string;
   kindQuestion?: string;
   kindNit?: string;
@@ -57,12 +58,13 @@ export interface DiffAnnotationProps {
   files: DiffAnnotationFile[];
   /** Controlled annotations. Omit to let the component keep its own list. */
   annotations?: DiffAnnotationNote[];
-  onAddAnnotation?: (file: string, lineIndex: number, kind: AnnotationKind, text: string) => void;
-  onSubmitRework?: () => void;
+  onAddAnnotation?: (file: string, lineIndex: number, kind: AnnotationKind, text: string) => unknown;
+  onSubmitRework?: () => unknown;
   labels?: DiffAnnotationLabels;
 }
 
 const DEFAULT_LABELS: Required<DiffAnnotationLabels> = {
+  actionFailed: "Could not complete the request. Please try again.",
   kindFix: "Fix",
   kindQuestion: "Question",
   kindNit: "Nit",
@@ -100,7 +102,7 @@ function PlusIcon() {
 interface ComposerProps {
   L: Required<DiffAnnotationLabels>;
   kindLabel: (k: AnnotationKind) => string;
-  onAdd: (kind: AnnotationKind, text: string) => void;
+  onAdd: (kind: AnnotationKind, text: string) => unknown;
   onCancel: () => void;
 }
 
@@ -120,6 +122,7 @@ function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
   };
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") {
       e.stopPropagation();
       onCancel();
@@ -183,17 +186,30 @@ function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
   );
 }
 
-export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRework, labels }: DiffAnnotationProps) {
+export function DiffAnnotation(props: DiffAnnotationProps) {
+  // Line indexes only identify a note within one version of the diff.
+  return <Review key={JSON.stringify(props.files)} {...props} />;
+}
+
+function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }: DiffAnnotationProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [composer, setComposer] = useState<string | null>(null);
   const [localNotes, setLocalNotes] = useState<DiffAnnotationNote[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedNotes, setSubmittedNotes] = useState<string>();
+  const action = usePendingAction();
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const [announce, setAnnounce] = useState("");
   const seq = useRef(0);
 
-  const notes = annotations ?? localNotes;
+  const notes = useMemo(() => {
+    const sizes = new Map(files.map((file) => [file.path, file.lines.length]));
+    return (annotations ?? localNotes).filter((n) =>
+      Number.isInteger(n.lineIndex) && n.lineIndex >= 0 && n.lineIndex < (sizes.get(n.file) ?? 0));
+  }, [annotations, localNotes, files]);
+  const revision = JSON.stringify(notes);
+  const submitted = submittedNotes === revision;
   const kindLabel = (k: AnnotationKind) => (k === "fix" ? L.kindFix : k === "question" ? L.kindQuestion : L.kindNit);
 
   const byLine = useMemo(() => {
@@ -219,34 +235,38 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
     return { fix, question, nit, total: notes.length };
   }, [notes]);
 
-  // A new annotation means the previous rework request is stale.
-  useEffect(() => {
-    setSubmitted(false);
-  }, [counts.total]);
+  const closeComposer = () => {
+    setComposer(null);
+    trigger.current?.focus({ preventScroll: true });
+  };
 
-  const toggleFile = (path: string) =>
+  const toggleFile = (path: string) => {
+    if (composer?.startsWith(path + "\u0000")) setComposer(null);
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
       else next.add(path);
       return next;
     });
+  };
 
   const addNote = (file: string, lineIndex: number, kind: AnnotationKind, text: string) => {
-    if (annotations === undefined) {
-      seq.current += 1;
-      setLocalNotes((prev) => [...prev, { id: `local-${seq.current}`, file, lineIndex, kind, text }]);
-    }
-    onAddAnnotation?.(file, lineIndex, kind, text);
-    setComposer(null);
-    setAnnounce(L.announceAdded(kindLabel(kind)));
+    void action.run(() => onAddAnnotation?.(file, lineIndex, kind, text), () => {
+      if (annotations === undefined) {
+        const id = `local-${++seq.current}`;
+        setLocalNotes((prev) => [...prev, { id, file, lineIndex, kind, text }]);
+      }
+      closeComposer();
+      setAnnounce(L.announceAdded(kindLabel(kind)));
+    });
   };
 
   const handleSubmit = () => {
-    if (counts.total === 0 || submitted) return;
-    setSubmitted(true);
-    setAnnounce(L.announceSubmitted(counts.total));
-    onSubmitRework?.();
+    if (!onSubmitRework || !notes.length || submitted || composer) return;
+    void action.run(onSubmitRework, () => {
+      setSubmittedNotes(revision);
+      setAnnounce(L.announceSubmitted(counts.total));
+    });
   };
 
   return (
@@ -257,7 +277,7 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="DiffAnnotation" css={css} />
         <span className="mui-da-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -278,7 +298,8 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
                 type="button"
                 className="mui-da-file-head"
                 aria-expanded={!isCollapsed}
-                aria-label={L.fileToggleAria(file.path, !isCollapsed)}
+                disabled={action.busy}
+                title={L.fileToggleAria(file.path, !isCollapsed)}
                 onClick={() => toggleFile(file.path)}
               >
                 <span className={`mui-da-chev ${isCollapsed ? "" : "open"}`}>
@@ -316,7 +337,11 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
                                 className="mui-da-plus"
                                 aria-label={L.annotate(lineNo)}
                                 aria-expanded={composing}
-                                onClick={() => setComposer(composing ? null : composerKey)}
+                                disabled={action.busy || (annotations !== undefined && !onAddAnnotation)}
+                                onClick={(event) => {
+                                  trigger.current = event.currentTarget;
+                                  setComposer(composing ? null : composerKey);
+                                }}
                               >
                                 <PlusIcon />
                               </button>
@@ -354,7 +379,7 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
                               {composing && (
                                 <motion.div
                                   key="composer"
-                                  className="mui-da-composer-wrap"
+                                  className="mui-da-composer-wrap" inert={action.busy}
                                   initial={{ height: 0, opacity: 0 }}
                                   animate={{ height: "auto", opacity: 1 }}
                                   exit={{ height: 0, opacity: 0 }}
@@ -364,7 +389,7 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
                                     L={L}
                                     kindLabel={kindLabel}
                                     onAdd={(k, t) => addNote(file.path, i, k, t)}
-                                    onCancel={() => setComposer(null)}
+                                    onCancel={closeComposer}
                                   />
                                 </motion.div>
                               )}
@@ -380,6 +405,7 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
           );
         })}
 
+        {action.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
         <div className="mui-da-foot">
           <span className="mui-da-summary">
             {counts.total === 0 ? L.summaryEmpty : L.summary(counts.total, counts.fix, counts.question, counts.nit)}
@@ -387,7 +413,7 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
           <button
             type="button"
             className="mui-da-btn primary"
-            disabled={counts.total === 0 || submitted}
+            disabled={!onSubmitRework || counts.total === 0 || submitted || !!composer || action.busy}
             onClick={handleSubmit}
           >
             {submitted ? L.submitted : L.submit}
@@ -400,9 +426,10 @@ export function DiffAnnotation({ files, annotations, onAddAnnotation, onSubmitRe
 
 const css = `
 .mui-da{
+  container:mui-da / inline-size;
   --mui-da-add-bg:rgba(22,163,74,.09);
   --mui-da-del-bg:rgba(220,38,38,.08);
-  --mui-da-amber-text:#b45309;
+  --mui-da-amber-text:var(--mui-amber);
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -432,6 +459,13 @@ const css = `
 .mui-da-body{overflow:hidden}
 .mui-da-scroll{overflow-x:auto;border-top:1px solid var(--mui-border)}
 .mui-da-block{min-width:max-content}
+.mui-da-thread,.mui-da-composer-wrap{position:sticky;left:0;width:100cqi;max-width:100%}
+@container mui-da (max-width:480px){
+  .mui-da-thread .mui-da-note-in,.mui-da-composer-wrap .mui-da-composer{margin-inline:8px}
+  .mui-da-note-in{flex-wrap:wrap}
+  .mui-da-kinds{flex-wrap:wrap}
+  .mui-da-composer{grid-template-columns:minmax(0,1fr)}
+}
 .mui-da-line{
   display:grid;grid-template-columns:26px 38px 38px 18px 1fr;align-items:stretch;
   font:12px/20px var(--mui-mono);

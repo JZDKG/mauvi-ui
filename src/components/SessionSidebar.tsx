@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type SessionGroupBy = "project" | "time";
@@ -17,6 +17,7 @@ export interface SessionItem {
 }
 
 export interface SessionSidebarLabels {
+  actionFailed?: string;
   sidebarAria?: string;
   searchPlaceholder?: string;
   searchAria?: string;
@@ -57,13 +58,14 @@ export interface SessionSidebarProps {
   query?: string;
   onQueryChange?: (query: string) => void;
   onSelect?: (id: string) => void;
-  onRename?: (id: string, nextTitle: string) => void;
-  onArchive?: (id: string) => void;
-  onDelete?: (id: string) => void;
+  onRename?: (id: string, nextTitle: string) => unknown;
+  onArchive?: (id: string) => unknown;
+  onDelete?: (id: string) => unknown;
   labels?: SessionSidebarLabels;
 }
 
 const DEFAULT_LABELS: Required<SessionSidebarLabels> = {
+  actionFailed: "Could not complete the request. Please try again.",
   sidebarAria: "Agent sessions",
   searchPlaceholder: "Filter sessions…",
   searchAria: "Filter sessions",
@@ -165,13 +167,14 @@ export function SessionSidebar({
   labels,
 }: SessionSidebarProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
 
+  const action = usePendingAction();
   const [localQuery, setLocalQuery] = useState("");
   const [localActiveId, setLocalActiveId] = useState<string | undefined>(() => activeIdProp ?? sessions[0]?.id);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
-  const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+  const [titleOverrides, setTitleOverrides] = useState(() => new Map<string, string>());
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -205,30 +208,28 @@ export function SessionSidebar({
       return changed ? next : prev;
     });
 
-    setTitleOverrides((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const s of sessions) {
-        const prevPropTitle = prevTitlesRef.current.get(s.id);
-        if (prevPropTitle !== undefined && prevPropTitle !== s.title && s.id in next) {
-          delete next[s.id];
-          changed = true;
-        }
-      }
-      for (const id of Object.keys(next)) {
-        if (!present.has(id)) {
-          delete next[id];
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-
+    const previous = prevTitlesRef.current;
     prevTitlesRef.current = new Map(sessions.map((s) => [s.id, s.title]));
+    setTitleOverrides((prev) => {
+      const next = new Map<string, string>();
+      for (const session of sessions) {
+        const title = prev.get(session.id);
+        if (title && previous.get(session.id) === session.title) next.set(session.id, title);
+      }
+      return next.size === prev.size ? prev : next;
+    });
+    const unread = new Set(sessions.filter((s) => s.unread).map((s) => s.id));
+    setReadIds((old) => {
+      const next = new Set([...old].filter((id) => unread.has(id)));
+      return next.size === old.size ? old : next;
+    });
+    if (activeIdProp === undefined) {
+      setLocalActiveId((id) => id && present.has(id) ? id : sessions[0]?.id);
+    }
 
     setEditingId((cur) => (cur && !present.has(cur) ? null : cur));
     setConfirmDeleteId((cur) => (cur && !present.has(cur) ? null : cur));
-  }, [sessions]);
+  }, [sessions, activeIdProp]);
 
   useEffect(() => {
     if (editingId && renameInputRef.current) {
@@ -249,7 +250,7 @@ export function SessionSidebar({
       .filter((s) => !removedIds.has(s.id))
       .map((s) => ({
         ...s,
-        title: titleOverrides[s.id] ?? s.title,
+        title: titleOverrides.get(s.id) ?? s.title,
         unread: readIds.has(s.id) ? false : s.unread,
       }));
   }, [sessions, removedIds, titleOverrides, readIds]);
@@ -318,7 +319,7 @@ export function SessionSidebar({
 
   const selectSession = (session: SessionItem) => {
     if (activeIdProp === undefined) setLocalActiveId(session.id);
-    if (session.unread) {
+    if (session.unread && activeIdProp === undefined) {
       setReadIds((prev) => new Set(prev).add(session.id));
     }
     setConfirmDeleteId(null);
@@ -345,23 +346,19 @@ export function SessionSidebar({
 
   const commitRename = (session: SessionItem) => {
     const nextTitle = draft.trim();
-    if (!nextTitle) {
+    if (!nextTitle || nextTitle === session.title) {
       cancelRename(session.id);
       return;
     }
-    setEditingId(null);
-    setDraft("");
-    if (nextTitle !== session.title) {
-      setTitleOverrides((prev) => ({ ...prev, [session.id]: nextTitle }));
+    void action.run(() => onRename?.(session.id, nextTitle), () => {
+      if (!onRename) setTitleOverrides((prev) => new Map(prev).set(session.id, nextTitle));
       setAnnounce(L.announceRenamed(nextTitle));
-      onRename?.(session.id, nextTitle);
-    }
-    window.requestAnimationFrame(() => {
-      selectBtnRefs.current.get(session.id)?.focus({ preventScroll: true });
+      cancelRename(session.id);
     });
   };
 
   const onRenameKeyDown = (e: KeyboardEvent<HTMLInputElement>, session: SessionItem) => {
+    if (e.nativeEvent.isComposing || action.busy) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -381,17 +378,19 @@ export function SessionSidebar({
       pendingFocusSearchRef.current = true;
     }
     if (activeIdProp === undefined && resolvedActiveId === removedId) {
-      setLocalActiveId(remaining[0]?.id);
+      setLocalActiveId(remaining[0]?.id ?? liveSessions.find((s) => s.id !== removedId)?.id);
     }
   };
 
-  const handleArchive = (session: SessionItem) => {
-    setEditingId(null);
-    setConfirmDeleteId(null);
-    queueFocusAfterRemoval(session.id);
-    setRemovedIds((prev) => new Set(prev).add(session.id));
-    setAnnounce(L.announceArchived(session.title));
-    onArchive?.(session.id);
+  const remove = (session: SessionItem, mode: "archive" | "delete") => {
+    const handler = mode === "archive" ? onArchive : onDelete;
+    void action.run(() => handler?.(session.id), () => {
+      setEditingId(null);
+      setConfirmDeleteId(null);
+      queueFocusAfterRemoval(session.id);
+      if (!handler) setRemovedIds((prev) => new Set(prev).add(session.id));
+      setAnnounce(mode === "archive" ? L.announceArchived(session.title) : L.announceDeleted(session.title));
+    });
   };
 
   const startConfirmDelete = (id: string) => {
@@ -406,19 +405,11 @@ export function SessionSidebar({
     });
   };
 
-  const executeDelete = (session: SessionItem) => {
-    setConfirmDeleteId(null);
-    queueFocusAfterRemoval(session.id);
-    setRemovedIds((prev) => new Set(prev).add(session.id));
-    setAnnounce(L.announceDeleted(session.title));
-    onDelete?.(session.id);
-  };
-
   const executorSummary = useMemo(() => {
     const flagged = liveSessions.filter((s) => typeof s.executorOnline === "boolean");
     const activeSession = liveSessions.find((s) => s.id === resolvedActiveId);
     if (flagged.length === 0) {
-      return { online: true, countText: null as string | null };
+      return null;
     }
     const onlineCount = flagged.filter((s) => s.executorOnline === true).length;
     const isOnline =
@@ -441,12 +432,13 @@ export function SessionSidebar({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
         >
-          <style>{muiTokens + css}</style>
+          <ComponentStyles name="SessionSidebar" css={css} />
           <span className="mui-ss-sr" role="status" aria-live="polite" aria-atomic="true">
             {announce}
           </span>
 
           {/* Search header */}
+          {action.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
           <div className="mui-ss-top" role="search">
             <div className="mui-ss-search">
               <IconSearch size={13.5} className="mui-ss-search-icon" />
@@ -458,6 +450,7 @@ export function SessionSidebar({
                 value={query}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={L.searchPlaceholder}
+                readOnly={action.busy}
                 aria-label={L.searchAria}
                 className="mui-ss-search-input"
               />
@@ -507,7 +500,7 @@ export function SessionSidebar({
                     <span className="mui-ss-group-count">{group.items.length}</span>
                   </div>
 
-                  <ul className="mui-ss-list" role="list" aria-label={group.label}>
+                  <ul className="mui-ss-list" inert={action.busy} role="list" aria-label={group.label}>
                     <AnimatePresence mode="popLayout" initial={false}>
                       {group.items.map((session) => {
                         const isActive = session.id === resolvedActiveId;
@@ -594,7 +587,7 @@ export function SessionSidebar({
                                     ref={confirmBtnRef}
                                     type="button"
                                     className="mui-ss-confirm-btn danger"
-                                    onClick={() => executeDelete(session)}
+                                    onClick={() => remove(session, "delete")}
                                   >
                                     {L.confirmDelete}
                                   </button>
@@ -666,7 +659,7 @@ export function SessionSidebar({
                                     className="mui-ss-act"
                                     aria-label={L.archiveAria(session.title)}
                                     title={L.archive}
-                                    onClick={() => handleArchive(session)}
+                                    onClick={() => remove(session, "archive")}
                                   >
                                     <ArchiveIcon />
                                   </button>
@@ -693,20 +686,20 @@ export function SessionSidebar({
           </div>
 
           {/* Executor status footer */}
-          <div className="mui-ss-foot">
-            <span className="mui-ss-exec">
-              <i
-                className={`mui-ss-exec-dot ${executorSummary.online ? "online" : "offline"}`}
-                aria-hidden="true"
-              />
-              <span className="mui-ss-exec-label">
-                {executorSummary.online ? L.executorOnline : L.executorOffline}
+          {executorSummary && (
+            <div className="mui-ss-foot">
+              <span className="mui-ss-exec">
+                <i
+                  className={`mui-ss-exec-dot ${executorSummary.online ? "online" : "offline"}`}
+                  aria-hidden="true"
+                />
+                <span className="mui-ss-exec-label">
+                  {executorSummary.online ? L.executorOnline : L.executorOffline}
+                </span>
               </span>
-            </span>
-            {executorSummary.countText && (
               <span className="mui-ss-exec-count">{executorSummary.countText}</span>
-            )}
-          </div>
+            </div>
+          )}
         </motion.aside>
       </LayoutGroup>
     </MotionConfig>
@@ -716,7 +709,8 @@ export function SessionSidebar({
 const css = `
 .mui-ss,.mui-ss *{box-sizing:border-box}
 .mui-ss{
-  --mui-ss-amber-text:#b45309;
+  container:mui-ss / inline-size;
+  --mui-ss-amber-text:var(--mui-amber);
   position:relative;
   display:flex;
   flex-direction:column;
@@ -750,6 +744,7 @@ const css = `
   pointer-events:none;
 }
 .mui-ss-search-input{
+  min-width:0;
   width:100%;
   height:32px;
   padding:0 28px 0 29px;
@@ -1094,6 +1089,7 @@ const css = `
 
 .mui-ss-confirm{
   display:flex;
+  flex-wrap:wrap;
   align-items:center;
   justify-content:space-between;
   gap:6px;
@@ -1136,6 +1132,7 @@ const css = `
 .mui-ss-confirm-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 
 .mui-ss-foot{
+  flex-wrap:wrap;
   display:flex;
   align-items:center;
   justify-content:space-between;

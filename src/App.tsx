@@ -11,27 +11,11 @@ import {
   StreamingText, UsageChart, SettingsPanel, EmptyState,
   BrowserPreview, ArtifactPreview, AgentMemory, ScheduleCard,
   VoiceWaveform, CitationSources, SandboxCard, PromptEditor,
-  QuestionWizard, PlanWorkbench, VerificationReport, DiffAnnotation,
-  BriefingDigest, SessionSidebar, ExecutorCard, McpServerCard,
-  type WorkItem,
-  type VerificationCheck,
-  type DiffAnnotationNote,
-  type AnnotationKind,
-  type BriefingItem,
-  type BriefingProposal,
-  type SessionItem,
-  type SessionGroupBy,
-  type ExecutorInfo,
-  type ExecutorSelfTestResult,
-  type ExecutorState,
-  type McpServerInfo,
-  type McpConnectionTestResult,
-  type McpTrustLevel,
-  type McpTransport,
   type CommandItem,
   type ComposerMcpServer,
   type EmptyStateVariant,
 } from "./index";
+import { BatchSix } from "./BatchSix";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 
@@ -137,461 +121,6 @@ function Section({
   );
 }
 
-function advanceItems(items: WorkItem[], paused: boolean, flaky: { current: boolean }): WorkItem[] {
-  const merged = new Set(items.filter((i) => i.status === "merged").map((i) => i.id));
-  return items.map((it) => {
-    if (it.status === "running") return { ...it, status: "verifying" };
-    if (it.status === "verifying") {
-      if (it.id === "p6" && flaky.current) {
-        flaky.current = false;
-        return { ...it, status: "failed" };
-      }
-      return { ...it, status: "review" };
-    }
-    if (it.status === "queued" && !paused && (it.dependsOn ?? []).every((d) => merged.has(d))) {
-      return { ...it, status: "running" };
-    }
-    return it;
-  });
-}
-
-function VerificationReportDemo() {
-  const { t } = useI18n();
-  const d = t.demos.verificationReport;
-  const [checks, setChecks] = useState<VerificationCheck[]>(d.checks);
-
-  const rerun = () =>
-    new Promise<void>((resolve) => {
-      setChecks((list) => list.map((c) => (c.status === "passed" ? c : { ...c, status: "running" })));
-      window.setTimeout(() => {
-        setChecks((list) =>
-          list.map((c) => {
-            if (c.status !== "running") return c;
-            if (c.id === "v3") return { ...c, status: "failed" };
-            return { ...c, status: "passed", category: undefined, screenshotUrl: undefined };
-          }),
-        );
-        resolve();
-      }, 1400);
-    });
-
-  return (
-    <>
-      <VerificationReport
-        checks={checks}
-        onRerun={rerun}
-        onArchiveEvidence={() => undefined}
-        labels={t.componentLabels.verificationReport}
-      />
-      <p className="demo-hint">{d.rerunNote}</p>
-    </>
-  );
-}
-
-function DiffAnnotationDemo() {
-  const { t } = useI18n();
-  const d = t.demos.diffAnnotation;
-  const [notes, setNotes] = useState<DiffAnnotationNote[]>(d.annotations);
-  const [sent, setSent] = useState(false);
-  const seq = useRef(0);
-
-  const add = (file: string, lineIndex: number, kind: AnnotationKind, text: string) => {
-    seq.current += 1;
-    setSent(false);
-    setNotes((list) => [...list, { id: `demo-${seq.current}`, file, lineIndex, kind, text }]);
-  };
-
-  return (
-    <>
-      <DiffAnnotation
-        files={d.files}
-        annotations={notes}
-        onAddAnnotation={add}
-        onSubmitRework={() => setSent(true)}
-        labels={t.componentLabels.diffAnnotation}
-      />
-      <p className="demo-hint" role="status">{sent ? d.submittedNote : d.hint}</p>
-    </>
-  );
-}
-
-function BriefingDigestDemo() {
-  const { t } = useI18n();
-  const d = t.demos.briefingDigest;
-  const [items, setItems] = useState<BriefingItem[]>(d.items);
-  const [proposals, setProposals] = useState<BriefingProposal[]>(d.proposals);
-  const [used, setUsed] = useState(d.quota.used);
-  const [addedExtra, setAddedExtra] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-
-  const openItem = (id: string) => {
-    const target = items.find((it) => it.id === id);
-    if (target) setNote(d.openedNote(target.title));
-  };
-
-  const confirmProposal = (id: string) => {
-    const target = proposals.find((p) => p.id === id);
-    setProposals((list) => list.filter((p) => p.id !== id));
-    if (target) setNote(d.confirmedNote(target.text));
-  };
-
-  const dismissProposal = (id: string) => {
-    const target = proposals.find((p) => p.id === id);
-    setProposals((list) => list.filter((p) => p.id !== id));
-    if (target) setNote(d.dismissedNote(target.text));
-  };
-
-  const simulateInterrupt = () => {
-    if (addedExtra) return;
-    setAddedExtra(true);
-    setItems((list) => [...list, d.extraItem]);
-    setUsed((u) => Math.min(d.quota.limit, u + 2));
-    setNote(d.openedNote(d.extraItem.title));
-  };
-
-  return (
-    <>
-      <BriefingDigest
-        items={items}
-        quota={{ used, limit: d.quota.limit }}
-        quietHours={d.quietHours}
-        proposals={proposals}
-        onOpenItem={openItem}
-        onConfirmProposal={confirmProposal}
-        onDismissProposal={dismissProposal}
-        labels={t.componentLabels.briefingDigest}
-      />
-      <div className="demo-controls">
-        <button
-          type="button"
-          className="demo-btn"
-          disabled={addedExtra}
-          onClick={simulateInterrupt}
-        >
-          {d.simulateInterrupt}
-        </button>
-      </div>
-      <p className="demo-hint" role="status">{note ?? d.hint}</p>
-    </>
-  );
-}
-
-function SessionSidebarDemo() {
-  const { t } = useI18n();
-  const d = t.demos.sessionSidebar;
-  const [sessions, setSessions] = useState<SessionItem[]>(d.sessions);
-  const [activeId, setActiveId] = useState<string>(d.sessions[0]?.id ?? "");
-  const [groupBy, setGroupBy] = useState<SessionGroupBy>("project");
-  const [query, setQuery] = useState("");
-  const [statusNote, setStatusNote] = useState<string>(d.statusIdle);
-
-  const activeSession = sessions.find((s) => s.id === activeId) ?? sessions[0];
-
-  const handleSelect = (id: string) => {
-    setActiveId(id);
-    setSessions((list) => list.map((s) => (s.id === id ? { ...s, unread: false } : s)));
-    const found = sessions.find((s) => s.id === id);
-    if (found) setStatusNote(d.statusSelected(found.title));
-  };
-
-  const handleRename = (id: string, nextTitle: string) => {
-    setSessions((list) => list.map((s) => (s.id === id ? { ...s, title: nextTitle } : s)));
-    setStatusNote(d.statusRenamed(nextTitle));
-  };
-
-  const removeSession = (id: string, mode: "archive" | "delete") => {
-    const found = sessions.find((s) => s.id === id);
-    setSessions((list) => {
-      const next = list.filter((s) => s.id !== id);
-      if (activeId === id) setActiveId(next[0]?.id ?? "");
-      return next;
-    });
-    if (found) {
-      setStatusNote(mode === "archive" ? d.statusArchived(found.title) : d.statusDeleted(found.title));
-    }
-  };
-
-  return (
-    <div className="ss-demo-shell">
-      <div className="ss-frame">
-        <div className="ss-frame-rail">
-          <SessionSidebar
-            sessions={sessions}
-            groupBy={groupBy}
-            activeId={activeSession?.id}
-            query={query}
-            onQueryChange={setQuery}
-            onSelect={handleSelect}
-            onRename={handleRename}
-            onArchive={(id) => removeSession(id, "archive")}
-            onDelete={(id) => removeSession(id, "delete")}
-            labels={t.componentLabels.sessionSidebar}
-          />
-        </div>
-        <div className="ss-frame-stage">
-          <div className="ss-stage-bar">
-            <span className="ss-stage-eyebrow">{d.frameEyebrow}</span>
-            <SegmentedControl
-              variant="track"
-              ariaLabel={d.groupByAria}
-              value={groupBy}
-              onChange={(v) => setGroupBy(v as SessionGroupBy)}
-              options={d.groupByOptions}
-              labels={t.componentLabels.segmentedControl}
-            />
-          </div>
-
-          {activeSession ? (
-            <div className="ss-stage-card">
-              <div className="ss-stage-meta">
-                {activeSession.project && (
-                  <span className="ss-stage-proj">{activeSession.project}</span>
-                )}
-                <span className={`ss-stage-exec ${activeSession.executorOnline !== false ? "on" : "off"}`}>
-                  <i aria-hidden="true" />
-                  {activeSession.executorOnline !== false ? d.onlineChip : d.offlineChip}
-                </span>
-              </div>
-              <h3 className="ss-stage-title">{activeSession.title}</h3>
-              <p className={`ss-stage-callout ${activeSession.attention ? "attn" : ""}`}>
-                {activeSession.attention ? d.attentionCallout : d.readyCallout}
-              </p>
-            </div>
-          ) : (
-            <div className="ss-stage-empty">{d.emptySelection}</div>
-          )}
-
-          <p className="ss-stage-note" role="status">{statusNote}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ExecutorCardDemo() {
-  const { t } = useI18n();
-  const d = t.demos.executorCard;
-  const [executors, setExecutors] = useState<ExecutorInfo[]>(d.presets);
-  const [activeId, setActiveId] = useState<string>(d.presets[0]?.id ?? "");
-  const [probingId, setProbingId] = useState<string | null>(null);
-  const [results, setResults] = useState<Record<string, ExecutorSelfTestResult>>({});
-  const [lastActiveStates, setLastActiveStates] = useState<Record<string, ExecutorState>>(() =>
-    Object.fromEntries(d.presets.map((p) => [p.id, p.state === "disabled" ? "ready" : p.state])),
-  );
-  const [note, setNote] = useState<string | null>(null);
-
-  const current = executors.find((e) => e.id === activeId) ?? executors[0];
-
-  const handleProbe = (id: string) =>
-    new Promise<void>((resolve) => {
-      setProbingId(id);
-      window.setTimeout(() => {
-        setExecutors((list) =>
-          list.map((ex) => {
-            if (ex.id !== id) return ex;
-            const refreshed = d.probedReady(ex.label);
-            return {
-              ...ex,
-              path: ex.path ?? refreshed.path,
-              version: ex.version ?? refreshed.version,
-              model: ex.model ?? refreshed.model,
-              sandboxAvailable: true,
-              state: "ready",
-              errorReason: undefined,
-            };
-          }),
-        );
-        setLastActiveStates((prev) => ({ ...prev, [id]: "ready" }));
-        setProbingId(null);
-        const found = executors.find((e) => e.id === id);
-        if (found) setNote(d.noteProbed(found.label));
-        resolve();
-      }, 560);
-    });
-
-  const handleSelfTest = (id: string) =>
-    new Promise<ExecutorSelfTestResult>((resolve) => {
-      window.setTimeout(() => {
-        const target = executors.find((e) => e.id === id);
-        const ok = target?.state === "ready";
-        const res = ok
-          ? d.selfTestPass(target?.label ?? id, target?.model)
-          : d.selfTestFail(target?.label ?? id, target?.errorReason);
-        setResults((prev) => ({ ...prev, [id]: res }));
-        if (target) setNote(d.noteTested(target.label, ok));
-        resolve(res);
-      }, 560);
-    });
-
-  const handleToggleEnabled = (id: string, enabled: boolean) => {
-    const target = executors.find((e) => e.id === id);
-    setExecutors((list) =>
-      list.map((ex) => {
-        if (ex.id !== id) return ex;
-        if (!enabled) {
-          if (ex.state !== "disabled") {
-            setLastActiveStates((prev) => ({ ...prev, [id]: ex.state }));
-          }
-          return { ...ex, state: "disabled" };
-        }
-        return { ...ex, state: lastActiveStates[id] ?? "ready" };
-      }),
-    );
-    if (target) setNote(d.noteToggled(target.label, enabled));
-  };
-
-  return (
-    <div className="col">
-      <div className="empty-demo-switch">
-        <SegmentedControl
-          variant="track"
-          ariaLabel={d.switcherAria}
-          value={current.id}
-          onChange={setActiveId}
-          options={executors.map((ex) => ({ value: ex.id, label: ex.label }))}
-          labels={t.componentLabels.segmentedControl}
-        />
-      </div>
-      <ExecutorCard
-        executor={current}
-        probing={probingId === current.id}
-        selfTestResult={results[current.id]}
-        onProbe={handleProbe}
-        onSelfTest={handleSelfTest}
-        onToggleEnabled={handleToggleEnabled}
-        labels={t.componentLabels.executorCard}
-      />
-      <p className="demo-hint" role="status">{note ?? d.hint}</p>
-    </div>
-  );
-}
-
-function McpServerCardDemo() {
-  const { t } = useI18n();
-  const d = t.demos.mcpServerCard;
-  const [servers, setServers] = useState<McpServerInfo[]>(d.servers);
-  const [activeId, setActiveId] = useState<string>(d.servers[0]?.id ?? "");
-  const [results, setResults] = useState<Record<string, McpConnectionTestResult>>({});
-  const [hasValidSecret, setHasValidSecret] = useState<Record<string, boolean>>({
-    [d.servers[0]?.id ?? "github-mcp"]: true,
-  });
-  const [note, setNote] = useState<string | null>(null);
-
-  const current = servers.find((s) => s.id === activeId) ?? servers[0];
-
-  const handleToggleTrust = (id: string, trust: McpTrustLevel) => {
-    setServers((list) => list.map((s) => (s.id === id ? { ...s, trust } : s)));
-    const found = servers.find((s) => s.id === id);
-    if (found) setNote(d.noteTrust(found.name, trust));
-  };
-
-  const handleTransportChange = (id: string, transport: McpTransport) => {
-    setServers((list) => list.map((s) => (s.id === id ? { ...s, transport } : s)));
-  };
-
-  const handleSaveSecret = (id: string, secretName: string) => {
-    setHasValidSecret((prev) => ({ ...prev, [id]: true }));
-    setServers((list) =>
-      list.map((s) => (s.id === id && s.status === "error" ? { ...s, status: "connected" } : s)),
-    );
-    const found = servers.find((s) => s.id === id);
-    if (found) setNote(d.noteSecret(found.name, secretName));
-  };
-
-  const handleTest = (id: string) =>
-    new Promise<McpConnectionTestResult>((resolve) => {
-      window.setTimeout(() => {
-        const target = servers.find((s) => s.id === id);
-        const ok = Boolean(hasValidSecret[id]) && target?.status !== "error";
-        const res: McpConnectionTestResult = ok
-          ? {
-              ok: true,
-              detail: d.testOkDetail(
-                target?.name ?? id,
-                target?.transport ?? "http",
-                target?.tools?.length ?? 0,
-              ),
-            }
-          : {
-              ok: false,
-              detail: d.testErrDetail(target?.name ?? id),
-            };
-        setResults((prev) => ({ ...prev, [id]: res }));
-        if (target) setNote(d.noteTested(target.name, ok));
-        resolve(res);
-      }, 540);
-    });
-
-  return (
-    <div className="col">
-      <div className="empty-demo-switch">
-        <SegmentedControl
-          variant="track"
-          ariaLabel={d.switcherAria}
-          value={current.id}
-          onChange={setActiveId}
-          options={servers.map((s) => ({ value: s.id, label: s.name }))}
-          labels={t.componentLabels.segmentedControl}
-        />
-      </div>
-      <McpServerCard
-        server={current}
-        defaultToolsExpanded
-        testResult={results[current.id]}
-        onToggleTrust={handleToggleTrust}
-        onTransportChange={handleTransportChange}
-        onSaveSecret={handleSaveSecret}
-        onTest={handleTest}
-        labels={t.componentLabels.mcpServerCard}
-      />
-      <p className="demo-hint" role="status">{note ?? d.hint}</p>
-    </div>
-  );
-}
-
-function PlanWorkbenchDemo() {
-  const { t } = useI18n();
-  const d = t.demos.planWorkbench;
-  const [items, setItems] = useState<WorkItem[]>(d.items);
-  const [paused, setPaused] = useState(false);
-  const flaky = useRef(true);
-  const setStatus = (id: string, status: WorkItem["status"]) =>
-    setItems((list) => list.map((i) => (i.id === id ? { ...i, status } : i)));
-
-  return (
-    <>
-      <PlanWorkbench
-        items={items}
-        dispatchPaused={paused}
-        onToggleDispatch={setPaused}
-        onVerify={(id) => setStatus(id, "verifying")}
-        onReview={(id) => setStatus(id, "review")}
-        onMerge={(id) => setStatus(id, "merged")}
-        onDiscard={(id) => setStatus(id, "discarded")}
-        onRetry={(id) => setStatus(id, "running")}
-        labels={t.componentLabels.planWorkbench}
-      />
-      <div className="demo-controls">
-        <button type="button" className="demo-btn" onClick={() => setItems((l) => advanceItems(l, paused, flaky))}>
-          {d.advance}
-        </button>
-        <button
-          type="button"
-          className="demo-btn"
-          onClick={() => {
-            flaky.current = true;
-            setPaused(false);
-            setItems(d.items);
-          }}
-        >
-          {d.reset}
-        </button>
-      </div>
-      <p className="demo-hint">{d.advanceHint} {d.flakyNote}</p>
-    </>
-  );
-}
-
 function ShowcasePage() {
   const { locale, setLocale, t } = useI18n();
   const [dark, setDark] = useState(false);
@@ -642,14 +171,6 @@ function ShowcasePage() {
   const [citationKey, setCitationKey] = useState(0);
   const [sandboxKey, setSandboxKey] = useState(0);
   const [promptKey, setPromptKey] = useState(0);
-  const [wizardKey, setWizardKey] = useState(0);
-  const [workbenchKey, setWorkbenchKey] = useState(0);
-  const [verifyKey, setVerifyKey] = useState(0);
-  const [annotateKey, setAnnotateKey] = useState(0);
-  const [briefingKey, setBriefingKey] = useState(0);
-  const [sidebarKey, setSidebarKey] = useState(0);
-  const [executorKey, setExecutorKey] = useState(0);
-  const [mcpCardKey, setMcpCardKey] = useState(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -1450,84 +971,7 @@ function ShowcasePage() {
           />
         </Section>
 
-        <Section
-          id="question-wizard"
-          name="QuestionWizard"
-          width={560}
-          onReset={() => setWizardKey((k) => k + 1)}
-        >
-          <QuestionWizard
-            key={`${wizardKey}-${locale}`}
-            variant="decision"
-            title={t.demos.questionWizard.title}
-            questions={t.demos.questionWizard.questions}
-            onSubmit={() => undefined}
-            labels={t.componentLabels.questionWizard}
-          />
-        </Section>
-
-        <Section
-          id="plan-workbench"
-          name="PlanWorkbench"
-          width={620}
-          onReset={() => setWorkbenchKey((k) => k + 1)}
-        >
-          <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="verification-report"
-          name="VerificationReport"
-          width={640}
-          onReset={() => setVerifyKey((k) => k + 1)}
-        >
-          <VerificationReportDemo key={`${verifyKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="diff-annotation"
-          name="DiffAnnotation"
-          width={720}
-          onReset={() => setAnnotateKey((k) => k + 1)}
-        >
-          <DiffAnnotationDemo key={`${annotateKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="briefing-digest"
-          name="BriefingDigest"
-          width={580}
-          onReset={() => setBriefingKey((k) => k + 1)}
-        >
-          <BriefingDigestDemo key={`${briefingKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="session-sidebar"
-          name="SessionSidebar"
-          width={740}
-          onReset={() => setSidebarKey((k) => k + 1)}
-        >
-          <SessionSidebarDemo key={`${sidebarKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="executor-card"
-          name="ExecutorCard"
-          width={560}
-          onReset={() => setExecutorKey((k) => k + 1)}
-        >
-          <ExecutorCardDemo key={`${executorKey}-${locale}`} />
-        </Section>
-
-        <Section
-          id="mcp-server-card"
-          name="McpServerCard"
-          width={580}
-          onReset={() => setMcpCardKey((k) => k + 1)}
-        >
-          <McpServerCardDemo key={`${mcpCardKey}-${locale}`} />
-        </Section>
+        <BatchSix Section={Section} />
 
         <footer className="footer">
           <p>{t.footer.license}</p>
@@ -1606,8 +1050,8 @@ body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",
 .sec h2{font-size:20px;margin:22px 0 4px;letter-spacing:-.01em;font-weight:650}
 .sec-zh{color:#737373;font-size:14px;font-weight:500;margin-left:6px}
 .sec-desc{color:#737373;margin:0 0 16px;max-width:660px;font-size:13.5px}
-.sec-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-.props{width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;background:#fff}
+.sec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.props{table-layout:fixed;overflow-wrap:anywhere;width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;background:#fff}
 [data-theme="dark"] .props{background:#1c1c1c;border-color:#2e2e2e}
 .props th,.props td{text-align:left;padding:8px 12px;border-bottom:1px solid #e5e5e5;vertical-align:top}
 [data-theme="dark"] .props th,[data-theme="dark"] .props td{border-bottom-color:#2e2e2e}
@@ -1615,7 +1059,7 @@ body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",
 .props tr:last-child td{border-bottom:0}
 .props code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#404040}
 [data-theme="dark"] .props code{color:#d4d4d4}
-.col{display:grid;gap:14px}
+.col{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .user-bubble{justify-self:end;max-width:82%;padding:9px 14px;border-radius:14px;background:#f1f1f2;font-size:13.5px;line-height:1.55}
 [data-theme="dark"] .user-bubble{background:#262626}
 .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -1649,54 +1093,24 @@ body{margin:0;font:14px/1.6 Inter,-apple-system,"PingFang SC","Microsoft YaHei",
 [data-theme="dark"] .footer{border-top-color:#2e2e2e}
 .footer-sub{font-size:12px;color:#a3a3a3}
 :where(.topnav a,.ghost-btn,.hero-install,.hero-cta,.reset-btn,.mini-btn,.seg-lock-btn):focus-visible{outline:2px solid #2f7cf6;outline-offset:2px}
-.demo-controls{display:flex;gap:8px;margin-top:14px}
-.demo-btn{height:30px;padding:0 12px;border-radius:9px;border:1px solid #d4d4d4;background:#fff;color:#171717;font-weight:600;font-size:12.5px;font-family:inherit;cursor:pointer}
-.demo-btn:hover:not(:disabled){background:#f4f4f5}
-.demo-btn:disabled{opacity:.5;cursor:not-allowed}
-.demo-btn:focus-visible{outline:2px solid #2f7cf6;outline-offset:2px}
-[data-theme="dark"] .demo-btn{background:#1c1c1c;border-color:#404040;color:#f5f5f5}
-[data-theme="dark"] .demo-btn:hover:not(:disabled){background:#262626}
-.demo-hint{margin:8px 0 0;font-size:12px;color:#737373}
-.ss-demo-shell{width:100%}
-.ss-frame{display:grid;grid-template-columns:300px minmax(0,1fr);border:1px solid #e5e5e5;border-radius:18px;background:#fafafa;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
-[data-theme="dark"] .ss-frame{background:#1c1c1c;border-color:#2e2e2e}
-.ss-frame-rail{padding:8px;border-right:1px solid #e5e5e5;background:#f4f4f5;display:flex}
-[data-theme="dark"] .ss-frame-rail{background:#161616;border-right-color:#2e2e2e}
-.ss-frame-rail .mui-ss{border-radius:13px}
-.ss-frame-stage{display:flex;flex-direction:column;gap:16px;padding:18px 20px;min-width:0}
-.ss-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ss-stage-bar .mui-seg-track{padding:2px;border-radius:8px}
-.ss-stage-bar .mui-seg-track .mui-seg-opt{min-height:24px;padding:0 10px;border-radius:6px;font-size:12px}
-.ss-stage-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#737373}
-.ss-stage-card{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #e5e5e5;border-radius:14px;background:#fff}
-[data-theme="dark"] .ss-stage-card{background:#1f1f1f;border-color:#2e2e2e}
-.ss-stage-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ss-stage-proj{padding:2px 8px;border-radius:6px;background:#f4f4f5;color:#525252;font:600 11.5px/1.4 ui-monospace,Menlo,monospace}
-[data-theme="dark"] .ss-stage-proj{background:#2a2a2a;color:#d4d4d4}
-.ss-stage-exec{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600}
-.ss-stage-exec i{width:6px;height:6px;border-radius:50%;background:currentColor}
-.ss-stage-exec.on{background:#e7f6ec;color:#15803d}
-.ss-stage-exec.off{background:#f4f4f5;color:#737373}
-[data-theme="dark"] .ss-stage-exec.on{background:rgba(22,163,74,.16);color:#4ade80}
-[data-theme="dark"] .ss-stage-exec.off{background:#262626;color:#a3a3a3}
-.ss-stage-title{margin:0;font-size:16px;font-weight:650;line-height:1.35}
-.ss-stage-callout{margin:0;padding:10px 12px;border-radius:10px;background:#fafafa;border:1px solid #e5e5e5;color:#525252;font-size:12.5px;line-height:1.5}
-[data-theme="dark"] .ss-stage-callout{background:#171717;border-color:#2e2e2e;color:#a3a3a3}
-.ss-stage-callout.attn{background:#fffbeb;border-color:rgba(245,158,11,.35);color:#b45309}
-[data-theme="dark"] .ss-stage-callout.attn{background:rgba(245,158,11,.12);border-color:rgba(251,191,36,.3);color:#fbbf24}
-.ss-stage-empty{padding:28px 16px;border:1px dashed #d4d4d4;border-radius:14px;text-align:center;color:#737373;font-size:13px}
-[data-theme="dark"] .ss-stage-empty{border-color:#404040}
-.ss-stage-note{margin:auto 0 0;font-size:12px;color:#737373}
 @media(max-width:720px){
   .topnav{display:none}
   .topbar{justify-content:space-between}
-  .sec-grid{grid-template-columns:1fr}
-  .ss-frame{grid-template-columns:1fr}
-  .ss-frame-rail{border-right:0;border-bottom:1px solid #e5e5e5}
-  [data-theme="dark"] .ss-frame-rail{border-bottom-color:#2e2e2e}
-  .panel{padding:32px 16px}
+  .sec-grid{grid-template-columns:minmax(0,1fr)}
+  .panel{padding:30px 12px 52px}
+  .wrap{padding-inline:14px}
+  .topbar{padding-inline:12px;gap:6px}
+  .seg-card,.empty-demo-wrap{grid-template-columns:minmax(0,1fr)}
+  .seg-card{padding:10px;overflow-x:auto}
+  .seg-head-row{flex-wrap:wrap}
+  .props th,.props td{padding:8px}
+  .sec-desc{overflow-wrap:anywhere}
   .hero{padding:44px 0 36px}
 }
+@media(max-width:440px){
+  .top-actions a.ghost-btn{display:none}
+}
+.sec :is(.sec-desc,.sec-zh,.reset-btn,.demo-hint,.props th){color:var(--mui-muted)}
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   .msg-body{animation:none}

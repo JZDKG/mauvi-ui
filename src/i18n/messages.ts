@@ -1147,8 +1147,8 @@ const en: ShowcaseMessages = {
       desc: "Lifecycle card for local CLI agent executors: animated status pill and icon across ready, not-installed, not-logged-in, disabled, and error states, monospace binary path and version rows, model and sandbox readiness chips, spring enable switch, and Probe / Self-test buttons with inline diagnostic output.",
       props: [
         ["executor", "ExecutorInfo", "id, label, path?, version?, state, model?, sandboxAvailable?, errorReason?"],
-        ["onProbe", "(id: string) => void | Promise", "Re-detect CLI binary path, version, and auth state"],
-        ["onSelfTest", "(id: string) => void | Promise", "Run an end-to-end health check"],
+        ["onProbe", "(id) => boolean | void | Promise", "Re-detect CLI binary path, version, and auth state"],
+        ["onSelfTest", "(id) => boolean | { ok, detail } | void | Promise", "Run an end-to-end health check"],
         ["onToggleEnabled", "(id: string, enabled: boolean) => void", "Enable or disable the executor slot"],
         ["selfTestResult / probing", "{ ok, detail } / boolean", "Controlled self-test output and probe spinner (+ optional labels)"],
       ],
@@ -1159,12 +1159,14 @@ const en: ShowcaseMessages = {
       desc: "Configuration and status card for a Model Context Protocol server: live connection dot, sliding segmented chips for transport (stdio / http / sse) and trust tier (read-only / confirm / write), Motion-expandable exposed tools drawer, write-only secret rows that never echo stored values, and connection test feedback.",
       props: [
         ["server", "McpServerInfo", "id, name, transport, trust, status, tools?, secrets?"],
-        ["onTest", "(id: string) => void | Promise", "Trigger handshake and tool discovery check"],
+        ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "Trigger handshake and tool discovery check"],
         ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "Switch trust policy tier"],
-        ["onSaveSecret", "(id, secretName, value) => void", "Commit a write-only secret value"],
+        ["onTransportChange", "(id, transport) => void", "Switch transport in the host"],
+        ["testResult", "{ ok, detail }", "Controlled connection test result"],
+        ["onSaveSecret", "(id, name, value) => boolean | void | Promise", "Save a write-only secret. Return false or reject to keep the draft for retry."],
         ["testing / labels", "boolean / McpServerCardLabels", "Controlled test spinner and optional text overrides"],
       ],
-      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
   },
   demos: {
@@ -2962,6 +2964,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     tokensStat: (tokens) => `约 ${tokens} tokens`,
   },
   questionWizard: {
+    actionFailed: "操作未完成，请重试。",
     variantQuestion: "提问",
     variantPlan: "计划确认",
     variantDecision: "决策",
@@ -3018,6 +3021,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     statusAnnouncement: (t, s) => `${t} 现在${s}`,
   },
   verificationReport: {
+    actionFailed: "操作未完成，请重试。",
     title: "验收报告",
     passed: "通过",
     failed: "失败",
@@ -3040,6 +3044,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceArchived: "证据已归档",
   },
   diffAnnotation: {
+    actionFailed: "操作未完成，请重试。",
     kindFix: "修复",
     kindQuestion: "疑问",
     kindNit: "细节",
@@ -3063,6 +3068,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     empty: "没有变更文件。",
   },
   briefingDigest: {
+    actionFailed: "操作未完成，请重试。",
     title: "简报摘要",
     decisionsCount: (c) => `${c} 项决策`,
     approvalsCount: (c) => `${c} 项审批`,
@@ -3090,6 +3096,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceProposalDismissed: (t) => `已忽略建议：${t}`,
   },
   sessionSidebar: {
+    actionFailed: "操作未完成，请重试。",
     sidebarAria: "Agent 会话列表",
     searchPlaceholder: "搜索会话…",
     searchAria: "搜索会话",
@@ -3123,6 +3130,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceDeleted: (t) => `已删除会话：${t}`,
   },
   executorCard: {
+    actionFailed: "操作未完成，请重试。",
     stateReady: "就绪",
     stateNotInstalled: "未安装",
     stateNotLoggedIn: "未登录",
@@ -3145,7 +3153,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     selfTesting: "自检中…",
     selfTestPassed: "自检通过",
     selfTestFailed: "自检失败",
-    defaultPassDetail: (label) => `${label} CLI 响应耗时 42ms · 鉴权与标准流正常`,
+    defaultPassDetail: (label) => `${label} 已响应`,
     defaultFailDetail: (label, state) =>
       state === "not-logged-in"
         ? `${label} 登录态缺失，请在终端完成登录授权`
@@ -3159,6 +3167,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       `${label} 自检${ok ? "通过" : "失败"}：${detail}`,
   },
   mcpServerCard: {
+    actionFailed: "操作未完成，请重试。",
     statusConnected: "已连接",
     statusDisconnected: "未连接",
     statusError: "连接异常",
@@ -3186,8 +3195,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     testingConnection: "测试中…",
     testPassed: "握手成功",
     testFailed: "连接失败",
-    defaultTestPassDetail: (_name, transport, toolCount) =>
-      `${transport.toUpperCase()} 握手通过 · 已发现 ${toolCount} 个工具（34ms）`,
+    defaultTestPassDetail: (name, transport) => `${name} 已通过 ${transport.toUpperCase()} 响应`,
     defaultTestFailDetail: (name) =>
       `无法连接 ${name} 端点，请检查传输配置或密钥凭证`,
     announceTransportChanged: (name, transportLabel) =>
@@ -3811,8 +3819,8 @@ const zh: ShowcaseMessages = {
       desc: "本地 CLI Agent 执行器状态卡片：覆盖就绪、未安装、未登录、已停用、异常五态动画胶囊与图标，等宽展示可执行路径与版本号，配模型与沙箱可用性标签、弹簧启停开关，以及带旋转加载与行内诊断结果的「探测环境 / 自检」按钮。",
       props: [
         ["executor", "ExecutorInfo", "id、label、path?、version?、state、model?、sandboxAvailable?、errorReason?"],
-        ["onProbe", "(id: string) => void | Promise", "重新探测二进制路径、版本与登录态"],
-        ["onSelfTest", "(id: string) => void | Promise", "执行端到端健康自检"],
+        ["onProbe", "(id) => boolean | void | Promise", "重新探测二进制路径、版本与登录态"],
+        ["onSelfTest", "(id) => boolean | { ok, detail } | void | Promise", "执行端到端健康自检"],
         ["onToggleEnabled", "(id: string, enabled: boolean) => void", "启用或停用该执行器"],
         ["selfTestResult / probing", "{ ok, detail } / boolean", "受控自检结果与探测加载态（另有可选 labels）"],
       ],
@@ -3823,12 +3831,14 @@ const zh: ShowcaseMessages = {
       desc: "Model Context Protocol 服务配置卡片：顶栏实时连接状态点，传输协议（stdio / http / sse）与信任级别（只读 / 需确认 / 允许写入）滑动分段标签，Motion 平滑展开的工具列表，绝不回显明文的仅写入密钥行，以及连接握手测试与结果反馈。",
       props: [
         ["server", "McpServerInfo", "id、name、transport、trust、status、tools?、secrets?"],
-        ["onTest", "(id: string) => void | Promise", "触发连接握手与工具发现测试"],
+        ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "触发连接握手与工具发现测试"],
         ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "切换工具调用信任级别"],
-        ["onSaveSecret", "(id, secretName, value) => void", "提交仅写入密钥值"],
+        ["onTransportChange", "(id, transport) => void", "由外部切换传输协议"],
+        ["testResult", "{ ok, detail }", "外部传入的连接测试结果"],
+        ["onSaveSecret", "(id, name, value) => boolean | void | Promise", "仅写入密钥。返回 false 或拒绝 Promise 时保留输入以便重试。"],
         ["testing / labels", "boolean / McpServerCardLabels", "受控测试加载态与可选文案覆盖"],
       ],
-      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
   },
   demos: {

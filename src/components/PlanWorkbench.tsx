@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion } from "./shared";
 import { IconFile, IconTerminal } from "./icons";
 
 export type WorkItemStatus =
@@ -119,7 +119,7 @@ export function PlanWorkbench({
   labels,
 }: PlanWorkbenchProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const listRef = useRef<HTMLUListElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
   const [edges, setEdges] = useState<Edge[]>([]);
@@ -141,16 +141,16 @@ export function PlanWorkbench({
 
   // Dependency sources each get their own lane in the left gutter
   const lanes = useMemo(() => {
-    const out: string[] = [];
+    const out = new Map<string, number>();
     for (const it of items) {
-      for (const dep of it.dependsOn ?? []) {
-        if (byId.has(dep) && !out.includes(dep)) out.push(dep);
+      for (const dep of new Set(it.dependsOn)) {
+        if (byId.has(dep) && !out.has(dep)) out.set(dep, out.size);
       }
     }
     return out;
   }, [items, byId]);
 
-  const gw = lanes.length ? LANE_PAD + Math.min(lanes.length, 6) * LANE_GAP + 6 : 0;
+  const gw = lanes.size ? LANE_PAD + Math.min(lanes.size, 6) * LANE_GAP + 6 : 0;
 
   // Measure cards and compute integer-pixel connector paths
   const measure = () => {
@@ -159,15 +159,15 @@ export function PlanWorkbench({
     for (const it of items) {
       const tEl = rowRefs.current.get(it.id);
       if (!tEl) continue;
-      for (const dep of it.dependsOn ?? []) {
+      for (const dep of new Set(it.dependsOn)) {
         const sEl = rowRefs.current.get(dep);
         const src = byId.get(dep);
         if (!sEl || !src) continue;
-        const lx = LANE_PAD + Math.min(lanes.indexOf(dep), 5) * LANE_GAP;
+        const lx = LANE_PAD + Math.min(lanes.get(dep) ?? 0, 5) * LANE_GAP;
         const sy = Math.round(sEl.offsetTop) + HEAD_MID;
         const ty = Math.round(tEl.offsetTop) + HEAD_MID;
         next.push({
-          key: `${dep}>${it.id}`,
+          key: JSON.stringify([dep, it.id]),
           d: `M${gw} ${sy}H${lx}V${ty}H${gw - 4}`,
           met: src.status === "merged",
           ty,
@@ -211,10 +211,8 @@ export function PlanWorkbench({
   const pct = live.length ? Math.round((merged / live.length) * 100) : 0;
   const count = (s: WorkItemStatus) => items.filter((i) => i.status === s).length;
 
-  const unmetDeps = (it: WorkItem): WorkItem[] =>
-    (it.dependsOn ?? [])
-      .map((id) => byId.get(id))
-      .filter((d): d is WorkItem => !!d && d.status !== "merged");
+  const unmetDeps = (it: WorkItem) =>
+    (it.dependsOn ?? []).filter((id) => byId.get(id)?.status !== "merged");
 
   const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => void) | undefined, disabled = false) =>
     handler ? (
@@ -256,7 +254,7 @@ export function PlanWorkbench({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="PlanWorkbench" css={css} />
         <span className="mui-pw-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -283,6 +281,7 @@ export function PlanWorkbench({
           <div
             className="mui-pw-bar"
             role="progressbar"
+            aria-label={L.title}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
@@ -339,10 +338,10 @@ export function PlanWorkbench({
             <AnimatePresence initial={false}>
               {items.map((it) => {
                 const unmet = unmetDeps(it);
-                const blocked = it.status === "queued" && unmet.length > 0;
+                const blocked = (it.status === "queued" || it.status === "review") && unmet.length > 0;
                 const actions = actionsFor(it).filter(Boolean);
                 const depTitles = (it.dependsOn ?? [])
-                  .map((d) => byId.get(d)?.title)
+                  .map((d) => byId.get(d)?.title ?? d)
                   .filter(Boolean)
                   .join(", ");
                 return (
@@ -384,7 +383,7 @@ export function PlanWorkbench({
                       </motion.span>
                     </div>
 
-                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((u) => u.title).join(", "))}</p>}
+                    {blocked && <p className="mui-pw-note">{L.blockedBy(unmet.map((id) => byId.get(id)?.title ?? id).join(", "))}</p>}
 
                     {it.verifyCommand && (it.status === "verifying" || it.status === "review" || it.status === "failed") && (
                       <div className="mui-pw-cmd">
@@ -422,7 +421,8 @@ export function PlanWorkbench({
 const css = `
 .mui-pw,.mui-pw *{box-sizing:border-box}
 .mui-pw{
-  --mui-pw-amber-text:#b45309;
+  container:mui-pw / inline-size;
+  --mui-pw-amber-text:var(--mui-amber);
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -522,6 +522,13 @@ const css = `
 .mui-pw-empty{margin:0;padding:22px 15px;text-align:center;color:var(--mui-muted)}
 
 .mui-pw-btn:focus-visible,.mui-pw-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+@container mui-pw (max-width:420px){
+  .mui-pw-row{flex-direction:column;gap:6px}
+  .mui-pw-main{width:100%;gap:3px}
+  .mui-pw-meta,.mui-pw-note{overflow-wrap:anywhere}
+  .mui-pw-card{padding-inline:10px}
+  .mui-pw-actions{flex-wrap:wrap}
+}
 @media (prefers-reduced-motion: reduce){
   .mui-pw-btn:active:not(:disabled){transform:none}
   .mui-pw-dot{animation:none!important}

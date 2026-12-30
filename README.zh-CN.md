@@ -70,7 +70,9 @@
 ## 用法示例
 
 ```tsx
-import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
+import { ToolCallCard } from "./components/ToolCallCard";
+import { DecisionInbox } from "./components/DecisionInbox";
+import { AgentActivityLog } from "./components/AgentActivityLog";
 
 // 工具调用
 <ToolCallCard
@@ -111,6 +113,11 @@ import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
 <html data-theme="dark">
 ```
 
+## 业务回调
+
+- `McpServerCard` 和 `ExecutorCard` 由外部传入配置，切换后须回传最新数据。接入 `onTest` 或 `onSelfTest` 后可检测，支持直接或通过 Promise 返回布尔值或 `{ ok, detail }`。若由外部管理结果，回调可不返回值，并更新 `testResult` 或 `selfTestResult`。
+- 保存密钥、提交问答、归档证据和提交返工时，异步回调要返回实际操作的 Promise。返回 `false`、抛错或拒绝 Promise 后可以重试。同步回调不返回值表示操作已完成。请勿把密钥写入组件属性或日志。
+
 ## 本地开发
 
 ```bash
@@ -119,7 +126,11 @@ npm run dev        # 启动落地展示页（组件演示 + props + 代码片段
 npm run build      # 类型检查 + 生产构建
 npm run preview    # 预览构建产物
 npm run typecheck  # 仅类型检查
+npx playwright install chromium
+npm test           # 构建、服务端渲染与 Chromium 回归
 ```
+
+整包使用需要 React 19、React DOM 19 和 Motion 15。
 
 落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
 

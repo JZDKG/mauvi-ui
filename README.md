@@ -78,7 +78,9 @@ npm install motion
 ## Usage
 
 ```tsx
-import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
+import { ToolCallCard } from "./components/ToolCallCard";
+import { DecisionInbox } from "./components/DecisionInbox";
+import { AgentActivityLog } from "./components/AgentActivityLog";
 
 <ToolCallCard
   name="shell"
@@ -105,6 +107,11 @@ Dark mode:
 <html data-theme="dark">
 ```
 
+## Host callbacks
+
+- Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.
+- For secret writes, wizard submissions, evidence archives and rework requests, return the Promise for the operation. Returning `false`, throwing or rejecting allows a retry. A synchronous handler that returns nothing confirms the operation immediately. Keep secrets out of props and logs.
+
 ## Local development
 
 ```bash
@@ -112,7 +119,11 @@ npm install
 npm run dev        # showcase page (interactive demos + props + code)
 npm run build      # typecheck + production build
 npm run typecheck  # typecheck only
+npx playwright install chromium
+npm test           # builds, SSR and Chromium regression tests
 ```
+
+The packed library requires React 19, React DOM 19 and Motion 15.
 
 ## Design principles
 
