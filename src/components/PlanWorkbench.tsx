@@ -366,7 +366,11 @@ export function PlanWorkbench({
                           {it.executor && <span className="mui-pw-exec">{it.executor}</span>}
                           {depTitles && (
                             <span className="mui-pw-dep" aria-label={L.dependsOnAria(depTitles)}>
-                              ↳ {depTitles}
+                              <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none"
+                                stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M2 2v5h8m-3-3 3 3-3 3" />
+                              </svg>
+                              {depTitles}
                             </span>
                           )}
                         </span>
@@ -482,6 +486,7 @@ const css = `
 .mui-pw-row{display:flex;align-items:flex-start;gap:10px;min-height:20px}
 .mui-pw-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .mui-pw-name{font-weight:600;overflow-wrap:anywhere}
+.mui-pw-dep svg{vertical-align:-1px;margin-right:3px}
 .mui-pw-meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mui-muted)}
 .mui-pw-exec{font-family:var(--mui-mono);font-size:11.5px}
 .mui-pw-pill{

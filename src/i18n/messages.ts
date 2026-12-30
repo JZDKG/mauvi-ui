@@ -2210,7 +2210,7 @@ const en: ShowcaseMessages = {
           secrets: ["DATABASE_READONLY_URL"],
         },
       ],
-      hint: "Expand tools, switch transport or trust tier, save a write-only secret (clears input immediately), or test connection.",
+      hint: "Try the controls with a dummy value. This demo simulates saving and connection tests. Never enter a real secret.",
       testOkDetail: (_name, transport, count) =>
         `${transport.toUpperCase()} handshake OK · ${count} tools verified in 31ms`,
       testErrDetail: (name) =>
@@ -4882,7 +4882,7 @@ const zh: ShowcaseMessages = {
           secrets: ["DATABASE_READONLY_URL"],
         },
       ],
-      hint: "可展开可用工具、切换传输协议与信任级别、写入新密钥（保存后立即清空输入框），或测试连接握手。",
+      hint: "本示例仅模拟保存和连接测试。请使用虚构的测试值，切勿输入真实密钥。",
       testOkDetail: (_name, transport, count) =>
         `${transport.toUpperCase()} 握手正常 · 31ms 内校验 ${count} 个工具`,
       testErrDetail: (name) =>
