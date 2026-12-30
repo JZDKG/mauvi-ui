@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**40 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**48 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -58,11 +58,19 @@
 | `CitationSources` | 引用来源：编号角标 `[1][2]` 与句段双向高亮联动、悬停/点击弹出焦点安全来源卡、底部可折叠来源列表 |
 | `SandboxCard` | 沙箱执行环境：容器状态点、CPU/内存动态进度条与运行时长、文件 `+/-` 变更徽标、流式终端片段、停止/重启 |
 | `PromptEditor` | 提示词编辑：`{{variable}}` 多色胶囊高亮、变量示例值侧栏与预览实时替换、行级红绿版本对比、字数/token 估算 |
+| `QuestionWizard` | 多问题提问向导：进度点、分步滑动、编号选项与键盘 1–9、自由回答行、确认汇总页、提交后折叠摘要 |
+| `PlanWorkbench` | 带依赖的计划工作台：整像素对齐的依赖连线、状态胶囊、琥珀色冲突文件标签、分状态操作按钮、暂停派发开关、布局动画 |
+| `VerificationReport` | 验收检查报告：动画通过/失败环、依次入场的可展开检查项（输出详情）、失败分类标签、截图证据、带运行中状态的重新运行、归档证据 |
+| `DiffAnnotation` | 行内 diff 评审：绿/红行高亮、悬停 + 添加批注、修复/疑问/细节输入框、行下批注线程、可折叠文件、「提交返工」底栏 |
+| `BriefingDigest` | 待处理简报摘要：决策/审批顶栏计数、每日打扰配额进度条、免打扰时段标签、P1 置顶事项行与可回滚标记、带 Motion 退出的策略调优建议卡 |
+| `SessionSidebar` | 会话侧边栏：即时搜索过滤、按项目/时间分组吸顶组头、弹簧激活竖条、未读蓝点与等你处理徽标、悬停行内重命名/归档/确认删除、执行器状态底栏 |
+| `ExecutorCard` | CLI 执行器生命周期卡：五态动画状态胶囊与图标、等宽路径/版本行、模型与沙箱可用性标签、弹簧启停开关、带加载动画的探测与自检及诊断结果行 |
+| `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
 
 ## 用法示例
 
 ```tsx
-import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "./components";
 
 // 工具调用
 <ToolCallCard

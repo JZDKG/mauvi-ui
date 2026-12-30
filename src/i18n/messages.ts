@@ -73,9 +73,43 @@ import type {
   PromptEditorLabels,
   PromptVariable,
   PromptVersion,
+  QuestionWizardLabels,
+  WizardQuestion,
+  PlanWorkbenchLabels,
+  WorkItem,
+  VerificationReportLabels,
+  VerificationCheck,
+  DiffAnnotationLabels,
+  DiffAnnotationFile,
+  DiffAnnotationNote,
+  BriefingDigestLabels,
+  BriefingItem,
+  BriefingQuota,
+  BriefingProposal,
+  SessionSidebarLabels,
+  SessionItem,
+  SessionGroupBy,
+  ExecutorCardLabels,
+  ExecutorInfo,
+  ExecutorSelfTestResult,
+  McpServerCardLabels,
+  McpServerInfo,
 } from "../index";
 
 export type Locale = "en" | "zh";
+
+/** Tiny inline SVG used as demo screenshot evidence (no network, original artwork). */
+function demoShot(title: string, tone: "ok" | "bad"): string {
+  const bg = tone === "ok" ? "#e7f6ec" : "#fef2f2";
+  const fg = tone === "ok" ? "#16a34a" : "#dc2626";
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">` +
+    `<rect width="320" height="200" fill="${bg}"/><rect x="16" y="16" width="288" height="22" rx="6" fill="#ffffff"/>` +
+    `<rect x="16" y="52" width="130" height="132" rx="8" fill="#ffffff"/><rect x="158" y="52" width="146" height="60" rx="8" fill="#ffffff"/>` +
+    `<rect x="158" y="124" width="146" height="60" rx="8" fill="${fg}" opacity=".18"/>` +
+    `<text x="24" y="32" font-family="sans-serif" font-size="11" fill="#525252">${title}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 export type SectionId =
   | "tool-call-card"
@@ -117,7 +151,15 @@ export type SectionId =
   | "voice-waveform"
   | "citation-sources"
   | "sandbox-card"
-  | "prompt-editor";
+  | "prompt-editor"
+  | "question-wizard"
+  | "plan-workbench"
+  | "verification-report"
+  | "diff-annotation"
+  | "briefing-digest"
+  | "session-sidebar"
+  | "executor-card"
+  | "mcp-server-card";
 
 export interface SectionCopy {
   subtitle: string;
@@ -184,6 +226,14 @@ export interface ShowcaseComponentLabels {
   citationSources: CitationSourcesLabels;
   sandboxCard: SandboxCardLabels;
   promptEditor: PromptEditorLabels;
+  questionWizard: QuestionWizardLabels;
+  planWorkbench: PlanWorkbenchLabels;
+  verificationReport: VerificationReportLabels;
+  diffAnnotation: DiffAnnotationLabels;
+  briefingDigest: BriefingDigestLabels;
+  sessionSidebar: SessionSidebarLabels;
+  executorCard: ExecutorCardLabels;
+  mcpServerCard: McpServerCardLabels;
 }
 
 export interface ShowcaseMessages {
@@ -405,6 +455,77 @@ export interface ShowcaseMessages {
       variables: PromptVariable[];
       versions: PromptVersion[];
     };
+    questionWizard: {
+      title: string;
+      questions: WizardQuestion[];
+    };
+    planWorkbench: {
+      items: WorkItem[];
+      advance: string;
+      advanceHint: string;
+      reset: string;
+      flakyNote: string;
+    };
+    verificationReport: {
+      checks: VerificationCheck[];
+      rerunNote: string;
+      reset: string;
+    };
+    diffAnnotation: {
+      files: DiffAnnotationFile[];
+      annotations: DiffAnnotationNote[];
+      hint: string;
+      submittedNote: string;
+    };
+    briefingDigest: {
+      items: BriefingItem[];
+      extraItem: BriefingItem;
+      quota: BriefingQuota;
+      quietHours: string;
+      proposals: BriefingProposal[];
+      simulateInterrupt: string;
+      hint: string;
+      openedNote: (title: string) => string;
+      confirmedNote: (text: string) => string;
+      dismissedNote: (text: string) => string;
+    };
+    sessionSidebar: {
+      sessions: SessionItem[];
+      groupByAria: string;
+      groupByOptions: { value: SessionGroupBy; label: string }[];
+      frameEyebrow: string;
+      onlineChip: string;
+      offlineChip: string;
+      attentionCallout: string;
+      readyCallout: string;
+      emptySelection: string;
+      statusIdle: string;
+      statusSelected: (title: string) => string;
+      statusRenamed: (title: string) => string;
+      statusArchived: (title: string) => string;
+      statusDeleted: (title: string) => string;
+    };
+    executorCard: {
+      switcherAria: string;
+      presets: ExecutorInfo[];
+      probedReady: (label: string) => ExecutorInfo;
+      selfTestPass: (label: string, model?: string) => ExecutorSelfTestResult;
+      selfTestFail: (label: string, reason?: string) => ExecutorSelfTestResult;
+      hint: string;
+      noteToggled: (label: string, enabled: boolean) => string;
+      noteProbed: (label: string) => string;
+      noteTested: (label: string, ok: boolean) => string;
+    };
+    mcpServerCard: {
+      switcherAria: string;
+      servers: McpServerInfo[];
+      hint: string;
+      testOkDetail: (name: string, transport: string, count: number) => string;
+      testErrDetail: (name: string) => string;
+      noteTrust: (name: string, trust: string) => string;
+      noteSecret: (name: string, secretName: string) => string;
+      noteTested: (name: string, ok: boolean) => string;
+    };
   };
   componentLabels: ShowcaseComponentLabels;
   footer: {
@@ -420,7 +541,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "40 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "48 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -457,6 +578,10 @@ const en: ShowcaseMessages = {
         { id: "agent-memory", label: "Memory" },
         { id: "schedule-card", label: "Schedule" },
         { id: "sandbox-card", label: "Sandbox" },
+        { id: "verification-report", label: "Verification" },
+        { id: "briefing-digest", label: "Briefing" },
+        { id: "executor-card", label: "Executor" },
+        { id: "mcp-server-card", label: "MCP Server" },
       ],
     },
     {
@@ -473,6 +598,9 @@ const en: ShowcaseMessages = {
         { id: "voice-waveform", label: "Voice" },
         { id: "citation-sources", label: "Citations" },
         { id: "prompt-editor", label: "Prompt Editor" },
+        { id: "question-wizard", label: "Question Wizard" },
+        { id: "plan-workbench", label: "Plan Workbench" },
+        { id: "session-sidebar", label: "Sessions" },
       ],
     },
     {
@@ -487,14 +615,15 @@ const en: ShowcaseMessages = {
         { id: "terminal-view", label: "Terminal" },
         { id: "settings-panel", label: "Settings" },
         { id: "empty-state", label: "Empty State" },
+        { id: "diff-annotation", label: "Diff Notes" },
       ],
     },
   ],
   hero: {
-    badge: "40 Components · React 19 · TypeScript · Zero-CSS-Deps · MIT",
+    badge: "48 Components · React 19 · TypeScript · Zero-CSS-Deps · MIT",
     title: "React components for AI agent interfaces",
     subtitle:
-      "40 open-source React components for tool calls, human-in-the-loop approvals, execution traces, and multi-agent workflows. Single-file self-contained styling, MIT licensed.",
+      "48 open-source React components for tool calls, human-in-the-loop approvals, execution traces, and multi-agent workflows. Single-file self-contained styling, MIT licensed.",
     installCmd: "Copy the components you need",
     copy: "Copy",
     copied: "Copied",
@@ -941,6 +1070,101 @@ const en: ShowcaseMessages = {
         ["onChange / onVariablesChange", "callbacks", "Template and variable handlers"],
       ],
       code: `<PromptEditor version="v2.4"\n  defaultValue="You are a {{role}}..."\n  variables={[{ name: "role",\n    value: "Staff Reviewer" }]}\n  onChange={setPrompt} />`,
+    },
+    "question-wizard": {
+      subtitle: "Multi-question agent wizard",
+      desc: "Agent question card extended into a step-by-step wizard: progress bar, one question at a time with a sliding transition, numbered option cards you can pick with keys 1–9, an \"in my own words\" row, Back / Skip / Next, a final review summary with per-answer edit, and a collapsed answered summary after submit. Three accents: question, plan and decision.",
+      props: [
+        ["questions", "WizardQuestion[]", "id, title, description, options, allowFreeText, required"],
+        ["variant", '"question"|"plan"|"decision"', "Accent and badge label"],
+        ["onSubmit", "(answers: WizardAnswer[]) => void", "Called from the review step"],
+        ["onSkip / onCancel", "(id) => void / () => void", "Skip an optional question; close the wizard (Esc)"],
+        ["submitting / labels", "boolean / QuestionWizardLabels", "Pending state; optional text overrides (English default)"],
+      ],
+      code: `<QuestionWizard\n  variant="decision"\n  questions={[{ id: "db", title: "Which store?",\n    options: [{ id: "pg", label: "Postgres" },\n      { id: "sqlite", label: "SQLite" }] }]}\n  onSubmit={(answers) => send(answers)}\n  onCancel={close} />`,
+    },
+    "plan-workbench": {
+      subtitle: "Plan items with dependencies",
+      desc: "Workbench for parallel agent work items: cards joined by integer-pixel dependency connectors, status pills across queued → running → verifying → review → merged (plus failed / discarded), amber conflict-file chips, per-status actions (Verify, Review, Merge, Discard, Retry), a pause-dispatch switch and a merge progress header. Cards animate with Motion layout transitions when a status changes.",
+      props: [
+        ["items", "WorkItem[]", "id, title, status, dependsOn, conflictFiles, executor, verifyCommand"],
+        ["onVerify / onReview / onMerge", "(id: string) => void", "Per-status action callbacks"],
+        ["onDiscard / onRetry", "(id: string) => void", "Drop an item or re-queue a failed one"],
+        ["dispatchPaused / onToggleDispatch", "boolean / (paused) => void", "Pause switch for queued items"],
+        ["labels", "PlanWorkbenchLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<PlanWorkbench\n  items={items}\n  dispatchPaused={paused}\n  onToggleDispatch={setPaused}\n  onVerify={verify} onReview={review}\n  onMerge={merge} onDiscard={drop} onRetry={retry} />`,
+    },
+    "verification-report": {
+      subtitle: "Acceptance checks with evidence",
+      desc: "Acceptance-assertion report: an animated segmented ring and counts summarise passed / failed / unverified checks, rows stagger in and expand to reveal output detail, a failure-category chip and screenshot evidence. Re-run shows a running state and Archive evidence snapshots the report.",
+      props: [
+        ["checks", "VerificationCheck[]", "id, name, status (passed | failed | unverified | running), detail, category, screenshotUrl"],
+        ["onRerun", "() => void | Promise", "Re-run all checks; a returned promise keeps the button busy"],
+        ["onArchiveEvidence", "() => void", "Archive the current evidence set"],
+        ["labels", "VerificationReportLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<VerificationReport\n  checks={[\n    { id: "a1", name: "Login returns 200",\n      status: "passed" },\n    { id: "a2", name: "Rate limit headers",\n      status: "failed", category: "assertion",\n      detail: "expected Retry-After" },\n  ]}\n  onRerun={rerun}\n  onArchiveEvidence={archive} />`,
+    },
+    "diff-annotation": {
+      subtitle: "Inline review annotations",
+      desc: "Unified diff with green / red lines and dual line numbers. Hover (or focus) a line to reveal a + button that opens an inline composer with a Fix / Question / Nit picker; notes thread under their line, files collapse with Motion, and the footer summarises counts with a Submit rework button.",
+      props: [
+        ["files", "{ path, lines: { type, text, oldNo?, newNo? }[] }[]", "Diff content; type is add | del | ctx"],
+        ["annotations", "{ id, file, lineIndex, kind, text }[]", "Controlled notes (omit for uncontrolled)"],
+        ["onAddAnnotation", "(file, lineIndex, kind, text) => void", "Fired when a note is added"],
+        ["onSubmitRework", "() => void", "Footer Submit rework button"],
+        ["labels", "DiffAnnotationLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<DiffAnnotation\n  files={files}\n  annotations={notes}\n  onAddAnnotation={(file, i, kind, text) =>\n    setNotes((n) => [...n, { id: uid(), file,\n      lineIndex: i, kind, text }])}\n  onSubmitRework={sendRework} />`,
+    },
+    "briefing-digest": {
+      subtitle: "Blocked-on-you digest & budget",
+      desc: "Human-attention digest grouping pending decisions, approvals, and status notes with header counters, a quiet-hours chip, and a daily interrupt quota meter. Rows sort P1 items first with kind icons and reversibility hints, while policy-tuning proposals confirm or dismiss with Motion exit transitions.",
+      props: [
+        ["items", "BriefingItem[]", "id, title, kind (decision | approval | info), priority (p1 | normal), age?, reversible?"],
+        ["quota, quietHours", "{ used, limit }, string", "Daily interrupt budget meter and quiet-hours window"],
+        ["proposals", "{ id, text }[]", "Policy-tuning suggestions shown at the bottom"],
+        ["onConfirmProposal", "(id: string) => void", "Confirm a tuning proposal (also onDismissProposal)"],
+        ["onOpenItem, labels", "(id) => void, Labels", "Inspect a briefing item; optional text overrides"],
+      ],
+      code: `<BriefingDigest\n  items={items}\n  quota={{ used: 5, limit: 8 }}\n  quietHours="22:00–08:00"\n  proposals={proposals}\n  onOpenItem={openItem}\n  onConfirmProposal={applyRule}\n  onDismissProposal={dismissRule} />`,
+    },
+    "session-sidebar": {
+      subtitle: "Grouped agent session rail",
+      desc: "Workspace session list with instant search filtering, project or time grouping with sticky headers, spring active-rail indicator, unread dots, attention badges, hover/focus inline rename, archive, and delete-with-confirm actions, plus an executor online/offline footer.",
+      props: [
+        ["sessions", "SessionItem[]", "id, title, project?, updatedAt?, unread?, attention?, executorOnline?"],
+        ["groupBy", '"project" | "time"', "Group rows by project name or recency bucket"],
+        ["activeId, query", "string", "Controlled selection and search filter (+ onQueryChange)"],
+        ["onSelect, onRename", "(id, title?) => void", "Select a session or commit an inline rename"],
+        ["onArchive, onDelete", "(id: string) => void", "Archive or confirm-delete (+ optional labels)"],
+      ],
+      code: `<SessionSidebar\n  sessions={sessions}\n  groupBy="project"\n  activeId={activeId}\n  onSelect={setActiveId}\n  onRename={renameSession}\n  onArchive={archiveSession}\n  onDelete={deleteSession} />`,
+    },
+    "executor-card": {
+      subtitle: "CLI executor lifecycle & health",
+      desc: "Lifecycle card for local CLI agent executors: animated status pill and icon across ready, not-installed, not-logged-in, disabled, and error states, monospace binary path and version rows, model and sandbox readiness chips, spring enable switch, and Probe / Self-test buttons with inline diagnostic output.",
+      props: [
+        ["executor", "ExecutorInfo", "id, label, path?, version?, state, model?, sandboxAvailable?, errorReason?"],
+        ["onProbe", "(id: string) => void | Promise", "Re-detect CLI binary path, version, and auth state"],
+        ["onSelfTest", "(id: string) => void | Promise", "Run an end-to-end health check"],
+        ["onToggleEnabled", "(id: string, enabled: boolean) => void", "Enable or disable the executor slot"],
+        ["selfTestResult / probing", "{ ok, detail } / boolean", "Controlled self-test output and probe spinner (+ optional labels)"],
+      ],
+      code: `<ExecutorCard\n  executor={{\n    id: "claude-code", label: "Claude Code",\n    path: "/opt/homebrew/bin/claude",\n    version: "1.0.28", state: "ready",\n    model: "claude-sonnet-4-5",\n    sandboxAvailable: true,\n  }}\n  onProbe={probeCli}\n  onSelfTest={runSelfTest}\n  onToggleEnabled={toggleExecutor} />`,
+    },
+    "mcp-server-card": {
+      subtitle: "MCP endpoint, trust & write-only secrets",
+      desc: "Configuration and status card for a Model Context Protocol server: live connection dot, sliding segmented chips for transport (stdio / http / sse) and trust tier (read-only / confirm / write), Motion-expandable exposed tools drawer, write-only secret rows that never echo stored values, and connection test feedback.",
+      props: [
+        ["server", "McpServerInfo", "id, name, transport, trust, status, tools?, secrets?"],
+        ["onTest", "(id: string) => void | Promise", "Trigger handshake and tool discovery check"],
+        ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "Switch trust policy tier"],
+        ["onSaveSecret", "(id, secretName, value) => void", "Commit a write-only secret value"],
+        ["testing / labels", "boolean / McpServerCardLabels", "Controlled test spinner and optional text overrides"],
+      ],
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
   },
   demos: {
@@ -1676,6 +1900,325 @@ const en: ShowcaseMessages = {
         },
       ],
     },
+    questionWizard: {
+      title: "Before I start the migration",
+      questions: [
+        {
+          id: "store",
+          title: "Which database should hold the session cache?",
+          description: "This decides the driver and the rollback plan.",
+          required: true,
+          options: [
+            { id: "redis", label: "Redis", description: "Fast, ephemeral, already in the stack" },
+            { id: "postgres", label: "Postgres", description: "Durable, one less service to run" },
+            { id: "sqlite", label: "SQLite", description: "Local file, simplest for a single node" },
+          ],
+        },
+        {
+          id: "scope",
+          title: "How much of the legacy code may I touch?",
+          options: [
+            { id: "minimal", label: "Only the cache layer" },
+            { id: "adapters", label: "Cache layer and its adapters" },
+            { id: "all", label: "Everything that reads sessions" },
+          ],
+          allowFreeText: true,
+        },
+        {
+          id: "notes",
+          title: "Anything else I should know?",
+          description: "Optional. Constraints, deadlines or files to avoid.",
+        },
+      ],
+    },
+    planWorkbench: {
+      advance: "Advance simulation",
+      advanceHint: "Moves running → verifying → review and starts unblocked queued items.",
+      reset: "Reset",
+      flakyNote: "Tip: “Legacy header cleanup” fails verification once, then passes on retry.",
+      items: [
+        { id: "p1", title: "Extract rate-limit middleware", status: "merged", executor: "claude-code" },
+        { id: "p2", title: "Add sliding-window limiter", status: "running", dependsOn: ["p1"], executor: "codex", verifyCommand: "pnpm test limiter" },
+        { id: "p3", title: "Wire limiter into gateway routes", status: "queued", dependsOn: ["p2"], executor: "claude-code", conflictFiles: ["src/gateway/routes.ts"] },
+        { id: "p4", title: "Update config schema and docs", status: "review", dependsOn: ["p1"], executor: "gemini-cli", verifyCommand: "pnpm test config", conflictFiles: ["src/config/limits.json", "docs/limits.md"] },
+        { id: "p5", title: "Load test suite", status: "queued", dependsOn: ["p3", "p4"], executor: "codex", verifyCommand: "pnpm test:load" },
+        { id: "p6", title: "Legacy header cleanup", status: "queued", executor: "claude-code", verifyCommand: "pnpm lint" },
+      ],
+    },
+    verificationReport: {
+      rerunNote: "Re-run: the rate-limit check passes on the second attempt, the dashboard check still times out.",
+      reset: "Reset",
+      checks: [
+        { id: "v1", name: "Login returns 200 with a session cookie", status: "passed", detail: "POST /api/login → 200 (84ms)\nSet-Cookie: sid=…; HttpOnly; SameSite=Lax", screenshotUrl: demoShot("Login", "ok") },
+        { id: "v2", name: "Rate limiter sends Retry-After on 429", status: "failed", category: "assertion", detail: "expected response header Retry-After to be present\nreceived: content-type, x-request-id", screenshotUrl: demoShot("Rate", "bad") },
+        { id: "v3", name: "Usage dashboard renders within 2s", status: "failed", category: "timeout", detail: "Timed out after 5000ms waiting for [data-testid=usage-chart]", screenshotUrl: demoShot("Usage", "bad") },
+        { id: "v4", name: "Dark theme text contrast ≥ 4.5:1", status: "unverified" },
+        { id: "v5", name: "Empty state copy matches the spec", status: "passed", detail: "Heading and hint text equal the approved strings." },
+      ],
+    },
+    diffAnnotation: {
+      hint: "Hover a line and click + to add a Fix, Question or Nit. Submit rework to send them.",
+      submittedNote: "Rework request sent to the agent.",
+      files: [
+        {
+          path: "src/gateway/rateLimiter.ts",
+          lines: [
+            { type: "ctx", text: "export function allowRequest(key: string, now = Date.now()) {", oldNo: 12, newNo: 12 },
+            { type: "del", text: "  const bucket = counters.get(key) ?? 0;", oldNo: 13 },
+            { type: "del", text: "  if (bucket >= MAX_PER_MINUTE) return false;", oldNo: 14 },
+            { type: "add", text: "  const hits = (windows.get(key) ?? []).filter((t) => now - t < WINDOW_MS);", newNo: 13 },
+            { type: "add", text: "  if (hits.length >= MAX_PER_MINUTE) {", newNo: 14 },
+            { type: "add", text: "    return { ok: false, retryAfterMs: WINDOW_MS - (now - hits[0]) };", newNo: 15 },
+            { type: "add", text: "  }", newNo: 16 },
+            { type: "add", text: "  windows.set(key, [...hits, now]);", newNo: 17 },
+            { type: "add", text: "  return { ok: true };", newNo: 18 },
+            { type: "ctx", text: "}", oldNo: 15, newNo: 19 },
+          ],
+        },
+        {
+          path: "src/gateway/routes.ts",
+          lines: [
+            { type: "ctx", text: "router.use(async (req, res, next) => {", oldNo: 31, newNo: 31 },
+            { type: "add", text: "  const result = allowRequest(req.workspaceId);", newNo: 32 },
+            { type: "add", text: "  if (!result.ok) {", newNo: 33 },
+            { type: "add", text: "    res.set(\"Retry-After\", String(Math.ceil(result.retryAfterMs / 1000)));", newNo: 34 },
+            { type: "add", text: "    return res.status(429).end();", newNo: 35 },
+            { type: "add", text: "  }", newNo: 36 },
+            { type: "ctx", text: "  next();", oldNo: 32, newNo: 37 },
+            { type: "ctx", text: "});", oldNo: 33, newNo: 38 },
+          ],
+        },
+      ],
+      annotations: [
+        { id: "n1", file: "src/gateway/rateLimiter.ts", lineIndex: 4, kind: "question", text: "Is this window per workspace or per key? The spec says per workspace." },
+      ],
+    },
+    briefingDigest: {
+      quota: { used: 5, limit: 8 },
+      quietHours: "22:00–08:00",
+      simulateInterrupt: "+ Simulate P1 interrupt",
+      hint: "Click an item to open it, confirm or dismiss tuning proposals, or simulate a P1 interrupt.",
+      openedNote: (title) => `Opened item: "${title}"`,
+      confirmedNote: (text) => `Policy updated: ${text}`,
+      dismissedNote: (text) => `Dismissed proposal: ${text}`,
+      items: [
+        {
+          id: "b1",
+          title: "Choose failover region for session store",
+          kind: "decision",
+          priority: "normal",
+          age: "28m",
+          reversible: true,
+        },
+        {
+          id: "b2",
+          title: "Drop legacy rate_counters table in production",
+          kind: "approval",
+          priority: "p1",
+          age: "6m",
+          reversible: false,
+        },
+        {
+          id: "b3",
+          title: "Nightly regression suite passed across 42 suites",
+          kind: "info",
+          priority: "normal",
+          age: "1h",
+        },
+        {
+          id: "b4",
+          title: "Approve outbound webhook signing key rotation",
+          kind: "approval",
+          priority: "normal",
+          age: "45m",
+          reversible: true,
+        },
+        {
+          id: "b5",
+          title: "Pick retry backoff strategy for 429 responses",
+          kind: "decision",
+          priority: "p1",
+          age: "12m",
+          reversible: true,
+        },
+      ],
+      extraItem: {
+        id: "b6",
+        title: "Authorize emergency hotfix tag v0.4.3",
+        kind: "approval",
+        priority: "p1",
+        age: "Just now",
+        reversible: false,
+      },
+      proposals: [
+        {
+          id: "tp1",
+          text: "Auto-approve read-only Postgres EXPLAIN queries during quiet hours.",
+        },
+        {
+          id: "tp2",
+          text: "Batch normal-priority info updates into the 08:30 morning digest.",
+        },
+      ],
+    },
+    sessionSidebar: {
+      groupByAria: "Group sessions by",
+      groupByOptions: [
+        { value: "project", label: "By project" },
+        { value: "time", label: "By time" },
+      ],
+      frameEyebrow: "Active workspace session",
+      onlineChip: "Executor connected",
+      offlineChip: "Executor sleeping",
+      attentionCallout: "Blocked on you — an approval or question is waiting in this session.",
+      readyCallout: "Agent loop healthy — ready for follow-up instructions.",
+      emptySelection: "Select or create a session from the sidebar.",
+      statusIdle: "Hover a session row to rename, archive, or delete with inline confirmation.",
+      statusSelected: (title) => `Switched to "${title}".`,
+      statusRenamed: (title) => `Renamed session to "${title}".`,
+      statusArchived: (title) => `Archived "${title}".`,
+      statusDeleted: (title) => `Deleted "${title}".`,
+      sessions: [
+        {
+          id: "s1",
+          title: "Sliding-window rate limiter rollout",
+          project: "gateway-v2",
+          updatedAt: "4m ago",
+          attention: true,
+          unread: true,
+          executorOnline: true,
+        },
+        {
+          id: "s2",
+          title: "Rotate webhook HMAC signing keys",
+          project: "gateway-v2",
+          updatedAt: "Yesterday",
+          executorOnline: true,
+        },
+        {
+          id: "s3",
+          title: "Batch 6 human-in-the-loop components",
+          project: "mauvi-ui",
+          updatedAt: "22m ago",
+          unread: true,
+          executorOnline: true,
+        },
+        {
+          id: "s4",
+          title: "Audit prefers-reduced-motion transitions",
+          project: "mauvi-ui",
+          updatedAt: "2h ago",
+          executorOnline: true,
+        },
+        {
+          id: "s5",
+          title: "Migrate live examples to React 19",
+          project: "docs-site",
+          updatedAt: "Yesterday",
+          attention: true,
+          executorOnline: false,
+        },
+        {
+          id: "s6",
+          title: "Trim cold-start bundle size",
+          project: "docs-site",
+          updatedAt: "4d ago",
+          executorOnline: false,
+        },
+      ],
+    },
+    executorCard: {
+      switcherAria: "Select CLI executor preset",
+      presets: [
+        {
+          id: "claude-code",
+          label: "Claude Code",
+          path: "/opt/homebrew/bin/claude",
+          version: "1.0.28",
+          state: "ready",
+          model: "claude-sonnet-4-5",
+          sandboxAvailable: true,
+        },
+        {
+          id: "codex-cli",
+          label: "Codex CLI",
+          path: "/usr/local/bin/codex",
+          version: "0.42.1",
+          state: "not-logged-in",
+          model: "codex-mini-latest",
+          sandboxAvailable: true,
+          errorReason: "OAuth session expired — run `codex login` or click Probe after signing in.",
+        },
+        {
+          id: "gemini-cli",
+          label: "Gemini CLI",
+          state: "not-installed",
+          sandboxAvailable: false,
+          errorReason: "Binary `gemini` not found in /usr/local/bin or ~/.local/bin.",
+        },
+      ],
+      probedReady: (label) => ({
+        id: label.toLowerCase().replace(/\s+/g, "-"),
+        label,
+        path: `/usr/local/bin/${label.split(" ")[0].toLowerCase()}`,
+        version: "1.2.0",
+        state: "ready",
+        model: "default-pro",
+        sandboxAvailable: true,
+      }),
+      selfTestPass: (label, model) => ({
+        ok: true,
+        detail: `${label} stdio round-trip OK in 38ms${model ? ` · model ${model}` : ""}`,
+      }),
+      selfTestFail: (_label, reason) => ({
+        ok: false,
+        detail: reason || "Health check exited with code 1 — verify credentials and binary permissions.",
+      }),
+      hint: "Switch presets above to inspect each lifecycle state, or click Probe, Self-test, and the Enable switch.",
+      noteToggled: (label, enabled) => `${label} ${enabled ? "enabled" : "disabled"}.`,
+      noteProbed: (label) => `Probed ${label} — binary and session verified.`,
+      noteTested: (label, ok) => `${label} self-test ${ok ? "passed" : "reported an issue"}.`,
+    },
+    mcpServerCard: {
+      switcherAria: "Select MCP server preset",
+      servers: [
+        {
+          id: "github-mcp",
+          name: "GitHub MCP",
+          transport: "http",
+          trust: "confirm",
+          status: "connected",
+          tools: [
+            "list_pull_requests",
+            "get_pull_request_diff",
+            "create_issue_comment",
+            "search_code",
+            "get_commit_status",
+            "list_workflow_runs",
+          ],
+          secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN", "WEBHOOK_SIGNING_SECRET"],
+        },
+        {
+          id: "postgres-ro",
+          name: "Postgres Warehouse",
+          transport: "stdio",
+          trust: "read-only",
+          status: "error",
+          tools: ["query_readonly", "list_schemas", "describe_table", "explain_plan"],
+          secrets: ["DATABASE_READONLY_URL"],
+        },
+      ],
+      hint: "Expand tools, switch transport or trust tier, save a write-only secret (clears input immediately), or test connection.",
+      testOkDetail: (_name, transport, count) =>
+        `${transport.toUpperCase()} handshake OK · ${count} tools verified in 31ms`,
+      testErrDetail: (name) =>
+        `${name} authentication failed — save a valid secret above, then re-test.`,
+      noteTrust: (name, trust) => `${name} trust policy updated to "${trust}".`,
+      noteSecret: (name, secretName) =>
+        `Stored write-only secret ${secretName} for ${name} (value cleared from UI).`,
+      noteTested: (name, ok) =>
+        `${name} connection test ${ok ? "succeeded" : "failed — save secret to recover"}.`,
+    },
   },
   componentLabels: {
     toolCallCard: {},
@@ -1718,6 +2261,14 @@ const en: ShowcaseMessages = {
     citationSources: {},
     sandboxCard: {},
     promptEditor: {},
+    questionWizard: {},
+    planWorkbench: {},
+    verificationReport: {},
+    diffAnnotation: {},
+    briefingDigest: {},
+    sessionSidebar: {},
+    executorCard: {},
+    mcpServerCard: {},
   },
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
@@ -2410,6 +2961,243 @@ const zhComponentLabels: RequiredComponentLabels = {
     charsStat: (chars) => `${chars} 字符`,
     tokensStat: (tokens) => `约 ${tokens} tokens`,
   },
+  questionWizard: {
+    variantQuestion: "提问",
+    variantPlan: "计划确认",
+    variantDecision: "决策",
+    progress: (c, t) => `${c} / ${t}`,
+    reviewTitle: "确认你的回答",
+    reviewHint: "核对后提交，也可以返回修改任意一项。",
+    stepAria: (n, title, state) =>
+      `第 ${n} 步：${title}${state === "done" ? "（已回答）" : state === "current" ? "（当前）" : ""}`,
+    optionsAria: (title) => `「${title}」的选项`,
+    optionShortcutHint: "按 1–9 快速选择",
+    freeTextPlaceholder: "或用自己的话回答…",
+    freeTextAria: "用自己的话回答",
+    back: "上一步",
+    skip: "跳过",
+    next: "下一步",
+    review: "去确认",
+    submit: "提交回答",
+    submitting: "提交中…",
+    cancel: "取消",
+    edit: "修改",
+    skippedValue: "已跳过",
+    unansweredValue: "未回答",
+    required: "必答",
+    doneTitle: (a, t) => `已回答 ${a} / ${t} 个问题`,
+    reopen: "修改回答",
+    announceStep: (c, t, title) => `第 ${c} / ${t} 题：${title}`,
+    announceSubmitted: "回答已提交",
+  },
+  planWorkbench: {
+    title: "计划工作台",
+    progress: (m, t) => `已合并 ${m} / ${t}`,
+    progressAria: (m, t) => `${t} 项中已合并 ${m} 项`,
+    statusQueued: "排队中",
+    statusRunning: "运行中",
+    statusVerifying: "验证中",
+    statusReview: "待评审",
+    statusMerged: "已合并",
+    statusDiscarded: "已丢弃",
+    statusFailed: "失败",
+    verify: "验证",
+    review: "评审",
+    merge: "合并",
+    discard: "丢弃",
+    retry: "重试",
+    pauseDispatch: "暂停派发",
+    resumeDispatch: "恢复派发",
+    dispatchPausedNote: "派发已暂停——排队中的任务不会启动。",
+    blockedBy: (t) => `等待 ${t}`,
+    dependsOnAria: (t) => `依赖 ${t}`,
+    conflictsHeading: (n) => `冲突文件（${n}）`,
+    conflictFileAria: (p) => `冲突文件 ${p}`,
+    empty: "暂无工作项。",
+    actionAria: (a, t) => `${a}：${t}`,
+    statusAnnouncement: (t, s) => `${t} 现在${s}`,
+  },
+  verificationReport: {
+    title: "验收报告",
+    passed: "通过",
+    failed: "失败",
+    unverified: "未验证",
+    running: "运行中",
+    summaryAria: (p, f, u, t) => `${t} 项检查中 ${p} 项通过、${f} 项失败、${u} 项未验证`,
+    ringCaption: "通过",
+    rerun: "重新运行",
+    rerunning: "运行中…",
+    archive: "归档证据",
+    archived: "已归档",
+    expandAria: (n) => `展开或收起 ${n} 的详情`,
+    detailHeading: "详情",
+    evidenceHeading: "证据",
+    screenshotAlt: (n) => `${n} 的截图证据`,
+    openScreenshot: "查看大图",
+    noDetail: "暂无更多详情。",
+    empty: "暂无验收检查。",
+    announceDone: (p, f, u) => `验收已更新：${p} 通过，${f} 失败，${u} 未验证`,
+    announceArchived: "证据已归档",
+  },
+  diffAnnotation: {
+    kindFix: "修复",
+    kindQuestion: "疑问",
+    kindNit: "细节",
+    annotate: (n) => `批注第 ${n} 行`,
+    kindPickerAria: "批注类型",
+    placeholder: "说明需要修改的地方…",
+    add: "添加批注",
+    cancel: "取消",
+    composerHint: "⌘/Ctrl + Enter 添加 · Esc 取消",
+    fileToggleAria: (p, e) => `${e ? "收起" : "展开"} ${p}`,
+    fileStats: (a, d) => `+${a} −${d}`,
+    lineAdded: "新增",
+    lineRemoved: "删除",
+    threadAria: (c) => `此行有 ${c} 条批注`,
+    summaryEmpty: "暂无批注。悬停某一行并点击 + 开始。",
+    summary: (t, f, q, n) => `${t} 条批注 · ${f} 修复 · ${q} 疑问 · ${n} 细节`,
+    submit: "提交返工",
+    submitted: "已请求返工",
+    announceAdded: (k) => `已添加「${k}」批注`,
+    announceSubmitted: (c) => `已提交返工请求，共 ${c} 条批注`,
+    empty: "没有变更文件。",
+  },
+  briefingDigest: {
+    title: "简报摘要",
+    decisionsCount: (c) => `${c} 项决策`,
+    approvalsCount: (c) => `${c} 项审批`,
+    quietHoursChip: (h) => `免打扰 ${h}`,
+    quietHoursAria: (h) => `免打扰时段 ${h}`,
+    quotaLabel: "每日打扰配额",
+    quotaValue: (u, l) => `已用 ${u} / ${l}`,
+    quotaAria: (u, l) => `每日打扰配额：已使用 ${u} / ${l}`,
+    kindDecision: "决策",
+    kindApproval: "审批",
+    kindInfo: "通知",
+    priorityP1: "P1",
+    reversible: "可回滚",
+    irreversible: "不可逆",
+    openItemAria: (t) => `打开 ${t}`,
+    itemsListAria: "简报事项列表",
+    proposalsHeading: (c) => `策略调优建议（${c}）`,
+    confirmProposal: "采纳",
+    dismissProposal: "忽略",
+    confirmProposalAria: (t) => `采纳建议：${t}`,
+    dismissProposalAria: (t) => `忽略建议：${t}`,
+    emptyItems: "当前没有阻塞在你这里的事项，Agent 正按策略运行。",
+    announceItemOpened: (t) => `已打开「${t}」`,
+    announceProposalConfirmed: (t) => `已采纳建议：${t}`,
+    announceProposalDismissed: (t) => `已忽略建议：${t}`,
+  },
+  sessionSidebar: {
+    sidebarAria: "Agent 会话列表",
+    searchPlaceholder: "搜索会话…",
+    searchAria: "搜索会话",
+    clearSearchAria: "清空搜索词",
+    clearSearch: "清除筛选",
+    groupToday: "今天",
+    groupYesterday: "昨天",
+    groupEarlier: "更早",
+    ungroupedProject: "默认项目",
+    unreadAria: "有未读更新",
+    attentionBadge: "等你处理",
+    rename: "重命名",
+    renameAria: (t) => `重命名 ${t}`,
+    renameInputAria: "会话标题",
+    saveRename: "保存标题",
+    archive: "归档",
+    archiveAria: (t) => `归档 ${t}`,
+    delete: "删除",
+    deleteAria: (t) => `删除 ${t}`,
+    confirmDeletePrompt: "确认删除此会话？",
+    confirmDelete: "删除",
+    cancel: "取消",
+    emptySessions: "暂无活跃会话。",
+    emptyFiltered: "没有匹配的会话。",
+    executorOnline: "执行器在线",
+    executorOffline: "执行器离线",
+    executorCount: (online, total) => `${online} / ${total} 在线`,
+    announceSelected: (t) => `已切换到会话：${t}`,
+    announceRenamed: (t) => `会话已重命名为：${t}`,
+    announceArchived: (t) => `已归档会话：${t}`,
+    announceDeleted: (t) => `已删除会话：${t}`,
+  },
+  executorCard: {
+    stateReady: "就绪",
+    stateNotInstalled: "未安装",
+    stateNotLoggedIn: "未登录",
+    stateDisabled: "已停用",
+    stateError: "异常",
+    enabledLabel: "已启用",
+    disabledLabel: "已停用",
+    toggleAria: (label) => `启停执行器 ${label}`,
+    pathLabel: "路径",
+    pathUnset: "未在 $PATH 中找到",
+    versionLabel: "版本",
+    versionUnset: "—",
+    modelLabel: "模型",
+    sandboxAvailable: "沙箱可用",
+    sandboxUnavailable: "无沙箱隔离",
+    sandboxUnknown: "沙箱未检测",
+    probe: "探测环境",
+    probing: "探测中…",
+    selfTest: "自检",
+    selfTesting: "自检中…",
+    selfTestPassed: "自检通过",
+    selfTestFailed: "自检失败",
+    defaultPassDetail: (label) => `${label} CLI 响应耗时 42ms · 鉴权与标准流正常`,
+    defaultFailDetail: (label, state) =>
+      state === "not-logged-in"
+        ? `${label} 登录态缺失，请在终端完成登录授权`
+        : state === "not-installed"
+          ? `未能在系统 PATH 中定位 ${label} 可执行文件`
+          : `${label} 健康检查返回非零退出码`,
+    announceEnabled: (label) => `已启用执行器 ${label}`,
+    announceDisabled: (label) => `已停用执行器 ${label}`,
+    announceProbed: (label) => `已完成执行器探测：${label}`,
+    announceSelfTest: (label, ok, detail) =>
+      `${label} 自检${ok ? "通过" : "失败"}：${detail}`,
+  },
+  mcpServerCard: {
+    statusConnected: "已连接",
+    statusDisconnected: "未连接",
+    statusError: "连接异常",
+    transportLabel: "传输协议",
+    transportGroupAria: (name) => `${name} 传输协议`,
+    transportStdio: "stdio",
+    transportHttp: "http",
+    transportSse: "sse",
+    trustLabel: "信任级别",
+    trustGroupAria: (name) => `${name} 信任级别`,
+    trustReadOnly: "只读",
+    trustConfirm: "需确认",
+    trustWrite: "允许写入",
+    toolsHeading: (count) => `可用工具（${count}）`,
+    toolsEmpty: "当前服务未声明任何工具。",
+    secretsHeading: (count) => `密钥配置（${count}）`,
+    secretWriteOnlyTag: "仅写入",
+    secretSavedTag: "已保存",
+    secretPlaceholder: "输入新密钥值（保存后不回显）…",
+    secretInputAria: (secretName) => `设置密钥 ${secretName} 的仅写入值`,
+    secretSave: "保存",
+    secretSaving: "保存中…",
+    secretSaveAria: (secretName) => `保存密钥 ${secretName}`,
+    testConnection: "测试连接",
+    testingConnection: "测试中…",
+    testPassed: "握手成功",
+    testFailed: "连接失败",
+    defaultTestPassDetail: (_name, transport, toolCount) =>
+      `${transport.toUpperCase()} 握手通过 · 已发现 ${toolCount} 个工具（34ms）`,
+    defaultTestFailDetail: (name) =>
+      `无法连接 ${name} 端点，请检查传输配置或密钥凭证`,
+    announceTransportChanged: (name, transportLabel) =>
+      `${name} 传输协议已切换为 ${transportLabel}`,
+    announceTrustChanged: (name, trustLabel) =>
+      `${name} 信任级别已切换为 ${trustLabel}`,
+    announceSecretSaved: (secretName) => `已保存仅写入密钥 ${secretName}`,
+    announceTestResult: (name, ok, detail) =>
+      `${name} 连接测试${ok ? "通过" : "失败"}：${detail}`,
+  },
 };
 
 const zh: ShowcaseMessages = {
@@ -2417,7 +3205,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "40 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "48 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     navAriaLabel: "组件导航",
@@ -2454,6 +3242,10 @@ const zh: ShowcaseMessages = {
         { id: "agent-memory", label: "Agent 记忆" },
         { id: "schedule-card", label: "定时任务" },
         { id: "sandbox-card", label: "沙箱环境" },
+        { id: "verification-report", label: "验收报告" },
+        { id: "briefing-digest", label: "简报摘要" },
+        { id: "executor-card", label: "执行器" },
+        { id: "mcp-server-card", label: "MCP 服务" },
       ],
     },
     {
@@ -2470,6 +3262,9 @@ const zh: ShowcaseMessages = {
         { id: "voice-waveform", label: "语音波形" },
         { id: "citation-sources", label: "引用来源" },
         { id: "prompt-editor", label: "提示词编辑" },
+        { id: "question-wizard", label: "问题向导" },
+        { id: "plan-workbench", label: "计划工作台" },
+        { id: "session-sidebar", label: "会话侧栏" },
       ],
     },
     {
@@ -2484,14 +3279,15 @@ const zh: ShowcaseMessages = {
         { id: "terminal-view", label: "终端" },
         { id: "settings-panel", label: "设置面板" },
         { id: "empty-state", label: "空状态" },
+        { id: "diff-annotation", label: "差异批注" },
       ],
     },
   ],
   hero: {
-    badge: "40 个开源组件 · React 19 · TypeScript · 零样式依赖 · MIT",
+    badge: "48 个开源组件 · React 19 · TypeScript · 零样式依赖 · MIT",
     title: "给 AI Agent 产品的界面组件",
     subtitle:
-      "工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。40 个单文件自包含组件，MIT 开源。",
+      "工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。48 个单文件自包含组件，MIT 开源。",
     installCmd: "复制你需要的组件文件",
     copy: "复制",
     copied: "已复制",
@@ -2938,6 +3734,101 @@ const zh: ShowcaseMessages = {
         ["onChange / onVariablesChange", "回调", "模板与变量变更回调"],
       ],
       code: `<PromptEditor version="v2.4"\n  defaultValue="你是一名 {{role}}…"\n  variables={[{ name: "role",\n    value: "资深代码审查员" }]}\n  onChange={setPrompt} />`,
+    },
+    "question-wizard": {
+      subtitle: "多问题 Agent 提问向导",
+      desc: "把 Agent 提问卡扩展为分步向导：顶部进度条，一次一题并带滑动切换，编号选项卡支持键盘 1–9 选择，附“用自己的话回答”输入行，上一步 / 跳过 / 下一步，末尾汇总确认页（可逐项修改），提交后折叠为已回答摘要。提供提问、计划、决策三种强调色。",
+      props: [
+        ["questions", "WizardQuestion[]", "id、标题、说明、选项、allowFreeText、required"],
+        ["variant", '"question"|"plan"|"decision"', "强调色与角标文案"],
+        ["onSubmit", "(answers: WizardAnswer[]) => void", "在确认页提交"],
+        ["onSkip / onCancel", "(id) => void / () => void", "跳过可选题；关闭向导（Esc）"],
+        ["submitting / labels", "boolean / QuestionWizardLabels", "提交中状态；可选文案覆盖（默认英文）"],
+      ],
+      code: `<QuestionWizard\n  variant="decision"\n  questions={[{ id: "db", title: "选择哪种存储？",\n    options: [{ id: "pg", label: "Postgres" },\n      { id: "sqlite", label: "SQLite" }] }]}\n  onSubmit={(answers) => send(answers)}\n  onCancel={close} />`,
+    },
+    "plan-workbench": {
+      subtitle: "带依赖关系的计划工作台",
+      desc: "并行 Agent 工作项工作台：卡片之间以整像素对齐的依赖连线相连，状态胶囊覆盖排队 → 运行 → 验证 → 评审 → 已合并（以及失败 / 已丢弃），冲突文件以琥珀色标签标出，按状态给出验证、评审、合并、丢弃、重试按钮，另有暂停派发开关与合并进度头部。状态变化时卡片使用 Motion 布局动画。",
+      props: [
+        ["items", "WorkItem[]", "id、标题、状态、dependsOn、conflictFiles、executor、verifyCommand"],
+        ["onVerify / onReview / onMerge", "(id: string) => void", "各状态下的操作回调"],
+        ["onDiscard / onRetry", "(id: string) => void", "丢弃工作项或重新排队失败项"],
+        ["dispatchPaused / onToggleDispatch", "boolean / (paused) => void", "排队项的暂停派发开关"],
+        ["labels", "PlanWorkbenchLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<PlanWorkbench\n  items={items}\n  dispatchPaused={paused}\n  onToggleDispatch={setPaused}\n  onVerify={verify} onReview={review}\n  onMerge={merge} onDiscard={drop} onRetry={retry} />`,
+    },
+    "verification-report": {
+      subtitle: "带证据的验收检查",
+      desc: "验收断言报告：动画分段环与计数汇总通过 / 失败 / 未验证，检查项依次入场并可展开查看输出详情、失败分类标签和截图证据；重新运行带运行中状态，归档证据可一键留存。",
+      props: [
+        ["checks", "VerificationCheck[]", "id、name、status（passed | failed | unverified | running）、detail、category、screenshotUrl"],
+        ["onRerun", "() => void | Promise", "重新运行全部检查；返回 Promise 时按钮保持忙碌"],
+        ["onArchiveEvidence", "() => void", "归档当前证据"],
+        ["labels", "VerificationReportLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<VerificationReport\n  checks={[\n    { id: "a1", name: "登录返回 200",\n      status: "passed" },\n    { id: "a2", name: "限流响应头",\n      status: "failed", category: "断言",\n      detail: "缺少 Retry-After" },\n  ]}\n  onRerun={rerun}\n  onArchiveEvidence={archive} />`,
+    },
+    "diff-annotation": {
+      subtitle: "行内评审批注",
+      desc: "统一 diff 视图：绿 / 红行高亮与双列行号。悬停（或聚焦）某行显示 + 按钮，打开带「修复 / 疑问 / 细节」选择的行内输入框；批注以线程形式挂在该行下，文件可用 Motion 折叠，底部汇总数量并提供「提交返工」按钮。",
+      props: [
+        ["files", "{ path, lines: { type, text, oldNo?, newNo? }[] }[]", "Diff 内容；type 为 add | del | ctx"],
+        ["annotations", "{ id, file, lineIndex, kind, text }[]", "受控批注（省略则内部管理）"],
+        ["onAddAnnotation", "(file, lineIndex, kind, text) => void", "添加批注时触发"],
+        ["onSubmitRework", "() => void", "底部「提交返工」按钮"],
+        ["labels", "DiffAnnotationLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<DiffAnnotation\n  files={files}\n  annotations={notes}\n  onAddAnnotation={(file, i, kind, text) =>\n    setNotes((n) => [...n, { id: uid(), file,\n      lineIndex: i, kind, text }])}\n  onSubmitRework={sendRework} />`,
+    },
+    "briefing-digest": {
+      subtitle: "待你处理的简报与配额",
+      desc: "聚合待决策、待审批与进展通知的简报卡片：顶栏展示决策 / 审批计数与免打扰时段标签，下方配每日打扰配额进度条；列表自动将 P1 置顶并展示类型图标与可回滚标记，底部策略调优建议支持采纳或忽略（带 Motion 退出动画）。",
+      props: [
+        ["items", "BriefingItem[]", "id、title、kind（decision | approval | info）、priority（p1 | normal）、age?、reversible?"],
+        ["quota, quietHours", "{ used, limit }, string", "每日打扰配额进度条与免打扰时段"],
+        ["proposals", "{ id, text }[]", "底部策略调优建议卡片"],
+        ["onConfirmProposal", "(id: string) => void", "采纳建议回调（另有 onDismissProposal）"],
+        ["onOpenItem, labels", "(id) => void, Labels", "打开事项回调；可选文案覆盖"],
+      ],
+      code: `<BriefingDigest\n  items={items}\n  quota={{ used: 5, limit: 8 }}\n  quietHours="22:00–08:00"\n  proposals={proposals}\n  onOpenItem={openItem}\n  onConfirmProposal={applyRule}\n  onDismissProposal={dismissRule} />`,
+    },
+    "session-sidebar": {
+      subtitle: "分组会话侧边栏",
+      desc: "Agent 会话侧边栏：支持即时搜索过滤、按项目或时间分组与吸顶组头、弹簧滑动激活竖条、未读蓝点与「等你处理」徽标，悬停或聚焦露出重命名、归档与行内二次确认删除按钮，底栏展示执行器在线状态。",
+      props: [
+        ["sessions", "SessionItem[]", "id、title、project?、updatedAt?、unread?、attention?、executorOnline?"],
+        ["groupBy", '"project" | "time"', "按项目名或时间分段分组"],
+        ["activeId, query", "string", "受控选中项与搜索词（配 onQueryChange）"],
+        ["onSelect, onRename", "(id, title?) => void", "切换会话或保存行内重命名"],
+        ["onArchive, onDelete", "(id: string) => void", "归档或确认删除（另有可选 labels）"],
+      ],
+      code: `<SessionSidebar\n  sessions={sessions}\n  groupBy="project"\n  activeId={activeId}\n  onSelect={setActiveId}\n  onRename={renameSession}\n  onArchive={archiveSession}\n  onDelete={deleteSession} />`,
+    },
+    "executor-card": {
+      subtitle: "CLI 执行器生命周期与自检",
+      desc: "本地 CLI Agent 执行器状态卡片：覆盖就绪、未安装、未登录、已停用、异常五态动画胶囊与图标，等宽展示可执行路径与版本号，配模型与沙箱可用性标签、弹簧启停开关，以及带旋转加载与行内诊断结果的「探测环境 / 自检」按钮。",
+      props: [
+        ["executor", "ExecutorInfo", "id、label、path?、version?、state、model?、sandboxAvailable?、errorReason?"],
+        ["onProbe", "(id: string) => void | Promise", "重新探测二进制路径、版本与登录态"],
+        ["onSelfTest", "(id: string) => void | Promise", "执行端到端健康自检"],
+        ["onToggleEnabled", "(id: string, enabled: boolean) => void", "启用或停用该执行器"],
+        ["selfTestResult / probing", "{ ok, detail } / boolean", "受控自检结果与探测加载态（另有可选 labels）"],
+      ],
+      code: `<ExecutorCard\n  executor={{\n    id: "claude-code", label: "Claude Code",\n    path: "/opt/homebrew/bin/claude",\n    version: "1.0.28", state: "ready",\n    model: "claude-sonnet-4-5",\n    sandboxAvailable: true,\n  }}\n  onProbe={probeCli}\n  onSelfTest={runSelfTest}\n  onToggleEnabled={toggleExecutor} />`,
+    },
+    "mcp-server-card": {
+      subtitle: "MCP 服务端点、信任分级与仅写入密钥",
+      desc: "Model Context Protocol 服务配置卡片：顶栏实时连接状态点，传输协议（stdio / http / sse）与信任级别（只读 / 需确认 / 允许写入）滑动分段标签，Motion 平滑展开的工具列表，绝不回显明文的仅写入密钥行，以及连接握手测试与结果反馈。",
+      props: [
+        ["server", "McpServerInfo", "id、name、transport、trust、status、tools?、secrets?"],
+        ["onTest", "(id: string) => void | Promise", "触发连接握手与工具发现测试"],
+        ["onToggleTrust", "(id: string, trust: McpTrustLevel) => void", "切换工具调用信任级别"],
+        ["onSaveSecret", "(id, secretName, value) => void", "提交仅写入密钥值"],
+        ["testing / labels", "boolean / McpServerCardLabels", "受控测试加载态与可选文案覆盖"],
+      ],
+      code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
   },
   demos: {
@@ -3672,6 +4563,325 @@ const zh: ShowcaseMessages = {
           ].join("\n"),
         },
       ],
+    },
+    questionWizard: {
+      title: "开始迁移之前",
+      questions: [
+        {
+          id: "store",
+          title: "会话缓存应使用哪种数据库？",
+          description: "这会决定驱动选型与回滚方案。",
+          required: true,
+          options: [
+            { id: "redis", label: "Redis", description: "速度快、数据易失，技术栈中已有" },
+            { id: "postgres", label: "Postgres", description: "持久可靠，少运维一个服务" },
+            { id: "sqlite", label: "SQLite", description: "本地文件，单节点最简单" },
+          ],
+        },
+        {
+          id: "scope",
+          title: "我可以改动多少旧代码？",
+          options: [
+            { id: "minimal", label: "只改缓存层" },
+            { id: "adapters", label: "缓存层及其适配器" },
+            { id: "all", label: "所有读取会话的代码" },
+          ],
+          allowFreeText: true,
+        },
+        {
+          id: "notes",
+          title: "还有其他需要我注意的吗？",
+          description: "可选。约束条件、截止时间或需要避开的文件。",
+        },
+      ],
+    },
+    planWorkbench: {
+      advance: "推进模拟",
+      advanceHint: "把运行中 → 验证中 → 待评审，并启动已解除阻塞的排队项。",
+      reset: "重置",
+      flakyNote: "提示：“清理旧请求头”首次验证会失败，重试后通过。",
+      items: [
+        { id: "p1", title: "抽取限流中间件", status: "merged", executor: "claude-code" },
+        { id: "p2", title: "新增滑动窗口限流器", status: "running", dependsOn: ["p1"], executor: "codex", verifyCommand: "pnpm test limiter" },
+        { id: "p3", title: "把限流器接入网关路由", status: "queued", dependsOn: ["p2"], executor: "claude-code", conflictFiles: ["src/gateway/routes.ts"] },
+        { id: "p4", title: "更新配置 schema 与文档", status: "review", dependsOn: ["p1"], executor: "gemini-cli", verifyCommand: "pnpm test config", conflictFiles: ["src/config/limits.json", "docs/limits.md"] },
+        { id: "p5", title: "压力测试套件", status: "queued", dependsOn: ["p3", "p4"], executor: "codex", verifyCommand: "pnpm test:load" },
+        { id: "p6", title: "清理旧请求头", status: "queued", executor: "claude-code", verifyCommand: "pnpm lint" },
+      ],
+    },
+    verificationReport: {
+      rerunNote: "重新运行：限流检查第二次通过，看板检查仍然超时。",
+      reset: "重置",
+      checks: [
+        { id: "v1", name: "登录返回 200 并下发会话 Cookie", status: "passed", detail: "POST /api/login → 200（84ms）\nSet-Cookie: sid=…; HttpOnly; SameSite=Lax", screenshotUrl: demoShot("登录返回 2", "ok") },
+        { id: "v2", name: "限流触发 429 时返回 Retry-After", status: "failed", category: "断言失败", detail: "期望响应头包含 Retry-After\n实际收到：content-type、x-request-id", screenshotUrl: demoShot("限流触发 4", "bad") },
+        { id: "v3", name: "用量看板 2 秒内完成渲染", status: "failed", category: "超时", detail: "等待 [data-testid=usage-chart] 超过 5000ms 仍未出现", screenshotUrl: demoShot("用量看板 2", "bad") },
+        { id: "v4", name: "深色主题文字对比度 ≥ 4.5:1", status: "unverified" },
+        { id: "v5", name: "空状态文案与规格一致", status: "passed", detail: "标题与提示文案与已确认文本一致。" },
+      ],
+    },
+    diffAnnotation: {
+      hint: "悬停某一行并点击 + 添加「修复 / 疑问 / 细节」批注，然后提交返工。",
+      submittedNote: "返工请求已发送给 Agent。",
+      files: [
+        {
+          path: "src/gateway/rateLimiter.ts",
+          lines: [
+            { type: "ctx", text: "export function allowRequest(key: string, now = Date.now()) {", oldNo: 12, newNo: 12 },
+            { type: "del", text: "  const bucket = counters.get(key) ?? 0;", oldNo: 13 },
+            { type: "del", text: "  if (bucket >= MAX_PER_MINUTE) return false;", oldNo: 14 },
+            { type: "add", text: "  const hits = (windows.get(key) ?? []).filter((t) => now - t < WINDOW_MS);", newNo: 13 },
+            { type: "add", text: "  if (hits.length >= MAX_PER_MINUTE) {", newNo: 14 },
+            { type: "add", text: "    return { ok: false, retryAfterMs: WINDOW_MS - (now - hits[0]) };", newNo: 15 },
+            { type: "add", text: "  }", newNo: 16 },
+            { type: "add", text: "  windows.set(key, [...hits, now]);", newNo: 17 },
+            { type: "add", text: "  return { ok: true };", newNo: 18 },
+            { type: "ctx", text: "}", oldNo: 15, newNo: 19 },
+          ],
+        },
+        {
+          path: "src/gateway/routes.ts",
+          lines: [
+            { type: "ctx", text: "router.use(async (req, res, next) => {", oldNo: 31, newNo: 31 },
+            { type: "add", text: "  const result = allowRequest(req.workspaceId);", newNo: 32 },
+            { type: "add", text: "  if (!result.ok) {", newNo: 33 },
+            { type: "add", text: "    res.set(\"Retry-After\", String(Math.ceil(result.retryAfterMs / 1000)));", newNo: 34 },
+            { type: "add", text: "    return res.status(429).end();", newNo: 35 },
+            { type: "add", text: "  }", newNo: 36 },
+            { type: "ctx", text: "  next();", oldNo: 32, newNo: 37 },
+            { type: "ctx", text: "});", oldNo: 33, newNo: 38 },
+          ],
+        },
+      ],
+      annotations: [
+        { id: "n1", file: "src/gateway/rateLimiter.ts", lineIndex: 4, kind: "question", text: "这个窗口是按工作区还是按 key 计？规格里写的是按工作区。" },
+      ],
+    },
+    briefingDigest: {
+      quota: { used: 5, limit: 8 },
+      quietHours: "22:00–08:00",
+      simulateInterrupt: "+ 模拟一条 P1 打断",
+      hint: "点击任意事项查看，采纳或忽略底部的调优建议，也可模拟新 P1 打断观察排序与配额变化。",
+      openedNote: (title) => `已打开事项：「${title}」`,
+      confirmedNote: (text) => `策略已生效：${text}`,
+      dismissedNote: (text) => `已忽略建议：${text}`,
+      items: [
+        {
+          id: "b1",
+          title: "选择会话存储的故障切换可用区",
+          kind: "decision",
+          priority: "normal",
+          age: "28 分钟前",
+          reversible: true,
+        },
+        {
+          id: "b2",
+          title: "在生产库删除旧表 rate_counters",
+          kind: "approval",
+          priority: "p1",
+          age: "6 分钟前",
+          reversible: false,
+        },
+        {
+          id: "b3",
+          title: "夜间回归测试 42 个套件全部通过",
+          kind: "info",
+          priority: "normal",
+          age: "1 小时前",
+        },
+        {
+          id: "b4",
+          title: "批准轮换出站 Webhook 签名密钥",
+          kind: "approval",
+          priority: "normal",
+          age: "45 分钟前",
+          reversible: true,
+        },
+        {
+          id: "b5",
+          title: "确认 429 响应的退避重试策略",
+          kind: "decision",
+          priority: "p1",
+          age: "12 分钟前",
+          reversible: true,
+        },
+      ],
+      extraItem: {
+        id: "b6",
+        title: "批准推送紧急热修标签 v0.4.3",
+        kind: "approval",
+        priority: "p1",
+        age: "刚刚",
+        reversible: false,
+      },
+      proposals: [
+        {
+          id: "tp1",
+          text: "免打扰时段内自动批准只读 Postgres EXPLAIN 查询。",
+        },
+        {
+          id: "tp2",
+          text: "将普通优先级的通知汇总到次日 08:30 早间简报。",
+        },
+      ],
+    },
+    sessionSidebar: {
+      groupByAria: "会话分组方式",
+      groupByOptions: [
+        { value: "project", label: "按项目" },
+        { value: "time", label: "按时间" },
+      ],
+      frameEyebrow: "当前工作区会话",
+      onlineChip: "执行器已连接",
+      offlineChip: "执行器休眠中",
+      attentionCallout: "阻塞中——该会话有一项审批或提问正等待你处理。",
+      readyCallout: "Agent 循环正常——可随时继续下达指令。",
+      emptySelection: "请从左侧边栏选择一个会话。",
+      statusIdle: "悬停会话行可重命名、归档，或带行内确认地删除。",
+      statusSelected: (title) => `已切换到「${title}」。`,
+      statusRenamed: (title) => `已重命名为「${title}」。`,
+      statusArchived: (title) => `已归档「${title}」。`,
+      statusDeleted: (title) => `已删除「${title}」。`,
+      sessions: [
+        {
+          id: "s1",
+          title: "上线滑动窗口限流器",
+          project: "gateway-v2",
+          updatedAt: "4 分钟前",
+          attention: true,
+          unread: true,
+          executorOnline: true,
+        },
+        {
+          id: "s2",
+          title: "轮换 Webhook HMAC 签名密钥",
+          project: "gateway-v2",
+          updatedAt: "昨天",
+          executorOnline: true,
+        },
+        {
+          id: "s3",
+          title: "第六批人机协同组件开发",
+          project: "mauvi-ui",
+          updatedAt: "22 分钟前",
+          unread: true,
+          executorOnline: true,
+        },
+        {
+          id: "s4",
+          title: "审查减弱动态效果过渡曲线",
+          project: "mauvi-ui",
+          updatedAt: "2 小时前",
+          executorOnline: true,
+        },
+        {
+          id: "s5",
+          title: "迁移在线示例到 React 19",
+          project: "docs-site",
+          updatedAt: "昨天",
+          attention: true,
+          executorOnline: false,
+        },
+        {
+          id: "s6",
+          title: "缩减冷启动包体积",
+          project: "docs-site",
+          updatedAt: "4 天前",
+          executorOnline: false,
+        },
+      ],
+    },
+    executorCard: {
+      switcherAria: "选择 CLI 执行器预设",
+      presets: [
+        {
+          id: "claude-code",
+          label: "Claude Code",
+          path: "/opt/homebrew/bin/claude",
+          version: "1.0.28",
+          state: "ready",
+          model: "claude-sonnet-4-5",
+          sandboxAvailable: true,
+        },
+        {
+          id: "codex-cli",
+          label: "Codex CLI",
+          path: "/usr/local/bin/codex",
+          version: "0.42.1",
+          state: "not-logged-in",
+          model: "codex-mini-latest",
+          sandboxAvailable: true,
+          errorReason: "OAuth 会话已过期——请在终端执行 `codex login` 后点击「探测环境」。",
+        },
+        {
+          id: "gemini-cli",
+          label: "Gemini CLI",
+          state: "not-installed",
+          sandboxAvailable: false,
+          errorReason: "未在 /usr/local/bin 或 ~/.local/bin 中找到 `gemini` 可执行文件。",
+        },
+      ],
+      probedReady: (label) => ({
+        id: label.toLowerCase().replace(/\s+/g, "-"),
+        label,
+        path: `/usr/local/bin/${label.split(" ")[0].toLowerCase()}`,
+        version: "1.2.0",
+        state: "ready",
+        model: "default-pro",
+        sandboxAvailable: true,
+      }),
+      selfTestPass: (label, model) => ({
+        ok: true,
+        detail: `${label} 标准流往返响应正常（38ms）${model ? ` · 模型 ${model}` : ""}`,
+      }),
+      selfTestFail: (_label, reason) => ({
+        ok: false,
+        detail: reason || "健康检查退出码为 1——请检查登录凭证与可执行权限。",
+      }),
+      hint: "切换上方预设可预览五种生命周期状态，也可点击「探测环境」「自检」与右上角启停开关。",
+      noteToggled: (label, enabled) => `${label} 已${enabled ? "启用" : "停用"}。`,
+      noteProbed: (label) => `已探测 ${label}——二进制路径与会话状态已刷新为就绪。`,
+      noteTested: (label, ok) => `${label} 自检${ok ? "已通过" : "发现异常"}。`,
+    },
+    mcpServerCard: {
+      switcherAria: "选择 MCP 服务预设",
+      servers: [
+        {
+          id: "github-mcp",
+          name: "GitHub MCP",
+          transport: "http",
+          trust: "confirm",
+          status: "connected",
+          tools: [
+            "list_pull_requests",
+            "get_pull_request_diff",
+            "create_issue_comment",
+            "search_code",
+            "get_commit_status",
+            "list_workflow_runs",
+          ],
+          secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN", "WEBHOOK_SIGNING_SECRET"],
+        },
+        {
+          id: "postgres-ro",
+          name: "Postgres 数仓",
+          transport: "stdio",
+          trust: "read-only",
+          status: "error",
+          tools: ["query_readonly", "list_schemas", "describe_table", "explain_plan"],
+          secrets: ["DATABASE_READONLY_URL"],
+        },
+      ],
+      hint: "可展开可用工具、切换传输协议与信任级别、写入新密钥（保存后立即清空输入框），或测试连接握手。",
+      testOkDetail: (_name, transport, count) =>
+        `${transport.toUpperCase()} 握手正常 · 31ms 内校验 ${count} 个工具`,
+      testErrDetail: (name) =>
+        `${name} 鉴权失败——请先在上方保存有效密钥后再重新测试连接。`,
+      noteTrust: (name, trust) => `${name} 信任级别已更新为「${trust}」。`,
+      noteSecret: (name, secretName) =>
+        `已为 ${name} 写入密钥 ${secretName}（界面不保留明文）。`,
+      noteTested: (name, ok) =>
+        `${name} 连接测试${ok ? "成功" : "失败——保存密钥后可恢复连接"}。`,
     },
   },
   componentLabels: zhComponentLabels,

@@ -38,3 +38,11 @@ export { VoiceWaveform, type VoiceWaveformProps, type VoiceWaveformLabels } from
 export { CitationSources, type CitationSourcesProps, type CitationSourcesLabels, type CitationSourceItem, type CitationSegment } from "./components/CitationSources";
 export { SandboxCard, type SandboxCardProps, type SandboxCardLabels, type SandboxFileChange, type SandboxStatus } from "./components/SandboxCard";
 export { PromptEditor, type PromptEditorProps, type PromptEditorLabels, type PromptVariable, type PromptVersion } from "./components/PromptEditor";
+export { QuestionWizard, type QuestionWizardProps, type QuestionWizardLabels, type QuestionWizardVariant, type WizardQuestion, type WizardOption, type WizardAnswer } from "./components/QuestionWizard";
+export { PlanWorkbench, type PlanWorkbenchProps, type PlanWorkbenchLabels, type WorkItem, type WorkItemStatus } from "./components/PlanWorkbench";
+export { VerificationReport, type VerificationReportProps, type VerificationReportLabels, type VerificationCheck, type VerificationStatus } from "./components/VerificationReport";
+export { DiffAnnotation, type DiffAnnotationProps, type DiffAnnotationLabels, type DiffAnnotationFile, type DiffAnnotationLine, type DiffAnnotationNote, type AnnotationKind } from "./components/DiffAnnotation";
+export { BriefingDigest, type BriefingDigestProps, type BriefingDigestLabels, type BriefingItem, type BriefingItemKind, type BriefingPriority, type BriefingQuota, type BriefingProposal } from "./components/BriefingDigest";
+export { SessionSidebar, type SessionSidebarProps, type SessionSidebarLabels, type SessionItem, type SessionGroupBy } from "./components/SessionSidebar";
+export { ExecutorCard, type ExecutorCardProps, type ExecutorCardLabels, type ExecutorInfo, type ExecutorState, type ExecutorSelfTestResult } from "./components/ExecutorCard";
+export { McpServerCard, type McpServerCardProps, type McpServerCardLabels, type McpServerInfo, type McpTransport, type McpTrustLevel, type McpConnectionStatus, type McpConnectionTestResult } from "./components/McpServerCard";
