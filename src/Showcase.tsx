@@ -1,31 +1,53 @@
-import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { IconArrowUpRight } from "./components/icons";
 import { CodeBlock } from "./components/CodeBlock";
 import { useI18n } from "./i18n";
 import type { SectionId } from "./i18n/messages";
+import { Installation, registry, sourceUrl } from "./Installation";
 
-const repository = "https://github.com/JZDKG/mauvi-ui";
-export const sourceUrl = `${repository}/tree/main/src/components`;
-
-export function ComponentDirectory() {
-  const { t } = useI18n();
+export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) {
+  const { t, locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [current, setCurrent] = useState<string>();
   const [query, setQuery] = useState("");
   const needle = query.toLowerCase().replace(/[\s-]/g, "");
   const groups = t.navGroups.map(({ items, ...group }) => ({
     ...group,
     items: items.filter(({ id, label }) =>
-      [id, label, t.sections[id].subtitle, group.label].some((text) =>
-        text.toLowerCase().replace(/[\s-]/g, "").includes(needle),
-      ),
+      [
+        id,
+        label,
+        t.sections[id].subtitle,
+        group.label,
+        t.sections[id].desc,
+        t.sections[id].keywords ?? "",
+      ].some((text) => text.toLowerCase().replace(/[\s-]/g, "").includes(needle)),
     ),
   }));
   const first = groups.find((group) => group.items.length)?.items[0];
-  const open = () => {
+  const open = useCallback(() => {
+    // Use the visible section even after scrolling away from a deep link.
+    const anchor = window.innerHeight / 3;
+    const current = Array.from(document.querySelectorAll("section.sec")).find((section) => {
+      const rect = section.getBoundingClientRect();
+      return rect.top <= anchor && rect.bottom > anchor;
+    });
+    setCurrent(current?.id);
     dialog.current?.showModal();
     input.current?.focus();
-  };
+  }, []);
+  useImperativeHandle(ref, () => ({ open }), [open]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (
@@ -48,7 +70,12 @@ export function ComponentDirectory() {
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [open]);
+  useEffect(() => {
+    if (dialog.current?.open && !query) {
+      dialog.current.querySelector('[aria-current="location"]')?.scrollIntoView({ block: "nearest" });
+    }
+  }, [current, query]);
   const select = (id: SectionId) => {
     dialog.current?.close();
     const target = document.getElementById(id);
@@ -84,7 +111,10 @@ export function ComponentDirectory() {
         ref={dialog}
         className="directory"
         aria-label={t.topbar.navAriaLabel}
-        onClose={() => setQuery("")}
+        onClose={() => {
+          setQuery("");
+          setCurrent(undefined);
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
@@ -127,6 +157,7 @@ export function ComponentDirectory() {
                       <a
                         href={`#${id}`}
                         key={id}
+                        aria-current={current === id ? "location" : undefined}
                         onClick={(e) => {
                           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                           e.preventDefault();
@@ -134,7 +165,7 @@ export function ComponentDirectory() {
                         }}
                       >
                         {label}
-                        <span>{t.sections[id].subtitle}</span>
+                        <span>{locale === "zh" ? registry.get(id)?.title : t.sections[id].subtitle}</span>
                       </a>
                     ))}
                   </div>
@@ -179,6 +210,11 @@ export function Section({
 }) {
   const { t, locale } = useI18n();
   const copy = t.sections[id];
+  const ui = t.sectionUi;
+  const [installing, setInstalling] = useState(false);
+  const [docs, setDocs] = useState<"usage" | "props">("usage");
+  const imports = id === "tool-call-card" ? "ToolCallCard, ToolCallGroup" : name;
+  const usage = `import { ${imports} } from "@/components/mauvi-ui/${name}";\n\n${copy.code}`;
   const panel = useRef<HTMLDivElement>(null);
   // The command palette registers its global shortcut on mount.
   const [ready, setReady] = useState(
@@ -205,15 +241,27 @@ export function Section({
     <section id={id} className="sec" tabIndex={-1} aria-labelledby={id + "-title"}>
       <div className="section-heading">
         <h2 id={id + "-title"}>{name}</h2>
+        <span className="section-subtitle">{copy.subtitle}</span>
+        <button
+          type="button"
+          className="install-trigger"
+          aria-label={ui.installTitle(name)}
+          aria-haspopup="dialog"
+          onClick={() => setInstalling(true)}
+        >
+          {ui.install}
+        </button>
         <a
           className="view-source"
-          href={`${repository}/blob/main/src/components/${name}.tsx`}
+          href={`${sourceUrl}${name}.tsx`}
+          aria-label={`${ui.source} · ${name}`}
           target="_blank"
           rel="noreferrer"
         >
           {t.sectionUi.source} <IconArrowUpRight size={15} />
         </a>
       </div>
+      {installing && <Installation id={id} onClose={() => setInstalling(false)} />}
       <p className="sec-desc">{copy.desc}</p>
       <div className="panel" ref={panel}>
         <div className="panel-inner" style={{ maxWidth: width }}>
@@ -223,13 +271,21 @@ export function Section({
             </DemoBoundary>
           )}
         </div>
+        {id === "tool-call-card" && <span className="demo-caption">{ui.demo}</span>}
         {onReset && ready && (
           <button type="button" className="reset-btn" onClick={onReset}>
             {t.sectionUi.resetDemo}
           </button>
         )}
       </div>
-      <div className="sec-grid">
+      <div className="doc-switch" role="group" aria-label={name}>
+        {(["usage", "props"] as const).map((key) => (
+          <button type="button" key={key} aria-pressed={docs === key} onClick={() => setDocs(key)}>
+            {ui[key]}
+          </button>
+        ))}
+      </div>
+      <div className="sec-grid" data-doc={docs}>
         <div className="props-wrap">
           <table className="props" aria-label={name + " props"}>
             <thead>
@@ -255,13 +311,16 @@ export function Section({
           </table>
         </div>
         {ready && (
-          <CodeBlock
-            code={copy.code}
-            filename={t.sectionUi.usageFilename(name)}
-            language="tsx"
-            showLineNumbers={false}
-            labels={t.componentLabels.codeBlock}
-          />
+          <div className="usage-wrap">
+            <CodeBlock
+              code={usage}
+              filename={t.sectionUi.usageFilename(name)}
+              language="tsx"
+              showLineNumbers={false}
+              labels={t.componentLabels.codeBlock}
+            />
+            <p>{ui.exampleHint}</p>
+          </div>
         )}
       </div>
     </section>

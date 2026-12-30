@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import catalog from "../registry.json" with { type: "json" };
+
+const { homepage, items } = catalog;
 
 test.use({ baseURL: "http://127.0.0.1:4173", contextOptions: { reducedMotion: "reduce" } });
 
@@ -35,6 +38,102 @@ test("collapsed tool calls keep the same height and alignment across statuses", 
   await expect(error.locator(".mui-tcc-error-message")).toBeVisible();
   await error.locator(".mui-tcc-retry").click();
   await expect(error).toHaveClass(/mui-tcc-done/);
+  await expect(page.locator(".mui-tcg-time")).toHaveText("5.8s");
+  await expect(error.locator(".mui-tcc-time")).toHaveText("3.4s");
+});
+
+test("hero opens the searchable directory and mobile docs keep the demo in place", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/?lang=zh");
+  const hero = page.locator(".hero");
+  await expect(hero.getByRole("status")).toHaveCount(0);
+  const tool = page.locator("#tool-call-card");
+  await expect(tool.locator(".mui-tcc-error")).toBeInViewport({ ratio: 1 });
+  const search = hero.getByRole("button", { name: "查找组件" });
+  await search.click();
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await hero.getByRole("link", { name: "试用工具卡片" }).click();
+  await expect(page).toHaveURL(/#tool-call-card$/);
+
+  await tool.locator(".mui-tcc-head").first().click();
+  const docs = tool.locator(".sec-grid");
+  await expect(docs.locator("pre")).toContainText("import { ToolCallCard, ToolCallGroup }");
+  await expect(docs.locator("table")).toBeHidden();
+  await tool.getByRole("button", { name: "参数", exact: true }).click();
+  await expect(docs.locator("table")).toBeVisible();
+  await expect(docs.locator("pre")).toBeHidden();
+  await tool.getByRole("button", { name: "用法", exact: true }).click();
+  await expect(tool.locator(".mui-tcc-head").first()).toHaveAttribute("aria-expanded", "true");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(docs.locator("table")).toBeVisible();
+  await expect(docs.locator("pre")).toBeVisible();
+
+  await page.keyboard.press("/");
+  const input = page.getByRole("searchbox");
+  await input.fill("错误");
+  await expect(page.locator('.directory a[href="#tool-call-card"]')).toBeVisible();
+  await input.fill("重试");
+  await input.press("Enter");
+  await expect(tool).toBeFocused();
+  await page.keyboard.press("/");
+  await expect(page.locator('.directory a[aria-current="location"]')).toHaveAttribute("href", "#tool-call-card");
+});
+
+test("install shows the selected registry entry and reports clipboard denial honestly", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          if (text.endsWith("/tool-call-card.json")) throw new Error("Permission denied");
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+  });
+  await page.goto("/?lang=zh");
+  for (const id of ["tool-call-card", "approval-card", "mcp-server-card"]) {
+    const item = items.find((entry) => entry.name === id)!;
+    const section = page.locator("#" + id);
+    const button = section.getByRole("button", { name: "安装 " + item.title });
+    await button.click();
+    const modal = page.getByRole("dialog", { name: "安装 " + item.title });
+    const command = `npx shadcn@latest add ${homepage}r/${id}.json`;
+    await expect(modal.locator("code")).toHaveText(command);
+    await expect(modal.getByRole("link")).toHaveText(item.files.map((file) => file.path.split("/").pop()!));
+    await expect(modal.getByText(/npm install motion/)).toHaveCount(item.dependencies?.includes("motion") ? 1 : 0);
+    expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press("/");
+    await expect(page.locator("dialog.directory")).toBeHidden();
+    await modal.getByRole("button", { name: "复制命令" }).click();
+    if (id === "tool-call-card") {
+      await expect(modal.getByRole("status")).toContainText("手动复制");
+      await expect(modal.locator("code")).toHaveText(command);
+    } else {
+      await expect(modal.getByRole("status")).toHaveText("已复制");
+      await expect(page.locator("body")).toHaveAttribute("data-copied", command);
+    }
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+  }
+});
+
+test("reset cancels the pending retry and restores the original clock", async ({ page }) => {
+  await page.goto("/?lang=en#tool-call-card");
+  const demo = page.locator("#tool-call-card");
+  await expect(demo.locator(".mui-tcc-done")).toHaveCount(2);
+  await expect(demo.locator(".mui-tcg-time")).toHaveText("4.2s");
+  await page.clock.install();
+  await demo.locator(".mui-tcc-error .mui-tcc-head").click();
+  await demo.locator(".mui-tcc-retry").click();
+  await expect(demo.locator(".mui-tcg-label")).toHaveText("Retrying file edit");
+  await demo.locator(".reset-btn").click();
+  await page.clock.fastForward(2000);
+  await expect(demo.locator(".mui-tcc-error .mui-tcc-head")).toHaveAttribute("aria-expanded", "false");
+  await expect(demo.locator(".mui-tcg-time")).toHaveText("4.2s");
+  await expect(demo.locator(".mui-tcc-time")).toHaveText(["320ms", "2.0s", "1.8s"]);
 });
 
 async function mountDemos(page: Page, ids: string[]) {
@@ -237,6 +336,19 @@ test("all demos load and pass automated WCAG checks in both themes", async ({ pa
   });
   const loaded = sections.filter({ has: page.locator(".panel-inner .mui-anim") });
   await expect(loaded).toHaveCount(52, { timeout: 30_000 });
+  const usage = await sections.evaluateAll((nodes) => nodes.map((node) => ({
+    id: node.id,
+    title: node.querySelector("h2")!.textContent,
+    code: node.querySelector(".usage-wrap pre")?.textContent,
+  })));
+  for (const item of items) {
+    const example = usage.find(({ id }) => item.name === id);
+    expect(example?.title).toBe(item.title);
+    expect(example?.code).toContain(`from "@/components/mauvi-ui/${item.title}"`);
+  }
+  // Reveal the JSON number tokens, which are hidden from axe when collapsed.
+  await page.locator("#tool-call-card .mui-tcc-head").first().click();
+  await expect(page.locator("#tool-call-card .mui-tcc-num").first()).toBeVisible();
   await checkWidth(page);
   await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
   for (const mode of ["light", "dark"]) {

@@ -2,13 +2,12 @@ import { BatchSix } from "./BatchSix";
 import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
-import { IconArrowUpRight } from "./components/icons";
 import { CommandMenu } from "./components/CommandMenu";
 import { CodeBlock } from "./components/CodeBlock";
 import { ThinkingLoader } from "./components/ThinkingLoader";
 import { SegmentedControl } from "./components/SegmentedControl";
 import type { CommandItem, ComposerMcpServer, EmptyStateVariant, ScheduleRunRecord } from "./index";
-import { ComponentDirectory, Section, sourceUrl } from "./Showcase";
+import { ComponentDirectory, Section } from "./Showcase";
 import "./showcase.css";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
@@ -171,7 +170,13 @@ function TrayDemo() {
   );
 }
 
+const readMs = 320;
+const testMs = 2040;
+const editMs = 1840;
+const retryMs = 1600;
+
 function ShowcasePage() {
+  const directory = useRef<{ open: () => void }>(null);
   const { locale, setLocale, t } = useI18n();
   const [dark, setDark] = useState(false);
   const retryTimer = useRef<number | undefined>(undefined);
@@ -188,6 +193,9 @@ function ShowcasePage() {
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
+  const retrying = toolStatus === "running";
+  // The edit and group both include time spent on the failed attempt.
+  const editTotalMs = editMs + (toolStatus === "done" ? retryMs : 0);
   const [approvalKey, setApprovalKey] = useState(0);
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
@@ -280,7 +288,7 @@ function ShowcasePage() {
       <header className="topbar">
         <div className="topbar-inner">
         <a className="brand" href="#top"><span className="brand-mark">M</span> Mauvi UI</a>
-        <ComponentDirectory />
+        <ComponentDirectory ref={directory} />
         <div className="top-actions">
           <div className="lang-switch">
             <SegmentedControl
@@ -319,11 +327,10 @@ function ShowcasePage() {
           <h1>{t.hero.title}</h1>
           <p>{t.hero.subtitle}</p>
           <div className="hero-actions">
-            <a className="hero-cta primary" href="#tool-call-card">{t.hero.browseCta} <span aria-hidden>↓</span></a>
-            <a className="hero-cta" href={sourceUrl} target="_blank" rel="noreferrer">{t.hero.githubCta} <IconArrowUpRight size={15} /></a>
-          </div>
-          <div className="hero-demo">
-            <ThinkingLoader key={`hero-${locale}`} phases={t.hero.phases} labels={t.componentLabels.thinkingLoader} />
+            <button className="hero-cta primary" type="button" aria-haspopup="dialog" onClick={() => directory.current?.open()}>
+              {t.topbar.search}
+            </button>
+            <a className="hero-cta" href="#tool-call-card">{t.hero.tryDemo}</a>
           </div>
         </div>
 
@@ -339,12 +346,16 @@ function ShowcasePage() {
         >
           <div key={toolKey} className="col">
             <div className="user-bubble">{t.demos.toolCall.userPrompt}</div>
-            <ToolCallGroup label={t.demos.toolCall.groupLabel} running={toolStatus === "running"} durationMs={4200}>
+            <ToolCallGroup
+              label={retrying ? t.demos.toolCall.retryLabel : t.demos.toolCall.groupLabel}
+              running={retrying}
+              durationMs={readMs + testMs + editTotalMs}
+            >
               <ToolCallCard
                 name="read_file"
                 summary={t.demos.toolCall.readSummary}
                 status="done"
-                durationMs={320}
+                durationMs={readMs}
                 args={{ path: "DESIGN.md" }}
                 result={{ lines: 412, tokens: 6800 }}
                 labels={t.componentLabels.toolCallCard}
@@ -352,7 +363,8 @@ function ShowcasePage() {
               <ToolCallCard
                 name="shell"
                 summary="pnpm test:fast"
-                status="running"
+                status="done"
+                durationMs={testMs}
                 args={{ cmd: "pnpm test:fast", cwd: "~/Mauvi" }}
                 result={"✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
                 labels={t.componentLabels.toolCallCard}
@@ -361,14 +373,14 @@ function ShowcasePage() {
                 name="edit_file"
                 summary={t.demos.toolCall.editSummary}
                 status={toolStatus}
-                durationMs={1840}
+                durationMs={editTotalMs}
                 args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
                 error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
                 result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
                 onRetry={() => {
                   setToolStatus("running");
                   clearTimeout(retryTimer.current);
-                  retryTimer.current = window.setTimeout(() => setToolStatus("done"), 1600);
+                  retryTimer.current = window.setTimeout(() => setToolStatus("done"), retryMs);
                 }}
                 labels={t.componentLabels.toolCallCard}
               />

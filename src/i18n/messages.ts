@@ -176,6 +176,7 @@ export type SectionId =
 export interface SectionCopy {
   subtitle: string;
   desc: string;
+  keywords?: string;
   props: [string, string, string][];
   code: string;
 }
@@ -273,12 +274,22 @@ export interface ShowcaseMessages {
   hero: {
     title: string;
     subtitle: string;
-    browseCta: string;
-    githubCta: string;
-    phases: string[];
+    tryDemo: string;
   };
   sectionUi: {
     source: string;
+    install: string;
+    installTitle: (name: string) => string;
+    installHint: string;
+    manual: string;
+    motion: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    usage: string;
+    props: string;
+    demo: string;
+    exampleHint: string;
     resetDemo: string;
     propCol: string;
     typeCol: string;
@@ -290,6 +301,7 @@ export interface ShowcaseMessages {
     toolCall: {
       userPrompt: string;
       groupLabel: string;
+      retryLabel: string;
       readSummary: string;
       editSummary: string;
       editError: string;
@@ -656,14 +668,23 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle:
-      "Explore 52 interactive components for tool calls, approvals and agent workflows. Copy the TypeScript files you need. Built for React 19, under the MIT license.",
-    browseCta: "Browse components",
-    githubCta: "View source",
-    phases: ["Analyzing request", "Reading repository", "Planning edits", "Awaiting approval"],
+    subtitle: "52 open-source components. Install what you need or copy the source.",
+    tryDemo: "Try a tool call",
   },
   sectionUi: {
     source: "Source",
+    install: "Install",
+    installTitle: (name) => `Install ${name}`,
+    installHint: "Run this command in a React 19 project to add the files and dependencies.",
+    manual: "For manual setup, copy these files into components/mauvi-ui/.",
+    motion: "For manual setup, also run npm install motion.",
+    copy: "Copy command",
+    copied: "Copied",
+    copyFailed: "Clipboard unavailable. Copy the command above manually.",
+    usage: "Usage",
+    props: "Props",
+    demo: "Interactive demo",
+    exampleHint: "Adjust the import path and supply your own data and callbacks.",
     resetDemo: "Reset demo",
     propCol: "Prop",
     typeCol: "Type",
@@ -673,7 +694,8 @@ const en: ShowcaseMessages = {
   sections: {
     "tool-call-card": {
       subtitle: "Tool invocation & group",
-      desc: "Compact single-row tool invocation with stroke icon, monospace tool name, summary, status badge, and elapsed duration. Click to inspect formatted ARGUMENTS / RESULT payloads with copy support and overflow fade; wrap multiple calls in a collapsible group.",
+      keywords: "error failure retry",
+      desc: "View inputs and results or retry a failed edit.",
       props: [
         ["name", "string", "Tool identifier"],
         ["summary", "string", "One-line action summary"],
@@ -681,11 +703,11 @@ const en: ShowcaseMessages = {
         ["args / result", "unknown", "JSON payload shown when expanded"],
         ["onRetry", "() => void", "Retry callback on failure"],
       ],
-      code: `<ToolCallGroup label="Ran 3 tools" running>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="running"\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
+      code: `<ToolCallGroup label="Ran 1 tool" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
     },
     "decision-inbox": {
       subtitle: "Human-in-the-loop queue",
-      desc: "Inline decision queue when an agent pauses for input. Items expand accordion-style with primary and secondary actions; choosing an option morphs into a confirmation pill, decrements the badge counter, collapses out, and advances to the next item.",
+      desc: "Review pending requests and see what you decided.",
       props: [
         ["items", "DecisionItem[]", "Pending decision items"],
         ["onDecide", "(id, action) => void", "Selection callback"],
@@ -695,7 +717,7 @@ const en: ShowcaseMessages = {
     },
     "thinking-loader": {
       subtitle: "Phase status pill",
-      desc: "Compact left-aligned status pill with an 8-spoke spinner, vertical phase roll transitions, smooth width adaptation to label length, and a subtle horizontal text shimmer.",
+      desc: "Follow the current step and mark the task complete.",
       props: [
         ["phases", "string[]", "Rotating status labels"],
         ["done", "boolean", "Completed state"],
@@ -705,7 +727,7 @@ const en: ShowcaseMessages = {
     },
     "message-actions": {
       subtitle: "Response action bar",
-      desc: "Icon-only action bar for assistant messages with pill tooltips on hover. Copy morphs into a green check, thumbs-down slides open structured feedback chips, and regenerate cross-fades into a new revision with version pagination.",
+      desc: "Copy, rate or regenerate a reply and compare versions.",
       props: [
         ["text", "string", "Text copied to clipboard"],
         ["versions", "number", "Total revision count"],
@@ -716,7 +738,7 @@ const en: ShowcaseMessages = {
     },
     "code-block": {
       subtitle: "Syntax-highlighted code",
-      desc: "Clean 40px header bar with monospace filename and copy button, line-number gutter, restrained token highlighting, and accented highlight lines. Also supports a minimal borderless shell variant.",
+      desc: "Read highlighted code and copy the snippet or shell command.",
       props: [
         ["code", "string", "Source code content"],
         ["filename", "string", "Header filename label"],
@@ -727,7 +749,7 @@ const en: ShowcaseMessages = {
     },
     "agent-activity-log": {
       subtitle: "Multi-agent run timeline",
-      desc: "Narrative timeline of an agent run: vertical spine, phase headers, pixel-tagged artifact chips, branching sub-agent swimlanes that fork and merge back with elbow connectors, inline approval prompts, and live staggered entry.",
+      desc: "Follow agent activity and respond to approval requests.",
       props: [
         ["runId", "string", "Change for each run to reset progress and answers"],
         ["entries", "ActivityEntry[]", "Timeline events"],
@@ -739,7 +761,7 @@ const en: ShowcaseMessages = {
     },
     "segmented-control": {
       subtitle: "Pills, track & underline",
-      desc: "Three visual variants—standalone pills, sliding track thumb, and underline tabs—with optional count badges and per-option disabled state. Pointer drag and arrow-key roving focus automatically skip disabled options.",
+      desc: "Try three ways to switch permissions, date ranges and views.",
       props: [
         ["options", "SegmentedOption[]", "Options (label, badge, disabled)"],
         ["variant", '"pills"|"track"|"underline"', "Visual style"],
@@ -750,7 +772,7 @@ const en: ShowcaseMessages = {
     },
     "notification-stack": {
       subtitle: "Spring-stacked cards",
-      desc: "Layered card stack where background items tuck neatly underneath. The front card shows a status badge, title, two-line body, action button, and subtle concentric linework; dismissing slides it away while the next card springs forward without layout shift.",
+      desc: "Expand the stack to review or dismiss a notification.",
       props: [
         ["items", "NotificationItem[]", "Notifications (badge, actionLabel)"],
         ["autoDismissMs", "number", "Auto-dismiss delay in ms (0 disables)"],
@@ -760,7 +782,7 @@ const en: ShowcaseMessages = {
     },
     "approval-card": {
       subtitle: "Pre-execution gate",
-      desc: "Review the risk and command before execution. With focus inside the card, press Ctrl/⌘+Enter to approve or Esc to deny. Hover or focus pauses the countdown. Expiry only shows a warning.",
+      desc: "Review risk. In the card, press Ctrl/⌘ + Enter to approve or Esc to deny.",
       props: [
         ["requestId", "string", "Use a new ID for each approval request"],
         ["title / agent", "string", "Action summary and requesting agent"],
@@ -773,7 +795,7 @@ const en: ShowcaseMessages = {
     },
     "agent-inbox": {
       subtitle: "Background task feed",
-      desc: "Filter background tasks and inspect recent steps. Approve, reject and retry actions stay locked until the task changes status or is removed. A failure allows a retry.",
+      desc: "Filter background tasks and inspect progress, approvals or errors.",
       props: [
         ["tasks", "InboxTask[]", "Background task list"],
         ["onAction", "(id, action) => unknown", "Return a boolean or Promise. False or an error allows retry. A synchronous void return waits for a task update."],
@@ -783,7 +805,7 @@ const en: ShowcaseMessages = {
     },
     "agent-tree": {
       subtitle: "Orchestrator hierarchy",
-      desc: "Live hierarchy of an orchestrator and its sub-agents: pulsing active indicators, current action text, elapsed time, and bottom-up cost rollups. Branches collapse into single-line summaries connected by elbow guides.",
+      desc: "Expand the agent hierarchy to see status and combined costs.",
       props: [
         ["root", "AgentNode", "Root node with recursive children"],
         ["onToggle", "(id, collapsed) => void", "Branch collapse callback"],
@@ -792,7 +814,7 @@ const en: ShowcaseMessages = {
     },
     "trace-waterfall": {
       subtitle: "Execution latency & cost",
-      desc: "Flame-style waterfall showing where latency, tokens, and spend went across LLM calls, tools, and sub-agents. Supports hierarchical parentId indentation, rounded tree connectors, and collapsible subtrees with rolled-up counts and duration.",
+      desc: "Compare overlapping steps to find slow or expensive calls.",
       props: [
         ["spans", "TraceSpan[]", "Trace spans (with optional parentId)"],
         ["totalLabel", "string", "Custom total duration label"],
@@ -803,7 +825,7 @@ const en: ShowcaseMessages = {
     },
     "agent-plan": {
       subtitle: "Editable step checklist",
-      desc: "Review and steer an agent's plan before or during execution: drag to reorder, double-click to rename, add or remove steps, and track live step status icons, elapsed timers, and top progress bar. Try dragging or double-clicking a step.",
+      desc: "Drag steps to reorder them, double-click to rename or add a step.",
       props: [
         ["steps", "PlanStep[]", "Initial plan steps"],
         ["running", "boolean", "Highlight active running step"],
@@ -813,7 +835,7 @@ const en: ShowcaseMessages = {
     },
     "chat-composer": {
       subtitle: "Agent prompt input",
-      desc: "Auto-growing prompt composer with model selector, optional MCP server popover (listing exposed tools and connection status), optional voice dictation toggle, and a radial context-window gauge. Stays minimal when optional props are omitted.",
+      desc: "Write a prompt, choose a model and enable MCP tools.",
       props: [
         ["models", "ComposerModel[]", "Selectable model list"],
         ["onSend", "(text, modelId) => void", "Submit handler"],
@@ -826,7 +848,7 @@ const en: ShowcaseMessages = {
     },
     "ai-answer": {
       subtitle: "Cited streaming response",
-      desc: "Token-streamed answer card with blinking cursor, inline citation badges that preview sources on hover, horizontal source cards, and copy / regenerate / feedback actions. Click Reset demo to replay streaming.",
+      desc: "Follow a streaming answer and open citations to check the sources.",
       props: [
         ["text", "string", "Response copy with [1] citation markers"],
         ["sources", "AnswerSource[]", "Referenced source metadata"],
@@ -837,7 +859,7 @@ const en: ShowcaseMessages = {
     },
     "autonomy-dial": {
       subtitle: "Permission level selector",
-      desc: "Three-stop autonomy selector where capabilities fluidly migrate between Auto-run and Ask first columns as you change levels—while irreversible actions like payments and deletions stay permanently locked behind confirmation.",
+      desc: "Change the autonomy level to see which actions still need approval.",
       props: [
         ["value", "0|1|2", "Active autonomy tier"],
         ["actions", "AutonomyAction[]", "Capabilities (locked / autoFrom)"],
@@ -847,7 +869,7 @@ const en: ShowcaseMessages = {
     },
     "context-usage": {
       subtitle: "Token window breakdown",
-      desc: "Stacked breakdown of what occupies the context window across system prompt, memory, files, conversation, and tool outputs with linked bar-and-legend hover states, high-usage warnings, and one-click context compaction.",
+      desc: "Inspect token use by category and try compacting the history.",
       props: [
         ["segments", "ContextSegment[]", "Token count per category"],
         ["limit", "number", "Context window token ceiling"],
@@ -858,7 +880,7 @@ const en: ShowcaseMessages = {
     },
     "agent-board": {
       subtitle: "Kanban task board",
-      desc: "Four-column kanban board organizing agent workloads across Queued, Running, Needs approval, and Done. Supports drag-and-drop and keyboard movement across columns, amber accents on gated tasks, and high-priority dots.",
+      desc: "Drag tasks between queued, running, approval and completed stages.",
       props: [
         ["columns", "AgentBoardColumn[]", "Board column definitions"],
         ["cards", "AgentBoardCard[]", "Task cards"],
@@ -868,7 +890,7 @@ const en: ShowcaseMessages = {
     },
     "agent-checkpoints": {
       subtitle: "Git-style run rewind",
-      desc: "Branching checkpoint history for agent sessions: select any earlier state and rewind—subsequent nodes dim onto a dashed abandoned spine while a fresh execution branch forks from the chosen checkpoint.",
+      desc: "Return to an earlier checkpoint and inspect the new branch.",
       props: [
         ["checkpoints", "AgentCheckpoint[]", "Ordered checkpoint list"],
         ["onRewind", "(id) => void", "Rewind target callback"],
@@ -877,7 +899,7 @@ const en: ShowcaseMessages = {
     },
     "agent-handoff": {
       subtitle: "Inter-agent context transfer",
-      desc: "Structured handoff card when delegating work from one specialist agent to another: goal summary, transferred context checklist, attached file chips, amber warnings for omitted context, and receiver acceptance state.",
+      desc: "Check the goal, context and missing files before handing off a task.",
       props: [
         ["from / to", "HandoffAgent", "Source and target agents"],
         ["goal", "string", "Delegated objective"],
@@ -889,7 +911,7 @@ const en: ShowcaseMessages = {
     },
     "cost-card": {
       subtitle: "Spend & budget tracker",
-      desc: "Monthly agent spend overview featuring animated number roll-up, budget progress bar (turning amber past 80%), per-model cost breakdown bars, and day-over-day delta badge. Click Reset demo to replay the counter.",
+      desc: "Compare daily spending, model costs and the remaining budget.",
       props: [
         ["monthCost / todayCost", "number", "Month-to-date and today's spend"],
         ["budget", "number", "Monthly budget cap"],
@@ -900,7 +922,7 @@ const en: ShowcaseMessages = {
     },
     "model-picker": {
       subtitle: "Searchable model selector",
-      desc: "Compact trigger displaying active model, speed tier, and token pricing; opens a searchable popover grouped into Recommended and All Models with full arrow-key, Enter, and Escape keyboard navigation.",
+      desc: "Search for a model, browse with arrow keys and press Enter to select.",
       props: [
         ["models", "ModelOption[]", "Available model catalog"],
         ["value", "string", "Selected model ID"],
@@ -910,7 +932,7 @@ const en: ShowcaseMessages = {
     },
     "diff-view": {
       subtitle: "Unified file diff viewer",
-      desc: "Inspect exact file edits proposed by an agent: file headers with +additions / −deletions counters, line-level red/green highlights, dual line-number columns, expandable collapsed context hunks, and one-click unified diff copy.",
+      desc: "Inspect file changes, expand context or copy the diff.",
       props: [
         ["files", "DiffFile[]", "Per-file diff hunks"],
         ["onCopy", "(path, diff) => void", "Copied diff callback"],
@@ -919,7 +941,7 @@ const en: ShowcaseMessages = {
     },
     "command-menu": {
       subtitle: "⌘K command palette",
-      desc: "Press ⌘K (or click the search field below) to filter and run actions: subsequence fuzzy matching, grouped commands, spring-highlighted keyboard selection, and inline execution confirmation. Try searching \"new\" or \"settings\".",
+      desc: "Press ⌘K or Ctrl+K to find and run a command.",
       props: [
         ["commands", "CommandItem[]", "Command catalog"],
         ["onRun", "(id) => void", "Command execution callback"],
@@ -929,7 +951,7 @@ const en: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "Priority dispatch queue",
-      desc: "Drag to reorder pending tasks or remove a task. Claim next assigns the first task to an idle worker. If its designated worker is unavailable, the task waits.",
+      desc: "Reorder queued tasks, pause dispatch or remove a waiting task.",
       props: [
         ["tasks", "QueueTask[]", "Set workerId to target a worker. Without it, agent matches an ID first, then a unique name."],
         ["workers", "QueueWorker[]", "Executor worker slots"],
@@ -941,7 +963,7 @@ const en: ShowcaseMessages = {
     },
     "agent-health-card": {
       subtitle: "Executor reliability monitor",
-      desc: "At-a-glance reliability card for an agent executor: success rate, average latency, and error rate metrics, a 14-run status strip with hover tooltips (success, retry, failed), overall health indicator, and expandable recent errors.",
+      desc: "Check success rates and response times, then inspect recent errors.",
       props: [
         ["name", "string", "Executor identifier"],
         ["successRate / errorRate", "number", "Success and error rates (%)"],
@@ -953,7 +975,7 @@ const en: ShowcaseMessages = {
     },
     "file-tree": {
       subtitle: "Workspace explorer",
-      desc: "Collapsible workspace tree with animated folder disclosure, extension-tinted file badges, and Git status markers (M amber, A green, D red). Supports roving arrow-key tree navigation and instant search with match highlighting.",
+      desc: "Find a file, expand folders and inspect Git changes.",
       props: [
         ["nodes", "FileNode[]", "Tree nodes (children, git)"],
         ["searchable", "boolean", "Show filter input"],
@@ -963,7 +985,7 @@ const en: ShowcaseMessages = {
     },
     "terminal-view": {
       subtitle: "Animated ANSI terminal",
-      desc: "Dark terminal window that types commands character-by-character and streams output line-by-line with ANSI color parsing and a blinking cursor. Includes stop, replay, and copy-all controls.",
+      desc: "Stop, replay or copy a terminal session.",
       props: [
         ["title", "string", "Window title bar text"],
         ["lines", "TerminalLine[]", "Command and output script"],
@@ -974,7 +996,7 @@ const en: ShowcaseMessages = {
     },
     "streaming-text": {
       subtitle: "Blur-in token stream",
-      desc: "Smooth token-by-token text reveal with subtle de-blur settling—word-by-word for English, character-by-character for CJK—with inline **bold** and `code` formatting, 3 speed presets, pause/resume, replay, and completion callback.",
+      desc: "Pause and resume a text stream or change its speed.",
       props: [
         ["text", "string", "Markdown-lite copy (**bold** / `code`)"],
         ["speed", "number", "Initial tokens per second"],
@@ -985,7 +1007,7 @@ const en: ShowcaseMessages = {
     },
     "usage-chart": {
       subtitle: "7 / 30-day token chart",
-      desc: "7-day and 30-day usage bar chart with entrance growth animation, hover tooltips, toggleable trend line overlay, peak callout, and rolling total counter. Renders a clean empty state when passed an empty array.",
+      desc: "Switch between 7 and 30 days to compare daily and total usage.",
       props: [
         ["data", "UsagePoint[]", "Last 7 or 30 points if the selected range has no dedicated series"],
         ["data7 / data30", "UsagePoint[]", "Override data for each range, even when empty"],
@@ -996,7 +1018,7 @@ const en: ShowcaseMessages = {
     },
     "settings-panel": {
       subtitle: "Searchable preferences",
-      desc: "Grouped preference rows supporting switches, selects, sliders, and text inputs with optimistic saving/saved status feedback, instant search filtering, and a red-bordered danger zone with modal confirmation.",
+      desc: "Find a setting, change it and check the save status.",
       props: [
         ["groups", "SettingGroup[]", "Grouped setting definitions"],
         ["onChange", "(id, value) => void", "Value change callback"],
@@ -1006,7 +1028,7 @@ const en: ShowcaseMessages = {
     },
     "empty-state": {
       subtitle: "Animated line-art placeholders",
-      desc: "Three zero-data states—no tasks, no results, and connection error—paired with original geometric SVG linework that draws in stroke-by-stroke, concise copy, and an optional primary action.",
+      desc: "Compare the actions offered for an empty list, no results and an error.",
       props: [
         ["variant", '"no-tasks"|"no-results"|"error"', "Visual preset"],
         ["title / desc", "string", "Heading and supporting copy"],
@@ -1018,7 +1040,7 @@ const en: ShowcaseMessages = {
     },
     "browser-preview": {
       subtitle: "Agent browser sandbox",
-      desc: "Simulated headless browser frame with window dots, lock-badged URL bar, wireframe page canvas, keyframe-animated agent cursor that clicks and highlights target elements with ripple rings, and an interactive bottom snapshot strip.",
+      desc: "Replay browser actions and inspect each step’s screenshot.",
       props: [
         ["url / title", "string", "Omnibox URL and page title"],
         ["steps", "BrowserPreviewStep[]", "Cursor coordinates and action sequence"],
@@ -1029,7 +1051,7 @@ const en: ShowcaseMessages = {
     },
     "artifact-preview": {
       subtitle: "Multi-format generated output",
-      desc: "Generated artifact card switching smoothly across Document, line-numbered Code, and animated SVG Chart views with revision history selector, copy, file download, and inline height expansion.",
+      desc: "Browse revisions, preview the output and copy or download it.",
       props: [
         ["title", "string", "Artifact header title"],
         ["version / versions", "string / ArtifactVersion[]", "Active version and revision history"],
@@ -1040,7 +1062,7 @@ const en: ShowcaseMessages = {
     },
     "agent-memory": {
       subtitle: "Searchable long-term facts",
-      desc: "Persistent agent memory list with color-coded category pills (Preference, Fact, Project, Workflow), confidence meters, origin metadata, instant search and category filtering, inline editing, and spring exit on forget.",
+      desc: "Search, edit or remove facts the agent has saved.",
       props: [
         ["items", "MemoryItem[]", "Stored memory entries (confidence, source)"],
         ["onEdit", "(id, text, item) => void", "Inline content update callback"],
@@ -1051,7 +1073,7 @@ const en: ShowcaseMessages = {
     },
     "schedule-card": {
       subtitle: "Recurring agent cron job",
-      desc: "Scheduled agent task card featuring copyable cron badge, plain-language cadence, spring-animated enable/pause switch, live ticking countdown to next execution, manual test trigger, and interactive recent-run status dots.",
+      desc: "Check the next run, pause the schedule or run the job now.",
       props: [
         ["name / agent", "string", "Task title and assigned executor"],
         ["cron / description", "string", "Cron expression and human summary"],
@@ -1064,7 +1086,7 @@ const en: ShowcaseMessages = {
     },
     "voice-waveform": {
       subtitle: "Live dictation & speech bars",
-      desc: "Voice dictation capture card with pulsing microphone control, 60fps rAF-driven speech waveform bars that settle smoothly on pause, elapsed timer, word-by-word typewriter transcript distinguishing gray interim hypotheses from finalized dark text, plus replay and clear actions.",
+      desc: "Start or stop simulated dictation and read the live transcript.",
       props: [
         ["recording", "boolean", "Controlled recording state"],
         ["transcript / interimTranscript", "string", "Finalized and live interim copy"],
@@ -1075,7 +1097,7 @@ const en: ShowcaseMessages = {
     },
     "citation-sources": {
       subtitle: "Grounded claims & hovercards",
-      desc: "Cited answer prose with numbered [1][2] badges linked bidirectionally to supporting sources: hover or click any badge to open a focus-safe source preview card (domain monogram, relevance score, excerpt, Esc dismiss), paired with a collapsible bottom reference drawer.",
+      desc: "Select a citation or source to find the supporting passage.",
       props: [
         ["segments / text", "CitationSegment[] | string", "Cited claims or [n]-marked text"],
         ["sources", "CitationSourceItem[]", "Source metadata, snippets, relevance"],
@@ -1086,7 +1108,7 @@ const en: ShowcaseMessages = {
     },
     "sandbox-card": {
       subtitle: "Container runtime & diff monitor",
-      desc: "Isolated execution sandbox card displaying container status dot, live uptime ticker, animated CPU and memory utilization bars, modified file list with +additions / −deletions counters, streaming monospace terminal output, and Stop / Restart lifecycle controls.",
+      desc: "Inspect resources, logs and changed files, then stop or restart the sandbox.",
       props: [
         ["name / image", "string", "Container ID and runtime tag"],
         ["status", '"running"|"stopped"|"starting"', "Execution lifecycle state"],
@@ -1094,11 +1116,11 @@ const en: ShowcaseMessages = {
         ["files / logs", "SandboxFileChange[] / string[]", "Changed files and stdout lines"],
         ["onStop / onRestart", "() => unknown", "Return a boolean or Promise. A void return waits for status to change."],
       ],
-      code: `<SandboxCard name="sbx-worker-04"\n  status={status}\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+      code: `<SandboxCard name="sbx-worker-04"\n  defaultStatus="running"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
     },
     "prompt-editor": {
       subtitle: "Template variables & revision diff",
-      desc: "Prompt engineering editor highlighting {{variable}} placeholders as multi-color inline capsules with zero caret drift, paired with an editable variable sample sidebar that substitutes into a live resolved preview, expandable line-level version diff, and real-time char/token counts.",
+      desc: "Fill in template variables, preview the prompt and compare revisions.",
       props: [
         ["value / defaultValue", "string", "Prompt template with {{variables}}"],
         ["variables", "PromptVariable[]", "Editable variable sample values"],
@@ -1109,7 +1131,7 @@ const en: ShowcaseMessages = {
     },
     "question-wizard": {
       subtitle: "Multi-question agent wizard",
-      desc: "Agent question card extended into a step-by-step wizard: progress bar, one question at a time with a sliding transition, numbered option cards you can pick with keys 1–9, an \"in my own words\" row, Back / Skip / Next, a final review summary with per-answer edit, and a collapsed answered summary after submit. Three accents: question, plan and decision.",
+      desc: "Choose a migration plan one question at a time and revise answers before submitting.",
       props: [
         ["questions", "WizardQuestion[]", "id, title, description, options, allowFreeText, required"],
         ["variant", '"question"|"plan"|"decision"', "Accent and badge label"],
@@ -1121,7 +1143,7 @@ const en: ShowcaseMessages = {
     },
     "plan-workbench": {
       subtitle: "Plan items with dependencies",
-      desc: "Workbench for parallel agent work items: cards joined by integer-pixel dependency connectors, status pills across queued → running → verifying → review → merged (plus failed / discarded), amber conflict-file chips, per-status actions (Verify, Review, Merge, Discard, Retry), a pause-dispatch switch and a merge progress header. Cards animate with Motion layout transitions when a status changes.",
+      desc: "Follow task dependencies, then verify, review and merge changes.",
       props: [
         ["items", "WorkItem[]", "id, title, status, dependsOn, conflictFiles, executor, verifyCommand"],
         ["onVerify / onReview / onMerge", "(id: string) => void", "Per-status action callbacks"],
@@ -1133,7 +1155,7 @@ const en: ShowcaseMessages = {
     },
     "verification-report": {
       subtitle: "Acceptance checks with evidence",
-      desc: "Acceptance-assertion report: an animated segmented ring and counts summarise passed / failed / unverified checks, rows stagger in and expand to reveal output detail, a failure-category chip and screenshot evidence. Re-run shows a running state and Archive evidence snapshots the report.",
+      desc: "Inspect the evidence for each check and rerun failed checks.",
       props: [
         ["checks", "VerificationCheck[]", "id, name, status (passed | failed | unverified | running), detail, category, screenshotUrl"],
         ["onRerun", "() => void | Promise", "Re-run all checks; a returned promise keeps the button busy"],
@@ -1144,7 +1166,7 @@ const en: ShowcaseMessages = {
     },
     "diff-annotation": {
       subtitle: "Inline review annotations",
-      desc: "Unified diff with green / red lines and dual line numbers. Hover (or focus) a line to reveal a + button that opens an inline composer with a Fix / Question / Nit picker; notes thread under their line, files collapse with Motion, and the footer summarises counts with a Submit rework button.",
+      desc: "Annotate changed lines and send the collected feedback for revision.",
       props: [
         ["files", "{ path, lines: { type, text, oldNo?, newNo? }[] }[]", "Diff content; type is add | del | ctx"],
         ["annotations", "{ id, file, lineIndex, kind, text }[]", "Controlled notes (omit for uncontrolled)"],
@@ -1156,7 +1178,7 @@ const en: ShowcaseMessages = {
     },
     "briefing-digest": {
       subtitle: "Blocked-on-you digest & budget",
-      desc: "Human-attention digest grouping pending decisions, approvals, and status notes with header counters, a quiet-hours chip, and a daily interrupt quota meter. Rows sort P1 items first with kind icons and reversibility hints, while policy-tuning proposals confirm or dismiss with Motion exit transitions.",
+      desc: "Review tasks waiting on you and decide which automation rules to adopt.",
       props: [
         ["items", "BriefingItem[]", "id, title, kind (decision | approval | info), priority (p1 | normal), age?, reversible?"],
         ["quota, quietHours", "{ used, limit }, string", "Daily interrupt budget meter and quiet-hours window"],
@@ -1168,7 +1190,7 @@ const en: ShowcaseMessages = {
     },
     "session-sidebar": {
       subtitle: "Grouped agent session rail",
-      desc: "Workspace session list with instant search filtering, project or time grouping with sticky headers, spring active-rail indicator, unread dots, attention badges, hover/focus inline rename, archive, and delete-with-confirm actions, plus an executor online/offline footer.",
+      desc: "Find a session by project, then rename, archive or delete it.",
       props: [
         ["sessions", "SessionItem[]", "id, title, project?, updatedAt?, unread?, attention?, executorOnline?"],
         ["groupBy", '"project" | "time"', "Group rows by project name or recency bucket"],
@@ -1180,7 +1202,7 @@ const en: ShowcaseMessages = {
     },
     "executor-card": {
       subtitle: "CLI executor lifecycle & health",
-      desc: "Lifecycle card for local CLI agent executors: animated status pill and icon across ready, not-installed, not-logged-in, disabled, and error states, monospace binary path and version rows, model and sandbox readiness chips, spring enable switch, and Probe / Self-test buttons with inline diagnostic output.",
+      desc: "Check installation and sign-in status, then run an executor self-test.",
       props: [
         ["executor", "ExecutorInfo", "id, label, path?, version?, state, model?, sandboxAvailable?, errorReason?"],
         ["onProbe", "(id) => boolean | void | Promise", "Re-detect CLI binary path, version, and auth state"],
@@ -1192,7 +1214,7 @@ const en: ShowcaseMessages = {
     },
     "mcp-server-card": {
       subtitle: "MCP endpoint, trust & write-only secrets",
-      desc: "Configuration and status card for a Model Context Protocol server: live connection dot, sliding segmented chips for transport (stdio / http / sse) and trust tier (read-only / confirm / write), Motion-expandable exposed tools drawer, write-only secret rows that never echo stored values, and connection test feedback.",
+      desc: "Configure the MCP connection, trust level and secrets, then test the server.",
       props: [
         ["server", "McpServerInfo", "id, name, transport, trust, status, tools?, secrets?"],
         ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "Trigger handshake and tool discovery check"],
@@ -1206,7 +1228,7 @@ const en: ShowcaseMessages = {
     },
     "agent-metro-map": {
       subtitle: "Multi-agent transit map",
-      desc: "Transit-style workflow diagram with one horizontal row per agent line: integer-pixel colored tracks with rounded-corner turns, solid done stops, pulsing active stops with a gliding train capsule, double-ring shared handoff stations, and amber human-gate stops with inline Approve advancement. Hover or focus any line to dim sibling lines; scrolls cleanly on narrow screens.",
+      desc: "Scroll across agent routes to find steps waiting for approval.",
       props: [
         ["lines", "MetroLine[]", "id, name, color?, stations: { id, label, status, detail?, shared? }[]"],
         ["onApprove", "(lineId, stationId) => unknown", "Marks the station done after success. Return false or reject to allow retry."],
@@ -1216,7 +1238,7 @@ const en: ShowcaseMessages = {
     },
     "web-search-trail": {
       subtitle: "Staggered search rail & source fan",
-      desc: "Multi-query search trail dropping sequentially along a thin #83c7fe hairline rail: active queries shimmer with a rotating arc spinner, source chips rest in a fanned deck under each query and spring open with an upward lift on hover, and completed trails collapse into a single-line N searches · M sources summary pill.",
+      desc: "Follow each search query and expand its sources.",
       props: [
         ["queries", "SearchTrailQuery[]", "id, query, status ('searching' | 'done'), sources: { id, title, domain, faviconColor? }[]"],
         ["collapsed", "boolean", "Optional controlled collapsed state when all queries are done"],
@@ -1227,7 +1249,7 @@ const en: ShowcaseMessages = {
     },
     "attachment-tray": {
       subtitle: "Upload & parse status tray",
-      desc: "Attachment tiles that drop in one by one with a rise-and-unblur entrance. Images get a gradient thumbnail placeholder, files and code show an icon plus extension. Uploading draws a ring stroke with percentage, parsing shows a shimmer bar, errors turn red with Retry, truncated content gets a badge, and tiles animate out on remove. The header shows n/max. A warning appears below the tiles when over the limit.",
+      desc: "Track upload and parsing progress, remove files or retry a failed upload.",
       props: [
         ["attachments", "AttachmentItem[]", "id, name, kind ('image' | 'file' | 'code'), size?, status ('uploading' | 'parsing' | 'ready' | 'error'), progress?, truncated?"],
         ["onRemove", "(id: string) => unknown", "Fired from the hover × button"],
@@ -1239,7 +1261,7 @@ const en: ShowcaseMessages = {
     },
     "effort-slider": {
       subtitle: "Dot-matrix effort slider",
-      desc: "Model effort as a dot-matrix track: dots light up one by one up to the chosen level, the thumb glides on a snappy spring, and the description line cross-fades per level. Drag, click a level label, or use arrow keys / Home / End. Exposes slider semantics with a readable value text.",
+      desc: "Drag the slider or use the arrow keys to adjust reasoning effort.",
       props: [
         ["value", "string", "Controlled level id"],
         ["defaultValue", "string", "Initial level id when uncontrolled"],
@@ -1252,8 +1274,9 @@ const en: ShowcaseMessages = {
   },
   demos: {
     toolCall: {
-      userPrompt: "Run the fast regression suite and fix the collapse animation on ApprovalCard.",
+      userPrompt: "Test and fix the approval animation.",
       groupLabel: "Ran 3 tools",
+      retryLabel: "Retrying file edit",
       readSummary: "Read DESIGN.md",
       editSummary: "Edit web/src/App.tsx",
       editError: "Target text not found: file was modified by another worker. Re-read before editing.",
@@ -3551,14 +3574,23 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle:
-      "52 个可交互的开源组件，覆盖工具调用、人工审批和多智能体协作。基于 React 19 与 TypeScript，按需复制源码，采用 MIT 许可。",
-    browseCta: "浏览组件",
-    githubCta: "查看源码",
-    phases: ["正在分析需求", "读取 Mauvi 仓库", "规划修改", "等待审批"],
+    subtitle: "52 个开源组件，支持按需安装或复制源码。",
+    tryDemo: "试用工具卡片",
   },
   sectionUi: {
     source: "源码",
+    install: "安装",
+    installTitle: (name) => `安装 ${name}`,
+    installHint: "在 React 19 项目中运行以下命令，自动添加所需文件和依赖。",
+    manual: "手动安装时，将以下文件放入 components/mauvi-ui/ 目录。",
+    motion: "手动安装还需运行 npm install motion。",
+    copy: "复制命令",
+    copied: "已复制",
+    copyFailed: "无法访问剪贴板，请手动复制上方命令。",
+    usage: "用法",
+    props: "参数",
+    demo: "交互演示",
+    exampleHint: "按项目调整导入路径，自行提供数据和回调。",
     resetDemo: "重置演示",
     propCol: "Prop",
     typeCol: "类型",
@@ -3568,7 +3600,8 @@ const zh: ShowcaseMessages = {
   sections: {
     "tool-call-card": {
       subtitle: "工具调用卡片",
-      desc: "一次工具调用一行：描边图标、等宽工具名、灰摘要、蓝色实心对勾与时长。点击展开 ARGUMENTS / RESULT，代码区带复制钮，长结果渐隐加 Show all。组头可折叠整组。",
+      keywords: "错误 失败 重试",
+      desc: "展开查看参数和结果，或重试失败的编辑。",
       props: [
         ["name", "string", "工具名"],
         ["summary", "string", "一行摘要"],
@@ -3576,11 +3609,11 @@ const zh: ShowcaseMessages = {
         ["args / result", "unknown", "展开后 JSON 展示"],
         ["onRetry", "() => void", "报错重试回调"],
       ],
-      code: `<ToolCallGroup label="运行了 3 个工具" running>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="running"\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
+      code: `<ToolCallGroup label="运行了 1 个工具" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
     },
     "decision-inbox": {
       subtitle: "审批收件箱",
-      desc: "Agent 停下来等你拍板：手风琴式逐项展开，黑主钮加白次钮。点选后原地变成浅绿确认 pill，计数递减，行折叠消失，下一项展开。",
+      desc: "逐项处理待审批的请求，查看已作出的决定。",
       props: [
         ["items", "DecisionItem[]", "待决事项"],
         ["onDecide", "(id, action) => void", "决定回调"],
@@ -3590,7 +3623,7 @@ const zh: ShowcaseMessages = {
     },
     "thinking-loader": {
       subtitle: "思考状态",
-      desc: "左对齐小 pill：八辐 spinner、阶段文案垂直滚动切换、宽度随词长伸缩，文字带横向 shimmer 高光。",
+      desc: "查看 Agent 当前的工作阶段，切换到完成状态。",
       props: [
         ["phases", "string[]", "轮换阶段文案"],
         ["done", "boolean", "完成态"],
@@ -3600,7 +3633,7 @@ const zh: ShowcaseMessages = {
     },
     "message-actions": {
       subtitle: "消息操作条",
-      desc: "消息卡底部的纯图标操作行，hover 出白 pill tooltip。复制变绿对勾，点踩滑出反馈 chips，重新生成后正文淡入新版本并出现版本切换。",
+      desc: "复制、评价或重新生成回答，切换查看不同版本。",
       props: [
         ["text", "string", "复制内容"],
         ["versions", "number", "版本总数"],
@@ -3611,7 +3644,7 @@ const zh: ShowcaseMessages = {
     },
     "code-block": {
       subtitle: "代码块",
-      desc: "40px 头栏、等宽文件名、复制图标；行号槽、克制语法色、重点行浅蓝通栏加左蓝条。另有 shell 裸形态。",
+      desc: "查看高亮代码，复制完整示例或终端命令。",
       props: [
         ["code", "string", "代码内容"],
         ["filename", "string", "文件名"],
@@ -3622,7 +3655,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-activity-log": {
       subtitle: "活动日志",
-      desc: "一次运行的故事：浅蓝竖轨、5px 节点、阶段标签、对象 chip 带像素标记，子 Agent 右移车道肘弯分叉再合并，提问内嵌 Approve / Not now，逐条直播式入场。",
+      desc: "按时间查看各个 Agent 的操作，处理等待审批的步骤。",
       props: [
         ["runId", "string", "每次运行使用新 ID，重置进度和回答"],
         ["entries", "ActivityEntry[]", "日志条目"],
@@ -3634,7 +3667,7 @@ const zh: ShowcaseMessages = {
     },
     "segmented-control": {
       subtitle: "分段选择",
-      desc: "三种形态：独立 pill、轨道滑块、下划线（可带计数 badge 与单项 disabled）。禁用项置灰无反馈、滑块拖动与键盘方向键自动跳过。",
+      desc: "切换权限、统计范围和视图，比较三种选项样式。",
       props: [
         ["options", "SegmentedOption[]", "选项（label/badge/disabled）"],
         ["variant", '"pills"|"track"|"underline"', "形态"],
@@ -3645,7 +3678,7 @@ const zh: ShowcaseMessages = {
     },
     "notification-stack": {
       subtitle: "通知堆叠",
-      desc: "纸堆式堆叠：后卡下偏缩小只露底边，前卡带 badge、标题、两行正文与行动钮，右上角极淡同心圆线稿。点 × 侧上滑出，下一张弹簧补位，高度不变。",
+      desc: "展开通知堆叠，查看或关闭单条通知。",
       props: [
         ["items", "NotificationItem[]", "通知（badge/actionLabel）"],
         ["autoDismissMs", "number", "自动消失毫秒，0 关闭"],
@@ -3655,7 +3688,7 @@ const zh: ShowcaseMessages = {
     },
     "approval-card": {
       subtitle: "行动审批卡",
-      desc: "执行前查看风险和命令。焦点在卡内时，按 Ctrl/⌘+Enter 批准，按 Esc 拒绝。悬停或聚焦可暂停倒计时，超时仅提示。",
+      desc: "核对命令和风险，再批准或拒绝。卡片内可用 Ctrl/⌘ + Enter 批准，Esc 拒绝。",
       props: [
         ["requestId", "string", "每次审批使用新 ID，重置决定和计时"],
         ["title / agent", "string", "动作标题与发起者"],
@@ -3668,7 +3701,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-inbox": {
       subtitle: "后台任务收件箱",
-      desc: "筛选后台任务、展开查看步骤。批准、拒绝或重试后，操作锁定至任务状态变化或任务移除。操作失败时可重试。",
+      desc: "筛选后台任务，展开查看进度、审批请求或错误。",
       props: [
         ["tasks", "InboxTask[]", "任务列表"],
         ["onAction", "(id, action) => unknown", "返回布尔值或 Promise。结果为 false 或抛错时可重试。同步无返回值时等待任务更新。"],
@@ -3678,7 +3711,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-tree": {
       subtitle: "子 Agent 树",
-      desc: "编排者与子 Agent 的实时树：状态点呼吸高亮、当前动作、耗时与成本，成本向上传递汇总。分支可折叠为一行摘要，肘弯连接线连起父子。",
+      desc: "展开子任务，查看各个 Agent 的状态和累计费用。",
       props: [
         ["root", "AgentNode", "根节点（递归 children）"],
         ["onToggle", "(id, collapsed) => void", "折叠回调"],
@@ -3687,7 +3720,7 @@ const zh: ShowcaseMessages = {
     },
     "trace-waterfall": {
       subtitle: "耗时瀑布",
-      desc: "一次运行的时间与成本去向：支持 parentId 树形父子缩进、连续圆角连接线与子树折叠（折叠后显示子级数量与总时长汇总），无父子字段时照常平铺渲染。",
+      desc: "对照并行步骤的耗时和费用，找出最慢的调用。",
       props: [
         ["spans", "TraceSpan[]", "片段（含可选 parentId）"],
         ["totalLabel", "string", "总耗时文案"],
@@ -3698,7 +3731,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-plan": {
       subtitle: "执行计划",
-      desc: "动手前先看计划：拖拽排序、双击改名、删除、添加步骤；运行时每步状态图标加实时耗时，顶部进度条。试着拖一拖、双击改个名。",
+      desc: "拖动步骤调整顺序，双击重命名或添加新步骤。",
       props: [
         ["steps", "PlanStep[]", "初始步骤"],
         ["running", "boolean", "运行中高亮"],
@@ -3708,7 +3741,7 @@ const zh: ShowcaseMessages = {
     },
     "chat-composer": {
       subtitle: "提示词输入框",
-      desc: "多行自适应、模型下拉、可选 MCP 服务开关面板（列出工具与连接状态点）、可选语音输入麦克风、上下文用量小环，Enter 发送；不传语音/MCP prop 时保持极简。",
+      desc: "输入任务，选择模型并设置可用的 MCP 工具。",
       props: [
         ["models", "ComposerModel[]", "模型列表"],
         ["onSend", "(text, modelId) => void", "发送回调"],
@@ -3721,7 +3754,7 @@ const zh: ShowcaseMessages = {
     },
     "ai-answer": {
       subtitle: "流式回答",
-      desc: "逐词流式渲染带闪烁光标，引用角标 hover 预览来源，来源卡片行，底部复制/重新生成/赞踩。点重置可重播流式效果。",
+      desc: "查看逐步生成的回答，打开引用核对来源。",
       props: [
         ["text", "string", "回答文本，[1] 为引用"],
         ["sources", "AnswerSource[]", "来源列表"],
@@ -3732,7 +3765,7 @@ const zh: ShowcaseMessages = {
     },
     "autonomy-dial": {
       subtitle: "自主程度拨盘",
-      desc: "全自动 / 帮我批准 / 每步确认三档拨盘：切换时下方动作在「自动运行」与「先问我」两列间滑动迁移；付款、删除带锁，永远先问你。",
+      desc: "切换自主程度，查看哪些操作仍需人工确认。",
       props: [
         ["value", "0|1|2", "当前档位"],
         ["actions", "AutonomyAction[]", "动作（locked/autoFrom）"],
@@ -3742,7 +3775,7 @@ const zh: ShowcaseMessages = {
     },
     "context-usage": {
       subtitle: "上下文用量",
-      desc: "上下文窗口被什么占满了：系统提示、记忆、文件、对话、工具结果分段横条，hover 段与图例互相高亮。占用过高时琥珀/红警告，点「压缩上下文」看段收缩合并为摘要。",
+      desc: "查看各类内容占用的上下文，尝试压缩历史记录。",
       props: [
         ["segments", "ContextSegment[]", "各段 token 数"],
         ["limit", "number", "窗口上限"],
@@ -3753,7 +3786,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-board": {
       subtitle: "任务看板",
-      desc: "所有 Agent 任务按状态分列：排队、运行中、待审批、已完成。卡片可拖拽跨列，待审批卡琥珀左边框提示，高优先级红点。试着拖一张卡到另一列。",
+      desc: "拖动任务卡片，在排队、运行、审批和完成之间切换。",
       props: [
         ["columns", "AgentBoardColumn[]", "看板列"],
         ["cards", "AgentBoardCard[]", "任务卡"],
@@ -3763,7 +3796,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-checkpoints": {
       subtitle: "运行检查点",
-      desc: "像 git 一样回退 Agent 的运行：点任意检查点选中，点「回退到此处」后后续节点变淡成为已放弃分支，并从该点长出新分支重试。",
+      desc: "回到之前的检查点，查看执行路径如何分叉。",
       props: [
         ["checkpoints", "AgentCheckpoint[]", "检查点列表"],
         ["onRewind", "(id) => void", "回退回调"],
@@ -3772,7 +3805,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-handoff": {
       subtitle: "任务交接",
-      desc: "任务从一个 Agent 交到另一个：交接目标、已传递上下文清单、文件 chips，未传递项琥珀提示，接收方从等待 spinner 变绿对勾确认。",
+      desc: "核对交接目标、上下文和缺失资料，再确认交接。",
       props: [
         ["from / to", "HandoffAgent", "交接双方"],
         ["goal", "string", "交接目标"],
@@ -3784,7 +3817,7 @@ const zh: ShowcaseMessages = {
     },
     "cost-card": {
       subtitle: "成本卡",
-      desc: "这个月 Agent 花了多少：大数字滚动动画、预算进度条（超 80% 琥珀）、按模型拆分条形图、与昨日对比涨跌。点重置重播数字滚动。",
+      desc: "对比今日和昨日的费用，查看模型支出和预算余额。",
       props: [
         ["monthCost / todayCost", "number", "本月/今日花费"],
         ["budget", "number", "月预算"],
@@ -3795,7 +3828,7 @@ const zh: ShowcaseMessages = {
     },
     "model-picker": {
       subtitle: "模型选择器",
-      desc: "触发钮显示当前模型、速度标签与价格；下拉面板可搜索过滤，推荐/全部两组，键盘上下选择、Enter 确认、Esc 关闭。",
+      desc: "搜索模型，用方向键浏览并按 Enter 确认选择。",
       props: [
         ["models", "ModelOption[]", "模型列表"],
         ["value", "string", "当前模型 id"],
@@ -3805,7 +3838,7 @@ const zh: ShowcaseMessages = {
     },
     "diff-view": {
       subtitle: "代码差异",
-      desc: "Agent 改了什么一眼看清：文件头带 +新增/−删除计数，行级红绿底色、双列行号，未变更上下文自动折叠可展开，每文件可折叠、可复制 diff。",
+      desc: "逐文件查看增删内容，展开上下文或复制变更。",
       props: [
         ["files", "DiffFile[]", "文件差异"],
         ["onCopy", "(path, diff) => void", "复制回调"],
@@ -3814,7 +3847,7 @@ const zh: ShowcaseMessages = {
     },
     "command-menu": {
       subtitle: "命令面板",
-      desc: "按 ⌘K（或点下方搜索框）唤起：模糊搜索、分组命令、键盘上下加 Enter 执行，执行后有绿色确认反馈。试试搜「新建」或「设置」。",
+      desc: "按 ⌘K 或 Ctrl+K 打开命令面板，搜索并执行命令。",
       props: [
         ["commands", "CommandItem[]", "命令列表"],
         ["onRun", "(id) => void", "执行回调"],
@@ -3824,7 +3857,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "任务队列",
-      desc: "拖拽调整等待任务的顺序，或移除单个任务。点击「领取下一个」将队首任务派给空闲执行器。指定执行器不可用时，任务继续排队。",
+      desc: "调整任务优先级，暂停派发或移除等待中的任务。",
       props: [
         ["tasks", "QueueTask[]", "用 workerId 指定执行器。省略时，agent 先匹配 ID，再匹配唯一名称。"],
         ["workers", "QueueWorker[]", "执行器槽位"],
@@ -3836,7 +3869,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-health-card": {
       subtitle: "Agent 健康卡",
-      desc: "一个执行器靠不靠谱：成功率、平均响应、错误率三指标，近 14 次运行条形带（绿成功/红失败/琥珀重试，hover 看详情），总评色点，展开看最近错误。",
+      desc: "查看成功率和响应时间，展开最近的错误。",
       props: [
         ["name", "string", "执行器名"],
         ["successRate / errorRate", "number", "成功率/错误率 %"],
@@ -3848,7 +3881,7 @@ const zh: ShowcaseMessages = {
     },
     "file-tree": {
       subtitle: "文件树",
-      desc: "工作区文件一览：文件夹展开折叠动画、扩展名着色图标、git 状态标记（M 琥珀/A 绿/D 红）。支持键盘上下左右导航，顶部搜索过滤并高亮匹配。",
+      desc: "搜索文件，展开目录并查看 Git 变更。",
       props: [
         ["nodes", "FileNode[]", "文件树（children/git）"],
         ["searchable", "boolean", "显示搜索框"],
@@ -3858,7 +3891,7 @@ const zh: ShowcaseMessages = {
     },
     "terminal-view": {
       subtitle: "终端视图",
-      desc: "深色终端窗：命令逐字打字、输出逐行出现、ANSI 颜色、运行光标闪烁。可停止、可重播、可复制全部输出。",
+      desc: "查看命令输出，随时停止、重播或复制日志。",
       props: [
         ["title", "string", "窗口标题"],
         ["lines", "TerminalLine[]", "命令/输出脚本"],
@@ -3869,7 +3902,7 @@ const zh: ShowcaseMessages = {
     },
     "streaming-text": {
       subtitle: "流式文本",
-      desc: "逐词淡入加 blur 凝实的流式文本：中文逐字、英文逐词，支持 **粗体** 与 `内联代码`。速度三档可调，可暂停/继续/重播，完成有回调。",
+      desc: "暂停或继续生成文本，调整输出速度。",
       props: [
         ["text", "string", "文本（**粗体**/`代码`）"],
         ["speed", "number", "初始词速/秒"],
@@ -3880,7 +3913,7 @@ const zh: ShowcaseMessages = {
     },
     "usage-chart": {
       subtitle: "用量图表",
-      desc: "7/30 天用量柱状图：柱生长动画、hover tooltip、紫色折线叠加可开关、峰值标注、总计数字滚动。传空数组显示空状态。",
+      desc: "切换近 7 天和 30 天，查看每日用量和总量。",
       props: [
         ["data", "UsagePoint[]", "未传对应区间数据时，取最后 7 或 30 条记录"],
         ["data7 / data30", "UsagePoint[]", "对应区间优先使用此数据，空数组也会覆盖 data"],
@@ -3891,7 +3924,7 @@ const zh: ShowcaseMessages = {
     },
     "settings-panel": {
       subtitle: "设置面板",
-      desc: "分组设置行：开关、选择、滑杆、文本，改动即时保存指示（保存中转已保存）。可搜索过滤设置，危险区红色边框加确认弹窗。",
+      desc: "搜索设置并修改偏好，查看保存结果。",
       props: [
         ["groups", "SettingGroup[]", "设置分组"],
         ["onChange", "(id, value) => void", "改动回调"],
@@ -3901,7 +3934,7 @@ const zh: ShowcaseMessages = {
     },
     "empty-state": {
       subtitle: "空状态",
-      desc: "三种空状态：无任务、无结果、出错。原创 SVG 几何线稿逐笔描边入场，标题加说明加行动按钮。点上方小钮切换形态。",
+      desc: "切换无任务、无结果和出错场景，查看下一步操作。",
       props: [
         ["variant", '"no-tasks"|"no-results"|"error"', "形态"],
         ["title / desc", "string", "标题与说明"],
@@ -3913,7 +3946,7 @@ const zh: ShowcaseMessages = {
     },
     "browser-preview": {
       subtitle: "Agent 浏览器预览",
-      desc: "Agent 操作网页的沙盒预览窗：带红黄绿窗口点、锁标地址栏与刷新钮，模拟光标按关键帧在页面骨架上移动并在目标处触发点击涟漪与描边高亮；底部缩略条可点选回看单步，点重播重跑轨迹。",
+      desc: "重播 Agent 在浏览器中的操作，查看每一步的截图。",
       props: [
         ["url / title", "string", "地址栏 URL 与页面标题"],
         ["steps", "BrowserPreviewStep[]", "光标坐标与动作序列"],
@@ -3924,7 +3957,7 @@ const zh: ShowcaseMessages = {
     },
     "artifact-preview": {
       subtitle: "生成物预览卡",
-      desc: "Agent 产出的多形态生成物卡片：顶部切换文档、带行号代码、SVG 柱线生长动画图表（AnimatePresence 过渡），支持版本号徽标下拉与前后版本比对，配齐复制、下载与高度展开按钮。",
+      desc: "切换版本，预览、复制或下载生成的内容。",
       props: [
         ["title", "string", "生成物标题"],
         ["version / versions", "string / ArtifactVersion[]", "当前版本与历史版本列表"],
@@ -3935,7 +3968,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-memory": {
       subtitle: "Agent 记忆列表",
-      desc: "Agent 长期记忆管理：偏好/事实/项目/工作流四色分类徽标、置信度小条与百分比、来源与时间；支持顶部关键词搜索与分类过滤、原地行内编辑，点「遗忘」触发弹簧滑出补位动画。",
+      desc: "搜索 Agent 保存的信息，编辑或删除记忆。",
       props: [
         ["items", "MemoryItem[]", "记忆条目（含置信度、来源）"],
         ["onEdit", "(id, text, item) => void", "编辑保存回调"],
@@ -3946,7 +3979,7 @@ const zh: ShowcaseMessages = {
     },
     "schedule-card": {
       subtitle: "定时任务卡",
-      desc: "周期性 Agent 调度卡：可点击复制的 cron 徽标加人话周期描述、Motion 弹簧启停滑块、每秒实时跳动的下次运行倒计时、手动「立即运行」触发以及可交互的最近运行状态点。",
+      desc: "检查下次运行时间，暂停定时任务或立即运行。",
       props: [
         ["name / agent", "string", "任务名与负责 Agent"],
         ["cron / description", "string", "cron 表达式与人话描述"],
@@ -3959,7 +3992,7 @@ const zh: ShowcaseMessages = {
     },
     "voice-waveform": {
       subtitle: "语音输入波形",
-      desc: "实时语音听写卡：脉冲麦克风录停钮、60fps rAF 驱动的动态波形柱（说话时起伏、暂停时平息）、计时器、区分灰色识别中（interim）与深色定稿（final）的逐词流式转写，停止后支持一键重播与清空。",
+      desc: "开始或停止模拟听写，查看实时转写内容。",
       props: [
         ["recording", "boolean", "受控录音状态"],
         ["transcript / interimTranscript", "string", "定稿与实时识别中文本"],
@@ -3970,7 +4003,7 @@ const zh: ShowcaseMessages = {
     },
     "citation-sources": {
       subtitle: "引用来源与悬停预览",
-      desc: "带编号角标 [1][2] 的有据回答卡片：角标、正文中对应句段与底部来源列表双向高亮联动；悬停或点击角标弹出焦点安全、支持 Esc 关闭的来源预览浮层（站点色标、域名、摘要、相关度），底部来源抽屉可展开收起。",
+      desc: "选中引用或来源，定位对应的原文和证据。",
       props: [
         ["segments / text", "CitationSegment[] | string", "分段引用或含 [n] 文本"],
         ["sources", "CitationSourceItem[]", "来源元数据、摘要与相关度"],
@@ -3981,7 +4014,7 @@ const zh: ShowcaseMessages = {
     },
     "sandbox-card": {
       subtitle: "沙箱执行环境",
-      desc: "Agent 隔离执行容器状态卡：环境名、镜像标签与呼吸状态点、每秒累加的运行时长、CPU/内存占用进度条动画、带 +新增/−删除 行数徽标的文件变更列表、逐行入场的等宽终端输出，以及停止/重启控制。",
+      desc: "查看沙箱资源、日志和文件变更，尝试停止或重启。",
       props: [
         ["name / image", "string", "沙箱名称与运行时标签"],
         ["status", '"running"|"stopped"|"starting"', "运行状态"],
@@ -3989,11 +4022,11 @@ const zh: ShowcaseMessages = {
         ["files / logs", "SandboxFileChange[] / string[]", "变更文件与终端输出"],
         ["onStop / onRestart", "() => unknown", "返回布尔值或 Promise。同步无返回值时等待 status 变化。"],
       ],
-      code: `<SandboxCard name="sbx-worker-04"\n  status={status}\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
+      code: `<SandboxCard name="sbx-worker-04"\n  defaultStatus="running"\n  cpu={38} memory={64}\n  files={changedFiles} logs={stdout}\n  onStop={stopBox} onRestart={rebootBox} />`,
     },
     "prompt-editor": {
       subtitle: "提示词模板编辑器",
-      desc: "提示词工程编辑卡：编辑区内 {{variable}} 占位符实时呈现多色胶囊高亮且光标零偏移，右侧变量侧栏可编辑示例值并在下方预览区实时替换；顶部带版本号与可展开的行级红绿版本 diff 对比，底部实时估算字符与 token 数。",
+      desc: "填写模板变量，预览提示词并比较版本差异。",
       props: [
         ["value / defaultValue", "string", "含 {{变量}} 的提示词模板"],
         ["variables", "PromptVariable[]", "变量名与可编辑示例值"],
@@ -4004,7 +4037,7 @@ const zh: ShowcaseMessages = {
     },
     "question-wizard": {
       subtitle: "多问题 Agent 提问向导",
-      desc: "把 Agent 提问卡扩展为分步向导：顶部进度条，一次一题并带滑动切换，编号选项卡支持键盘 1–9 选择，附“用自己的话回答”输入行，上一步 / 跳过 / 下一步，末尾汇总确认页（可逐项修改），提交后折叠为已回答摘要。提供提问、计划、决策三种强调色。",
+      desc: "逐题选择迁移方案，提交前可回到任意一题修改。",
       props: [
         ["questions", "WizardQuestion[]", "id、标题、说明、选项、allowFreeText、required"],
         ["variant", '"question"|"plan"|"decision"', "强调色与角标文案"],
@@ -4016,7 +4049,7 @@ const zh: ShowcaseMessages = {
     },
     "plan-workbench": {
       subtitle: "带依赖关系的计划工作台",
-      desc: "并行 Agent 工作项工作台：卡片之间以整像素对齐的依赖连线相连，状态胶囊覆盖排队 → 运行 → 验证 → 评审 → 已合并（以及失败 / 已丢弃），冲突文件以琥珀色标签标出，按状态给出验证、评审、合并、丢弃、重试按钮，另有暂停派发开关与合并进度头部。状态变化时卡片使用 Motion 布局动画。",
+      desc: "沿连线查看任务依赖，验证并评审后再合并。",
       props: [
         ["items", "WorkItem[]", "id、标题、状态、dependsOn、conflictFiles、executor、verifyCommand"],
         ["onVerify / onReview / onMerge", "(id: string) => void", "各状态下的操作回调"],
@@ -4028,7 +4061,7 @@ const zh: ShowcaseMessages = {
     },
     "verification-report": {
       subtitle: "带证据的验收检查",
-      desc: "验收断言报告：动画分段环与计数汇总通过 / 失败 / 未验证，检查项依次入场并可展开查看输出详情、失败分类标签和截图证据；重新运行带运行中状态，归档证据可一键留存。",
+      desc: "查看验收证据，重新运行未通过的检查。",
       props: [
         ["checks", "VerificationCheck[]", "id、name、status（passed | failed | unverified | running）、detail、category、screenshotUrl"],
         ["onRerun", "() => void | Promise", "重新运行全部检查；返回 Promise 时按钮保持忙碌"],
@@ -4039,7 +4072,7 @@ const zh: ShowcaseMessages = {
     },
     "diff-annotation": {
       subtitle: "行内评审批注",
-      desc: "统一 diff 视图：绿 / 红行高亮与双列行号。悬停（或聚焦）某行显示 + 按钮，打开带「修复 / 疑问 / 细节」选择的行内输入框；批注以线程形式挂在该行下，文件可用 Motion 折叠，底部汇总数量并提供「提交返工」按钮。",
+      desc: "在变更行添加批注，汇总后发回修改。",
       props: [
         ["files", "{ path, lines: { type, text, oldNo?, newNo? }[] }[]", "Diff 内容；type 为 add | del | ctx"],
         ["annotations", "{ id, file, lineIndex, kind, text }[]", "受控批注（省略则内部管理）"],
@@ -4051,7 +4084,7 @@ const zh: ShowcaseMessages = {
     },
     "briefing-digest": {
       subtitle: "待你处理的简报与配额",
-      desc: "聚合待决策、待审批与进展通知的简报卡片：顶栏展示决策 / 审批计数与免打扰时段标签，下方配每日打扰配额进度条；列表自动将 P1 置顶并展示类型图标与可回滚标记，底部策略调优建议支持采纳或忽略（带 Motion 退出动画）。",
+      desc: "查看等待你处理的任务，决定是否采用自动化建议。",
       props: [
         ["items", "BriefingItem[]", "id、title、kind（decision | approval | info）、priority（p1 | normal）、age?、reversible?"],
         ["quota, quietHours", "{ used, limit }, string", "每日打扰配额进度条与免打扰时段"],
@@ -4063,7 +4096,7 @@ const zh: ShowcaseMessages = {
     },
     "session-sidebar": {
       subtitle: "分组会话侧边栏",
-      desc: "Agent 会话侧边栏：支持即时搜索过滤、按项目或时间分组与吸顶组头、弹簧滑动激活竖条、未读蓝点与「等你处理」徽标，悬停或聚焦露出重命名、归档与行内二次确认删除按钮，底栏展示执行器在线状态。",
+      desc: "按项目查找会话，重命名、归档或删除会话。",
       props: [
         ["sessions", "SessionItem[]", "id、title、project?、updatedAt?、unread?、attention?、executorOnline?"],
         ["groupBy", '"project" | "time"', "按项目名或时间分段分组"],
@@ -4075,7 +4108,7 @@ const zh: ShowcaseMessages = {
     },
     "executor-card": {
       subtitle: "CLI 执行器生命周期与自检",
-      desc: "本地 CLI Agent 执行器状态卡片：覆盖就绪、未安装、未登录、已停用、异常五态动画胶囊与图标，等宽展示可执行路径与版本号，配模型与沙箱可用性标签、弹簧启停开关，以及带旋转加载与行内诊断结果的「探测环境 / 自检」按钮。",
+      desc: "检查命令行执行器的安装和登录状态，运行自检。",
       props: [
         ["executor", "ExecutorInfo", "id、label、path?、version?、state、model?、sandboxAvailable?、errorReason?"],
         ["onProbe", "(id) => boolean | void | Promise", "重新探测二进制路径、版本与登录态"],
@@ -4087,7 +4120,7 @@ const zh: ShowcaseMessages = {
     },
     "mcp-server-card": {
       subtitle: "MCP 服务端点、信任分级与仅写入密钥",
-      desc: "Model Context Protocol 服务配置卡片：顶栏实时连接状态点，传输协议（stdio / http / sse）与信任级别（只读 / 需确认 / 允许写入）滑动分段标签，Motion 平滑展开的工具列表，绝不回显明文的仅写入密钥行，以及连接握手测试与结果反馈。",
+      desc: "配置 MCP 连接、信任级别和密钥，测试连接。",
       props: [
         ["server", "McpServerInfo", "id、name、transport、trust、status、tools?、secrets?"],
         ["onTest", "(id) => boolean | { ok, detail } | void | Promise", "触发连接握手与工具发现测试"],
@@ -4101,7 +4134,7 @@ const zh: ShowcaseMessages = {
     },
     "agent-metro-map": {
       subtitle: "多 Agent 地铁线路图",
-      desc: "以地铁线路隐喻呈现多 Agent 并行进度：每条线一行，整像素圆角转弯彩色轨道连接各站点（完成实心、进行中脉冲并带沿轨微动列车光点、双环交接换乘站、琥珀人形审批站与失败红标）。悬停或聚焦单条线路时其余线路自动降饱和变淡，窄屏平滑横向滚动，审批站支持行内「批准」乐观推进。",
+      desc: "左右滑动查看各个 Agent 的进度，找到等待审批的步骤。",
       props: [
         ["lines", "MetroLine[]", "id、name、color?、stations: { id, label, status, detail?, shared? }[]"],
         ["onApprove", "(lineId, stationId) => unknown", "审批成功后标记为完成，返回 false 或抛出异常时可重试。"],
@@ -4111,7 +4144,7 @@ const zh: ShowcaseMessages = {
     },
     "web-search-trail": {
       subtitle: "阶梯入场搜索轨迹与扇形来源",
-      desc: "多轮联网检索轨迹：搜索行沿左侧 #83c7fe 细蓝竖轨由 Motion 逐条落下入场，检索中条目带微光 shimmer 与旋转圆弧指示；每条查询下的来源胶囊以错落扇形叠放，悬停时弹簧摊开并轻轻抬升；全部完成后可一键收起为「N 次搜索 · M 处来源」单行摘要，点击再次展开。",
+      desc: "追踪搜索过程，展开查看每次查询的来源。",
       props: [
         ["queries", "SearchTrailQuery[]", "id、query、status（'searching' | 'done'）、sources: { id, title, domain, faviconColor? }[]"],
         ["collapsed", "boolean", "全部完成时的可选受控折叠状态"],
@@ -4122,7 +4155,7 @@ const zh: ShowcaseMessages = {
     },
     "attachment-tray": {
       subtitle: "上传与解析状态托盘",
-      desc: "附件 tile 逐个以上浮去模糊的方式落入。图片有渐变缩略占位，文件和代码显示图标与扩展名。上传中描边环形进度加百分比，解析中是 shimmer 条，失败红边加重试，内容被截断有小徽标，移除时带退出动画。顶部显示 n/max 计数，超限时在底部提示。",
+      desc: "查看上传和解析进度，移除附件或重试失败的上传。",
       props: [
         ["attachments", "AttachmentItem[]", "id、name、kind（'image' | 'file' | 'code'）、size?、status（'uploading' | 'parsing' | 'ready' | 'error'）、progress?、truncated?"],
         ["onRemove", "(id: string) => unknown", "hover 出现的 × 按钮回调"],
@@ -4134,7 +4167,7 @@ const zh: ShowcaseMessages = {
     },
     "effort-slider": {
       subtitle: "点阵思考强度滑杆",
-      desc: "模型思考强度的点阵滑杆：滑到某档时圆点逐个点亮，thumb 以弹簧滑动，下方说明行随档位切换。支持拖拽、点击档位标签、方向键与 Home/End，并带 slider 无障碍语义。",
+      desc: "拖动滑块或按方向键，调整模型的思考强度。",
       props: [
         ["value", "string", "受控档位 id"],
         ["defaultValue", "string", "非受控初始档位 id"],
@@ -4147,8 +4180,9 @@ const zh: ShowcaseMessages = {
   },
   demos: {
     toolCall: {
-      userPrompt: "帮我跑一遍快速回归，顺便把审批卡片的折叠动画修了",
+      userPrompt: "跑一遍回归，修复审批卡片动画。",
       groupLabel: "运行了 3 个工具",
+      retryLabel: "正在重试文件编辑",
       readSummary: "读取 DESIGN.md",
       editSummary: "修改 web/src/App.tsx",
       editError: "未找到匹配文本：文件已被其他执行器修改，请重新读取后再编辑。",
