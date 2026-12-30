@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export type BriefingItemKind = "decision" | "approval" | "info";
@@ -95,8 +95,8 @@ const DEFAULT_LABELS: Required<BriefingDigestLabels> = {
   announceProposalDismissed: (t) => `Dismissed proposal: ${t}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const ROW_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.9 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const ROW_SPRING = muiMotion.spring.snappy;
 
 function MoonIcon() {
   return (
@@ -330,40 +330,40 @@ export function BriefingDigest({
                 {sortedItems.map((item) => {
                   const isOpened = openedId === item.id;
                   const interactive = Boolean(onOpenItem);
+                  const hasTail = Boolean(item.age || interactive);
                   const rowInner = (
                     <>
                       <span className={`mui-bd-kind-icon ${item.kind}`}>
                         <KindIcon kind={item.kind} />
                       </span>
 
-                      <span className="mui-bd-item-body">
-                        <span className="mui-bd-item-line">
-                          {item.priority === "p1" && (
-                            <span className="mui-bd-p1">{L.priorityP1}</span>
-                          )}
-                          <span className="mui-bd-item-title">{item.title}</span>
-                        </span>
-                        <span className="mui-bd-item-sub">
-                          <span className={`mui-bd-kind-text ${item.kind}`}>
-                            {kindText(item.kind)}
-                          </span>
-                          {typeof item.reversible === "boolean" && (
-                            <>
-                              <span className="mui-bd-sep" aria-hidden="true">·</span>
-                              <span className={`mui-bd-rev ${item.reversible ? "rev" : "irrev"}`}>
-                                {item.reversible ? L.reversible : L.irreversible}
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      </span>
+                      {item.priority === "p1" && (
+                        <span className="mui-bd-p1">{L.priorityP1}</span>
+                      )}
+                      <span className="mui-bd-item-title">{item.title}</span>
 
-                      <span className="mui-bd-item-tail">
-                        {item.age && <span className="mui-bd-age">{item.age}</span>}
-                        {interactive && (
-                          <IconArrowUpRight size={13} className="mui-bd-open-icon" />
+                      <span className="mui-bd-item-sub">
+                        <span className={`mui-bd-kind-text ${item.kind}`}>
+                          {kindText(item.kind)}
+                        </span>
+                        {typeof item.reversible === "boolean" && (
+                          <>
+                            <span className="mui-bd-sep" aria-hidden="true">·</span>
+                            <span className={`mui-bd-rev ${item.reversible ? "rev" : "irrev"}`}>
+                              {item.reversible ? L.reversible : L.irreversible}
+                            </span>
+                          </>
                         )}
                       </span>
+
+                      {hasTail && (
+                        <span className="mui-bd-item-tail">
+                          {item.age && <span className="mui-bd-age">{item.age}</span>}
+                          {interactive && (
+                            <IconArrowUpRight size={13} className="mui-bd-open-icon" />
+                          )}
+                        </span>
+                      )}
                     </>
                   );
 
@@ -495,9 +495,10 @@ export function BriefingDigest({
 const css = `
 .mui-bd,.mui-bd *{box-sizing:border-box}
 .mui-bd{
-  container:mui-bd / inline-size;
   --mui-bd-amber-text:var(--mui-amber);
   position:relative;
+  width:100%;
+  container:mui-bd / inline-size;
   border:1px solid var(--mui-border);
   border-radius:16px;
   background:var(--mui-panel);
@@ -622,12 +623,12 @@ const css = `
 .mui-bd-meter::-webkit-progress-value{
   background:var(--mui-bd-fill);
   border-radius:var(--mui-bd-radius);
-  transition:inline-size .28s cubic-bezier(.22,1,.36,1),background-color .2s ease-out;
+  transition:inline-size var(--mui-dur-slow) var(--mui-ease-out),background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-bd-meter::-moz-progress-bar{
   background:var(--mui-bd-fill);
   border-radius:var(--mui-bd-radius);
-  transition:inline-size .28s cubic-bezier(.22,1,.36,1),background-color .2s ease-out;
+  transition:inline-size var(--mui-dur-slow) var(--mui-ease-out),background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 
 .mui-bd-empty{
@@ -640,28 +641,32 @@ const css = `
   position:relative;
   list-style:none;
   margin:0;
-  padding:6px 8px;
+  padding:6px;
   display:flex;
   flex-direction:column;
   gap:2px;
 }
 .mui-bd-li{min-width:0}
 .mui-bd-row{
-  display:flex;
+  display:grid;
+  grid-template-columns:38px max-content minmax(0,1fr) max-content;
+  column-gap:0;
+  row-gap:2px;
   align-items:center;
-  gap:10px;
   width:100%;
-  padding:8px 10px;
+  margin:0;
+  padding:9px;
   border:1px solid transparent;
   border-radius:10px;
   background:transparent;
   color:inherit;
   font:inherit;
   text-align:left;
+  appearance:none;
 }
 .mui-bd-row.interactive{
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bd-row.interactive:hover{
   background:var(--mui-surface);
@@ -681,6 +686,11 @@ const css = `
 .mui-bd-row.interactive:focus-visible{outline-offset:-2px}
 
 .mui-bd-kind-icon{
+  grid-column:1;
+  grid-row:1 / span 2;
+  align-self:start;
+  justify-self:start;
+  margin-top:4px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -693,21 +703,11 @@ const css = `
 .mui-bd-kind-icon.approval{background:var(--mui-amber-soft);color:var(--mui-bd-amber-text)}
 .mui-bd-kind-icon.info{background:var(--mui-blue-soft);color:var(--mui-blue)}
 
-.mui-bd-item-body{
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  flex:1;
-  min-width:0;
-}
-.mui-bd-item-line{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  min-width:0;
-}
 .mui-bd-p1{
-  flex:none;
+  grid-column:2;
+  grid-row:1;
+  align-self:start;
+  margin:1px 6px 0 0;
   display:inline-flex;
   align-items:center;
   height:18px;
@@ -717,21 +717,29 @@ const css = `
   color:var(--mui-red);
   font:700 10.5px/1 var(--mui-mono);
   letter-spacing:.02em;
+  white-space:nowrap;
 }
 .mui-bd-item-title{
+  grid-column:3;
+  grid-row:1;
   min-width:0;
   font-weight:560;
   font-size:13.5px;
+  line-height:1.4;
   color:var(--mui-text);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
+  white-space:normal;
+  overflow-wrap:break-word;
 }
 .mui-bd-item-sub{
+  grid-column:2 / 4;
+  grid-row:2;
+  min-width:0;
   display:inline-flex;
   align-items:center;
-  gap:5px;
+  flex-wrap:wrap;
+  gap:2px 5px;
   font-size:11.5px;
+  line-height:1.35;
   color:var(--mui-muted);
 }
 .mui-bd-kind-text{font-weight:520}
@@ -740,10 +748,15 @@ const css = `
 .mui-bd-rev.irrev{color:var(--mui-bd-amber-text)}
 
 .mui-bd-item-tail{
+  grid-column:4;
+  grid-row:1 / span 2;
+  align-self:center;
+  justify-self:end;
+  margin-left:10px;
   display:inline-flex;
   align-items:center;
   gap:6px;
-  flex:none;
+  white-space:nowrap;
 }
 .mui-bd-age{
   font-size:11.5px;
@@ -752,8 +765,9 @@ const css = `
   white-space:nowrap;
 }
 .mui-bd-open-icon{
+  flex:none;
   color:var(--mui-faint);
-  transition:transform .15s ease-out,color .15s ease-out;
+  transition:transform var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bd-row.interactive:hover .mui-bd-open-icon{
   color:var(--mui-text);
@@ -762,7 +776,7 @@ const css = `
 
 .mui-bd-proposals-wrap{overflow:hidden}
 .mui-bd-proposals{
-  padding:10px 12px 12px;
+  padding:10px 16px 14px;
   border-top:1px solid var(--mui-border);
   background:var(--mui-surface);
 }
@@ -770,7 +784,7 @@ const css = `
   display:flex;
   align-items:center;
   gap:6px;
-  padding:0 4px 8px;
+  padding:0 0 8px;
   color:var(--mui-muted);
   font:600 11.5px/1.2 var(--mui-font);
 }
@@ -798,6 +812,7 @@ const css = `
   font-size:12.5px;
   line-height:1.45;
   color:var(--mui-text);
+  overflow-wrap:break-word;
 }
 .mui-bd-prop-actions{
   display:inline-flex;
@@ -817,7 +832,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bd-btn:hover{
   background:var(--mui-surface-2);
@@ -834,13 +849,35 @@ const css = `
   opacity:.88;
 }
 
-@container mui-bd (max-width:380px){
-  .mui-bd-item-line{align-items:flex-start}
-  .mui-bd-item-title{white-space:normal;overflow-wrap:anywhere}
-  .mui-bd-row{padding-inline:9px;gap:7px}
-  .mui-bd-item-tail{gap:4px}
-  .mui-bd-prop-actions{flex-wrap:wrap}
+@container mui-bd (max-width: 479.98px){
+  .mui-bd-row{
+    row-gap:4px;
+    padding:10px 9px;
+  }
+  .mui-bd-kind-icon{
+    margin-top:1px;
+  }
+  .mui-bd-item-title{
+    grid-column:2 / 5;
+    grid-row:1;
+  }
+  .mui-bd-p1{
+    grid-column:2;
+    grid-row:2;
+    align-self:center;
+    margin:0 6px 0 0;
+  }
+  .mui-bd-item-sub{
+    grid-column:3;
+    grid-row:2;
+  }
+  .mui-bd-item-tail{
+    grid-column:4;
+    grid-row:2;
+    margin-left:8px;
+  }
 }
+
 @media (prefers-reduced-motion: reduce){
   .mui-bd-meter::-webkit-progress-value,
   .mui-bd-meter::-moz-progress-bar,

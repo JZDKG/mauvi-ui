@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
 export interface AnswerSource { title: string; domain: string }
@@ -45,7 +45,7 @@ const DEFAULT_LABELS: Required<AIAnswerLabels> = {
   notHelpful: "Not helpful",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi", labels }: AIAnswerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
@@ -259,7 +259,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3, scale: 0.97 }}
-                transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.16, ease: EASE_OUT }}
                 onMouseEnter={cancelCloseCite}
                 onMouseLeave={scheduleCloseCite}
               >
@@ -313,7 +313,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={reduceMotion ? { duration: 0.1 } : { duration: 0.24, ease: EASE_OUT }}
+            transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.24, ease: EASE_OUT }}
             style={{ overflow: "hidden" }}
           >
             <div className="mui-aa-sources" role="list" aria-label={L.sourcesAria}>
@@ -347,7 +347,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         inert={!done}
         initial={false}
         animate={done ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
-        transition={reduceMotion ? { duration: 0.1 } : { duration: 0.22, ease: EASE_OUT }}
+        transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.22, ease: EASE_OUT }}
       >
         <button
           type="button"
@@ -467,7 +467,7 @@ const css = `
   margin-bottom:9px;
 }
 .mui-aa-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mui-aa-dot{width:6px;height:6px;border-radius:2px;background:#f97316;flex:none;transition:opacity .2s ease-out}
+.mui-aa-dot{width:6px;height:6px;border-radius:2px;background:#f97316;flex:none;transition:opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-aa-dot.live{animation:mui-aa-pulse 1.4s ease-in-out infinite}
 @keyframes mui-aa-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .mui-aa-status-dot{
@@ -506,7 +506,7 @@ const css = `
   font:700 10px/1 var(--mui-font);
   font-variant-numeric:tabular-nums;
   cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-aa-cite:hover,
 .mui-aa-cite.open,
@@ -618,7 +618,7 @@ const css = `
   font:inherit;
   text-align:left;
   cursor:pointer;
-  transition:border-color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-aa-source:hover{border-color:var(--mui-border-strong);background:var(--mui-bg)}
 .mui-aa-source:active{transform:scale(.97)}
@@ -694,7 +694,7 @@ const css = `
   background:transparent;
   color:var(--mui-icon);
   cursor:pointer;
-  transition:color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-aa-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-aa-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
@@ -707,7 +707,7 @@ const css = `
 .mui-aa-icon-slot{display:grid;place-items:center;width:14px;height:14px}
 @media (prefers-reduced-motion: reduce){
   .mui-aa-dot.live{animation:none}
-  .mui-aa-cite,.mui-aa-source,.mui-aa-btn{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-aa-cite,.mui-aa-source,.mui-aa-btn{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-aa-cite:active,.mui-aa-source:active,.mui-aa-btn:active{transform:none}
 }
 `;

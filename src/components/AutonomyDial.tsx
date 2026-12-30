@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -76,9 +76,9 @@ const DEFAULT_ACTIONS: AutonomyAction[] = [
   { id: "pay", label: "Payments", autoFrom: 0, locked: true },
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 420, damping: 34, mass: 0.8 };
-const SPRING_CHIP = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.85 };
+const EASE_OUT = muiMotion.ease.out;
+const SPRING_SNAPPY = muiMotion.spring.gentle;
+const SPRING_CHIP = muiMotion.spring.gentle;
 
 const Lock = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -260,7 +260,7 @@ export function AutonomyDial({ value, onChange, actions = DEFAULT_ACTIONS, title
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
-              transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
+              transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.16, ease: EASE_OUT }}
             >
               {levels[level].desc}
             </motion.p>
@@ -373,7 +373,7 @@ const css = `
   cursor:pointer;
   font:inherit;
   font-size:13px;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ad-seg:hover{color:var(--mui-text)}
 .mui-ad-seg.active{color:var(--mui-text);font-weight:600}
@@ -395,7 +395,7 @@ const css = `
   justify-content:center;
   gap:6px;
   min-width:0;
-  transition:transform .15s ease-out;
+  transition:transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ad-seg:active .mui-ad-seg-inner{transform:scale(.97)}
 .mui-ad-seg-text{
@@ -410,7 +410,7 @@ const css = `
   height:5px;
   border-radius:50%;
   background:var(--mui-border-strong);
-  transition:background-color .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ad-seg.active .mui-ad-tick{background:var(--mui-blue)}
 .mui-ad-desc-wrap{min-height:42px;margin:10px 2px 0;display:flex;align-items:flex-start}
@@ -460,7 +460,7 @@ const css = `
   font-size:12.5px;
   font-weight:500;
   text-align:left;
-  transition:border-color .15s ease-out,background-color .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ad-chip:hover{border-color:var(--mui-border-strong);background:var(--mui-bg)}
 .mui-ad-chip-label{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -495,7 +495,7 @@ const css = `
   font-weight:600;
   color:var(--mui-muted);
   white-space:nowrap;
-  transition:color .15s ease-out,border-color .15s ease-out,background-color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ad-chip.locked.nudged .mui-ad-lock-tag{
   border-color:var(--mui-amber);
@@ -521,6 +521,6 @@ const css = `
 }
 @media (prefers-reduced-motion: reduce){
   .mui-ad-seg:active .mui-ad-seg-inner,.mui-ad-chip.locked:active .mui-ad-chip-label{transform:none}
-  .mui-ad-seg,.mui-ad-chip,.mui-ad-tick,.mui-ad-lock-tag{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-ad-seg,.mui-ad-chip,.mui-ad-tick,.mui-ad-lock-tag{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
 }
 `;

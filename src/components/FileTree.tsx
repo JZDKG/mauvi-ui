@@ -472,29 +472,29 @@ export function FileTree({
 
 const css = `
 .mui-ft,.mui-ft *{box-sizing:border-box}
-.mui-ft{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ft-in .3s ease-out both}
+.mui-ft{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ft-in var(--mui-dur-slow) var(--mui-ease-out) both}
 @keyframes mui-ft-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .mui-ft-head{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px 0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-ft-title{font-weight:600;white-space:nowrap}
 .mui-ft-search{position:relative;display:flex;align-items:center;flex:1;min-width:0;max-width:220px;margin-left:auto}
 .mui-ft-search-icon{position:absolute;left:8px;color:var(--mui-faint);pointer-events:none}
-.mui-ft-search input{width:100%;height:28px;padding:0 26px 0 27px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-text);font:inherit;font-size:13px;transition:border-color .15s ease-out,background .15s}
+.mui-ft-search input{width:100%;height:28px;padding:0 26px 0 27px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-surface);color:var(--mui-text);font:inherit;font-size:13px;transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast)}
 .mui-ft-search input:focus{border-color:var(--mui-blue);background:var(--mui-bg)}
 .mui-ft-search input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ft-search input::placeholder{color:var(--mui-faint)}
-.mui-ft-clear{position:absolute;right:4px;display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.mui-ft-clear{position:absolute;right:4px;display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background var(--mui-dur-fast),color var(--mui-dur-fast),transform var(--mui-dur-fast)}
 .mui-ft-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-ft-clear:active{transform:scale(.97)}
 .mui-ft-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ft-body{padding:8px;max-height:360px;overflow-y:auto}
-.mui-ft-empty{padding:20px 10px;text-align:center;color:var(--mui-muted);font-size:13px;animation:mui-ft-in .25s ease-out both}
+.mui-ft-empty{padding:20px 10px;text-align:center;color:var(--mui-muted);font-size:13px;animation:mui-ft-in .25s var(--mui-ease-out) both}
 .mui-ft-branch{position:relative}
-.mui-ft-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s ease-out,opacity .2s ease-out}
+.mui-ft-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-slow) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ft-fold.open{grid-template-rows:1fr;opacity:1}
 /* 每个展开的文件夹子树绘一条连续 1px 竖向引导线，严格对齐该文件夹 chevron 中心 (14.5 + depth*16px)，跨行与任意缩放零断缝 */
 .mui-ft-fold-inner{position:relative;overflow:hidden;min-height:0}
 .mui-ft-fold-inner::before{content:"";position:absolute;left:var(--mui-ft-guide-x,14px);top:0;bottom:0;width:1px;background:var(--mui-border);pointer-events:none;z-index:0}
-.mui-ft-row{position:relative;z-index:1;display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background .15s ease-out;user-select:none}
+.mui-ft-row{position:relative;z-index:1;display:flex;align-items:center;gap:6px;height:30px;padding-right:8px;border-radius:8px;cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out);user-select:none}
 .mui-ft-row:hover{background:var(--mui-surface)}
 .mui-ft-row:active{background:var(--mui-surface-2)}
 .mui-ft-row:focus{outline:none}
@@ -502,7 +502,7 @@ const css = `
 .mui-ft-row.is-selected{background:var(--mui-blue-soft)}
 .mui-ft-row.is-selected .mui-ft-name{color:var(--mui-blue);font-weight:600}
 .mui-ft-row.is-deleted .mui-ft-name{color:var(--mui-faint);text-decoration:line-through}
-.mui-ft-chevron{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-ft-chevron{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ft-chevron.open{transform:rotate(90deg)}
 .mui-ft-chevron-spacer{flex:none;width:13px}
 .mui-ft-folder{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;color:var(--mui-blue)}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "./icons";
 
 export type QuestionWizardVariant = "question" | "plan" | "decision";
@@ -104,7 +104,7 @@ const DEFAULT_LABELS: Required<QuestionWizardLabels> = {
   announceSubmitted: "Answers submitted",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 type Draft = { optionId?: string; text?: string };
 
@@ -514,7 +514,7 @@ const css = `
 .mui-qw-dot-li{flex:1;display:flex}
 .mui-qw-dot{
   flex:1;height:6px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);cursor:pointer;
-  position:relative;transition:background .2s;
+  position:relative;transition:background var(--mui-dur-base);
 }
 .mui-qw-dot::after{content:"";position:absolute;inset:-8px 0}
 .mui-qw-dot.done{background:color-mix(in srgb,var(--mui-qw-accent) 45%,var(--mui-surface-2))}
@@ -530,7 +530,7 @@ const css = `
 .mui-qw-opt{
   display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 11px;text-align:left;
   border:1px solid var(--mui-border);border-radius:11px;background:var(--mui-panel);color:inherit;
-  font:inherit;cursor:pointer;transition:border-color .15s,background .15s;
+  font:inherit;cursor:pointer;transition:border-color var(--mui-dur-fast),background var(--mui-dur-fast);
 }
 .mui-qw-opt:hover{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-qw-opt.on{border-color:var(--mui-qw-accent);background:var(--mui-qw-accent-soft)}
@@ -552,7 +552,7 @@ const css = `
 .mui-qw-free{
   display:flex;align-items:center;gap:10px;margin-top:7px;padding:5px 11px;
   border:1px dashed var(--mui-border-strong);border-radius:11px;background:var(--mui-surface);
-  transition:border-color .15s,background .15s;
+  transition:border-color var(--mui-dur-fast),background var(--mui-dur-fast);
 }
 .mui-qw-free:focus-within,.mui-qw-free.on{border-style:solid;border-color:var(--mui-qw-accent);background:var(--mui-panel)}
 .mui-qw-free:first-child{margin-top:12px}
@@ -578,7 +578,7 @@ const css = `
 .mui-qw-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 13px;border-radius:9px;
   border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-text);font:600 12.5px/1 var(--mui-font);cursor:pointer;
-  transition:opacity .15s,background .15s,transform .1s;
+  transition:opacity var(--mui-dur-fast),background var(--mui-dur-fast),transform var(--mui-dur-instant);
 }
 .mui-qw-btn:hover:not(:disabled){background:var(--mui-surface-2)}
 .mui-qw-btn:active:not(:disabled){transform:scale(.97)}

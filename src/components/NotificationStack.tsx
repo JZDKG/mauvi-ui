@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export interface NotificationItem {
@@ -48,8 +48,8 @@ const KIND_COLORS: Record<NonNullable<NotificationItem["kind"]>, string> = {
   error: "var(--mui-red)",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const STACK_SPRING = { type: "spring", stiffness: 380, damping: 32, mass: 0.85 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const STACK_SPRING = muiMotion.spring.gentle;
 
 export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction, labels }: NotificationStackProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
@@ -222,7 +222,7 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0 }}
-              transition={reduceMotion ? { duration: 0.12 } : { duration: 0.22, ease: EASE_OUT }}
+              transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
             >
               <span className="mui-ns-empty-check" aria-hidden="true"><IconCheck size={12} /></span>
               <span>{L.empty}</span>
@@ -244,16 +244,16 @@ export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss
                   initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: yOffset + 10, scale: Math.max(0.9, scaleVal - 0.02) }}
                   animate={{ opacity: targetOpacity, y: yOffset, scale: scaleVal }}
                   exit={reduceMotion
-                    ? { opacity: 0, transition: { duration: 0.14 } }
+                    ? { opacity: 0, transition: { duration: muiMotion.duration.fast } }
                     : {
                         opacity: 0,
                         x: 56,
                         y: -14,
                         scale: 0.96,
                         rotate: 1.5,
-                        transition: { duration: 0.24, ease: [0.32, 0, 0.67, 0] },
+                        transition: { duration: muiMotion.duration.slow, ease: [0.32, 0, 0.67, 0] },
                       }}
-                  transition={reduceMotion ? { duration: 0.14 } : STACK_SPRING}
+                  transition={reduceMotion ? { duration: muiMotion.duration.fast } : STACK_SPRING}
                   aria-hidden={!isFront || undefined}
                   inert={!isFront}
                   onKeyDown={isFront ? (e) => onCardKeyDown(e, item.id) : undefined}
@@ -406,7 +406,7 @@ const css = `
   font:inherit;
   font-size:13px;
   font-weight:500;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ns-action:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ns-action:active{transform:scale(.97)}
@@ -424,7 +424,7 @@ const css = `
   background:none;
   color:var(--mui-muted);
   cursor:pointer;
-  transition:color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ns-close:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ns-close:active{transform:scale(.97)}
@@ -466,7 +466,7 @@ const css = `
   color:var(--mui-green-text);
 }
 @media (prefers-reduced-motion: reduce){
-  .mui-ns-action,.mui-ns-close{transition:color .15s ease-out,background-color .15s ease-out!important}
+  .mui-ns-action,.mui-ns-close{transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ns-action:active,.mui-ns-close:active{transform:none}
   .mui-ns-progress{animation:none!important;opacity:.35}
 }

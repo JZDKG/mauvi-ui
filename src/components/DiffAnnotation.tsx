@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconChevronDown, IconFile } from "./icons";
 
 export type AnnotationKind = "fix" | "question" | "nit";
@@ -89,7 +89,7 @@ const DEFAULT_LABELS: Required<DiffAnnotationLabels> = {
 };
 
 const KINDS: AnnotationKind[] = ["fix", "question", "nit"];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function PlusIcon() {
   return (
@@ -446,11 +446,11 @@ const css = `
 .mui-da-file-head{
   display:flex;align-items:center;gap:8px;width:100%;padding:9px 14px;
   border:0;background:var(--mui-surface);color:var(--mui-icon);font:inherit;text-align:left;cursor:pointer;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-da-file-head:hover{background:var(--mui-surface-2)}
 .mui-da-file-head:focus-visible,.mui-da-plus:focus-visible,.mui-da-kind:focus-visible,.mui-da-btn:focus-visible,.mui-da-input:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
-.mui-da-chev{display:inline-flex;transition:transform .2s ease-out;transform:rotate(-90deg);color:var(--mui-faint)}
+.mui-da-chev{display:inline-flex;transition:transform var(--mui-dur-base) var(--mui-ease-out);transform:rotate(-90deg);color:var(--mui-faint)}
 .mui-da-chev.open{transform:none}
 .mui-da-path{flex:1;min-width:0;font:550 12.5px/1.4 var(--mui-mono);color:var(--mui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-da-stats{font:600 12px/1 var(--mui-mono);white-space:nowrap}
@@ -484,7 +484,7 @@ const css = `
   display:inline-flex;align-items:center;justify-content:center;align-self:center;
   width:18px;height:18px;margin-left:5px;padding:0;border:0;border-radius:5px;
   background:var(--mui-blue);color:#fff;cursor:pointer;opacity:0;
-  transition:opacity .12s ease-out,transform .12s ease-out;
+  transition:opacity var(--mui-dur-instant) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out);
 }
 .mui-da-line:hover .mui-da-plus,.mui-da-plus:focus-visible,.mui-da-plus[aria-expanded="true"],.mui-da-line.has-notes .mui-da-plus{opacity:1}
 .mui-da-line.has-notes:not(:hover) .mui-da-plus:not(:focus-visible):not([aria-expanded="true"]){opacity:.45}
@@ -516,7 +516,7 @@ const css = `
 .mui-da-kinds{display:inline-flex;gap:4px}
 .mui-da-kind{
   padding:2px 11px;border:1px solid var(--mui-border);border-radius:999px;background:var(--mui-bg);color:var(--mui-muted);
-  font:550 12px/20px var(--mui-font);cursor:pointer;transition:background-color .15s ease-out,color .15s ease-out,border-color .15s ease-out;
+  font:550 12px/20px var(--mui-font);cursor:pointer;transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-da-kind:hover{background:var(--mui-surface-2)}
 .mui-da-kind.on.fix{background:var(--mui-red-soft);color:var(--mui-red);border-color:color-mix(in srgb,var(--mui-red) 35%,var(--mui-border))}
@@ -536,7 +536,7 @@ const css = `
   display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 12px;
   border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);
   font:550 12px/1 var(--mui-font);cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-da-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-da-btn:active:not(:disabled){transform:scale(.97)}

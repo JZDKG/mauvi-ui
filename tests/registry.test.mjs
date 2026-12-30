@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import test from "node:test";
+
+const read = (path) => readFileSync(path, "utf8");
+
+test("registry and llms.txt match the current sources", () => {
+  execFileSync(process.execPath, ["scripts/build-registry.mjs", "--check"]);
+  const catalog = JSON.parse(read("registry.json"));
+  assert.equal(catalog.items.length, 52);
+  assert.equal(read("registry.json"), read("public/r/registry.json"));
+  assert.deepEqual(readdirSync("public/r").filter(f => f.endsWith(".json")).sort(),
+    ["registry.json", ...catalog.items.map(i => i.name + ".json")].sort());
+  const index = read("src/index.ts");
+  const llms = read("public/llms.txt");
+  for (const { name, title, files } of catalog.items) {
+    assert.ok(index.includes("export { " + title + ","), title);
+    const url = "r/" + name + ".json";
+    assert.ok(llms.includes("/" + url + ")"), name);
+    const item = JSON.parse(read("public/" + url));
+    assert.equal(item.files[0].path, "src/components/" + title + ".tsx");
+    assert.deepEqual(item.files.map(({ content, ...metadata }) => metadata), files);
+    const targets = new Set(files.map(f => f.target.replace(/\.tsx?$/, "")));
+    for (const file of item.files) {
+      assert.equal(file.content, read(file.path), name);
+      assert.equal(file.target, "components/mauvi-ui/" + basename(file.path));
+      for (const [, dep] of file.content.matchAll(/from ["'](\.\/[^"']+)["']/g)) {
+        assert.ok(targets.has(join(dirname(file.target), dep)), name + " missing " + dep);
+      }
+    }
+    assert.equal(!!item.dependencies?.includes("motion"),
+      item.files.some(f => /from ["']motion\/react["']/.test(f.content)), name);
+  }
+});

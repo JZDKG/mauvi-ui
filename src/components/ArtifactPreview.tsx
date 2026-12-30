@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import {
   IconCheck,
   IconChevronDown,
@@ -138,8 +138,8 @@ function csvCell(value: string) {
 }
 
 const TAB_ORDER: ArtifactTabId[] = ["document", "code", "chart"];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const TAB_SPRING = { type: "spring", stiffness: 500, damping: 36, mass: 0.75 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const TAB_SPRING = muiMotion.spring.snappy;
 
 const CodeIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1010,7 +1010,7 @@ const css = `
 }
 .mui-art-ver-badge.clickable{
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-art-ver-badge.clickable:hover{
   background:var(--mui-surface-2);
@@ -1050,7 +1050,7 @@ const css = `
   font:12.5px/1.3 var(--mui-font);
   text-align:left;
   cursor:pointer;
-  transition:background-color .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-art-ver-opt:hover{background:var(--mui-surface-2)}
 .mui-art-ver-opt.selected{background:var(--mui-blue-soft);color:var(--mui-blue);font-weight:600}
@@ -1076,7 +1076,7 @@ const css = `
   background:transparent;
   color:var(--mui-icon);
   cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-art-icon-btn.sm{width:24px;height:24px;color:var(--mui-muted)}
 .mui-art-icon-btn:hover:not(:disabled){background:var(--mui-surface-2);color:var(--mui-text)}
@@ -1118,7 +1118,7 @@ const css = `
   color:var(--mui-muted);
   font:550 12.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-art-tab:hover{color:var(--mui-text)}
 .mui-art-tab[aria-selected="true"]{color:var(--mui-text)}
@@ -1134,7 +1134,7 @@ const css = `
 .mui-art-panel{
   max-height:300px;
   overflow-y:auto;
-  transition:max-height .24s cubic-bezier(.22,1,.36,1);
+  transition:max-height var(--mui-dur-slow) var(--mui-ease-out);
   scrollbar-width:thin;
   scrollbar-color:var(--mui-border-strong) transparent;
 }

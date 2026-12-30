@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
 export interface HandoffAgent {
@@ -53,7 +53,7 @@ const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
 };
 
 const UNKNOWN_AGENT: HandoffAgent = { name: "—" };
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function AgentSide({ agent, fallbackColor }: { agent: HandoffAgent; fallbackColor: string }) {
   return (
@@ -213,7 +213,7 @@ export function AgentHandoff({
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.18, ease: EASE_OUT }}
               >
                 <IconArcSpinner size={16} className="mui-ah-spinner" />
                 <span className="mui-ah-status-text">{L.waitingStatus}</span>
@@ -225,14 +225,14 @@ export function AgentHandoff({
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={reduceMotion ? { duration: 0.1 } : { duration: 0.18, ease: EASE_OUT }}
+                transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.18, ease: EASE_OUT }}
               >
                 <motion.span
                   className="mui-ah-accepted-check"
                   aria-hidden="true"
                   initial={reduceMotion ? false : { scale: 0.72, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }}
+                  transition={reduceMotion ? { duration: 0 } : muiMotion.spring.snappy}
                 >
                   <IconCheck size={12} />
                 </motion.span>
@@ -271,7 +271,7 @@ export function AgentHandoff({
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-              transition={reduceMotion ? { duration: 0.1 } : { duration: 0.16, ease: EASE_OUT }}
+              transition={reduceMotion ? { duration: muiMotion.duration.instant } : { duration: 0.16, ease: EASE_OUT }}
             >
               {L.simulateAccept}
             </motion.button>
@@ -295,7 +295,7 @@ const css = `
   padding:16px 18px;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-ah{
   --mui-ah-amber-text:var(--mui-amber);
@@ -347,8 +347,8 @@ const css = `
   border-top:2px solid var(--mui-blue);
   border-right:2px solid var(--mui-blue);
   transform:rotate(45deg);
-  transition:border-color .22s ease-out;
-  animation:mui-ah-slide 1.5s ease-out infinite;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
+  animation:mui-ah-slide 1.5s var(--mui-ease-out) infinite;
 }
 @keyframes mui-ah-slide{
   0%,100%{transform:rotate(45deg) translate(0,0)}
@@ -403,7 +403,7 @@ const css = `
   font-size:12px;
   line-height:1.35;
   overflow-wrap:anywhere;
-  transition:border-color .15s ease-out,background-color .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ah-file:hover{border-color:var(--mui-border-strong);background:var(--mui-surface-2)}
 .mui-ah-file svg{color:var(--mui-icon);flex:none}
@@ -458,7 +458,7 @@ const css = `
   font:inherit;
   font-size:12.5px;
   font-weight:500;
-  transition:opacity .15s ease-out,transform .15s ease-out;
+  transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ah-accept:hover{opacity:.88}
 .mui-ah-accept:active{transform:scale(.97)}
@@ -476,7 +476,7 @@ const css = `
 }
 @media (prefers-reduced-motion: reduce){
   .mui-ah-arrow-line,.mui-ah-arrow-head,.mui-ah-spinner{animation:none!important}
-  .mui-ah-accept,.mui-ah-file{transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ah-accept,.mui-ah-file{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ah-accept:active{transform:none}
 }
 `;

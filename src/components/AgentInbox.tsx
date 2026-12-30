@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArrowUpRight, IconCheck, IconChevronDown, IconRefresh } from "./icons";
 
 export type InboxStatus = "running" | "done" | "failed" | "waiting";
@@ -86,7 +86,7 @@ const DEFAULT_LABELS: Required<AgentInboxLabels> = {
   actionAnnouncement: (taskTitle, fb) => `"${taskTitle}" — ${fb}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentInboxProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
@@ -278,7 +278,7 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { type: "spring", stiffness: 520, damping: 38, mass: 0.8 }
+                        : muiMotion.spring.snappy
                     }
                   />
                 )}
@@ -451,7 +451,7 @@ const css = `
 .mui-ai-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
 .mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity;scroll-padding-inline:12px}
 .mui-ai-tabs::-webkit-scrollbar{display:none}
-.mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color .16s ease-out,transform .14s ease-out}
+.mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-tab:hover{color:var(--mui-text)}
 .mui-ai-tab:active{transform:scale(.97)}
 .mui-ai-tab:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -459,20 +459,20 @@ const css = `
 .mui-ai-tab-pill{position:absolute;inset:0;border-radius:99px;background:var(--mui-surface-2);border:1px solid var(--mui-border);z-index:0}
 @media (forced-colors: active){.mui-ai-tab-pill{border:2px solid Highlight}}
 .mui-ai-tab-label{position:relative;z-index:1}
-.mui-ai-tab-badge{position:relative;z-index:1;padding:0 6px;border-radius:99px;background:var(--mui-panel);border:1px solid var(--mui-border);font-size:11px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums;line-height:16px;transition:color .16s ease-out,border-color .16s ease-out}
+.mui-ai-tab-badge{position:relative;z-index:1;padding:0 6px;border-radius:99px;background:var(--mui-panel);border:1px solid var(--mui-border);font-size:11px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums;line-height:16px;transition:color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-tab.active .mui-ai-tab-badge{color:var(--mui-text)}
 .mui-ai-list{padding:6px 8px 8px}
 .mui-ai-list-inner{display:flex;flex-direction:column;gap:2px}
 .mui-ai-empty{display:flex;align-items:center;justify-content:center;gap:10px;padding:22px 12px;color:var(--mui-muted);font-size:13px;flex-wrap:wrap}
-.mui-ai-empty-reset{height:26px;padding:0 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background .15s ease-out,transform .14s ease-out}
+.mui-ai-empty-reset{height:26px;padding:0 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-empty-reset:hover{background:var(--mui-surface-2)}
 .mui-ai-empty-reset:active{transform:scale(.97)}
 .mui-ai-empty-reset:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ai-row{border-radius:10px;border:1px solid transparent;transition:background .16s ease-out,border-color .16s ease-out}
+.mui-ai-row{border-radius:10px;border:1px solid transparent;transition:background var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-row.is-open{background:var(--mui-surface);border-color:var(--mui-border)}
-.mui-ai-row.is-new{animation:mui-ai-new 1.8s ease-out both}
+.mui-ai-row.is-new{animation:mui-ai-new 1.8s var(--mui-ease-out) both}
 @keyframes mui-ai-new{0%{background:var(--mui-blue-soft)}100%{background:transparent}}
-.mui-ai-row-main{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:background .15s ease-out}
+.mui-ai-row-main{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-row:not(.is-open) .mui-ai-row-main:hover{background:var(--mui-surface)}
 .mui-ai-row.is-open .mui-ai-row-main:hover{background:var(--mui-surface-2)}
 .mui-ai-row-main:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
@@ -488,7 +488,7 @@ const css = `
 .mui-ai-task-title{min-width:0;flex:0 1 auto;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-ai-executor{flex:0 1 auto;max-width:35%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mui-muted);font-size:12.5px}
 .mui-ai-time{flex:none;color:var(--mui-faint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ai-chevron.open{transform:rotate(180deg)}
 .mui-ai-fold{min-width:0}
 @supports (grid-template-columns:subgrid){
@@ -522,7 +522,7 @@ const css = `
 .mui-ai-step-text{min-width:0;padding:1px 0 5px;overflow-wrap:anywhere}
 .mui-ai-step:last-child .mui-ai-step-text{color:var(--mui-text);padding-bottom:0}
 .mui-ai-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.mui-ai-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,border-color .15s ease-out,opacity .15s ease-out,transform .14s ease-out}
+.mui-ai-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ai-btn:hover{background:var(--mui-surface-2)}
 .mui-ai-btn:active{transform:scale(.97)}
 .mui-ai-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

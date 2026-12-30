@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, animate, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconRefresh, IconSearch } from "./icons";
 
 export type BrowserTargetId = "search" | "card-1" | "card-2" | "submit";
@@ -96,7 +96,7 @@ const DEFAULT_LABELS: Required<BrowserPreviewLabels> = {
 };
 
 const NO_STEPS: BrowserPreviewStep[] = [];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 const LockIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -683,7 +683,7 @@ const css = `
   background:transparent;
   color:var(--mui-muted);
   cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-reload:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-bp-reload:focus-visible,.mui-bp-replay:focus-visible,.mui-bp-thumb:focus-visible{
@@ -726,7 +726,7 @@ const css = `
   color:var(--mui-text);
   font:500 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-replay:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-bp-replay:active{transform:scale(.97)}
@@ -771,7 +771,7 @@ const css = `
   color:var(--mui-faint);
   white-space:nowrap;
   overflow:hidden;
-  transition:border-color .18s ease-out,box-shadow .18s ease-out,background-color .18s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-bp-sk-search .has-val{color:var(--mui-text);font-family:var(--mui-mono);font-size:10.5px}
 
@@ -797,7 +797,7 @@ const css = `
   border:1px solid var(--mui-border);
   border-radius:10px;
   background:var(--mui-panel);
-  transition:border-color .18s ease-out,box-shadow .18s ease-out,background-color .18s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-bp-sk-card.is-visited{border-color:color-mix(in srgb,var(--mui-blue) 36%,var(--mui-border))}
 .mui-bp-sk-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -815,7 +815,7 @@ const css = `
   justify-content:center;
   flex:none;
   color:#fff;
-  transition:background-color .16s ease-out,border-color .16s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-sk-check.on{background:var(--mui-blue);border-color:var(--mui-blue)}
 
@@ -827,7 +827,7 @@ const css = `
   background:var(--mui-surface-2);
   border:1px solid var(--mui-border-strong);
   flex:none;
-  transition:background-color .16s ease-out,border-color .16s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-sk-pill::after{
   content:"";
@@ -838,7 +838,7 @@ const css = `
   height:8px;
   border-radius:50%;
   background:var(--mui-bg);
-  transition:transform .16s ease-out;
+  transition:transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-sk-pill.on{background:var(--mui-green);border-color:var(--mui-green)}
 .mui-bp-sk-pill.on::after{transform:translateX(10px);background:#fff}
@@ -862,7 +862,7 @@ const css = `
   color:var(--mui-primary-text);
   font-size:11px;
   font-weight:600;
-  transition:background-color .18s ease-out,border-color .18s ease-out,box-shadow .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-bp-sk-cta.is-saved{
   background:var(--mui-green);
@@ -974,7 +974,7 @@ const css = `
   text-align:left;
   font:inherit;
   cursor:pointer;
-  transition:border-color .15s ease-out,background-color .15s ease-out,transform .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-bp-thumb:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-bp-thumb:active{transform:scale(.98)}

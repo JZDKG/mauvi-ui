@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
@@ -94,7 +94,7 @@ const ANSI_COLORS: Record<number, string> = {
 
 const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
 const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 let lastTermCopyMsg = "";
 
@@ -605,11 +605,11 @@ const css = `
 .mui-tv-dots i.g{background:#28c840}
 .mui-tv-title{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap}
 .mui-tv-actions{display:inline-flex;align-items:center;gap:2px;flex:none}
-.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background .15s ease-out,color .15s ease-out,transform .12s ease-out}
+.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-btn:hover{background:#262626;color:#f5f5f5}
 .mui-tv-btn:active{transform:scale(.97)}
 .mui-tv-btn:focus-visible{outline:2px solid #5b9bff;outline-offset:1px}
-.mui-tv-btn-stop{transition:background .15s ease-out,color .15s ease-out}
+.mui-tv-btn-stop{transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tv-btn-stop:hover{color:#fca5a5}
 .mui-tv-btn-stop:active{transform:none}
 .mui-tv-btn.is-copied{color:#4ade80}
@@ -633,7 +633,7 @@ const css = `
 }
 @keyframes mui-tv-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
 .mui-tv-idle-hint{margin-left:10px;color:#8a8a8a}
-.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .12s ease-out}
+.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-jump:hover{background:#2a2a2a;color:#ffffff;border-color:#525252}
 .mui-tv-jump:active{transform:scale(.97)}
 .mui-tv-jump:focus-visible{outline:2px solid #5b9bff;outline-offset:2px}

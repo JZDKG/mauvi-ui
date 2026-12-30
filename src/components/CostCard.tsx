@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef } from "react";
 import { animate, motion, useMotionValue } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 
 export interface CostBreakdownItem {
   label: string;
@@ -63,7 +63,7 @@ const BAR_COLORS = [
   "var(--mui-red)",
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function CostCard({
   monthCost,
@@ -317,7 +317,7 @@ const css = `
   height:100%;
   border-radius:99px;
   transform-origin:left center;
-  transition:background-color .22s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-cost-budget-meta{
   display:flex;
@@ -366,7 +366,7 @@ const css = `
   padding:5px 8px;
   margin:0 -8px;
   border-radius:8px;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cost-row:hover{background:var(--mui-surface)}
 .mui-cost-row-name{display:flex;align-items:center;gap:7px;min-width:0}
@@ -378,7 +378,7 @@ const css = `
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cost-row:hover .mui-cost-row-label{color:var(--mui-text)}
 .mui-cost-row-track{
@@ -404,7 +404,7 @@ const css = `
   white-space:nowrap;
 }
 @media (prefers-reduced-motion: reduce){
-  .mui-cost-budget-fill{transition:background-color .15s ease-out!important}
-  .mui-cost-row,.mui-cost-row-label{transition:background-color .15s ease-out,color .15s ease-out!important}
+  .mui-cost-budget-fill{transition:background-color var(--mui-dur-fast) var(--mui-ease-out)!important}
+  .mui-cost-row,.mui-cost-row-label{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
 }
 `;

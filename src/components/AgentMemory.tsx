@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type MemoryCategory = "preference" | "fact" | "project" | "workflow";
@@ -84,8 +84,8 @@ const DEFAULT_LABELS: Required<AgentMemoryLabels> = {
 
 const DEFAULT_ITEMS: MemoryItem[] = [];
 const CATEGORIES: MemoryCategory[] = ["preference", "fact", "project", "workflow"];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const ROW_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.9 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const ROW_SPRING = muiMotion.spring.snappy;
 
 const MemorySparkIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -563,7 +563,7 @@ const css = `
   background:var(--mui-bg);
   color:var(--mui-text);
   font:13px/1 var(--mui-font);
-  transition:border-color .15s ease-out,box-shadow .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mem-search-input::placeholder{color:var(--mui-faint)}
 .mui-mem-search-input:focus-visible{
@@ -606,7 +606,7 @@ const css = `
   color:var(--mui-muted);
   font:550 11.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mem-chip:hover{color:var(--mui-text);border-color:var(--mui-border-strong)}
 .mui-mem-chip:active{transform:scale(.97)}
@@ -635,7 +635,7 @@ const css = `
   border:1px solid var(--mui-border);
   border-radius:11px;
   background:var(--mui-bg);
-  transition:border-color .16s ease-out,background-color .16s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mem-item:hover{border-color:var(--mui-border-strong)}
 .mui-mem-item.is-editing{border-color:var(--mui-blue);background:var(--mui-panel)}
@@ -728,7 +728,7 @@ const css = `
   background:transparent;
   color:var(--mui-faint);
   cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mem-item:hover .mui-mem-act,
 .mui-mem-item:focus-within .mui-mem-act{color:var(--mui-muted)}
@@ -764,7 +764,7 @@ const css = `
   color:var(--mui-text);
   font:500 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mem-btn:hover{background:var(--mui-surface-2)}
 .mui-mem-btn:active{transform:scale(.97)}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, formatMs, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, formatMs, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export type TraceSpanType = "llm" | "tool" | "agent";
@@ -84,7 +84,7 @@ const TYPE_COLORS: Record<TraceSpanType, string> = {
   agent: "var(--mui-green)",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 const TREE_INDENT = 16;
 const MAX_VISUAL_DEPTH = 5;
 
@@ -349,7 +349,7 @@ export function TraceWaterfall({
 
   const enterTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.2, ease: EASE_OUT };
+    : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
   // 超过视觉缩进上限后按先序平铺剩余行，保留折叠语义，避免深链渲染栈溢出。
   const rowsUnder = (node: SpanTreeNode) => {
@@ -481,7 +481,7 @@ export function TraceWaterfall({
                     initial={reduceMotion ? false : { opacity: 0, scale: 0.92 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
-                    transition={reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                     aria-label={L.foldPillAria(span.label, node.descendantCount, summaryDuration)}
                     title={L.foldPillTitle(node.descendantCount, summaryDuration)}
                     onClick={() => toggleCollapse(span.id, true)}
@@ -514,7 +514,7 @@ export function TraceWaterfall({
                     ? { duration: 0 }
                     : {
                         scaleX: { duration: 0.34, delay: Math.min(orderIndex, 12) * 0.032, ease: EASE_OUT },
-                        opacity: { duration: 0.14, ease: EASE_OUT },
+                        opacity: { duration: muiMotion.duration.fast, ease: EASE_OUT },
                       }
                 }
                 aria-label={L.barAria(span.label, descParts)}
@@ -548,7 +548,7 @@ export function TraceWaterfall({
                     initial={reduceMotion ? false : { opacity: 0, y: tipBelow ? -3 : 3, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: tipBelow ? -2 : 2, scale: 0.97 }}
-                    transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: EASE_OUT }}
+                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                     onMouseEnter={cancelHide}
                     onMouseLeave={() => scheduleHide(span.id)}
                   >
@@ -595,8 +595,8 @@ export function TraceWaterfall({
                   reduceMotion
                     ? { duration: 0 }
                     : {
-                        height: { duration: 0.22, ease: EASE_OUT },
-                        opacity: { duration: 0.16, ease: EASE_OUT },
+                        height: { duration: muiMotion.duration.base, ease: EASE_OUT },
+                        opacity: { duration: muiMotion.duration.fast, ease: EASE_OUT },
                       }
                 }
               >
@@ -711,7 +711,7 @@ const css = `
 .mui-tw-stem{position:absolute;top:23px;bottom:0;width:1px;background:var(--mui-tw-line);pointer-events:none;z-index:2}
 .mui-tw-elbow{position:absolute;top:9.5px;height:6px;border-left:1px solid var(--mui-tw-line);border-bottom:1px solid var(--mui-tw-line);border-bottom-left-radius:6px;pointer-events:none;z-index:2}
 .mui-tw-elbow.is-last{top:0;height:15.5px}
-.mui-tw-row{position:relative;display:grid;grid-template-columns:var(--mui-tw-col) 1fr;column-gap:12px;align-items:center;height:30px;padding:0 4px;margin:0 -4px;border-radius:8px;transition:background .14s ease-out}
+.mui-tw-row{position:relative;display:grid;grid-template-columns:var(--mui-tw-col) 1fr;column-gap:12px;align-items:center;height:30px;padding:0 4px;margin:0 -4px;border-radius:8px;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-row.is-active{background:var(--mui-surface)}
 .mui-tw-axis .mui-tw-track{container:mui-tw-axis / inline-size}
 .mui-tw-axis{height:22px;margin-bottom:2px}
@@ -727,22 +727,22 @@ const css = `
 }
 .mui-tw-label{position:relative;z-index:3;display:flex;align-items:center;gap:7px;min-width:0}
 .mui-tw-label.is-tree{gap:5px}
-.mui-tw-toggle{position:relative;flex:none;display:inline-grid;place-items:center;width:15px;height:15px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-muted);cursor:pointer;transition:background .14s ease-out,color .14s ease-out}
+.mui-tw-toggle{position:relative;flex:none;display:inline-grid;place-items:center;width:15px;height:15px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-muted);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-toggle::before{content:"";position:absolute;inset:-5px}
 .mui-tw-toggle:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-tw-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-tw-chev{transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.mui-tw-chev{transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-tw-chev.closed{transform:rotate(-90deg)}
 .mui-tw-dot-slot{flex:none;display:inline-grid;place-items:center end;width:11px;height:15px}
 .mui-tw-type-dot{flex:none;width:7px;height:7px;border-radius:50%}
-.mui-tw-label-text{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted);transition:color .14s ease-out}
+.mui-tw-label-text{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:12px;color:var(--mui-muted);transition:color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-row.is-active .mui-tw-label-text{color:var(--mui-text)}
 .mui-tw-slow-tag{flex:none;padding:0 4px;border-radius:4px;background:var(--mui-amber-soft);color:var(--mui-tw-amber-text);font-size:10px;font-weight:600;line-height:15px}
-.mui-tw-fold-pill{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 6px;border:1px solid var(--mui-border);border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);cursor:pointer;font-family:var(--mui-mono);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .14s ease-out,border-color .14s ease-out,color .14s ease-out,transform .14s ease-out}
+.mui-tw-fold-pill{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 6px;border:1px solid var(--mui-border);border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);cursor:pointer;font-family:var(--mui-mono);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-fold-pill:hover{background:var(--mui-panel);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-tw-fold-pill:active{transform:scale(.96)}
 .mui-tw-fold-pill:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
-.mui-tw-bar{position:absolute;top:50%;height:18px;min-width:4px;padding:0;border:0;border-radius:5px;cursor:pointer;font:inherit;transition:box-shadow .14s ease-out}
+.mui-tw-bar{position:absolute;top:50%;height:18px;min-width:4px;padding:0;border:0;border-radius:5px;cursor:pointer;font:inherit;transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-bar.slowest{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .mui-tw-bar.hovered{box-shadow:0 0 0 2px var(--mui-panel),0 0 0 3.5px var(--mui-border-strong)}
 .mui-tw-bar:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}

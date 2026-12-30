@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconRefresh, IconX } from "./icons";
 
 export interface VoiceWaveformLabels {
@@ -72,7 +72,7 @@ const DEFAULT_LABELS: Required<VoiceWaveformLabels> = {
   clearedAnnouncement: "Cleared voice transcript",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 const MicIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -557,7 +557,7 @@ const css = `
   align-items:center;
   justify-content:center;
   cursor:pointer;
-  transition:background-color .16s ease-out,border-color .16s ease-out,color .16s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vw-mic:hover{background:var(--mui-surface-2)}
 .mui-vw-mic:active{transform:scale(.95)}
@@ -576,7 +576,7 @@ const css = `
   pointer-events:none;
 }
 @media (prefers-reduced-motion: no-preference){
-  .mui-vw-mic-pulse{animation:mui-vw-ring 1.6s cubic-bezier(.22,1,.36,1) infinite}
+  .mui-vw-mic-pulse{animation:mui-vw-ring 1.6s var(--mui-ease-out) infinite}
 }
 @keyframes mui-vw-ring{
   0%{transform:scale(.88);opacity:.55}
@@ -643,7 +643,7 @@ const css = `
   background:var(--mui-border-strong);
   transform-origin:50% 50%;
   will-change:transform;
-  transition:background-color .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-vw.state-rec .mui-vw-col,
 .mui-vw.state-replay .mui-vw-col{
@@ -671,7 +671,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vw-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-vw-btn:active:not(:disabled){transform:scale(.97)}

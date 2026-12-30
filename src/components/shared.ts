@@ -50,6 +50,16 @@ export const muiTokens = `
   --mui-radius:14px;
   --mui-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mui-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  /* Motion tokens — single source for every component's timing.
+     Durations: instant=press feedback, fast=hover/color, base=enter/exit,
+     slow=layout/expand, slower=emphasis. Easings: out=decelerate (default),
+     in-out=move, spring=overshoot settle. */
+  --mui-dur-instant:.1s; --mui-dur-fast:.15s; --mui-dur-base:.2s;
+  --mui-dur-slow:.28s; --mui-dur-slower:.4s;
+  --mui-ease-out:cubic-bezier(.22,1,.36,1);
+  --mui-ease-in-out:cubic-bezier(.65,0,.35,1);
+  --mui-ease-spring:cubic-bezier(.34,1.4,.64,1);
+  --mui-rise:6px; --mui-blur:4px; --mui-press:.97;
 }
 [data-theme="dark"]{
   --mui-bg:#171717; --mui-panel:#1c1c1c; --mui-surface:#1f1f1f; --mui-surface-2:#262626;
@@ -67,10 +77,35 @@ export const muiTokens = `
 .mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
 .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{box-sizing:border-box}
 @media (prefers-reduced-motion: reduce){
-  .mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
-.mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+  .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
 }
 `;
+/**
+ * Motion tokens (JS mirror of the --mui-dur-* / --mui-ease-* CSS variables).
+ * Use these instead of ad-hoc numbers so the whole library moves as one:
+ *   transition={{ duration: muiMotion.duration.base, ease: muiMotion.ease.out }}
+ *   transition={muiMotion.spring.snappy}
+ * Springs: snappy = small UI (pills, toggles), gentle = cards/layout,
+ * settle = stacked/emphasis entrances. stagger = per-item delay step.
+ */
+export const muiMotion = {
+  duration: { instant: 0.1, fast: 0.15, base: 0.2, slow: 0.28, slower: 0.4 },
+  ease: {
+    out: [0.22, 1, 0.36, 1] as const,
+    inOut: [0.65, 0, 0.35, 1] as const,
+    spring: [0.34, 1.4, 0.64, 1] as const,
+  },
+  spring: {
+    snappy: { type: "spring", stiffness: 500, damping: 36, mass: 0.8 },
+    gentle: { type: "spring", stiffness: 320, damping: 30, mass: 0.9 },
+    settle: { type: "spring", stiffness: 260, damping: 26, mass: 1 },
+  },
+  stagger: 0.04,
+  rise: 6,
+  blur: 4,
+  press: 0.97,
+} as const;
+
 export function formatMs(ms: number): string {
   const safe = !Number.isFinite(ms) || ms < 0 ? 0 : ms;
   const rounded = Math.round(safe);
@@ -102,7 +137,7 @@ export function usePendingAction() {
     return () => { mounted.current = false; };
   }, []);
 
-  async function run(task: () => unknown, accepted: () => void) {
+  async function run(task: () => unknown, accepted?: () => void) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -121,7 +156,7 @@ export function usePendingAction() {
     if (!mounted.current) return;
     setBusy(false);
     setFailed(!ok);
-    if (ok) accepted();
+    if (ok) accepted?.();
   }
 
   return { busy, failed, run };

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconRefresh, IconTerminal, IconX } from "./icons";
 
 export type ExecutorState =
@@ -107,8 +107,8 @@ const DEFAULT_LABELS: Required<ExecutorCardLabels> = {
     `${label} self-test ${ok ? "passed" : "failed"}: ${detail}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const SWITCH_SPRING = muiMotion.spring.snappy;
 
 function ShieldIcon({ off }: { off?: boolean }) {
   return (
@@ -485,7 +485,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-ex{--mui-ex-amber-text:var(--mui-amber)}
 .mui-ex.is-error{border-color:color-mix(in srgb,var(--mui-red) 34%,var(--mui-border))}
@@ -516,7 +516,7 @@ const css = `
   background:var(--mui-surface-2);
   color:var(--mui-muted);
   flex:none;
-  transition:background-color .2s ease-out,color .2s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ex-icon.s-ready{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-ex-icon.s-not-logged-in{background:var(--mui-amber-soft);color:var(--mui-ex-amber-text)}
@@ -581,7 +581,7 @@ const css = `
   font-size:12px;
   font-weight:550;
   color:var(--mui-muted);
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ex-toggle-text.on{
   color:var(--mui-text);
@@ -598,7 +598,7 @@ const css = `
   box-shadow:inset 0 0 0 1px var(--mui-border-strong);
   cursor:pointer;
   flex:none;
-  transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ex-switch:active{transform:scale(.97)}
 .mui-ex-switch i{
@@ -786,7 +786,7 @@ const css = `
   color:var(--mui-text);
   font:600 12.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .12s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ex-btn:hover:not(:disabled){
   background:var(--mui-surface-2);

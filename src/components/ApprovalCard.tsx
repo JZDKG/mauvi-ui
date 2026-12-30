@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconX } from "./icons";
 
 export type ApprovalRisk = "low" | "medium" | "high";
@@ -73,7 +73,7 @@ const RISK_DOT: Record<ApprovalRisk, string> = {
   medium: "var(--mui-amber)",
   high: "var(--mui-red)",
 };
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function isApplePlatform(): boolean {
   if (typeof navigator === "undefined") return true;
@@ -316,7 +316,7 @@ function ApprovalRequest({
                 aria-hidden="true"
                 initial={reduceMotion ? false : { scale: 0.72, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }}
+                transition={reduceMotion ? { duration: 0 } : muiMotion.spring.snappy}
               >
                 {decided ? <IconCheck size={12} /> : <IconX size={12} />}
               </motion.span>
@@ -347,7 +347,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ac.resolved{border-color:var(--mui-border)}
 [data-theme="dark"] .mui-ac{--mui-ac-amber-text:var(--mui-amber)}
@@ -358,7 +358,7 @@ const css = `
   width:100%;
   transform-origin:left;
   background:var(--mui-blue);
-  transition:transform .1s linear,background-color .22s ease-out;
+  transition:transform var(--mui-dur-instant) linear,background-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ac-bar.warn{background:var(--mui-amber)}
 .mui-ac-bar.expired{background:var(--mui-red)}
@@ -425,7 +425,7 @@ const css = `
   font:inherit;
   font-size:13px;
   font-weight:500;
-  transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ac-btn:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ac-btn:active{transform:scale(.97)}
@@ -492,14 +492,14 @@ const css = `
   font:inherit;
   font-size:12.5px;
   font-weight:500;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ac-undo:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ac-undo:active{transform:scale(.97)}
 .mui-ac-undo:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){
-  .mui-ac,.mui-ac-bar{transition:background-color .15s ease-out,border-color .15s ease-out!important}
-  .mui-ac-btn,.mui-ac-undo{transition:background-color .15s ease-out,border-color .15s ease-out,opacity .15s ease-out!important}
+  .mui-ac,.mui-ac-bar{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out)!important}
+  .mui-ac-btn,.mui-ac-undo{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-ac-btn:active,.mui-ac-undo:active{transform:none}
 }
 `;

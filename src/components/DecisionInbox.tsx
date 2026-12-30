@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
@@ -39,7 +39,7 @@ const DEFAULT_LABELS: Required<DecisionInboxLabels> = {
   decidedAnnouncement: (action, itemTitle) => `Selected "${action}": ${itemTitle}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function DecisionInbox({
   items: propItems,
@@ -170,11 +170,11 @@ export function DecisionInbox({
 
   const foldTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.22, ease: EASE_OUT };
+    : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
   const exitTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.24, ease: EASE_OUT };
+    : { duration: muiMotion.duration.slow, ease: EASE_OUT };
 
   return (
     <div ref={rootRef} className="mui-anim mui-di">
@@ -283,7 +283,7 @@ export function DecisionInbox({
                                     initial={reduceMotion ? false : { opacity: 0, y: 3, scale: 0.96 }}
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE_OUT }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT }}
                                   >
                                     <IconCheck size={13} />
                                     {answer}
@@ -295,7 +295,7 @@ export function DecisionInbox({
                                     initial={reduceMotion ? false : { opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
-                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.15, ease: EASE_OUT }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
                                   >
                                     <button
                                       type="button"
@@ -343,7 +343,7 @@ const css = `
 .mui-di-item{background:var(--mui-bg)}
 .mui-di-item:not(:last-child){border-bottom:1px solid var(--mui-border)}
 .mui-di-item-inner{min-width:0;padding:0}
-.mui-di-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:13px 16px 13px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .15s ease-out}
+.mui-di-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:13px 16px 13px 18px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-di-trigger:hover{background:var(--mui-surface)}
 .mui-di-trigger[aria-disabled="true"]{cursor:default}
 .mui-di-trigger[aria-disabled="true"]:hover{background:none}
@@ -353,13 +353,13 @@ const css = `
 .mui-di-risk.risk-low{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-di-risk.risk-medium{background:var(--mui-amber-soft);color:var(--mui-di-amber-text)}
 .mui-di-risk.risk-high{background:var(--mui-red-soft);color:var(--mui-red)}
-.mui-di-chev{flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-di-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-di-chev.open{transform:rotate(180deg)}
 .mui-di-fold-inner{min-width:0;padding:0 18px 14px}
 .mui-di-detail{font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
 .mui-di-actions{display:flex;align-items:center;min-height:28px;margin-top:12px}
 .mui-di-btn-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-di-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-di-btn:hover{background:var(--mui-surface-2)}
 .mui-di-btn:active{transform:scale(.97)}
 .mui-di-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

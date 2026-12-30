@@ -507,24 +507,24 @@ const css = `
 .mui-log-item{position:relative}
 .mui-log-group{position:relative;padding:10px 0 6px;font-size:12px;line-height:18px;color:var(--mui-muted);font-weight:500}
 .mui-log-item:first-child .mui-log-group{padding-top:0}
-.mui-log-group-text{display:block;animation:mui-log-in .25s ease-out both}
+.mui-log-group-text{display:block;animation:mui-log-in .25s var(--mui-ease-out) both}
 .mui-log-row{position:relative;padding:5px 0;min-height:30px}
 .mui-log-gutter{position:absolute;left:0;top:0;bottom:0;pointer-events:none}
 .mui-log-seg{position:absolute;width:2px;border-radius:0}
 .mui-log-seg.full{top:0;bottom:0}
 .mui-log-seg.main{background:var(--mui-rail)}
 .mui-log-curves{position:absolute;left:0;top:0;display:block;pointer-events:none;overflow:visible}
-.mui-log-curve-path{stroke-dasharray:1;stroke-dashoffset:0;animation:mui-log-draw .28s ease-out both}
+.mui-log-curve-path{stroke-dasharray:1;stroke-dashoffset:0;animation:mui-log-draw var(--mui-dur-slow) var(--mui-ease-out) both}
 @keyframes mui-log-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.mui-log-node{position:absolute;z-index:2;width:8px;height:8px;border-radius:50%;background:var(--mui-blue);animation:mui-log-dot-in .22s ease-out both}
+.mui-log-node{position:absolute;z-index:2;width:8px;height:8px;border-radius:50%;background:var(--mui-blue);animation:mui-log-dot-in var(--mui-dur-base) var(--mui-ease-out) both}
 @keyframes mui-log-dot-in{from{transform:scale(.6);opacity:.4}to{transform:scale(1);opacity:1}}
 .mui-log-node.kind-done{background:var(--mui-green)}
 .mui-log-node.kind-error{background:var(--mui-red)}
 .mui-log-node.kind-ask{background:var(--mui-amber)}
 .mui-log-node.running{animation:mui-log-pulse 1.2s ease-in-out infinite}
 /* 仅动画内容区，保持轨道线与分叉/合并弧线 100% 几何锁定 */
-.mui-log-main{min-width:0;animation:mui-log-in .3s ease-out both}
-.mui-log-row.latest .mui-log-main{animation:mui-log-latest .42s ease-out both}
+.mui-log-main{min-width:0;animation:mui-log-in var(--mui-dur-slow) var(--mui-ease-out) both}
+.mui-log-row.latest .mui-log-main{animation:mui-log-latest .42s var(--mui-ease-out) both}
 @keyframes mui-log-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes mui-log-latest{from{opacity:.3;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .mui-log-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:20px}
@@ -538,13 +538,13 @@ const css = `
 .mui-log-time{margin-left:auto;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-log-quote{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--mui-surface-2);color:var(--mui-text);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .mui-log-ask-btns{display:inline-flex;gap:8px;margin-top:8px}
-.mui-log-ask-btns button{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background .15s,border-color .15s,transform .15s}
+.mui-log-ask-btns button{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast),border-color var(--mui-dur-fast),transform var(--mui-dur-fast)}
 .mui-log-ask-btns button:hover{background:var(--mui-surface-2)}
 .mui-log-ask-btns button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-log-ask-btns button:active{transform:scale(.97)}
 .mui-log-ask-btns button.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-log-ask-btns button.primary:hover{opacity:.88;background:var(--mui-primary)}
-.mui-log-answered{display:inline-flex;align-items:center;gap:4px;margin-top:7px;height:24px;padding:0 10px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-log-in .22s ease-out both}
+.mui-log-answered{display:inline-flex;align-items:center;gap:4px;margin-top:7px;height:24px;padding:0 10px;border-radius:99px;background:var(--mui-green-soft);color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-log-in var(--mui-dur-base) var(--mui-ease-out) both}
 .mui-log-answered.denied{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-log-empty{padding:8px 0 4px;color:var(--mui-faint);font-size:12.5px}
 @media (prefers-reduced-motion: reduce){

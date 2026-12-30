@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArrowUpRight, IconChevronDown, IconX } from "./icons";
 
 export interface CitationSourceItem {
@@ -78,7 +78,7 @@ function sourceUrl(item: CitationSourceItem): string | undefined {
 }
 
 const FAVICON_TONES = ["blue", "purple", "green", "amber"] as const;
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function normalizeRelevance(raw?: number): number | null {
   if (raw === undefined || !Number.isFinite(raw)) return null;
@@ -565,7 +565,7 @@ const css = `
 .mui-cs-prose{margin:0;font-size:13.5px;line-height:1.72;color:var(--mui-text)}
 .mui-cs-seg{
   border-radius:5px;
-  transition:background-color .16s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cs-seg.is-linked{
   background:var(--mui-blue-soft);
@@ -589,7 +589,7 @@ const css = `
   font:650 10.5px/1 var(--mui-mono);
   vertical-align:1px;
   cursor:pointer;
-  transition:background-color .14s ease-out,border-color .14s ease-out,color .14s ease-out,transform .12s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out);
 }
 .mui-cs-cite:hover{
   background:var(--mui-blue-soft);
@@ -709,7 +709,7 @@ div.mui-cs-card{cursor:default}
   color:var(--mui-text);
   font:550 11.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .14s ease-out,border-color .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cs-open-btn:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-cs-pop-missing{font-size:12.5px;color:var(--mui-muted);padding:4px 0}
@@ -733,12 +733,12 @@ div.mui-cs-card{cursor:default}
   gap:6px;
   cursor:pointer;
   text-align:left;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cs-toggle:hover{color:var(--mui-text)}
 .mui-cs-chevron{
   transform:rotate(-90deg);
-  transition:transform .18s ease-out;
+  transition:transform var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-cs-chevron.open{transform:rotate(0deg)}
 
@@ -761,7 +761,7 @@ div.mui-cs-card{cursor:default}
   font:inherit;
   text-align:left;
   cursor:pointer;
-  transition:border-color .16s ease-out,background-color .16s ease-out,transform .14s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cs-card:hover{border-color:var(--mui-border-strong);background:var(--mui-panel)}
 .mui-cs-card.is-linked{
@@ -780,7 +780,7 @@ div.mui-cs-card{cursor:default}
   color:var(--mui-muted);
   font:650 11px/19px var(--mui-mono);
   text-align:center;
-  transition:background-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-cs-card-num.active{
   background:var(--mui-blue);

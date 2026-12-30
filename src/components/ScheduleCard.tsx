@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconCopy } from "./icons";
 
 export type ScheduleRunStatus = "success" | "failed" | "running" | "skipped";
@@ -96,8 +96,8 @@ const DEFAULT_LABELS: Required<ScheduleCardLabels> = {
 };
 
 const NO_RUNS: ScheduleRunRecord[] = [];
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const SWITCH_SPRING = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const SWITCH_SPRING = muiMotion.spring.snappy;
 
 const ClockIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -457,7 +457,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-sc{--mui-sc-amber-text:var(--mui-amber)}
 .mui-sc-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -481,7 +481,7 @@ const css = `
   background:var(--mui-blue-soft);
   color:var(--mui-blue);
   flex:none;
-  transition:background-color .18s ease-out,color .18s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-sc.is-paused .mui-sc-icon{
   background:var(--mui-surface-2);
@@ -516,7 +516,7 @@ const css = `
   color:var(--mui-text);
   font:550 11.5px/1 var(--mui-mono);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-cron code{font:inherit}
 .mui-sc-cron svg{color:var(--mui-faint)}
@@ -542,7 +542,7 @@ const css = `
   font-size:12px;
   font-weight:550;
   color:var(--mui-muted);
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-state.on{color:var(--mui-green-text);font-weight:600}
 
@@ -557,7 +557,7 @@ const css = `
   box-shadow:inset 0 0 0 1px var(--mui-border-strong);
   cursor:pointer;
   flex:none;
-  transition:background-color .18s ease-out,box-shadow .18s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-switch:active{transform:scale(.97)}
 .mui-sc-switch i{
@@ -645,7 +645,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-run-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-sc-run-btn:active:not(:disabled){transform:scale(.97)}
@@ -682,7 +682,7 @@ const css = `
   height:8px;
   border-radius:50%;
   display:block;
-  transition:transform .15s ease-out,box-shadow .15s ease-out;
+  transition:transform var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-sc-dot-btn:hover .mui-sc-dot,
 .mui-sc-dot-btn.selected .mui-sc-dot{

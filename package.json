@@ -23,6 +23,7 @@
   ],
   "sideEffects": false,
   "scripts": {
+    "registry": "node scripts/build-registry.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",

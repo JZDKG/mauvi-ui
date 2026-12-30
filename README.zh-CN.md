@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**48 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**52 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -10,9 +10,19 @@
 
 ## 安装
 
-尚未发布到 npm——直接复制 `src/components/` 下需要的组件文件到你的项目（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。
+尚未发布到 npm。三种获取方式（需要 React 19）：
 
-需要 React 19。带丰富动效的组件使用 [Motion](https://motion.dev) 库，用到时另行安装：`npm install motion`。
+**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+
+```bash
+npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
+```
+
+名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
+
+**2. 直接复制**——复制 `src/components/` 下需要的组件文件（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。带丰富动效的组件另行 `npm install motion`。
+
+**3. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
 ## 组件清单
 
@@ -66,6 +76,10 @@
 | `SessionSidebar` | 会话侧边栏：即时搜索过滤、按项目/时间分组吸顶组头、弹簧激活竖条、未读蓝点与等你处理徽标、悬停行内重命名/归档/确认删除、执行器状态底栏 |
 | `ExecutorCard` | CLI 执行器生命周期卡：五态动画状态胶囊与图标、等宽路径/版本行、模型与沙箱可用性标签、弹簧启停开关、带加载动画的探测与自检及诊断结果行 |
 | `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
+| `AgentMetroMap` | 多 Agent 地铁图：每 Agent 一条线、步骤是站、双环交接站、有人审批站，hover 其他线变灰 |
+| `WebSearchTrail` | 搜索轨迹：query 沿 rail 落下、来源 chip 扇形展开、完成折叠成一行摘要 |
+| `AttachmentTray` | 附件托盘：tile 落入+上传环、解析 shimmer、截断徽标、重试/移除、n/max 计数 |
+| `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
 
 ## 用法示例
 
@@ -135,6 +149,7 @@ npm run build      # 类型检查 + 生产构建
 npm run preview    # 预览构建产物
 npm run typecheck  # 仅类型检查
 npx playwright install chromium
+npm run registry   # 更新 shadcn 目录和 llms.txt
 npm test           # 构建、包消费、服务端渲染与 Chromium 回归
 npm pack           # prepack 自动构建组件库
 ```
@@ -142,6 +157,26 @@ npm pack           # prepack 自动构建组件库
 落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
 
 整包使用需要 React 19、React DOM 19 和 Motion 15。按文件复制时只需给依赖 Motion 的组件安装 Motion。测试可通过 `CHROMIUM_PATH` 选择浏览器可执行文件。
+
+## Motion tokens（动效令牌）
+
+全库共用一套动效参数，定义在 `shared.ts`：CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `duration.instant` | 0.10s | 按压反馈 |
+| `duration.fast` | 0.15s | hover / 颜色 |
+| `duration.base` | 0.20s | 入场 / 退场 |
+| `duration.slow` | 0.28s | 布局 / 展开 |
+| `duration.slower` | 0.40s | 强调 |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认减速 |
+| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | 位移 |
+| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | 过冲落位 |
+| `spring.snappy` | stiffness 500, damping 36 | pill、开关、滑块 |
+| `spring.gentle` | stiffness 320, damping 30 | 卡片、布局 |
+| `spring.settle` | stiffness 260, damping 26 | 堆叠入场 |
+
+另有 `stagger`（每项 0.04s）、`rise`（6px）、`blur`（4px）、`press`（缩放 0.97）。改这套 token 即全库换手感；全程尊重 `prefers-reduced-motion`。
 
 ## 设计原则
 

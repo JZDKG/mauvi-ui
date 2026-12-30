@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
 
 export interface PromptVariable {
@@ -79,7 +79,7 @@ function variableMap(variables: PromptVariable[]) {
 
 const VAR_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 const TONES = ["blue", "purple", "green", "amber"] as const;
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function extractVariableNames(template: string): string[] {
   const seen = new Set<string>();
@@ -492,7 +492,7 @@ const css = `
   color:var(--mui-muted);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-pe-diff-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-pe-diff-btn.active{
@@ -500,7 +500,7 @@ const css = `
   border-color:color-mix(in srgb,var(--mui-blue) 35%,var(--mui-border));
   color:var(--mui-blue);
 }
-.mui-pe-chev{transition:transform .18s ease-out}
+.mui-pe-chev{transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-pe-chev.open{transform:rotate(180deg)}
 
 /* Inline version diff */
@@ -579,7 +579,7 @@ const css = `
   background:var(--mui-bg);
   max-height:156px;
   overflow-y:auto;
-  transition:border-color .15s ease-out,box-shadow .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-pe-editor-scroll:focus-within{
   border-color:var(--mui-blue);
@@ -674,7 +674,7 @@ const css = `
   border-radius:5px;
   font-size:12.5px;
   font-weight:550;
-  transition:box-shadow .15s ease-out;
+  transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-pe-pill.tone-blue{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-pe-pill.tone-purple{background:var(--mui-purple-soft);color:var(--mui-purple)}
@@ -727,7 +727,7 @@ const css = `
   background:var(--mui-bg);
   color:var(--mui-text);
   font:12.5px/1 var(--mui-font);
-  transition:border-color .15s ease-out,box-shadow .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-pe-var-input::placeholder{color:var(--mui-faint)}
 .mui-pe-var-input:focus-visible{

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconRefresh, IconX } from "./icons";
 
 export type VerificationStatus = "passed" | "failed" | "unverified" | "running";
@@ -74,7 +74,7 @@ const DEFAULT_LABELS: Required<VerificationReportLabels> = {
   announceArchived: "Evidence archived",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 const RING_R = 15.9155; // circumference ≈ 100 so dash lengths map to percentages
 
 function statusText(L: Required<VerificationReportLabels>, s: VerificationStatus): string {
@@ -367,7 +367,7 @@ const css = `
   display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 11px;
   border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);
   font:550 12px/1 var(--mui-font);cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vr-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-vr-btn:active:not(:disabled){transform:scale(.97)}
@@ -385,7 +385,7 @@ const css = `
 .mui-vr-rowbtn{
   display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:6px 10px;
   border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vr-rowbtn.static{cursor:default}
 button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
@@ -405,7 +405,7 @@ button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
 .mui-vr-pill.failed{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-vr-pill.unverified{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-vr-pill.running{background:var(--mui-blue-soft);color:var(--mui-blue)}
-.mui-vr-chev{display:inline-flex;flex:none;color:var(--mui-faint);transition:transform .2s ease-out}
+.mui-vr-chev{display:inline-flex;flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-vr-chev.open{transform:rotate(180deg)}
 .mui-vr-panel-wrap{overflow:hidden}
 .mui-vr-panel{display:grid;gap:10px;margin:2px 10px 8px 39px;padding:10px 12px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface)}

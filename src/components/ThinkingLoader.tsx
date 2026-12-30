@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 
 export interface ThinkingLoaderLabels {
   phases?: string[];
@@ -21,7 +21,7 @@ const DEFAULT_LABELS: Required<ThinkingLoaderLabels> = {
   doneText: "Done",
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 export function ThinkingLoader({
   phases: phasesProp,
@@ -64,11 +64,11 @@ export function ThinkingLoader({
 
   const widthTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.24, ease: EASE_OUT };
+    : { duration: muiMotion.duration.slow, ease: EASE_OUT };
 
   const rollTransition = reduceMotion
     ? { duration: 0 }
-    : { duration: 0.22, ease: EASE_OUT };
+    : { duration: muiMotion.duration.base, ease: EASE_OUT };
 
   return (
     <span
@@ -91,7 +91,7 @@ export function ThinkingLoader({
               strokeLinejoin="round"
               initial={reduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
               animate={{ pathLength: 1 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: EASE_OUT }}
+              transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.slow, ease: EASE_OUT }}
             />
           </svg>
         ) : (
@@ -142,7 +142,7 @@ export function ThinkingLoader({
 
 const css = `
 .mui-think,.mui-think *{box-sizing:border-box}
-.mui-think{position:relative;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.4 var(--mui-font);color:var(--mui-muted);transition:color .2s ease-out,border-color .2s ease-out}
+.mui-think{position:relative;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font:13px/1.4 var(--mui-font);color:var(--mui-muted);transition:color var(--mui-dur-base) var(--mui-ease-out),border-color var(--mui-dur-base) var(--mui-ease-out)}
 .mui-think.empty{padding:0 9px}
 .mui-think.done{color:var(--mui-green-text)}
 .mui-think-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}

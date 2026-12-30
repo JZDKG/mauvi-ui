@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown, IconCopy, IconFile } from "./icons";
 
 export interface DiffLine {
@@ -103,7 +103,7 @@ const DEFAULT_FILES: DiffFile[] = [
   },
 ];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 function safeCount(n: number): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
@@ -249,7 +249,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
   }
 
   const foldTransition = reduceMotion
-    ? { duration: 0.1 }
+    ? { duration: muiMotion.duration.instant }
     : { duration: 0.22, ease: EASE_OUT };
 
   return (
@@ -307,7 +307,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
                       initial={reduceMotion ? false : { scale: 0.65, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       exit={reduceMotion ? { opacity: 0 } : { scale: 0.65, opacity: 0 }}
-                      transition={reduceMotion ? { duration: 0.08 } : { type: "spring", stiffness: 520, damping: 28 }}
+                      transition={reduceMotion ? { duration: 0.08 } : muiMotion.spring.snappy}
                     >
                       <IconCheck size={14} />
                     </motion.span>
@@ -441,7 +441,7 @@ const css = `
   padding:7px 12px;
   background:var(--mui-surface);
   border-bottom:1px solid var(--mui-border);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-dv-file.collapsed .mui-dv-head{border-bottom-color:transparent}
 .mui-dv-toggle{
@@ -457,12 +457,12 @@ const css = `
   color:var(--mui-text);
   cursor:pointer;
   font:inherit;
-  transition:background-color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-dv-toggle:hover{background:var(--mui-surface-2)}
 .mui-dv-toggle:active{transform:scale(.97)}
 .mui-dv-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-dv-chevron{color:var(--mui-muted);flex:none;transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.mui-dv-chevron{color:var(--mui-muted);flex:none;transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-dv-chevron.closed{transform:rotate(-90deg)}
 .mui-dv-file-icon{color:var(--mui-icon);flex:none}
 .mui-dv-path{font-family:var(--mui-mono);font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -491,7 +491,7 @@ const css = `
   color:var(--mui-muted);
   cursor:pointer;
   flex:none;
-  transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-dv-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-dv-copy:active{transform:scale(.97)}
@@ -569,7 +569,7 @@ const css = `
   font:inherit;
   font-size:12px;
   text-align:left;
-  transition:background-color .15s ease-out,color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-dv-fold:hover{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-dv-fold:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
@@ -588,7 +588,7 @@ const css = `
 .mui-dv-fold:hover .mui-dv-fold-gutter{color:var(--mui-blue)}
 .mui-dv-fold-label{padding:0 16px 0 12px;white-space:nowrap}
 @media (prefers-reduced-motion: reduce){
-  .mui-dv-toggle,.mui-dv-copy,.mui-dv-fold,.mui-dv-chevron,.mui-dv-head{transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out!important}
+  .mui-dv-toggle,.mui-dv-copy,.mui-dv-fold,.mui-dv-chevron,.mui-dv-head{transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)!important}
   .mui-dv-toggle:active,.mui-dv-copy:active{transform:none}
 }
 `;

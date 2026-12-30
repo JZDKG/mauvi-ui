@@ -24,6 +24,10 @@ import type {
   ComposerModel,
   ContextSegment,
   ContextUsageLabels,
+  AttachmentTrayLabels,
+  AttachmentItem,
+  EffortSliderLabels,
+  EffortLevel,
   CostBreakdownItem,
   CostCardLabels,
   DecisionInboxLabels,
@@ -94,6 +98,10 @@ import type {
   ExecutorSelfTestResult,
   McpServerCardLabels,
   McpServerInfo,
+  AgentMetroMapLabels,
+  MetroLine,
+  WebSearchTrailLabels,
+  SearchTrailQuery,
 } from "../index";
 
 export type Locale = "en" | "zh";
@@ -159,7 +167,11 @@ export type SectionId =
   | "briefing-digest"
   | "session-sidebar"
   | "executor-card"
-  | "mcp-server-card";
+  | "mcp-server-card"
+  | "agent-metro-map"
+  | "web-search-trail"
+  | "attachment-tray"
+  | "effort-slider";
 
 export interface SectionCopy {
   subtitle: string;
@@ -234,6 +246,10 @@ export interface ShowcaseComponentLabels {
   sessionSidebar: SessionSidebarLabels;
   executorCard: ExecutorCardLabels;
   mcpServerCard: McpServerCardLabels;
+  agentMetroMap: AgentMetroMapLabels;
+  webSearchTrail: WebSearchTrailLabels;
+  attachmentTray: AttachmentTrayLabels;
+  effortSlider: EffortSliderLabels;
 }
 
 export interface ShowcaseMessages {
@@ -358,6 +374,7 @@ export interface ShowcaseMessages {
     contextUsage: {
       title: string;
       segments: ContextSegment[];
+      quota: { used: number; limit: number; label: string; resetsInMinutes: number };
     };
     agentBoard: {
       columns: AgentBoardColumn[];
@@ -525,6 +542,18 @@ export interface ShowcaseMessages {
       noteSecret: (name: string, secretName: string) => string;
       noteTested: (name: string, ok: boolean) => string;
     };
+    agentMetroMap: {
+      lines: MetroLine[];
+    };
+    webSearchTrail: {
+      queries: SearchTrailQuery[];
+    };
+    attachmentTray: {
+      attachments: AttachmentItem[];
+    };
+    effortSlider: {
+      levels: EffortLevel[];
+    };
   };
   componentLabels: ShowcaseComponentLabels;
   footer: {
@@ -540,7 +569,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "48 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "52 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -584,6 +613,8 @@ const en: ShowcaseMessages = {
         { id: "briefing-digest", label: "Briefing" },
         { id: "executor-card", label: "Executor" },
         { id: "mcp-server-card", label: "MCP Server" },
+        { id: "agent-metro-map", label: "Metro Map" },
+        { id: "web-search-trail", label: "Search Trail" },
       ],
     },
     {
@@ -603,6 +634,7 @@ const en: ShowcaseMessages = {
         { id: "question-wizard", label: "Question Wizard" },
         { id: "plan-workbench", label: "Plan Workbench" },
         { id: "session-sidebar", label: "Sessions" },
+        { id: "attachment-tray", label: "Attachments" },
       ],
     },
     {
@@ -617,6 +649,7 @@ const en: ShowcaseMessages = {
         { id: "terminal-view", label: "Terminal" },
         { id: "settings-panel", label: "Settings" },
         { id: "empty-state", label: "Empty State" },
+        { id: "effort-slider", label: "Effort" },
         { id: "diff-annotation", label: "Diff Notes" },
       ],
     },
@@ -624,7 +657,7 @@ const en: ShowcaseMessages = {
   hero: {
     title: "React components for AI agents",
     subtitle:
-      "Explore 48 interactive components for tool calls, approvals and agent workflows. Copy the TypeScript files you need. Built for React 19, under the MIT license.",
+      "Explore 52 interactive components for tool calls, approvals and agent workflows. Copy the TypeScript files you need. Built for React 19, under the MIT license.",
     browseCta: "Browse components",
     githubCta: "View source",
     phases: ["Analyzing request", "Reading repository", "Planning edits", "Awaiting approval"],
@@ -819,8 +852,9 @@ const en: ShowcaseMessages = {
         ["segments", "ContextSegment[]", "Token count per category"],
         ["limit", "number", "Context window token ceiling"],
         ["onCompress", "() => void", "Compaction complete callback"],
+        ["quota", "ContextQuota", "Optional plan usage and reset time"],
       ],
-      code: `<ContextUsage limit={200000}\n  segments={[\n    { id: "sys", label: "System prompt",\n      tokens: 18000 },\n    { id: "chat", label: "Conversation",\n      tokens: 62000 },\n  ]} />`,
+      code: `<ContextUsage limit={200000}\n  quota={{ used: 41200, limit: 50000 }}\n  segments={[\n    { id: "sys", label: "System prompt",\n      tokens: 18000 },\n    { id: "chat", label: "Conversation",\n      tokens: 62000 },\n  ]} />`,
     },
     "agent-board": {
       subtitle: "Kanban task board",
@@ -1170,6 +1204,51 @@ const en: ShowcaseMessages = {
       ],
       code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
+    "agent-metro-map": {
+      subtitle: "Multi-agent transit map",
+      desc: "Transit-style workflow diagram with one horizontal row per agent line: integer-pixel colored tracks with rounded-corner turns, solid done stops, pulsing active stops with a gliding train capsule, double-ring shared handoff stations, and amber human-gate stops with inline Approve advancement. Hover or focus any line to dim sibling lines; scrolls cleanly on narrow screens.",
+      props: [
+        ["lines", "MetroLine[]", "id, name, color?, stations: { id, label, status, detail?, shared? }[]"],
+        ["onApprove", "(lineId, stationId) => unknown", "Marks the station done after success. Return false or reject to allow retry."],
+        ["labels", "AgentMetroMapLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "Research",\n      stations: [{ id: "s1", label: "Scan repo", status: "done" },\n        { id: "ho", label: "Spec handoff", status: "done", shared: true }] },\n    { id: "review", name: "Review",\n      stations: [{ id: "g1", label: "Release gate", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
+    },
+    "web-search-trail": {
+      subtitle: "Staggered search rail & source fan",
+      desc: "Multi-query search trail dropping sequentially along a thin #83c7fe hairline rail: active queries shimmer with a rotating arc spinner, source chips rest in a fanned deck under each query and spring open with an upward lift on hover, and completed trails collapse into a single-line N searches · M sources summary pill.",
+      props: [
+        ["queries", "SearchTrailQuery[]", "id, query, status ('searching' | 'done'), sources: { id, title, domain, faviconColor? }[]"],
+        ["collapsed", "boolean", "Optional controlled collapsed state when all queries are done"],
+        ["onToggle", "(collapsed: boolean) => void", "Fired when collapsing to summary or expanding back"],
+        ["labels", "WebSearchTrailLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<WebSearchTrail\n  queries={[\n    { id: "q1", query: "sliding window rate limiter RFC 6585",\n      status: "done",\n      sources: [{ id: "s1", title: "RFC 6585", domain: "ietf.org" }] },\n  ]}\n  onToggle={(collapsed) => setCollapsed(collapsed)} />`,
+    },
+    "attachment-tray": {
+      subtitle: "Upload & parse status tray",
+      desc: "Attachment tiles that drop in one by one with a rise-and-unblur entrance. Images get a gradient thumbnail placeholder, files and code show an icon plus extension. Uploading draws a ring stroke with percentage, parsing shows a shimmer bar, errors turn red with Retry, truncated content gets a badge, and tiles animate out on remove. The header shows n/max. A warning appears below the tiles when over the limit.",
+      props: [
+        ["attachments", "AttachmentItem[]", "id, name, kind ('image' | 'file' | 'code'), size?, status ('uploading' | 'parsing' | 'ready' | 'error'), progress?, truncated?"],
+        ["onRemove", "(id: string) => unknown", "Fired from the hover × button"],
+        ["onRetry", "(id: string) => unknown", "Fired from the Retry button on failed tiles"],
+        ["maxCount", "number", "Attachment limit shown as n/max (default 5)"],
+        ["labels", "AttachmentTrayLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<AttachmentTray\n  maxCount={5}\n  attachments={[\n    { id: "a1", name: "wireframe.png", kind: "image",\n      status: "uploading", progress: 62 },\n    { id: "a2", name: "brief.docx", kind: "file",\n      status: "error" },\n  ]}\n  onRemove={(id) => remove(id)}\n  onRetry={(id) => retry(id)} />`,
+    },
+    "effort-slider": {
+      subtitle: "Dot-matrix effort slider",
+      desc: "Model effort as a dot-matrix track: dots light up one by one up to the chosen level, the thumb glides on a snappy spring, and the description line cross-fades per level. Drag, click a level label, or use arrow keys / Home / End. Exposes slider semantics with a readable value text.",
+      props: [
+        ["value", "string", "Controlled level id"],
+        ["defaultValue", "string", "Initial level id when uncontrolled"],
+        ["levels", "EffortLevel[]", "id, label, detail? (default Low / Medium / High / XHigh)"],
+        ["onChange", "(id: string, level: EffortLevel) => void", "Fired when the level changes"],
+        ["labels", "EffortSliderLabels", "Optional text overrides (English default)"],
+      ],
+      code: `<EffortSlider\n  defaultValue="medium"\n  onChange={(id) => setEffort(id)} />`,
+    },
   },
   demos: {
     toolCall: {
@@ -1426,6 +1505,7 @@ const en: ShowcaseMessages = {
         { id: "conversation", label: "Conversation", tokens: 62000 },
         { id: "tools", label: "Tool outputs", tokens: 38000 },
       ],
+      quota: { used: 41200, limit: 50000, label: "5-hour usage limit", resetsInMinutes: 125 },
     },
     agentBoard: {
       columns: [
@@ -2223,6 +2303,89 @@ const en: ShowcaseMessages = {
       noteTested: (name, ok) =>
         `${name} connection test ${ok ? "succeeded" : "failed — save secret to recover"}.`,
     },
+    agentMetroMap: {
+      lines: [
+        {
+          id: "research",
+          name: "Research",
+          stations: [
+            { id: "scan", label: "Scan repo", status: "done", detail: "14 files" },
+            { id: "trace", label: "Trace APIs", status: "done", detail: "3 routes" },
+            { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "→ Code" },
+            { id: "cite", label: "Cite docs", status: "done", detail: "4 refs" },
+          ],
+        },
+        {
+          id: "code",
+          name: "Code",
+          stations: [
+            { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "From Research" },
+            { id: "patch", label: "Edit limiter", status: "done", detail: "+84 −12" },
+            { id: "test", label: "Run tests", status: "active", detail: "285 / 285" },
+            { id: "handoff-pr", label: "PR handoff", status: "queued", shared: true, detail: "→ Review" },
+          ],
+        },
+        {
+          id: "review",
+          name: "Review",
+          stations: [
+            { id: "diff", label: "Diff audit", status: "done", detail: "0 issues" },
+            { id: "sandbox", label: "Egress check", status: "done", detail: "Sandbox OK" },
+            { id: "gate", label: "Release gate", status: "approval", detail: "Tag v0.5.0" },
+            { id: "publish", label: "Publish", status: "queued", detail: "npm & tag" },
+          ],
+        },
+      ],
+    },
+    webSearchTrail: {
+      queries: [
+        {
+          id: "q1",
+          query: "sliding window rate limiter Retry-After RFC 6585",
+          status: "done",
+          sources: [
+            { id: "s1", title: "RFC 6585 — 429 Too Many Requests", domain: "datatracker.ietf.org", faviconColor: "#2f7cf6" },
+            { id: "s2", title: "Retry-After HTTP Header Semantics", domain: "developer.mozilla.org", faviconColor: "#0891b2" },
+          ],
+        },
+        {
+          id: "q2",
+          query: "redis lua token bucket atomic burst quota",
+          status: "done",
+          sources: [
+            { id: "s3", title: "Rate Limiting with Redis & Lua", domain: "redis.io", faviconColor: "#dc2626" },
+            { id: "s4", title: "Distributed Token Bucket Architecture", domain: "cloudflare.com", faviconColor: "#f59e0b" },
+          ],
+        },
+        {
+          id: "q3",
+          query: "motion/react stagger reducedMotion disclosure accessibility",
+          status: "done",
+          sources: [
+            { id: "s5", title: "MotionConfig & Reduced Motion", domain: "motion.dev", faviconColor: "#8b5cf6" },
+            { id: "s6", title: "Staggered Variants & Spring Physics", domain: "motion.dev", faviconColor: "#2f7cf6" },
+            { id: "s7", title: "WCAG 2.2 Motion & Disclosure Guidance", domain: "w3.org", faviconColor: "#16a34a" },
+            { id: "s8", title: "Accessible React 19 UI Primitives", domain: "react.dev", faviconColor: "#0891b2" },
+          ],
+        },
+      ],
+    },
+    attachmentTray: {
+      attachments: [
+        { id: "a1", name: "wireframe-v3.png", kind: "image", size: 482000, status: "uploading", progress: 62 },
+        { id: "a2", name: "Q3-report.pdf", kind: "file", size: 2400000, status: "parsing" },
+        { id: "a3", name: "server.log.ts", kind: "code", size: 912000, status: "ready", truncated: true },
+        { id: "a4", name: "brief.docx", kind: "file", size: 128000, status: "error" },
+      ],
+    },
+    effortSlider: {
+      levels: [
+        { id: "low", label: "Low", detail: "Fastest and cheapest — minimal reasoning, best for simple edits." },
+        { id: "medium", label: "Medium", detail: "Balanced speed and depth — the default for everyday tasks." },
+        { id: "high", label: "High", detail: "Deeper reasoning — about 2× the tokens and noticeably slower." },
+        { id: "xhigh", label: "XHigh", detail: "Maximum effort — highest token spend, for hard multi-step problems." },
+      ],
+    },
   },
   componentLabels: {
     toolCallCard: {},
@@ -2273,6 +2436,10 @@ const en: ShowcaseMessages = {
     sessionSidebar: {},
     executorCard: {},
     mcpServerCard: {},
+    agentMetroMap: {},
+    webSearchTrail: {},
+    attachmentTray: {},
+    effortSlider: {},
   },
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
@@ -2540,6 +2707,10 @@ const zhComponentLabels: RequiredComponentLabels = {
     warnHigh: "上下文占用偏高，建议压缩后再继续。",
     compressing: "压缩中…",
     compress: "压缩上下文",
+    quotaTitle: "用量限额",
+    quotaReset: (relative) => `${relative}后重置`,
+    quotaResetAt: (date) => `${date}重置`,
+    quotaAria: (title) => `${title}用量`,
   },
   agentBoard: {
     columnCountAria: (count) => `${count} 项任务`,
@@ -3226,6 +3397,66 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceTestResult: (name, ok, detail) =>
       `${name} 连接测试${ok ? "通过" : "失败"}：${detail}`,
   },
+  agentMetroMap: {
+    title: "Agent 地铁图",
+    mapAria: "多 Agent 工作流地铁图",
+    linesSummary: (lineCount, activeCount) =>
+      activeCount > 0 ? `${lineCount} 条线路 · ${activeCount} 站进行中` : `${lineCount} 条线路`,
+    statusDone: "已完成",
+    statusActive: "进行中",
+    statusWaiting: "等待中",
+    statusQueued: "排队中",
+    statusApproval: "待审批",
+    statusFailed: "失败",
+    sharedTag: "交接站",
+    approve: "批准",
+    approveAria: (lineName, stationLabel) => `批准「${lineName}」线路的「${stationLabel}」站`,
+    lineFocusAria: (lineName, doneCount, totalCount) =>
+      `${lineName}线路，已完成 ${doneCount} / ${totalCount} 站`,
+    stationAria: (lineName, stationLabel, statusLabel, shared, detail) =>
+      `${lineName} — ${stationLabel}：${statusLabel}${shared ? "，共享交接站" : ""}${detail ? `（${detail}）` : ""}`,
+    legendDone: "已完成",
+    legendActive: "进行中",
+    legendApproval: "人工审批",
+    legendQueued: "排队中",
+    legendShared: "交接换乘",
+    empty: "暂无 Agent 线路",
+    approvalFailed: "审批失败，请重试。",
+    approvedAnnouncement: (lineName, stationLabel) =>
+      `已批准「${lineName}」线路的「${stationLabel}」站`,
+  },
+  webSearchTrail: {
+    title: "搜索轨迹",
+    trailAria: "网页搜索轨迹",
+    searchingBadge: "检索中…",
+    summary: (n, m) => `${n} 次搜索 · ${m} 处来源`,
+    expandAria: (summaryText) => `展开搜索轨迹（${summaryText}）`,
+    collapse: "收起",
+    collapseAria: "收起搜索轨迹为摘要",
+    querySearchingAria: (query) => `正在检索：${query}`,
+    queryDoneAria: (query, count) => `已检索：${query}（${count} 处来源）`,
+    empty: "暂无搜索记录",
+    collapsedAnnouncement: (summaryText) => `已折叠搜索轨迹：${summaryText}`,
+    expandedAnnouncement: "已展开搜索轨迹",
+  },
+  attachmentTray: {
+    title: "附件",
+    retry: "重试",
+    truncated: "截断",
+    actionFailed: "操作失败，请重试。",
+    parsing: "解析中…",
+    failed: "上传失败",
+    remove: (name) => `移除 ${name}`,
+    retryAria: (name) => `重试 ${name}`,
+    uploadingAria: (name, pct) => `正在上传 ${name}，${pct}%`,
+    count: (n, max) => `${n}/${max}`,
+    overLimit: (max) => `最多 ${max} 个附件，请移除多余的再发送。`,
+    empty: "暂无附件",
+  },
+  effortSlider: {
+    title: "思考强度",
+    ariaLabel: "模型思考强度",
+  },
 };
 
 const zh: ShowcaseMessages = {
@@ -3233,7 +3464,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "48 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "52 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3277,6 +3508,8 @@ const zh: ShowcaseMessages = {
         { id: "briefing-digest", label: "简报摘要" },
         { id: "executor-card", label: "执行器" },
         { id: "mcp-server-card", label: "MCP 服务" },
+        { id: "agent-metro-map", label: "地铁图" },
+        { id: "web-search-trail", label: "搜索轨迹" },
       ],
     },
     {
@@ -3296,6 +3529,7 @@ const zh: ShowcaseMessages = {
         { id: "question-wizard", label: "问题向导" },
         { id: "plan-workbench", label: "计划工作台" },
         { id: "session-sidebar", label: "会话侧栏" },
+        { id: "attachment-tray", label: "附件托盘" },
       ],
     },
     {
@@ -3310,6 +3544,7 @@ const zh: ShowcaseMessages = {
         { id: "terminal-view", label: "终端" },
         { id: "settings-panel", label: "设置面板" },
         { id: "empty-state", label: "空状态" },
+        { id: "effort-slider", label: "思考强度" },
         { id: "diff-annotation", label: "差异批注" },
       ],
     },
@@ -3317,7 +3552,7 @@ const zh: ShowcaseMessages = {
   hero: {
     title: "AI Agent 的 React 组件库",
     subtitle:
-      "48 个可交互的开源组件，覆盖工具调用、人工审批和多智能体协作。基于 React 19 与 TypeScript，按需复制源码，采用 MIT 许可。",
+      "52 个可交互的开源组件，覆盖工具调用、人工审批和多智能体协作。基于 React 19 与 TypeScript，按需复制源码，采用 MIT 许可。",
     browseCta: "浏览组件",
     githubCta: "查看源码",
     phases: ["正在分析需求", "读取 Mauvi 仓库", "规划修改", "等待审批"],
@@ -3512,8 +3747,9 @@ const zh: ShowcaseMessages = {
         ["segments", "ContextSegment[]", "各段 token 数"],
         ["limit", "number", "窗口上限"],
         ["onCompress", "() => void", "压缩回调"],
+        ["quota", "ContextQuota", "可选的套餐用量与重置时间"],
       ],
-      code: `<ContextUsage limit={200000}\n  segments={[\n    { id: "sys", label: "系统提示",\n      tokens: 18000 },\n    { id: "chat", label: "对话",\n      tokens: 62000 },\n  ]} />`,
+      code: `<ContextUsage limit={200000}\n  quota={{ used: 41200, limit: 50000 }}\n  segments={[\n    { id: "sys", label: "系统提示",\n      tokens: 18000 },\n    { id: "chat", label: "对话",\n      tokens: 62000 },\n  ]} />`,
     },
     "agent-board": {
       subtitle: "任务看板",
@@ -3863,6 +4099,51 @@ const zh: ShowcaseMessages = {
       ],
       code: `<McpServerCard\n  server={{\n    id: "github", name: "GitHub MCP",\n    transport: "http", trust: "confirm",\n    status: "connected",\n    tools: ["list_prs", "get_diff", "create_issue"],\n    secrets: ["GITHUB_PERSONAL_ACCESS_TOKEN"],\n  }}\n  onToggleTrust={updateTrust}\n  onTransportChange={updateTransport}\n  onSaveSecret={saveSecret}\n  onTest={testServer} />`,
     },
+    "agent-metro-map": {
+      subtitle: "多 Agent 地铁线路图",
+      desc: "以地铁线路隐喻呈现多 Agent 并行进度：每条线一行，整像素圆角转弯彩色轨道连接各站点（完成实心、进行中脉冲并带沿轨微动列车光点、双环交接换乘站、琥珀人形审批站与失败红标）。悬停或聚焦单条线路时其余线路自动降饱和变淡，窄屏平滑横向滚动，审批站支持行内「批准」乐观推进。",
+      props: [
+        ["lines", "MetroLine[]", "id、name、color?、stations: { id, label, status, detail?, shared? }[]"],
+        ["onApprove", "(lineId, stationId) => unknown", "审批成功后标记为完成，返回 false 或抛出异常时可重试。"],
+        ["labels", "AgentMetroMapLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "研究",\n      stations: [{ id: "s1", label: "扫描仓库", status: "done" },\n        { id: "ho", label: "规格交接", status: "done", shared: true }] },\n    { id: "review", name: "评审",\n      stations: [{ id: "g1", label: "发版审批", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
+    },
+    "web-search-trail": {
+      subtitle: "阶梯入场搜索轨迹与扇形来源",
+      desc: "多轮联网检索轨迹：搜索行沿左侧 #83c7fe 细蓝竖轨由 Motion 逐条落下入场，检索中条目带微光 shimmer 与旋转圆弧指示；每条查询下的来源胶囊以错落扇形叠放，悬停时弹簧摊开并轻轻抬升；全部完成后可一键收起为「N 次搜索 · M 处来源」单行摘要，点击再次展开。",
+      props: [
+        ["queries", "SearchTrailQuery[]", "id、query、status（'searching' | 'done'）、sources: { id, title, domain, faviconColor? }[]"],
+        ["collapsed", "boolean", "全部完成时的可选受控折叠状态"],
+        ["onToggle", "(collapsed: boolean) => void", "收起为摘要或展开时的切换回调"],
+        ["labels", "WebSearchTrailLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<WebSearchTrail\n  queries={[\n    { id: "q1", query: "滑动窗口限流 Retry-After RFC 6585",\n      status: "done",\n      sources: [{ id: "s1", title: "RFC 6585 规范", domain: "ietf.org" }] },\n  ]}\n  onToggle={(collapsed) => setCollapsed(collapsed)} />`,
+    },
+    "attachment-tray": {
+      subtitle: "上传与解析状态托盘",
+      desc: "附件 tile 逐个以上浮去模糊的方式落入。图片有渐变缩略占位，文件和代码显示图标与扩展名。上传中描边环形进度加百分比，解析中是 shimmer 条，失败红边加重试，内容被截断有小徽标，移除时带退出动画。顶部显示 n/max 计数，超限时在底部提示。",
+      props: [
+        ["attachments", "AttachmentItem[]", "id、name、kind（'image' | 'file' | 'code'）、size?、status（'uploading' | 'parsing' | 'ready' | 'error'）、progress?、truncated?"],
+        ["onRemove", "(id: string) => unknown", "hover 出现的 × 按钮回调"],
+        ["onRetry", "(id: string) => unknown", "失败 tile 的重试回调"],
+        ["maxCount", "number", "附件上限，显示为 n/max（默认 5）"],
+        ["labels", "AttachmentTrayLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<AttachmentTray\n  maxCount={5}\n  attachments={[\n    { id: "a1", name: "wireframe.png", kind: "image",\n      status: "uploading", progress: 62 },\n    { id: "a2", name: "brief.docx", kind: "file",\n      status: "error" },\n  ]}\n  onRemove={(id) => remove(id)}\n  onRetry={(id) => retry(id)} />`,
+    },
+    "effort-slider": {
+      subtitle: "点阵思考强度滑杆",
+      desc: "模型思考强度的点阵滑杆：滑到某档时圆点逐个点亮，thumb 以弹簧滑动，下方说明行随档位切换。支持拖拽、点击档位标签、方向键与 Home/End，并带 slider 无障碍语义。",
+      props: [
+        ["value", "string", "受控档位 id"],
+        ["defaultValue", "string", "非受控初始档位 id"],
+        ["levels", "EffortLevel[]", "id、label、detail?（默认 Low / Medium / High / XHigh）"],
+        ["onChange", "(id: string, level: EffortLevel) => void", "档位变化回调"],
+        ["labels", "EffortSliderLabels", "可选文案覆盖（默认英文）"],
+      ],
+      code: `<EffortSlider\n  defaultValue="medium"\n  onChange={(id) => setEffort(id)} />`,
+    },
   },
   demos: {
     toolCall: {
@@ -4119,6 +4400,7 @@ const zh: ShowcaseMessages = {
         { id: "conversation", label: "对话", tokens: 62000 },
         { id: "tools", label: "工具结果", tokens: 38000 },
       ],
+      quota: { used: 41200, limit: 50000, label: "5 小时用量限额", resetsInMinutes: 125 },
     },
     agentBoard: {
       columns: [
@@ -4915,6 +5197,89 @@ const zh: ShowcaseMessages = {
         `已为 ${name} 写入密钥 ${secretName}（界面不保留明文）。`,
       noteTested: (name, ok) =>
         `${name} 连接测试${ok ? "成功" : "失败——保存密钥后可恢复连接"}。`,
+    },
+    agentMetroMap: {
+      lines: [
+        {
+          id: "research",
+          name: "研究",
+          stations: [
+            { id: "scan", label: "扫描仓库", status: "done", detail: "14 个文件" },
+            { id: "trace", label: "梳理接口", status: "done", detail: "3 条路由" },
+            { id: "handoff-spec", label: "规格交接", status: "done", shared: true, detail: "→ 编码" },
+            { id: "cite", label: "整理引用", status: "done", detail: "4 篇文档" },
+          ],
+        },
+        {
+          id: "code",
+          name: "编码",
+          stations: [
+            { id: "handoff-spec", label: "规格交接", status: "done", shared: true, detail: "自 研究" },
+            { id: "patch", label: "编写限流器", status: "done", detail: "+84 −12" },
+            { id: "test", label: "回归测试", status: "active", detail: "285 / 285" },
+            { id: "handoff-pr", label: "PR 交接", status: "queued", shared: true, detail: "→ 评审" },
+          ],
+        },
+        {
+          id: "review",
+          name: "评审",
+          stations: [
+            { id: "diff", label: "差异审查", status: "done", detail: "0 项回归" },
+            { id: "sandbox", label: "出站校验", status: "done", detail: "沙箱正常" },
+            { id: "gate", label: "发版审批", status: "approval", detail: "推送 v0.5.0" },
+            { id: "publish", label: "正式发布", status: "queued", detail: "npm 与标签" },
+          ],
+        },
+      ],
+    },
+    webSearchTrail: {
+      queries: [
+        {
+          id: "q1",
+          query: "滑动窗口限流 Retry-After RFC 6585 响应头",
+          status: "done",
+          sources: [
+            { id: "s1", title: "RFC 6585 — 429 Too Many Requests", domain: "datatracker.ietf.org", faviconColor: "#2f7cf6" },
+            { id: "s2", title: "Retry-After HTTP 响应头语义规范", domain: "developer.mozilla.org", faviconColor: "#0891b2" },
+          ],
+        },
+        {
+          id: "q2",
+          query: "Redis Lua 原子令牌桶 突发配额控制",
+          status: "done",
+          sources: [
+            { id: "s3", title: "基于 Redis 与 Lua 的分布式限流实践", domain: "redis.io", faviconColor: "#dc2626" },
+            { id: "s4", title: "边缘网关令牌桶突发整形架构", domain: "cloudflare.com", faviconColor: "#f59e0b" },
+          ],
+        },
+        {
+          id: "q3",
+          query: "motion/react stagger reducedMotion 无障碍折叠披露",
+          status: "done",
+          sources: [
+            { id: "s5", title: "MotionConfig 与减弱动态效果指南", domain: "motion.dev", faviconColor: "#8b5cf6" },
+            { id: "s6", title: "Variants 错落入场与弹簧物理过渡", domain: "motion.dev", faviconColor: "#2f7cf6" },
+            { id: "s7", title: "WCAG 2.2 动态控制与披露组件规范", domain: "w3.org", faviconColor: "#16a34a" },
+            { id: "s8", title: "React 19 无障碍交互原语最佳实践", domain: "react.dev", faviconColor: "#0891b2" },
+          ],
+        },
+      ],
+    },
+    attachmentTray: {
+      attachments: [
+        { id: "a1", name: "线框图-v3.png", kind: "image", size: 482000, status: "uploading", progress: 62 },
+        { id: "a2", name: "Q3-季度报告.pdf", kind: "file", size: 2400000, status: "parsing" },
+        { id: "a3", name: "server.log.ts", kind: "code", size: 912000, status: "ready", truncated: true },
+        { id: "a4", name: "需求说明.docx", kind: "file", size: 128000, status: "error" },
+      ],
+    },
+    effortSlider: {
+      levels: [
+        { id: "low", label: "低", detail: "最快最省——极少推理，适合简单改动。" },
+        { id: "medium", label: "中", detail: "速度与深度均衡——日常任务的默认档。" },
+        { id: "high", label: "高", detail: "更深入的推理——token 约翻倍，响应明显变慢。" },
+        { id: "xhigh", label: "极高", detail: "最大强度——token 消耗最高，适合复杂多步问题。" },
+      ],
     },
   },
   componentLabels: zhComponentLabels,

@@ -118,7 +118,7 @@ test("finds a lazy demo by keyboard, changes its version, and keeps its state on
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?lang=en");
-  await expect(page.locator("section.sec")).toHaveCount(48);
+  await expect(page.locator("section.sec")).toHaveCount(52);
   const badge = page.locator("#artifact-preview .mui-art-ver-badge");
   await expect(badge).toHaveCount(0);
   await page.keyboard.press("/");
@@ -192,18 +192,51 @@ test("mobile navigation, Chinese and English, direct links and narrow controls f
   await checkWidth(page);
 });
 
+test("new demos preserve station sizes and readable labels at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/?lang=en#agent-metro-map");
+  await mountDemos(page, [
+    "agent-tree", "attachment-tray", "empty-state", "effort-slider", "web-search-trail", "agent-metro-map",
+  ]);
+  const markers = await page.locator(".mui-mm-dot").evaluateAll(items =>
+    items.map(el => {
+      const { width, height } = el.getBoundingClientRect();
+      return [width, height];
+    }),
+  );
+  expect(markers.length).toBeGreaterThan(4);
+  for (const [width, height] of markers) {
+    expect(width).toBeGreaterThanOrEqual(10);
+    expect(width).toBe(height);
+  }
+  for (const selector of [
+    ".mui-effort-tick", ".mui-effort-track-wrap", ".mui-wst-sources", ".mui-wst-title", ".mui-tray-tile",
+  ]) {
+    const widths = await page.locator(selector).evaluateAll(items =>
+      items.map(el => el.scrollWidth - el.clientWidth));
+    expect(widths.length, selector).toBeGreaterThan(0);
+    expect(Math.max(...widths), selector).toBeLessThanOrEqual(1);
+  }
+  await checkWidth(page);
+});
+
 test("all demos load and pass automated WCAG checks in both themes", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?lang=en");
   const sections = page.locator("section.sec");
-  await expect(sections).toHaveCount(48);
-  // Mount the whole catalog so deferred content is included in the accessibility scan.
-  for (const section of await sections.all()) {
-    await section.evaluate((el) => el.scrollIntoView());
-    await expect(section.locator(".panel-inner .mui-anim").first()).toBeAttached();
-  }
+  await expect(sections).toHaveCount(52);
+  // Visit each panel with real intersection events. Batch the scrolling in the
+  // browser so trace snapshots do not compete with pending React renders.
+  await sections.evaluateAll(async (items) => {
+    for (const section of items) {
+      section.querySelector(".panel")!.scrollIntoView({ block: "center", behavior: "instant" });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }
+  });
+  const loaded = sections.filter({ has: page.locator(".panel-inner .mui-anim") });
+  await expect(loaded).toHaveCount(52, { timeout: 30_000 });
   await checkWidth(page);
   await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
   for (const mode of ["light", "dark"]) {

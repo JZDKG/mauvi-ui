@@ -327,7 +327,7 @@ const css = `
 .mui-ma-wrap{font:13px/1.5 var(--mui-font);color:var(--mui-muted)}
 .mui-ma{display:flex;align-items:center;gap:6px;height:36px}
 .mui-ma-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mui-ma-btn{position:relative;display:grid;place-items:center;min-width:26px;min-height:26px;padding:3px;border:0;border-radius:7px;background:none;color:var(--mui-icon);cursor:pointer;font:inherit;transition:color .15s ease-out,background .15s ease-out,transform .15s ease-out}
+.mui-ma-btn{position:relative;display:grid;place-items:center;min-width:26px;min-height:26px;padding:3px;border:0;border-radius:7px;background:none;color:var(--mui-icon);cursor:pointer;font:inherit;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-btn:active{transform:scale(.97)}
 .mui-ma-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
@@ -338,7 +338,7 @@ const css = `
 .mui-ma-btn.active svg{fill:currentColor}
 .mui-ma-btn.ok{color:var(--mui-green)}
 .mui-ma-btn.fail{color:var(--mui-red)}
-.mui-ma-tip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translate(-50%,2px);padding:3px 8px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow);color:var(--mui-text);font-size:11px;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease-out,transform .15s ease-out;z-index:5}
+.mui-ma-tip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translate(-50%,2px);padding:3px 8px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow);color:var(--mui-text);font-size:11px;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);z-index:5}
 .mui-ma-tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:9px}
 .mui-ma-btn:not(.tip-hidden):hover .mui-ma-tip,.mui-ma-btn:not(.tip-hidden):focus-visible .mui-ma-tip,.mui-ma-tip:hover{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .mui-ma-btn.tip-hidden .mui-ma-tip{opacity:0;pointer-events:none}
@@ -346,25 +346,25 @@ const css = `
 @keyframes mui-rot{to{transform:rotate(360deg)}}
 .mui-ma-ver{display:inline-flex;align-items:center;gap:2px;margin-left:4px;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-ma-ver-num{min-width:26px;text-align:center}
-.mui-ma-ver button{display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px;border:0;background:none;color:var(--mui-icon);cursor:pointer;border-radius:6px;transition:color .15s ease-out,background .15s ease-out,transform .15s ease-out}
+.mui-ma-ver button{display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px;border:0;background:none;color:var(--mui-icon);cursor:pointer;border-radius:6px;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-ver button:hover:not(:disabled){color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-ver button:active:not(:disabled){transform:scale(.97)}
 .mui-ma-ver button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ma-ver button:disabled{opacity:.3;cursor:default}
-.mui-ma-chips{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease-out,opacity .18s ease-out}
+.mui-ma-chips{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-base) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ma-chips.open{grid-template-rows:1fr;opacity:1}
 .mui-ma-chips-inner{overflow:hidden;min-height:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .mui-ma-chips.open .mui-ma-chips-inner{padding:4px 0 10px}
-.mui-ma-chip{height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.mui-ma-chip{height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-chip:hover{color:var(--mui-text);border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-ma-chip:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
 .mui-ma-chip:active{transform:scale(.97)}
 .mui-ma-chip.on{background:var(--mui-surface-2);color:var(--mui-text);border-color:var(--mui-border-strong);font-weight:600}
-.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity .15s ease-out,transform .15s ease-out}
+.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-send:hover{opacity:.88}
 .mui-ma-send:active{transform:scale(.97)}
 .mui-ma-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-ma-in .2s ease-out both}
+.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-ma-in var(--mui-dur-base) var(--mui-ease-out) both}
 @keyframes mui-ma-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
   .mui-ma-spin,.mui-ma-sent{animation:none}

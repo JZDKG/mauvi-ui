@@ -14,7 +14,7 @@ import {
   MotionConfig,
   motion,
 } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import {
   IconArcSpinner,
   IconCheck,
@@ -140,8 +140,8 @@ const DEFAULT_LABELS: Required<McpServerCardLabels> = {
 const TRANSPORTS: McpTransport[] = ["stdio", "http", "sse"];
 const TRUST_LEVELS: McpTrustLevel[] = ["read-only", "confirm", "write"];
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const CHIP_SPRING = { type: "spring", stiffness: 500, damping: 36, mass: 0.72 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const CHIP_SPRING = muiMotion.spring.snappy;
 
 function PlugIcon() {
   return (
@@ -634,7 +634,7 @@ const css = `
   overflow:hidden;
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
-  transition:border-color .2s ease-out;
+  transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
 [data-theme="dark"] .mui-mcp{--mui-mcp-amber-text:var(--mui-amber)}
 .mui-mcp.is-error{border-color:color-mix(in srgb,var(--mui-red) 34%,var(--mui-border))}
@@ -665,7 +665,7 @@ const css = `
   background:var(--mui-surface-2);
   color:var(--mui-muted);
   flex:none;
-  transition:background-color .2s ease-out,color .2s ease-out;
+  transition:background-color var(--mui-dur-base) var(--mui-ease-out),color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-mcp-icon.s-connected{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-mcp-icon.s-error{background:var(--mui-red-soft);color:var(--mui-red)}
@@ -757,7 +757,7 @@ const css = `
   color:var(--mui-muted);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:color .15s ease-out;
+  transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mcp-seg-btn.mono{
   font-family:var(--mui-mono);
@@ -804,14 +804,14 @@ const css = `
   font:inherit;
   text-align:left;
   cursor:pointer;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mcp-disc:hover{background:var(--mui-surface)}
 .mui-mcp-chev{
   flex:none;
   color:var(--mui-muted);
   transform:rotate(-90deg);
-  transition:transform .18s ease-out;
+  transition:transform var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-mcp-chev.open{transform:rotate(0deg)}
 .mui-mcp-tool-ico{flex:none;color:var(--mui-muted)}
@@ -928,7 +928,7 @@ const css = `
   background:var(--mui-panel);
   color:var(--mui-text);
   font:12.5px/1 var(--mui-font);
-  transition:border-color .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mcp-secret-input::placeholder{color:var(--mui-faint)}
 .mui-mcp-secret-input:focus{
@@ -945,7 +945,7 @@ const css = `
   color:var(--mui-text);
   font:600 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .12s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mcp-secret-btn:hover:not(:disabled){
   background:var(--mui-surface-2);
@@ -1016,7 +1016,7 @@ const css = `
   color:var(--mui-text);
   font:600 12.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,border-color .15s ease-out,transform .12s ease-out,opacity .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mcp-test-btn:hover:not(:disabled){
   background:var(--mui-surface-2);

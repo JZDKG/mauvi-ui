@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type SessionGroupBy = "project" | "time";
@@ -99,9 +99,9 @@ const DEFAULT_LABELS: Required<SessionSidebarLabels> = {
   announceDeleted: (t) => `Deleted session: ${t}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-const ROW_SPRING = { type: "spring", stiffness: 470, damping: 37, mass: 0.85 } as const;
-const ACTIVE_SPRING = { type: "spring", stiffness: 520, damping: 38, mass: 0.8 } as const;
+const EASE_OUT = muiMotion.ease.out;
+const ROW_SPRING = muiMotion.spring.snappy;
+const ACTIVE_SPRING = muiMotion.spring.snappy;
 
 type TimeBucket = "today" | "yesterday" | "earlier";
 
@@ -753,7 +753,7 @@ const css = `
   background:var(--mui-surface);
   color:var(--mui-text);
   font:12.5px/1 var(--mui-font);
-  transition:border-color .15s ease-out,background-color .15s ease-out,box-shadow .15s ease-out;
+  transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ss-search-input::placeholder{color:var(--mui-faint)}
 .mui-ss-search-input:focus-visible{
@@ -809,7 +809,7 @@ const css = `
   color:var(--mui-text);
   font:550 12px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .15s ease-out,transform .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ss-reset-btn:hover{background:var(--mui-surface-2)}
 .mui-ss-reset-btn:active{transform:scale(.97)}
@@ -857,7 +857,7 @@ const css = `
   --mui-ss-row-bg:var(--mui-panel);
   position:relative;
   border-radius:9px;
-  transition:background-color .15s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ss-item:hover{
   --mui-ss-row-bg:var(--mui-surface);
@@ -1003,7 +1003,7 @@ const css = `
   border-radius:7px;
   background:linear-gradient(90deg,transparent,var(--mui-ss-row-bg) 24%);
   opacity:0;
-  transition:opacity .14s ease-out;
+  transition:opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ss-item:hover .mui-ss-actions,
 .mui-ss-item:focus-within .mui-ss-actions{
@@ -1026,7 +1026,7 @@ const css = `
   background:transparent;
   color:var(--mui-muted);
   cursor:pointer;
-  transition:background-color .14s ease-out,color .14s ease-out,transform .12s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out);
 }
 .mui-ss-act:hover{
   background:var(--mui-panel);
@@ -1119,7 +1119,7 @@ const css = `
   color:var(--mui-text);
   font:550 11.5px/1 var(--mui-font);
   cursor:pointer;
-  transition:background-color .14s ease-out,transform .12s ease-out,opacity .14s ease-out;
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ss-confirm-btn:hover{background:var(--mui-surface-2)}
 .mui-ss-confirm-btn.danger{

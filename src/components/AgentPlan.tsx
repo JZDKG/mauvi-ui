@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -86,7 +86,7 @@ const DEFAULT_LABELS: Required<AgentPlanLabels> = {
     `Moved "${stepTitle}" to item ${position} of ${total}`,
 };
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = muiMotion.ease.out;
 
 // 六点拖拽手柄
 const Grip = () => (
@@ -180,7 +180,7 @@ function PlanRow({
         reduceMotion
           ? { duration: 0 }
           : {
-              layout: { type: "spring", stiffness: 500, damping: 38, mass: 0.7 },
+              layout: muiMotion.spring.snappy,
               opacity: { duration: 0.18, ease: EASE_OUT },
               height: { duration: 0.2, ease: EASE_OUT },
               scale: { duration: 0.14, ease: EASE_OUT },
@@ -523,7 +523,7 @@ export function AgentPlan({ steps: initial, running, onChange, title: titleProp,
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { type: "spring", stiffness: 360, damping: 34, mass: 0.7 }
+                : muiMotion.spring.gentle
             }
           />
         </div>
@@ -593,19 +593,19 @@ const css = `
 .mui-ap-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
 .mui-ap-count{flex:none;font-family:var(--mui-mono);font-size:12px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-ap-bar{position:relative;width:100%;height:3px;background:var(--mui-surface-2);overflow:hidden}
-.mui-ap-bar-fill{width:100%;height:100%;background:var(--mui-blue);transform-origin:left center;transition:background .2s ease-out}
+.mui-ap-bar-fill{width:100%;height:100%;background:var(--mui-blue);transform-origin:left center;transition:background var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ap-bar-fill.is-complete{background:var(--mui-green)}
 .mui-ap-list{padding:6px}
 .mui-ap-group{position:relative;display:flex;flex-direction:column;gap:1px}
 .mui-ap-empty{padding:18px 10px;color:var(--mui-muted);font-size:13px;text-align:center}
-.mui-ap-row{border-radius:8px;background:transparent;transition:background .15s ease-out,box-shadow .15s ease-out}
+.mui-ap-row{border-radius:8px;background:transparent;transition:background var(--mui-dur-fast) var(--mui-ease-out),box-shadow var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-row-inner{display:flex;align-items:center;gap:8px;padding:7px 8px;min-height:36px}
 .mui-ap-row:hover{background:var(--mui-surface)}
 .mui-ap-row.current{background:var(--mui-blue-soft)}
 .mui-ap-row.dragging{background:var(--mui-panel);box-shadow:0 4px 16px rgba(0,0,0,.1),0 0 0 1px var(--mui-border)}
 [data-theme="dark"] .mui-ap-row.dragging{box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px var(--mui-border-strong)}
 .mui-ap-row.grabbed{background:var(--mui-panel);box-shadow:var(--mui-shadow);outline:2px solid var(--mui-blue);outline-offset:-1px}
-.mui-ap-grip{display:grid;place-items:center;width:18px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-faint);cursor:grab;flex:none;touch-action:none;-webkit-user-select:none;user-select:none;transition:color .14s ease-out,background .14s ease-out}
+.mui-ap-grip{display:grid;place-items:center;width:18px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-faint);cursor:grab;flex:none;touch-action:none;-webkit-user-select:none;user-select:none;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-grip:hover:not(:disabled){color:var(--mui-muted);background:var(--mui-surface-2)}
 .mui-ap-grip:active:not(:disabled){cursor:grabbing}
 .mui-ap-grip:disabled{opacity:.35;cursor:default}
@@ -622,11 +622,11 @@ const css = `
 .mui-ap-name.done{color:var(--mui-muted);text-decoration:line-through;text-decoration-color:var(--mui-border-strong)}
 .mui-ap-input{flex:1;min-width:0;height:26px;padding:0 8px;border:1px solid var(--mui-blue);border-radius:7px;background:var(--mui-panel);color:var(--mui-text);font:inherit;font-size:13.5px;outline:none;box-shadow:0 0 0 3px var(--mui-blue-soft)}
 @media (forced-colors: active){.mui-ap-input:focus-visible{outline:2px solid Highlight;outline-offset:1px}}
-.mui-ap-retry{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-red);cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background .15s ease-out,transform .14s ease-out}
+.mui-ap-retry{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-red);cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-retry:hover{background:var(--mui-red-soft)}
 .mui-ap-retry:active{transform:scale(.97)}
 .mui-ap-elapsed{flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
-.mui-ap-action{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity .15s ease-out,color .15s ease-out,background .15s ease-out,transform .14s ease-out}
+.mui-ap-action{display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--mui-faint);cursor:pointer;opacity:0;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform .14s ease-out}
 @container mui-ap (max-width:370px){
   .mui-ap-row-inner{display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto 22px 22px;gap:4px 6px}
   .mui-ap-name,.mui-ap-input{grid-column:3/-1}
@@ -641,7 +641,7 @@ const css = `
 .mui-ap-del:hover{color:var(--mui-red);background:var(--mui-red-soft)}
 .mui-ap-action:active{transform:scale(.97)}
 @media (hover: none){.mui-ap-action{opacity:.75}}
-.mui-ap-add{display:block;width:calc(100% - 12px);margin:0 6px 6px;height:34px;border:1px dashed var(--mui-border-strong);border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color .15s ease-out,border-color .15s ease-out,background .15s ease-out,transform .14s ease-out}
+.mui-ap-add{display:block;width:calc(100% - 12px);margin:0 6px 6px;height:34px;border:1px dashed var(--mui-border-strong);border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-add:hover{color:var(--mui-text);border-color:var(--mui-faint);background:var(--mui-surface)}
 .mui-ap-add:active{transform:scale(.97)}
 .mui-ap-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}

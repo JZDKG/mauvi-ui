@@ -1,0 +1,101 @@
+// Generates ecosystem distribution artifacts from source + README table:
+//   public/llms.txt          — agent-readable index
+//   public/r/<name>.json     — shadcn registry items (source inlined)
+//   public/r/registry.json   — registry catalog
+//   registry.json            — repo-root registry index
+// Run: node scripts/build-registry.mjs
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const compDir = join(root, "src/components");
+const SITE = "https://jzdkg.github.io/mauvi-ui";
+const REPO = "https://github.com/JZDKG/mauvi-ui";
+
+const readme = readFileSync(join(root, "README.md"), "utf8");
+const desc = new Map();
+for (const line of readme.split("\n")) {
+  const m = line.match(/^\| `([A-Za-z]+)`[^|]*\| (.+) \|$/);
+  if (m) desc.set(m[1], m[2].trim());
+}
+
+const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
+const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && f !== "icons.tsx").sort();
+const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
+const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
+
+const check = process.argv.includes("--check");
+if (!check) mkdirSync(join(root, "public/r"), { recursive: true });
+function output(path, content) {
+  const filename = join(root, path);
+  if (!check) return writeFileSync(filename, content);
+  if (!existsSync(filename) || readFileSync(filename, "utf8") !== content) {
+    throw new Error(`${path} is out of date. Run npm run registry.`);
+  }
+}
+
+function sourceFile(name, type, content) {
+  return { path: `src/components/${name}`, type, target: `components/mauvi-ui/${name}`, content };
+}
+
+const items = [];
+for (const file of files) {
+  const name = file.replace(/\.tsx$/, "");
+  const slug = kebab(name);
+  const src = readFileSync(join(compDir, file), "utf8");
+  const itemFiles = [sourceFile(file, "registry:ui", src)];
+  if (src.includes('from "./shared"')) itemFiles.push(sourceFile("shared.ts", "registry:lib", shared));
+  if (src.includes('from "./icons"')) itemFiles.push(sourceFile("icons.tsx", "registry:lib", icons));
+  const item = {
+    $schema: "https://ui.shadcn.com/schema/registry-item.json",
+    name: slug,
+    type: "registry:ui",
+    title: name,
+    description: desc.get(name) ?? `${name} component from Mauvi UI.`,
+    ...(src.includes('from "motion/react"') ? { dependencies: ["motion"] } : {}),
+    files: itemFiles,
+  };
+  output(`public/r/${slug}.json`, JSON.stringify(item, null, 2) + "\n");
+  const { $schema, ...metadata } = item;
+  items.push({ ...metadata, files: itemFiles.map(({ content, ...file }) => file) });
+}
+
+const catalog = { $schema: "https://ui.shadcn.com/schema/registry.json", name: "mauvi-ui", homepage: `${SITE}/`, items };
+output("public/r/registry.json", JSON.stringify(catalog, null, 2) + "\n");
+output("registry.json", JSON.stringify(catalog, null, 2) + "\n");
+
+const lines = [
+  "# Mauvi UI",
+  "",
+  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` on any ancestor. UI strings default to English and are overridable via an optional \`labels\` prop on every component.`,
+  "",
+  "## Install",
+  "",
+  "Not on npm yet. Three ways to get a component:",
+  "",
+  "1. shadcn registry (recommended for agents):",
+  "",
+  "```bash",
+  `npx shadcn@latest add ${SITE}/r/<name>.json`,
+  "```",
+  "",
+  "   This writes the component (plus shared.ts / icons.tsx when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
+  "",
+  `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\` and \`icons.tsx\`.`,
+  "",
+  `3. [Agent skill](${REPO}/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.`,
+  "",
+  "## Docs",
+  "",
+  `- [Live demo](${SITE}/?lang=en): every component interactive, with props and code`,
+  `- [GitHub](${REPO})`,
+  `- [Registry catalog](${SITE}/r/registry.json)`,
+  "",
+  "## Components",
+  "",
+  ...items.map((i) => `- [${i.title}](${SITE}/r/${i.name}.json): ${i.description}`),
+  "",
+];
+output("public/llms.txt", lines.join("\n"));
+console.log(`registry: ${items.length} items ${check ? "verified" : "generated"}`);

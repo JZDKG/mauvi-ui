@@ -49,6 +49,11 @@ const TraceWaterfall = lazy(() => import("./components/TraceWaterfall").then((m)
 const UsageChart = lazy(() => import("./components/UsageChart").then((m) => ({ default: m.UsageChart })));
 const VoiceWaveform = lazy(() => import("./components/VoiceWaveform").then((m) => ({ default: m.VoiceWaveform })));
 
+const AgentMetroMap = lazy(() => import("./components/AgentMetroMap").then((m) => ({ default: m.AgentMetroMap })));
+const WebSearchTrail = lazy(() => import("./components/WebSearchTrail").then((m) => ({ default: m.WebSearchTrail })));
+const AttachmentTray = lazy(() => import("./components/AttachmentTray").then((m) => ({ default: m.AttachmentTray })));
+const EffortSlider = lazy(() => import("./components/EffortSlider").then((m) => ({ default: m.EffortSlider })));
+
 const demoUsage = [
   38200, 41500, 29800, 52100, 66400, 48900, 33700, 44200, 57800, 61300,
   39600, 28400, 45700, 70200, 81500, 63900, 51200, 42800, 36900, 55400,
@@ -136,6 +141,36 @@ function ScheduleDemo() {
     }} />;
 }
 
+function SearchDemo({ replay }: { replay: boolean }) {
+  const { t } = useI18n();
+  const [searching, setSearching] = useState(replay);
+  useEffect(() => {
+    if (!searching) return;
+    const timer = window.setTimeout(() => setSearching(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [searching]);
+  const { queries } = t.demos.webSearchTrail;
+  return (
+    <WebSearchTrail
+      queries={searching ? queries.map((q, i) => i === queries.length - 1 ? { ...q, status: "searching" } : q) : queries}
+      labels={t.componentLabels.webSearchTrail}
+    />
+  );
+}
+
+function TrayDemo() {
+  const { t } = useI18n();
+  const [items, setItems] = useState(t.demos.attachmentTray.attachments);
+  return (
+    <AttachmentTray
+      attachments={items}
+      onRemove={(id) => setItems((prev) => prev.filter((a) => a.id !== id))}
+      onRetry={(id) => setItems((prev) => prev.map((a) => a.id === id ? { ...a, status: "ready" } : a))}
+      labels={t.componentLabels.attachmentTray}
+    />
+  );
+}
+
 function ShowcasePage() {
   const { locale, setLocale, t } = useI18n();
   const [dark, setDark] = useState(false);
@@ -166,6 +201,14 @@ function ShowcasePage() {
     { id: "postgres", name: "Postgres", status: "disconnected", enabled: false, tools: ["query_sql", "describe_table"] },
   ]);
   const [ctxKey, setCtxKey] = useState(0);
+  const [metroKey, setMetroKey] = useState(0);
+  const [searchTrailKey, setSearchTrailKey] = useState(0);
+  const [attachKey, setAttachKey] = useState(0);
+  const [effortKey, setEffortKey] = useState(0);
+  const ctxQuota = useMemo(() => {
+    const { resetsInMinutes, ...quota } = t.demos.contextUsage.quota;
+    return { ...quota, resetsAt: new Date(Date.now() + resetsInMinutes * 60000) };
+  }, [t, ctxKey]);
   const [boardKey, setBoardKey] = useState(0);
   const [ckptKey, setCkptKey] = useState(0);
   const [handoffKey, setHandoffKey] = useState(0);
@@ -626,6 +669,7 @@ function ShowcasePage() {
           <ContextUsage
             key={`${ctxKey}-${locale}`}
             title={t.demos.contextUsage.title}
+            quota={ctxQuota}
             segments={t.demos.contextUsage.segments}
             labels={t.componentLabels.contextUsage}
           />
@@ -940,6 +984,57 @@ function ShowcasePage() {
         </Section>
 
         <BatchSix Section={Section} />
+
+        <Section
+          id="agent-metro-map"
+          name="AgentMetroMap"
+          width={680}
+          onReset={() => setMetroKey((k) => k + 1)}
+        >
+          <AgentMetroMap
+            key={`${metroKey}-${locale}`}
+            lines={t.demos.agentMetroMap.lines}
+            onApprove={demoSave}
+            labels={t.componentLabels.agentMetroMap}
+          />
+        </Section>
+
+        <Section
+          id="web-search-trail"
+          name="WebSearchTrail"
+          width={580}
+          onReset={() => setSearchTrailKey((k) => k + 1)}
+        >
+          <SearchDemo
+            key={`${searchTrailKey}-${locale}`}
+            replay={searchTrailKey > 0}
+          />
+        </Section>
+
+        <Section
+          id="attachment-tray"
+          name="AttachmentTray"
+          width={560}
+          onReset={() => setAttachKey((k) => k + 1)}
+        >
+          <TrayDemo
+            key={`${attachKey}-${locale}`}
+          />
+        </Section>
+
+        <Section
+          id="effort-slider"
+          name="EffortSlider"
+          width={520}
+          onReset={() => setEffortKey((k) => k + 1)}
+        >
+          <EffortSlider
+            key={`${effortKey}-${locale}`}
+            levels={t.demos.effortSlider.levels}
+            defaultValue="medium"
+            labels={t.componentLabels.effortSlider}
+          />
+        </Section>
 
         <footer className="footer">
           <p>{t.footer.license}</p>
