@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export interface ModelOption {
@@ -82,7 +82,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -98,34 +98,31 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
   const [statusMsg, setStatusMsg] = useState("");
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const current = models.find((m) => m.id === selected) ?? models[0];
+  const current = models.find((m) => m.id === selected)
+    ?? (value === undefined ? models.find((m) => m.recommended) ?? models[0] : undefined);
+  const initialRows = useMemo<Row[]>(() => [
+    ...models.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
+    ...models.filter((m) => !m.recommended).map((model) => ({ model, group: L.groupAll })),
+  ], [models, L]);
 
   const rows = useMemo<Row[]>(() => {
     const q = query.trim().toLowerCase();
-    const match = (m: ModelOption) =>
-      !q || m.name.toLowerCase().includes(q) || (m.desc ?? "").toLowerCase().includes(q);
-    const filtered = models.filter(match);
-    if (q) return filtered.map((model) => ({ model, group: L.groupSearchResults }));
-    return [
-      ...filtered.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
-      ...filtered.map((model) => ({ model, group: L.groupAll })),
-    ];
-  }, [models, query, L]);
+    if (!q) return initialRows;
+    return models
+      .filter((m) => m.name.toLowerCase().includes(q) || (m.desc ?? "").toLowerCase().includes(q))
+      .map((model) => ({ model, group: L.groupSearchResults }));
+  }, [models, query, initialRows, L]);
 
   const activeIndex = rows.length === 0 ? -1 : Math.min(Math.max(highlight, 0), rows.length - 1);
 
   const openPanel = (initialOffset?: "start" | "end") => {
     setQuery("");
-    const initialRows: Row[] = [
-      ...models.filter((m) => m.recommended).map((model) => ({ model, group: L.groupRecommended })),
-      ...models.map((model) => ({ model, group: L.groupAll })),
-    ];
     if (initialOffset === "end" && initialRows.length > 0) {
       setHighlight(initialRows.length - 1);
     } else if (initialOffset === "start") {
       setHighlight(0);
     } else {
-      const idx = initialRows.findIndex((r) => r.model.id === selected);
+      const idx = initialRows.findIndex((r) => r.model.id === current?.id);
       setHighlight(idx >= 0 ? idx : 0);
     }
     setOpen(true);
@@ -274,7 +271,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
         }
       }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="ModelPicker" css={css} />
       <span className="mui-mp-sr" role="status" aria-live="polite">{statusMsg}</span>
       <button
         ref={triggerRef}
@@ -377,7 +374,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
                       <div key={g.group} role="group" aria-labelledby={g.id}>
                         <div id={g.id} className="mui-mp-group" role="presentation">{g.group}</div>
                         {g.items.map(({ row, index: i }) => {
-                          const isSelected = row.model.id === selected;
+                          const isSelected = row.model.id === current?.id;
                           const isActive = i === activeIndex;
                           return (
                             <button

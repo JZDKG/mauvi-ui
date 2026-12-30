@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, animate, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconCheck, IconRefresh, IconSearch } from "./icons";
 
 export type BrowserTargetId = "search" | "card-1" | "card-2" | "submit";
@@ -25,6 +25,7 @@ export interface BrowserPreviewStep {
 }
 
 export interface BrowserPreviewLabels {
+  empty?: string;
   secureUrlAria?: (url: string) => string;
   reloadAria?: string;
   replay?: string;
@@ -66,6 +67,7 @@ export interface BrowserPreviewProps {
 }
 
 const DEFAULT_LABELS: Required<BrowserPreviewLabels> = {
+  empty: "No browser steps",
   secureUrlAria: (url) => `Secure page URL: ${url}`,
   reloadAria: "Reload preview and replay actions",
   replay: "Replay",
@@ -75,7 +77,7 @@ const DEFAULT_LABELS: Required<BrowserPreviewLabels> = {
   viewportAria: (title) => `Agent browser viewport: ${title}`,
   stepCounter: (current, total) => `Step ${current}/${total}`,
   thumbnailsAria: "Captured step snapshots",
-  thumbnailStepAria: (index, label) => `Step ${index}: ${label}`,
+  thumbnailStepAria: (index, label) => `#${index} ${label}`,
   cursorAgentBadge: "Agent",
   skeletonBrand: "Console",
   skeletonNavOverview: "Endpoints",
@@ -93,43 +95,7 @@ const DEFAULT_LABELS: Required<BrowserPreviewLabels> = {
   completedAnnouncement: (total) => `Completed ${total} browser steps`,
 };
 
-const DEFAULT_STEPS: BrowserPreviewStep[] = [
-  {
-    id: "bp-1",
-    label: "Filter webhook endpoints",
-    x: 76,
-    y: 13,
-    targetId: "search",
-    value: "invoice.paid",
-    timeLabel: "0.4s",
-  },
-  {
-    id: "bp-2",
-    label: "Select invoice.paid route",
-    x: 28,
-    y: 56,
-    targetId: "card-1",
-    timeLabel: "1.1s",
-  },
-  {
-    id: "bp-3",
-    label: "Enable retry backoff rule",
-    x: 72,
-    y: 56,
-    targetId: "card-2",
-    timeLabel: "1.9s",
-  },
-  {
-    id: "bp-4",
-    label: "Save webhook policy",
-    x: 84,
-    y: 86,
-    targetId: "submit",
-    url: "https://console.mauvi.dev/webhooks?saved=true",
-    timeLabel: "2.7s",
-  },
-];
-
+const NO_STEPS: BrowserPreviewStep[] = [];
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 const LockIcon = () => (
@@ -170,10 +136,17 @@ function splitUrl(raw: string): { host: string; rest: string } {
   return { host: cleaned.slice(0, slashIdx), rest: cleaned.slice(slashIdx) };
 }
 
-export function BrowserPreview({
-  url = "https://console.mauvi.dev/webhooks",
-  title = "Mauvi Console — Webhooks",
-  steps: stepsProp,
+export function BrowserPreview(props: BrowserPreviewProps) {
+  // Timers belong to one sequence. Replacing steps must cancel old callbacks,
+  // but a parent creating an equivalent array must not restart the animation.
+  const sequence = useMemo(() => JSON.stringify(props.steps), [props.steps]);
+  return <BrowserSequence key={sequence} {...props} />;
+}
+
+function BrowserSequence({
+  url = "",
+  title = url,
+  steps = NO_STEPS,
   autoPlay = true,
   activeStep: activeStepProp,
   onStepChange,
@@ -181,9 +154,9 @@ export function BrowserPreview({
   labels,
 }: BrowserPreviewProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
-  const steps = stepsProp && stepsProp.length > 0 ? stepsProp : DEFAULT_STEPS;
+  const reduceMotion = useHydratedReducedMotion();
   const lastIdx = Math.max(0, steps.length - 1);
+  const hasSteps = steps.length > 0;
 
   const initialIdx =
     activeStepProp !== undefined
@@ -193,7 +166,7 @@ export function BrowserPreview({
         : 0;
 
   const [stepIdx, setStepIdx] = useState<number>(initialIdx);
-  const [playing, setPlaying] = useState<boolean>(!reduceMotion && autoPlay && activeStepProp === undefined);
+  const [playing, setPlaying] = useState<boolean>(hasSteps && !reduceMotion && autoPlay && activeStepProp === undefined);
   const [rippleSeq, setRippleSeq] = useState<number>(0);
   const [announce, setAnnounce] = useState<string>("");
   const [runId, setRunId] = useState<number>(0);
@@ -357,6 +330,10 @@ export function BrowserPreview({
     const clamped = Math.min(lastIdx, Math.max(0, idx));
     const step = steps[clamped];
     if (!step) return;
+    if (activeStepProp !== undefined) {
+      onStepChange?.(clamped, step);
+      return;
+    }
     clearPlayback();
     setPlaying(false);
     setStepIdx(clamped);
@@ -379,6 +356,7 @@ export function BrowserPreview({
 
   const handleReplay = () => {
     onReplay?.();
+    if (activeStepProp !== undefined) return;
     if (reduceMotion) {
       clearPlayback();
       setPlaying(false);
@@ -405,7 +383,8 @@ export function BrowserPreview({
     selectStep(next);
   };
 
-  const safeIdx = Math.min(lastIdx, Math.max(0, stepIdx));
+  const selectedIdx = activeStepProp ?? stepIdx;
+  const safeIdx = Number.isFinite(selectedIdx) ? Math.min(lastIdx, Math.max(0, Math.floor(selectedIdx))) : 0;
   const currentStep = steps[safeIdx] ?? steps[0];
   const activeTarget = currentStep ? inferTarget(currentStep) : undefined;
   const activeUrl =
@@ -413,7 +392,9 @@ export function BrowserPreview({
       .slice(0, safeIdx + 1)
       .reverse()
       .find((s) => s.url)?.url ?? url;
+  const secure = /^https:\/\//i.test(activeUrl);
   const { host, rest } = splitUrl(activeUrl);
+  const canReplay = hasSteps && (activeStepProp === undefined || onReplay !== undefined);
 
   const searchValue =
     steps
@@ -432,7 +413,7 @@ export function BrowserPreview({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="BrowserPreview" css={css} />
         <span className="mui-bp-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -445,17 +426,16 @@ export function BrowserPreview({
             <i className="mui-bp-dot green" />
           </div>
 
-          <div className="mui-bp-omnibox" aria-label={L.secureUrlAria(activeUrl)} title={activeUrl}>
-            <span className="mui-bp-lock">
-              <LockIcon />
-            </span>
+          <div className="mui-bp-omnibox" role="group" aria-label={secure ? L.secureUrlAria(activeUrl) : activeUrl || undefined} title={activeUrl}>
+            {secure && <span className="mui-bp-lock"><LockIcon /></span>}
             <span className="mui-bp-url">
-              <span className="mui-bp-url-host">{host}</span>
+              <span className="mui-bp-url-host">{secure ? host : activeUrl.slice(0, activeUrl.length - rest.length)}</span>
               {rest && <span className="mui-bp-url-path">{rest}</span>}
             </span>
             <button
               type="button"
               className="mui-bp-reload"
+              disabled={!canReplay}
               aria-label={L.reloadAria}
               onClick={handleReplay}
             >
@@ -463,7 +443,7 @@ export function BrowserPreview({
             </button>
           </div>
 
-          <div className="mui-bp-chrome-right">
+          {hasSteps && <div className="mui-bp-chrome-right">
             <span className={`mui-bp-status ${playing ? "live" : "done"}`}>
               <i className="mui-bp-status-dot" aria-hidden="true" />
               {playing ? L.playingBadge : L.doneBadge}
@@ -471,15 +451,18 @@ export function BrowserPreview({
             <button
               type="button"
               className="mui-bp-replay"
+              disabled={!canReplay}
               aria-label={L.replayAria}
               onClick={handleReplay}
             >
               <IconRefresh size={12} />
               <span>{L.replay}</span>
             </button>
-          </div>
+          </div>}
         </div>
 
+        {!hasSteps && <div className="mui-bp-caption" role="status">{L.empty}</div>}
+        {hasSteps && <>
         {/* Simulated browser page viewport */}
         <div
           ref={stageRef}
@@ -625,13 +608,14 @@ export function BrowserPreview({
                   />
                 </span>
                 <span className="mui-bp-thumb-meta">
-                  <span className="mui-bp-thumb-idx">#{i + 1}</span>
+                  <span className="mui-bp-thumb-idx">#{i + 1}</span>{" "}
                   <span className="mui-bp-thumb-text">{step.label}</span>
                 </span>
               </button>
             );
           })}
         </div>
+        </>}
       </motion.div>
     </MotionConfig>
   );
@@ -640,6 +624,7 @@ export function BrowserPreview({
 const css = `
 .mui-bp,.mui-bp *{box-sizing:border-box}
 .mui-bp{
+  container:mui-bp / inline-size;
   --mui-bp-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -804,7 +789,7 @@ const css = `
 .mui-bp-sk-grid{
   margin-top:11px;
   display:grid;
-  grid-template-columns:1fr 1fr;
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:10px;
 }
 .mui-bp-sk-card{
@@ -817,7 +802,7 @@ const css = `
 .mui-bp-sk-card.is-visited{border-color:color-mix(in srgb,var(--mui-blue) 36%,var(--mui-border))}
 .mui-bp-sk-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .mui-bp-sk-card-title{font-size:11.5px;font-weight:600;color:var(--mui-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mui-bp-sk-card-meta{margin-top:2px;font:10.5px/1.4 var(--mui-mono);color:var(--mui-muted)}
+.mui-bp-sk-card-meta{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:10.5px/1.4 var(--mui-mono);color:var(--mui-muted)}
 .mui-bp-sk-lines{margin-top:8px;display:flex;flex-direction:column;gap:5px}
 
 .mui-bp-sk-check{
@@ -882,7 +867,7 @@ const css = `
 .mui-bp-sk-cta.is-saved{
   background:var(--mui-green);
   border-color:var(--mui-green);
-  color:#fff;
+  color:var(--mui-primary-text);
 }
 
 .mui-bp-sk-search.is-target,
@@ -924,7 +909,7 @@ const css = `
   padding:1.5px 6px;
   border-radius:99px;
   background:var(--mui-blue);
-  color:#fff;
+  color:var(--mui-primary-text);
   font-size:10px;
   font-weight:650;
   line-height:1.35;
@@ -1052,9 +1037,18 @@ const css = `
   text-overflow:ellipsis;
 }
 
-@media (max-width:520px){
+@container mui-bp (max-width:490px){
   .mui-bp-sk-links{display:none}
-  .mui-bp-strip{grid-template-columns:1fr 1fr}
+  .mui-bp-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mui-bp-thumb{min-width:0}
+  .mui-bp-cursor-tag{position:absolute;right:100%;margin-right:2px}
+}
+@container mui-bp (max-width:360px){
+  .mui-bp-chrome{flex-wrap:wrap;justify-content:space-between;row-gap:6px}
+  .mui-bp-omnibox{order:1;flex-basis:100%}
+  .mui-bp-sk-grid{gap:6px}
+  .mui-bp-sk-card{padding:10px 7px}
+  .mui-bp-thumb{padding-inline:5px;gap:5px}
 }
 @media (prefers-reduced-motion: reduce){
   .mui-bp-replay:active,.mui-bp-thumb:active{transform:none}

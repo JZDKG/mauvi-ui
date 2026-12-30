@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconArrowUpRight, IconChevronDown, IconX } from "./icons";
 
 export interface CitationSourceItem {
@@ -65,54 +65,17 @@ const DEFAULT_LABELS: Required<CitationSourcesLabels> = {
   sourceClickedAnnouncement: (title) => `Opened source: ${title}`,
 };
 
-const DEFAULT_SEGMENTS: CitationSegment[] = [
-  {
-    text: "Sub-agent tool calls run inside ephemeral namespace sandboxes with read-only root mounts by default",
-    citations: [1],
-  },
-  {
-    text: ". Outbound network traffic is restricted to allowlisted MCP endpoints and audited per session",
-    citations: [2],
-  },
-  {
-    text: ", while memory snapshots are pruned automatically after 24 hours unless pinned to project context",
-    citations: [1, 3],
-  },
-  { text: "." },
-];
+const NO_SOURCES: CitationSourceItem[] = [];
 
-const DEFAULT_SOURCES: CitationSourceItem[] = [
-  {
-    id: "src-1",
-    index: 1,
-    title: "Sandbox Isolation & Filesystem Mounts",
-    domain: "docs.mauvi.dev",
-    url: "https://docs.mauvi.dev/security/sandbox",
-    snippet: "Workers mount the workspace directory with copy-on-write overlays while keeping host credentials outside the container boundary.",
-    relevance: 0.96,
-    faviconText: "M",
-  },
-  {
-    id: "src-2",
-    index: 2,
-    title: "MCP Transport Egress Policy Specification",
-    domain: "modelcontextprotocol.io",
-    url: "https://modelcontextprotocol.io/specification/security",
-    snippet: "All tool-invoked network requests must match declared server origins and record latency and payload hashes in the session audit log.",
-    relevance: 0.91,
-    faviconText: "MC",
-  },
-  {
-    id: "src-3",
-    index: 3,
-    title: "Session Retention & Context Compaction",
-    domain: "github.com",
-    url: "https://github.com/JZDKG/mauvi-ui",
-    snippet: "Unpinned ephemeral checkpoints expire after 24 hours; project-scoped facts persist in the workspace memory store.",
-    relevance: 0.87,
-    faviconText: "GH",
-  },
-];
+function sourceUrl(item: CitationSourceItem): string | undefined {
+  if (!item.url) return;
+  try {
+    const url = new URL(item.url);
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+  } catch {
+    // Malformed URLs should render as plain citations.
+  }
+}
 
 const FAVICON_TONES = ["blue", "purple", "green", "amber"] as const;
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -143,19 +106,19 @@ function parseTextToSegments(raw: string): CitationSegment[] {
 export function CitationSources({
   segments: segmentsProp,
   text,
-  sources = DEFAULT_SOURCES,
+  sources = NO_SOURCES,
   defaultExpanded = true,
   onSourceClick,
   labels,
 }: CitationSourcesProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
 
   const segments = useMemo<CitationSegment[]>(() => {
-    if (segmentsProp && segmentsProp.length > 0) return segmentsProp;
+    if (segmentsProp !== undefined) return segmentsProp;
     if (text !== undefined) return parseTextToSegments(text);
-    return DEFAULT_SEGMENTS;
+    return [];
   }, [segmentsProp, text]);
 
   const sourceMap = useMemo(() => {
@@ -180,6 +143,7 @@ export function CitationSources({
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const restoringFocus = useRef(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const badgeRefs = useRef(new Map<string, HTMLButtonElement | null>());
   const hideTimerRef = useRef<number | null>(null);
@@ -238,27 +202,24 @@ export function CitationSources({
 
   const dismissPopover = useCallback((restoreFocus: boolean) => {
     cancelHide();
-    setOpenPopover((cur) => {
-      if (cur && restoreFocus) {
-        const trigger = badgeRefs.current.get(cur.key);
-        window.requestAnimationFrame(() => {
-          trigger?.focus({ preventScroll: true });
-        });
-      }
-      return null;
-    });
+    if (openPopover && restoreFocus) {
+      restoringFocus.current = true;
+      badgeRefs.current.get(openPopover.key)?.focus({ preventScroll: true });
+      restoringFocus.current = false;
+    }
+    setOpenPopover(null);
     setLinkedNum(null);
-  }, [cancelHide]);
+  }, [cancelHide, openPopover]);
 
   // Escape & outside pointer click dismissal
   useEffect(() => {
     if (!openPopover) return;
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) {
         e.preventDefault();
         const focusInsidePopover =
           popoverRef.current?.contains(document.activeElement) ?? false;
-        dismissPopover(openPopover.pinned || focusInsidePopover);
+        dismissPopover(focusInsidePopover);
       }
     };
     const onPointerDown = (e: PointerEvent) => {
@@ -276,12 +237,19 @@ export function CitationSources({
     };
   }, [openPopover, dismissPopover]);
 
-  const handleSourceAction = (item: CitationSourceItem, num: number) => {
-    setAnnounce(L.sourceClickedAnnouncement(item.title));
-    onSourceClick?.(item, num);
+  const handleSourceAction = async (item: CitationSourceItem, num: number) => {
+    if (!onSourceClick) return;
+    setAnnounce("");
+    try {
+      await onSourceClick(item, num);
+      setAnnounce(L.sourceClickedAnnouncement(item.title));
+    } catch {
+      setAnnounce(L.missingSource);
+    }
   };
 
   const activeEntry = openPopover ? sourceMap.get(openPopover.num) : undefined;
+  const activeUrl = activeEntry && !onSourceClick ? sourceUrl(activeEntry.item) : undefined;
   const activeRelevance = normalizeRelevance(activeEntry?.item.relevance);
 
   return (
@@ -293,7 +261,7 @@ export function CitationSources({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="CitationSources" css={css} />
         <span className="mui-cs-sr" role="status" aria-live="polite">
           {announce}
         </span>
@@ -342,7 +310,7 @@ export function CitationSources({
                           if (!openPopover?.pinned) scheduleHide();
                         }}
                         onFocus={(e) => {
-                          if (!openPopover?.pinned) {
+                          if (!restoringFocus.current && !openPopover?.pinned) {
                             showPreview(badgeKey, num, e.currentTarget, false);
                           }
                         }}
@@ -378,7 +346,7 @@ export function CitationSources({
             <motion.div
               key={openPopover.key}
               ref={popoverRef}
-              role={openPopover.pinned ? "dialog" : "tooltip"}
+              role={openPopover.pinned ? "dialog" : "group"}
               aria-label={
                 activeEntry
                   ? L.citationAria(openPopover.num, activeEntry.item.title)
@@ -427,18 +395,30 @@ export function CitationSources({
 
                   <div className="mui-cs-pop-foot">
                     <span className="mui-cs-pop-idx">[{openPopover.num}]</span>
-                    <button
-                      type="button"
-                      className="mui-cs-open-btn"
-                      onClick={() => handleSourceAction(activeEntry.item, openPopover.num)}
-                    >
-                      <span>{L.openSource}</span>
-                      <IconArrowUpRight size={12} />
-                    </button>
+                    {onSourceClick ? (
+                      <button
+                        type="button"
+                        className="mui-cs-open-btn"
+                        onClick={() => handleSourceAction(activeEntry.item, openPopover.num)}
+                      >
+                        <span>{L.openSource}</span>
+                        <IconArrowUpRight size={12} />
+                      </button>
+                    ) : activeUrl && (
+                      <a className="mui-cs-open-btn" href={activeUrl} target="_blank" rel="noopener noreferrer">
+                        <span>{L.openSource}</span>
+                        <IconArrowUpRight size={12} />
+                      </a>
+                    )}
                   </div>
                 </>
               ) : (
-                <div className="mui-cs-pop-missing">{L.missingSource}</div>
+                <div className="mui-cs-pop-missing">
+                  {L.missingSource}
+                  <button ref={closeBtnRef} type="button" className="mui-cs-pop-close" aria-label={L.closePreviewAria} onClick={() => dismissPopover(true)}>
+                    <IconX size={12} />
+                  </button>
+                </div>
               )}
             </motion.div>
           )}
@@ -481,12 +461,18 @@ export function CitationSources({
                       const num = src.index ?? i + 1;
                       const rel = normalizeRelevance(src.relevance);
                       const isLinked = linkedNum === num;
+                      const href = !onSourceClick ? sourceUrl(src) : undefined;
+                      const Card = onSourceClick ? "button" : href ? "a" : "div";
                       const tone = FAVICON_TONES[i % FAVICON_TONES.length];
 
                       return (
-                        <button
+                        <Card
                           key={src.id}
-                          type="button"
+                          {...(onSourceClick
+                            ? { type: "button" as const, onClick: () => handleSourceAction(src, num) }
+                            : href
+                              ? { href, target: "_blank", rel: "noopener noreferrer" }
+                              : { tabIndex: 0 })}
                           className={`mui-cs-card ${isLinked ? "is-linked" : ""}`}
                           onMouseEnter={() => {
                             if (!openPopover?.pinned) setLinkedNum(num);
@@ -500,7 +486,6 @@ export function CitationSources({
                           onBlur={() => {
                             if (!openPopover?.pinned) setLinkedNum(null);
                           }}
-                          onClick={() => handleSourceAction(src, num)}
                         >
                           <span className={`mui-cs-card-num ${isLinked ? "active" : ""}`}>
                             {num}
@@ -521,7 +506,7 @@ export function CitationSources({
                               <span className="mui-cs-card-snip">{src.snippet}</span>
                             </span>
                           </span>
-                        </button>
+                        </Card>
                       );
                     })}
                   </div>
@@ -710,6 +695,8 @@ const css = `
   justify-content:space-between;
 }
 .mui-cs-pop-idx{font:600 11px var(--mui-mono);color:var(--mui-faint)}
+a.mui-cs-open-btn,a.mui-cs-card{text-decoration:none}
+div.mui-cs-card{cursor:default}
 .mui-cs-open-btn{
   display:inline-flex;
   align-items:center;

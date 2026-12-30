@@ -1,0 +1,60 @@
+import { test, expect } from "@playwright/test";
+import { createElement, type ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+import * as ui from "../dist-lib/index.js";
+import { events, fixture } from "./helpers";
+
+const samples: Record<string, Record<string, unknown>> = {
+  StreamingText: { text: "word" },
+  AIAnswer: { text: "word", streaming: true },
+  UsageChart: { data: [{ label: "Day", value: 123 }] },
+  CostCard: { monthCost: 123 },
+  AgentActivityLog: { entries: [{ id: "t", kind: "ask", agent: "A", action: "question" }] },
+  ApprovalCard: { title: "A", risk: "high", agent: "test", timeoutSec: 0 },
+  SandboxCard: { logs: ["one", "two"] },
+  VoiceWaveform: { defaultRecording: true, transcript: "hello" },
+  BrowserPreview: {
+    steps: [
+      { id: "a", label: "A", x: 2, y: 2 },
+      { id: "b", label: "B", x: 4, y: 4 },
+    ],
+  },
+  ToolCallCard: { name: "shell", summary: "done", status: "done" },
+  AgentInbox: { tasks: [] },
+  AgentPlan: { steps: [] },
+  AgentTree: { root: { id: "r", name: "agent", status: "done" } },
+  CodeBlock: { code: "x" },
+  DecisionInbox: { items: [] },
+  NotificationStack: { items: [] },
+  SegmentedControl: { options: [{ value: "a", label: "A" }] },
+  TraceWaterfall: { spans: [] },
+};
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`all 40 components hydrate with ${reducedMotion}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text().slice(0, 500));
+    });
+    await page.emulateMedia({ reducedMotion });
+    await fixture(page);
+    const cases = Object.entries(ui)
+      .filter(([name]) => name !== "ToolCallGroup" && name !== "formatUsage")
+      .map(([name, component]) => {
+        const props = samples[name] ?? {};
+        return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
+      });
+    expect(cases).toHaveLength(40);
+    await page.evaluate((inputs) => {
+      for (const { name, html, props } of inputs) window.hydrate(name, html, props);
+    }, cases);
+    await expect(page.locator("main > div")).toHaveCount(40);
+    await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);
+    await page.getByRole("button", { name: "Approve", exact: true }).first().focus();
+    await page.locator(".mui-ac-btn.primary").press("Enter");
+    await expect(page.locator(".mui-ac-resolved-text")).toBeVisible();
+    expect(await events(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

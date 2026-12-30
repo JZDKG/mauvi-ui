@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 import { IconArrowUpRight, IconCheck, IconChevronDown, IconRefresh } from "./icons";
 
 export type InboxStatus = "running" | "done" | "failed" | "waiting";
@@ -30,6 +30,8 @@ export interface AgentInboxLabels {
   reject?: string;
   retry?: string;
   open?: string;
+  feedbackPending?: string;
+  feedbackFailed?: string;
   feedbackApproved?: string;
   feedbackRejected?: string;
   feedbackRetried?: string;
@@ -43,10 +45,17 @@ export interface AgentInboxLabels {
 
 export interface AgentInboxProps {
   tasks: InboxTask[];
-  onAction?: (id: string, action: InboxAction) => void;
+  /** 任务 id 唯一。同步返回 true 或 Promise 成功表示已确认，false/抛错允许重试。
+   * 无返回值时等待宿主更新任务状态或移除任务。 */
+  onAction?: (id: string, action: InboxAction) => unknown;
   title?: string;
   labels?: AgentInboxLabels;
 }
+
+type ActionState = {
+  status: InboxStatus;
+  feedback: Exclude<InboxAction, "open"> | "pending" | "failed";
+};
 
 type Filter = "all" | "running" | "waiting" | "failed";
 
@@ -64,6 +73,8 @@ const DEFAULT_LABELS: Required<AgentInboxLabels> = {
   reject: "Reject",
   retry: "Retry",
   open: "Open",
+  feedbackPending: "Awaiting confirmation…",
+  feedbackFailed: "Action failed. Please try again.",
   feedbackApproved: "Approved",
   feedbackRejected: "Rejected",
   feedbackRetried: "Retry triggered",
@@ -92,38 +103,42 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
     failed: L.statusFailed,
     waiting: L.statusWaiting,
   };
-  const actionFeedback: Record<Exclude<InboxAction, "open">, string> = {
+  const actionFeedback: Record<ActionState["feedback"], string> = {
+    pending: L.feedbackPending,
+    failed: L.feedbackFailed,
     approve: L.feedbackApproved,
     reject: L.feedbackRejected,
     retry: L.feedbackRetried,
   };
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useHydratedReducedMotion();
   const [filter, setFilter] = useState<Filter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
-  const [feedback, setFeedback] = useState<Record<string, Exclude<InboxAction, "open">>>({});
+  const [feedback, setFeedback] = useState(() => new Map<string, ActionState>());
+  const actions = useRef(feedback);
   const [announce, setAnnounce] = useState("");
 
   const prevIds = useRef<Set<string> | null>(null);
   const newTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const triggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const baseId = useId();
   const pillId = `${baseId}-tab-pill`;
 
-  useEffect(() => {
-    const fbTimers = feedbackTimersRef.current;
-    return () => {
-      if (newTimerRef.current !== null) clearTimeout(newTimerRef.current);
-      fbTimers.forEach(clearTimeout);
-      fbTimers.clear();
-    };
+  useEffect(() => () => {
+    if (newTimerRef.current !== null) clearTimeout(newTimerRef.current);
+    actions.current = new Map();
   }, []);
 
   // props 新增的任务入场高亮，并清理已移除任务的状态
   useEffect(() => {
-    const ids = new Set(tasks.map((t) => t.id));
+    const statusById = new Map(tasks.map((task) => [task.id, task.status]));
+    const ids = new Set(statusById.keys());
+    const retained = new Map([...actions.current].filter(([id, state]) => statusById.get(id) === state.status));
+    if (retained.size !== actions.current.size) {
+      actions.current = retained;
+      setFeedback(retained);
+    }
     if (prevIds.current) {
       const added = tasks.filter((t) => !prevIds.current!.has(t.id)).map((t) => t.id);
       if (added.length) {
@@ -146,25 +161,37 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
   const count = (f: Filter) => (f === "all" ? tasks.length : tasks.filter((t) => t.status === f).length);
   const visible = filter === "all" ? tasks : tasks.filter((t) => t.status === filter);
 
-  const act = (e: MouseEvent, task: InboxTask, action: InboxAction) => {
+  const act = async (e: MouseEvent, task: InboxTask, action: InboxAction) => {
     e.stopPropagation();
-    onAction?.(task.id, action);
-    if (action !== "open") {
-      const label = actionFeedback[action];
-      setFeedback((prev) => ({ ...prev, [task.id]: action }));
-      setAnnounce(L.actionAnnouncement(task.title, label));
-      const prevTimer = feedbackTimersRef.current.get(task.id);
-      if (prevTimer) clearTimeout(prevTimer);
-      const timer = setTimeout(() => {
-        feedbackTimersRef.current.delete(task.id);
-        setFeedback((prev) => {
-          if (!(task.id in prev)) return prev;
-          const next = { ...prev };
-          delete next[task.id];
-          return next;
-        });
-      }, 2200);
-      feedbackTimersRef.current.set(task.id, timer);
+    if (!onAction) return;
+    if (action === "open") {
+      try {
+        await onAction(task.id, action);
+      } catch {
+        setAnnounce(L.actionAnnouncement(task.title, L.feedbackFailed));
+      }
+      return;
+    }
+    const current = actions.current.get(task.id);
+    if (current && current.feedback !== "failed") return;
+
+    const update = (value: ActionState["feedback"]) => {
+      const state = { status: task.status, feedback: value };
+      actions.current = new Map(actions.current).set(task.id, state);
+      setFeedback(actions.current);
+      setAnnounce(L.actionAnnouncement(task.title, actionFeedback[value]));
+      return state;
+    };
+    // 操作开始时就锁定。仅处理本次请求的回执，忽略任务移除、变更或重试后的旧结果。
+    const pending = update("pending");
+    try {
+      const result = onAction(task.id, action);
+      const asyncResult = result instanceof Promise || (typeof result === "object" && result && "then" in result);
+      if (result !== true && result !== false && !asyncResult) return;
+      const confirmed = await result;
+      if (actions.current.get(task.id) === pending) update(confirmed === false ? "failed" : action);
+    } catch {
+      if (actions.current.get(task.id) === pending) update("failed");
     }
   };
 
@@ -220,7 +247,7 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
         animate={{ opacity: 1, y: 0 }}
         transition={enterTransition}
       >
-        <style>{muiTokens + css}</style>
+        <ComponentStyles name="AgentInbox" css={css} />
         <div className="mui-ai-head">
           <span className="mui-ai-title">{title}</span>
           <span className="mui-ai-count" aria-label={L.totalCountAria(tasks.length)}>{tasks.length}</span>
@@ -294,7 +321,9 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
                 visible.map((task, i) => {
                   const expanded = expandedId === task.id;
                   const panelId = `${baseId}-row-${task.id}`;
-                  const fbAction = feedback[task.id];
+                  const state = feedback.get(task.id);
+                  const fbAction = state?.status === task.status ? state.feedback : undefined;
+                  const locked = !onAction || (fbAction !== undefined && fbAction !== "failed");
                   const isNew = newIds.has(task.id);
                   return (
                     <motion.div
@@ -362,19 +391,19 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
                                   ))}
                                 </ul>
                               )}
-                              <div className="mui-ai-actions">
+                              <div className="mui-ai-actions" aria-busy={fbAction === "pending"}>
                                 {task.status === "waiting" && (
                                   <>
-                                    <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "approve")}>{L.approve}</button>
-                                    <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "reject")}>{L.reject}</button>
+                                    <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "approve")}>{L.approve}</button>
+                                    <button type="button" className="mui-ai-btn" disabled={locked} onClick={(e) => act(e, task, "reject")}>{L.reject}</button>
                                   </>
                                 )}
                                 {task.status === "failed" && (
-                                  <button type="button" className="mui-ai-btn primary" onClick={(e) => act(e, task, "retry")}>
+                                  <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "retry")}>
                                     <IconRefresh size={13} /> {L.retry}
                                   </button>
                                 )}
-                                <button type="button" className="mui-ai-btn" onClick={(e) => act(e, task, "open")}>
+                                <button type="button" className="mui-ai-btn" disabled={!onAction} onClick={(e) => act(e, task, "open")}>
                                   {L.open} <IconArrowUpRight size={13} />
                                 </button>
                                 <AnimatePresence>
@@ -388,7 +417,7 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
                                       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
                                       transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
                                     >
-                                      <IconCheck size={12} />
+                                      {fbAction !== "pending" && fbAction !== "failed" && <IconCheck size={12} />}
                                       {actionFeedback[fbAction]}
                                     </motion.span>
                                   )}
@@ -414,13 +443,13 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
 
 const css = `
 .mui-ai,.mui-ai *{box-sizing:border-box}
-.mui-ai{--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
+.mui-ai{container:mui-ai / inline-size;--mui-ai-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 [data-theme="dark"] .mui-ai{--mui-ai-amber-text:var(--mui-amber)}
 .mui-ai-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ai-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
 .mui-ai-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
 .mui-ai-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
-.mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity}
+.mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity;scroll-padding-inline:12px}
 .mui-ai-tabs::-webkit-scrollbar{display:none}
 .mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color .16s ease-out,transform .14s ease-out}
 .mui-ai-tab:hover{color:var(--mui-text)}
@@ -462,6 +491,26 @@ const css = `
 .mui-ai-chevron{flex:none;color:var(--mui-faint);transition:transform .22s cubic-bezier(.22,1,.36,1)}
 .mui-ai-chevron.open{transform:rotate(180deg)}
 .mui-ai-fold{min-width:0}
+@supports (grid-template-columns:subgrid){
+  .mui-ai-list-inner{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content max-content;column-gap:10px}
+  .mui-ai-row,.mui-ai-row-main{display:grid;grid-template-columns:subgrid;grid-column:1/-1}
+  .mui-ai-pill{justify-self:start}
+  .mui-ai-time{justify-self:end}
+  .mui-ai-fold,.mui-ai-empty{grid-column:1/-1}
+}
+@container mui-ai (max-width:450px){
+  .mui-ai-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .mui-ai-tab{justify-content:center;gap:4px;padding:0 4px;font-size:12px}
+  .mui-ai-tab-label{overflow:hidden;text-overflow:ellipsis}
+}
+@container mui-ai (max-width:416px){
+  .mui-ai-list-inner{display:flex}
+  .mui-ai-row{display:block}
+  .mui-ai-row-main{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;row-gap:5px}
+  .mui-ai-task{grid-row:1;grid-column:1/3}
+  .mui-ai-chevron{grid-row:1/3;grid-column:3}
+  .mui-ai-pill{justify-self:start}
+}
 .mui-ai-detail{padding:2px 12px 12px 12px;border-top:1px solid var(--mui-border);margin:0 4px}
 .mui-ai-steps{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column}
 .mui-ai-step{position:relative;display:flex;align-items:stretch;gap:9px;color:var(--mui-muted);font-size:13px;line-height:1.5}
@@ -481,7 +530,9 @@ const css = `
 .mui-ai-btn.primary:hover{opacity:.88;background:var(--mui-primary)}
 .mui-ai-feedback{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .mui-ai-feedback.is-approve,.mui-ai-feedback.is-retry{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-ai-feedback.is-reject{background:var(--mui-red-soft);color:var(--mui-red)}
+.mui-ai-btn:disabled{cursor:not-allowed;opacity:.6}
+.mui-ai-feedback.is-pending{color:var(--mui-muted)}
+.mui-ai-feedback.is-failed,.mui-ai-feedback.is-reject{background:var(--mui-red-soft);color:var(--mui-red)}
 @media (prefers-reduced-motion: reduce){
   .mui-ai-dot.pulse,.mui-ai-row.is-new{animation:none}
   .mui-ai-chevron,.mui-ai-tab,.mui-ai-btn,.mui-ai-row,.mui-ai-row-main,.mui-ai-empty-reset{transition:none}

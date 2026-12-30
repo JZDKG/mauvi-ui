@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { muiTokens, resolveLabels } from "./shared";
+import { animate, motion, useMotionValue } from "motion/react";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
 
 export interface CostBreakdownItem {
   label: string;
@@ -55,13 +55,6 @@ const DEFAULT_LABELS: Required<CostCardLabels> = {
   breakdownHeading: "By Model",
 };
 
-const DEFAULT_BREAKDOWN: CostBreakdownItem[] = [
-  { label: "Claude Sonnet", cost: 48.2 },
-  { label: "Codex", cost: 24.6 },
-  { label: "Gemini Flash", cost: 9.85 },
-  { label: "Local Models", cost: 3.75 },
-];
-
 const BAR_COLORS = [
   "var(--mui-blue)",
   "var(--mui-purple)",
@@ -73,19 +66,20 @@ const BAR_COLORS = [
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 export function CostCard({
-  monthCost = 86.4,
-  todayCost = 4.72,
-  yesterdayCost = 3.91,
-  budget = 100,
-  breakdown = DEFAULT_BREAKDOWN,
+  monthCost,
+  todayCost,
+  yesterdayCost,
+  budget = 0,
+  breakdown = [],
   currency = "$",
   labels,
 }: CostCardProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const reduceMotion = useReducedMotion();
-  const safeMonth = Number.isFinite(monthCost) ? Math.max(0, monthCost) : 0;
-  const safeToday = Number.isFinite(todayCost) ? Math.max(0, todayCost) : 0;
-  const safeYesterday = Number.isFinite(yesterdayCost) ? Math.max(0, yesterdayCost) : 0;
+  const reduceMotion = useHydratedReducedMotion();
+  const hasMonth = monthCost !== undefined && Number.isFinite(monthCost);
+  const safeMonth = hasMonth ? Math.max(0, monthCost) : 0;
+  const safeToday = todayCost !== undefined && Number.isFinite(todayCost) ? Math.max(0, todayCost) : null;
+  const safeYesterday = yesterdayCost !== undefined && Number.isFinite(yesterdayCost) ? Math.max(0, yesterdayCost) : null;
   const safeBudget = Number.isFinite(budget) ? budget : 0;
 
   const amountMv = useMotionValue(reduceMotion ? safeMonth : 0);
@@ -110,7 +104,7 @@ export function CostCard({
   }, [safeMonth, reduceMotion, amountMv]);
 
   const delta =
-    safeYesterday > 0 ? ((safeToday - safeYesterday) / safeYesterday) * 100 : null;
+    safeToday !== null && safeYesterday !== null && safeYesterday > 0 ? ((safeToday - safeYesterday) / safeYesterday) * 100 : null;
   const isFlat = delta !== null && Math.abs(delta) < 0.05;
   const up = delta !== null && delta >= 0.05;
 
@@ -139,7 +133,7 @@ export function CostCard({
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
-      <style>{muiTokens + css}</style>
+      <ComponentStyles name="CostCard" css={css} />
       <div className="mui-cost-head">
         <span className="mui-cost-title">{L.monthSpendTitle}</span>
         {delta !== null && (
@@ -156,18 +150,26 @@ export function CostCard({
       </div>
 
       <div className="mui-cost-amount">
-        <span className="mui-cost-sr">{L.monthSpendSr(fmt(safeMonth))}</span>
-        <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
-        <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
+        {hasMonth ? (
+          <>
+            <span className="mui-cost-sr">{L.monthSpendSr(fmt(safeMonth))}</span>
+            <span className="mui-cost-currency" aria-hidden="true">{currency}</span>
+            <span ref={amountRef} aria-hidden="true">{initialAmountRef.current}</span>
+          </>
+        ) : "—"}
       </div>
 
-      <div className="mui-cost-today">
-        {L.todayPrefix} <strong>{fmt(safeToday)}</strong>
-        <span className="mui-cost-today-sep" aria-hidden="true">·</span>
-        {L.yesterdayText(fmt(safeYesterday))}
-      </div>
+      {(safeToday !== null || safeYesterday !== null) && (
+        <div className="mui-cost-today">
+          {safeToday !== null && <>{L.todayPrefix} <strong>{fmt(safeToday)}</strong></>}
+          {safeToday !== null && safeYesterday !== null && (
+            <span className="mui-cost-today-sep" aria-hidden="true">·</span>
+          )}
+          {safeYesterday !== null && L.yesterdayText(fmt(safeYesterday))}
+        </div>
+      )}
 
-      {safeBudget > 0 && (
+      {hasMonth && safeBudget > 0 && (
         <div className="mui-cost-budget">
           <div
             className="mui-cost-budget-track"
@@ -277,7 +279,7 @@ const css = `
 .mui-cost-pill.down{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-cost-pill.flat{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-cost-pill-val{letter-spacing:-.01em}
-.mui-cost-pill-note{font-weight:500;opacity:.8}
+.mui-cost-pill-note{font-weight:500}
 .mui-cost-amount{
   display:flex;
   align-items:baseline;
