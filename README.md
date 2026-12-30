@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**40 open-source React components for AI agent interfaces.**
+**48 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -66,6 +66,14 @@ npm install motion
 | `CitationSources` | Cited answer & source cards: numbered `[1][2]` badges, focus-safe hover/click preview card, linked highlights, collapsible list |
 | `SandboxCard` | Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart |
 | `PromptEditor` | Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count |
+| `QuestionWizard` | Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state |
+| `PlanWorkbench` | Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations |
+| `VerificationReport` | Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence |
+| `DiffAnnotation` | Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer |
+| `BriefingDigest` | Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit |
+| `SessionSidebar` | Agent session sidebar: search filter, project/time grouping with sticky headers, spring active rail, unread dot & attention badge, hover inline rename/archive/delete-confirm, executor status footer |
+| `ExecutorCard` | CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row |
+| `McpServerCard` | MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result |
 
 ## Usage
 
@@ -110,6 +118,8 @@ Dark mode:
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
 - AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
 - Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
+- Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.
+- For secret writes, wizard submissions, evidence archives and rework requests, return the Promise for the operation. Returning `false`, throwing or rejecting allows a retry. A synchronous handler that returns nothing confirms the operation immediately. Keep secrets out of props and logs.
 
 ## Local development
 

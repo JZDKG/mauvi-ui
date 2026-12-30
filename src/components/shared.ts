@@ -1,4 +1,4 @@
-import { createElement, useSyncExternalStore } from "react";
+import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 let motionPreference: MediaQueryList | undefined;
@@ -64,9 +64,11 @@ export const muiTokens = `
   --mui-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 16px rgba(0,0,0,.3);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.35);
 }
+.mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
 .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{box-sizing:border-box}
 @media (prefers-reduced-motion: reduce){
-  .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+  .mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
+.mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
 }
 `;
 export function formatMs(ms: number): string {
@@ -86,4 +88,41 @@ export function resolveLabels<T extends object>(defaults: T, overrides?: Partial
     }
   }
   return out;
+}
+
+// A host command may complete synchronously or return a promise. A rejected
+// request or an explicit false keeps the current draft available for retry.
+export function usePendingAction() {
+  const lock = useRef(false);
+  const mounted = useRef(true);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  async function run(task: () => unknown, accepted: () => void) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setFailed(false);
+    let ok = false;
+    try {
+      const result = task();
+      ok = (result && typeof (result as PromiseLike<unknown>).then === "function"
+        ? await result
+        : result) !== false;
+    } catch {
+      // Never expose a host exception (which may contain credentials) in the UI.
+    } finally {
+      lock.current = false;
+    }
+    if (!mounted.current) return;
+    setBusy(false);
+    setFailed(!ok);
+    if (ok) accepted();
+  }
+
+  return { busy, failed, run };
 }

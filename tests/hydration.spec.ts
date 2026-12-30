@@ -5,6 +5,14 @@ import * as ui from "../dist-lib/index.js";
 import { events, fixture } from "./helpers";
 
 const samples: Record<string, Record<string, unknown>> = {
+  QuestionWizard: { questions: [{id:"a",title:"Choose"}] },
+  PlanWorkbench: { items: [] },
+  VerificationReport: { checks: [] },
+  SessionSidebar: { sessions: [] },
+  DiffAnnotation: { files: [] },
+  BriefingDigest: { items: [] },
+  ExecutorCard: { executor: {id:"cli",label:"CLI",state:"ready"} },
+  McpServerCard: { server: {id:"db",name:"DB",transport:"http",trust:"confirm",status:"connected"} },
   StreamingText: { text: "word" },
   AIAnswer: { text: "word", streaming: true },
   UsageChart: { data: [{ label: "Day", value: 123 }] },
@@ -31,7 +39,7 @@ const samples: Record<string, Record<string, unknown>> = {
 };
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`all 40 components hydrate with ${reducedMotion}`, async ({ page }) => {
+  test(`all 48 components hydrate with ${reducedMotion}`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (message) => {
@@ -45,11 +53,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         const props = samples[name] ?? {};
         return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
       });
-    expect(cases).toHaveLength(40);
+    expect(cases).toHaveLength(48);
     await page.evaluate((inputs) => {
       for (const { name, html, props } of inputs) window.hydrate(name, html, props);
     }, cases);
-    await expect(page.locator("main > div")).toHaveCount(40);
+    await expect(page.locator("main > div")).toHaveCount(48);
     await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);
     await page.getByRole("button", { name: "Approve", exact: true }).first().focus();
     await page.locator(".mui-ac-btn.primary").press("Enter");

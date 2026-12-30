@@ -118,7 +118,7 @@ test("finds a lazy demo by keyboard, changes its version, and keeps its state on
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?lang=en");
-  await expect(page.locator("section.sec")).toHaveCount(40);
+  await expect(page.locator("section.sec")).toHaveCount(48);
   const badge = page.locator("#artifact-preview .mui-art-ver-badge");
   await expect(badge).toHaveCount(0);
   await page.keyboard.press("/");
@@ -198,7 +198,7 @@ test("all demos load and pass automated WCAG checks in both themes", async ({ pa
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?lang=en");
   const sections = page.locator("section.sec");
-  await expect(sections).toHaveCount(40);
+  await expect(sections).toHaveCount(48);
   // Mount the whole catalog so deferred content is included in the accessibility scan.
   for (const section of await sections.all()) {
     await section.evaluate((el) => el.scrollIntoView());

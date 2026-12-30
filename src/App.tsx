@@ -1,3 +1,4 @@
+import { BatchSix } from "./BatchSix";
 import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
@@ -937,6 +938,8 @@ function ShowcasePage() {
             labels={t.componentLabels.promptEditor}
           />
         </Section>
+
+        <BatchSix Section={Section} />
 
         <footer className="footer">
           <p>{t.footer.license}</p>

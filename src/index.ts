@@ -38,3 +38,11 @@ export { VoiceWaveform, type VoiceWaveformProps, type VoiceWaveformLabels } from
 export { CitationSources, type CitationSourcesProps, type CitationSourcesLabels, type CitationSourceItem, type CitationSegment } from "./components/CitationSources.js";
 export { SandboxCard, type SandboxCardProps, type SandboxCardLabels, type SandboxFileChange, type SandboxStatus } from "./components/SandboxCard.js";
 export { PromptEditor, type PromptEditorProps, type PromptEditorLabels, type PromptVariable, type PromptVersion } from "./components/PromptEditor.js";
+export { QuestionWizard, type QuestionWizardProps, type QuestionWizardLabels, type QuestionWizardVariant, type WizardQuestion, type WizardOption, type WizardAnswer } from "./components/QuestionWizard.js";
+export { PlanWorkbench, type PlanWorkbenchProps, type PlanWorkbenchLabels, type WorkItem, type WorkItemStatus } from "./components/PlanWorkbench.js";
+export { VerificationReport, type VerificationReportProps, type VerificationReportLabels, type VerificationCheck, type VerificationStatus } from "./components/VerificationReport.js";
+export { DiffAnnotation, type DiffAnnotationProps, type DiffAnnotationLabels, type DiffAnnotationFile, type DiffAnnotationLine, type DiffAnnotationNote, type AnnotationKind } from "./components/DiffAnnotation.js";
+export { BriefingDigest, type BriefingDigestProps, type BriefingDigestLabels, type BriefingItem, type BriefingItemKind, type BriefingPriority, type BriefingQuota, type BriefingProposal } from "./components/BriefingDigest.js";
+export { SessionSidebar, type SessionSidebarProps, type SessionSidebarLabels, type SessionItem, type SessionGroupBy } from "./components/SessionSidebar.js";
+export { ExecutorCard, type ExecutorCardProps, type ExecutorCardLabels, type ExecutorInfo, type ExecutorState, type ExecutorSelfTestResult } from "./components/ExecutorCard.js";
+export { McpServerCard, type McpServerCardProps, type McpServerCardLabels, type McpServerInfo, type McpTransport, type McpTrustLevel, type McpConnectionStatus, type McpConnectionTestResult } from "./components/McpServerCard.js";
