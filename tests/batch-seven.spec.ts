@@ -131,6 +131,70 @@ test("metro only links matching adjacent handoffs and separates active from appr
   await expect(page.locator(".mui-mm-shared-ring")).toHaveCount(2);
 });
 
+test("metro light travels forward along the solid approach and resets invisibly", async ({ page }) => {
+  const start = { id: "a", label: "Start", status: "done" };
+  const end = { id: "b", label: "Work", status: "active" };
+  const route = { id: "r", name: "Route", stations: [start, end] };
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mount(page, "AgentMetroMap", { lines: [route] });
+  const light = page.locator(".mui-mm-train");
+  const points = await light.evaluate(el => {
+    const animation = el.getAnimations()[0];
+    const duration = Number(animation.effect!.getTiming().duration);
+    animation.pause();
+    const [from, to] = Array.from(document.querySelectorAll(".mui-mm-node-wrap"), n => n.getBoundingClientRect());
+    return [0, .15, .35, .55, .75, .98, 1].map(t => {
+      animation.currentTime = t * duration;
+      const r = el.getBoundingClientRect();
+      return {
+        progress: (r.x + r.width / 2 - from.x) / (to.x - from.x),
+        offset: r.y + r.height / 2 - from.y,
+        round: r.width === r.height && getComputedStyle(el).borderRadius === "50%",
+        opacity: Number(getComputedStyle(el).opacity),
+      };
+    });
+  });
+  expect(points.every(p => p.round && Math.abs(p.offset) < .5)).toBeTruthy();
+  expect(points.map(p => p.opacity)).toEqual([0, 1, 1, 1, 1, 0, 0]);
+  const visible = points.slice(1, 5).map(p => p.progress);
+  expect(visible[0]).toBeLessThan(.3);
+  expect(visible[3]).toBeGreaterThan(.65);
+  expect(visible.every((x, i) => i === 0 || x > visible[i - 1])).toBeTruthy();
+  await update(page, { lines: [{ ...route, stations: [{ ...start, status: "queued" }, end] }] });
+  await expect(light).toHaveCount(0);
+  await update(page, { lines: [{ ...route, stations: [end] }] });
+  await expect(light).toHaveCount(1);
+});
+
+test("metro handoff paths stay centered across variable row heights and horizontal scrolling", async ({ page }) => {
+  const shared = { id: "spec", label: "Spec", shared: true, status: "done" };
+  const other = { id: "work", label: "Work", status: "done" };
+  const first = { id: "a", name: "Research", stations: [shared] };
+  const second = { id: "b", name: "Code", stations: [other, shared] };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await mount(page, "AgentMetroMap", { lines: [first, second] });
+  const link = page.locator("path.mui-mm-transfer");
+  const checkEndpoints = async () => {
+    await expect(link).toHaveCount(1);
+    await expect.poll(() => link.evaluate((path: SVGPathElement) => {
+      const nodes = document.querySelectorAll(".mui-mm-node-wrap.is-shared");
+      return Math.max(...[0, path.getTotalLength()].map((length, i) => {
+        const pt = path.getPointAtLength(length).matrixTransform(path.getScreenCTM()!);
+        const center = nodes[i].getBoundingClientRect();
+        return Math.hypot(pt.x - center.x, pt.y - center.y);
+      }));
+    })).toBeLessThan(.5);
+  };
+  await checkEndpoints();
+  await page.locator(".mui-mm-scroll").evaluate(el => el.scrollLeft = el.scrollWidth);
+  await page.addStyleTag({ content: ".mui-mm-st-label{padding-bottom:37.5px}" });
+  await checkEndpoints();
+  await update(page, { lines: [second, first] });
+  await checkEndpoints();
+  await update(page, { lines: [first, { ...second, stations: [shared] }] });
+  await checkEndpoints();
+});
+
 test("search queries fold independently and retain state by id through reorder and summary", async ({ page }) => {
   const sources = Array.from({ length: 12 }, (_, i) => ({
     id: String(i), title: "Reference " + i, domain: "a".repeat(60) + ".example",

@@ -111,6 +111,7 @@ const DEFAULT_LINES: MetroLine[] = [];
 // Integer-pixel track geometry to avoid half-pixel seams across DPRs
 const LEAD_W = 24;
 const COL_W = 124;
+const TRACK_TOP = 4;
 const TRACK_H = 44;
 const TRACK_Y = 22;
 const TURN_R = 8;
@@ -118,6 +119,48 @@ const EASE_OUT = muiMotion.ease.out;
 
 const stationCenterX = (index: number) => LEAD_W + index * COL_W + COL_W / 2;
 const makeStationKey = (lineId: string, stationId: string) => JSON.stringify([lineId, stationId]);
+
+// One continuous stroke per handoff keeps the dash spacing through every bend.
+// Only the straight run in the caption gutter grows when a row gets taller.
+function handoffPath(from: number, to: number, height: number) {
+  const gutter = from + (to < from ? -1 : 1) * COL_W / 2;
+  const top = 18;
+  const bottom = height - TRACK_TOP - TRACK_Y - 10;
+  const r = 6;
+  const dx = Math.sign(gutter - from) * r;
+  const endDx = Math.sign(to - gutter) * r;
+  return [
+    `M ${from} 0 V ${top - r} Q ${from} ${top} ${from + dx} ${top}`,
+    `H ${gutter - dx} Q ${gutter} ${top} ${gutter} ${top + r}`,
+    `V ${bottom - r} Q ${gutter} ${bottom} ${gutter + endDx} ${bottom}`,
+    `H ${to - endDx} Q ${to} ${bottom} ${to} ${bottom + r} V ${height}`,
+  ].join(" ");
+}
+
+function Handoffs({ links }: { links: { id: string; from: number; to: number }[] }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const svg = ref.current!;
+    if (typeof ResizeObserver === "undefined") {
+      setHeight(svg.clientHeight);
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <svg ref={ref} className="mui-mm-handoffs" style={{ top: TRACK_TOP + TRACK_Y }}
+      width="100%" height="100%" aria-hidden="true" fill="none" stroke="var(--mui-faint)"
+      strokeWidth={1.5} strokeDasharray="3 4" strokeLinecap="round">
+      {height > 0 && links.map(({ id, from, to }) => (
+        <path key={id} className="mui-mm-transfer" d={handoffPath(from, to, height)} />
+      ))}
+    </svg>
+  );
+}
 
 function ApprovalGate({ line, station, labels, onApprove, onAccepted }: {
   line: MetroLine;
@@ -279,8 +322,11 @@ export function AgentMetroMap({
           <div className="mui-mm-empty">{L.empty}</div>
         ) : (
           <div className="mui-mm-scroll">
-            <div
+            <motion.div
               className="mui-mm-rows"
+              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduceMotion ? 0 : muiMotion.duration.slow, ease: EASE_OUT }}
               style={{ minWidth: `calc(var(--mui-mm-route-width) + ${LEAD_W + Math.max(maxStationCols, 1) * COL_W + 16}px)` }}
             >
               {resolvedLines.map((line, lineIdx) => {
@@ -291,19 +337,17 @@ export function AgentMetroMap({
                 const svgW = LEAD_W + Math.max(stCount, 1) * COL_W + 16;
                 const firstCx = stCount > 0 ? stationCenterX(0) : LEAD_W + 32;
                 const firstActive = stCount > 0 && isReached(line.stations[0].effectiveStatus);
-                const previous = resolvedLines[lineIdx - 1];
                 const following = resolvedLines[lineIdx + 1];
+                const links = line.stations.flatMap((st, i) => {
+                  if (!st.shared || !following) return [];
+                  const target = following.stations.findIndex(peer => peer.shared && peer.id === st.id);
+                  return target < 0 ? [] : [{ id: st.id, from: stationCenterX(i), to: stationCenterX(target) }];
+                });
 
                 return (
-                  <motion.div
+                  <div
                     key={line.id}
                     className={`mui-mm-row${isDimmed ? " is-dim" : ""}${isHighlighted ? " is-focus" : ""}`}
-                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      opacity: { duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT },
-                      y: { duration: reduceMotion ? 0 : muiMotion.duration.slow, delay: reduceMotion ? 0 : Math.min(lineIdx, 8) * muiMotion.stagger, ease: EASE_OUT },
-                    }}
                     onMouseEnter={() => setHoveredLineId(line.id)}
                     onMouseLeave={() => setHoveredLineId((cur) => (cur === line.id ? null : cur))}
                     onFocusCapture={() => setFocusedLineId(line.id)}
@@ -339,30 +383,8 @@ export function AgentMetroMap({
                       </button>
                     </div>
 
-                    <div className="mui-mm-track-col" style={{ width: svgW }}>
-                      {/* Route each matching handoff through the gutter between captions.
-                          The vertical segment stretches with the tallest caption or approval. */}
-                      {line.stations.map((st, i) => {
-                        if (!st.shared || !following) return null;
-                        const target = following.stations.findIndex(peer => peer.shared && peer.id === st.id);
-                        if (target < 0) return null;
-                        const from = stationCenterX(i);
-                        const to = stationCenterX(target);
-                        const gutter = from + (target < i ? -1 : 1) * COL_W / 2;
-                        return (
-                          <span key={st.id} className="mui-mm-transfer" aria-hidden="true"
-                            style={{ left: gutter, top: TRACK_Y + 4 }}>
-                            <span style={{
-                              left: Math.min(from - gutter, 0), width: COL_W / 2,
-                              borderLeftWidth: from < gutter ? 2 : 0, borderRightWidth: from > gutter ? 2 : 0,
-                            }} />
-                            <span style={{
-                              left: Math.min(to - gutter, 0), width: Math.abs(to - gutter),
-                              borderLeftWidth: to < gutter ? 2 : 0, borderRightWidth: to > gutter ? 2 : 0,
-                            }} />
-                          </span>
-                        );
-                      })}
+                    <div className="mui-mm-track-col" style={{ width: svgW, paddingTop: TRACK_TOP }}>
+                      {links.length > 0 && <Handoffs links={links} />}
                       <div className="mui-mm-rail-strip" style={{ width: svgW, height: TRACK_H }}>
                         <svg
                           className="mui-mm-svg"
@@ -388,60 +410,43 @@ export function AgentMetroMap({
                             strokeDasharray={firstActive ? undefined : "4 4"}
                           />
 
-                          {/* Station-to-station segments & rounded interchange transfer spurs */}
                           {line.stations.map((st, sIdx) => {
-                            const cx = stationCenterX(sIdx);
                             const next = line.stations[sIdx + 1];
-                            const nextCx = next ? stationCenterX(sIdx + 1) : null;
-                            const segSolid =
-                              next !== undefined &&
-                              st.effectiveStatus === "done" &&
-                              isReached(next.effectiveStatus);
-
+                            if (!next) return null;
+                            const solid = st.effectiveStatus === "done" && isReached(next.effectiveStatus);
                             return (
-                              <g key={st.id}>
-                                {st.shared && previous?.stations.some(peer => peer.shared && peer.id === st.id) && (
-                                  <path d={`M ${cx} -4 V ${TRACK_Y}`} fill="none"
-                                    stroke="var(--mui-faint)" strokeWidth={2} strokeDasharray="3 3" />
-                                )}
-                                {nextCx !== null && (
-                                  <line
-                                    x1={cx}
-                                    y1={TRACK_Y}
-                                    x2={nextCx}
-                                    y2={TRACK_Y}
-                                    stroke={segSolid ? line.resolvedColor : "var(--mui-border-strong)"}
-                                    strokeWidth={segSolid ? 4 : 2}
-                                    strokeLinecap="round"
-                                    strokeDasharray={segSolid ? undefined : "4 4"}
-                                  />
-                                )}
-                              </g>
+                              <line
+                                key={st.id}
+                                x1={stationCenterX(sIdx)}
+                                y1={TRACK_Y}
+                                x2={stationCenterX(sIdx + 1)}
+                                y2={TRACK_Y}
+                                stroke={solid ? line.resolvedColor : "var(--mui-border-strong)"}
+                                strokeWidth={solid ? 4 : 2}
+                                strokeLinecap="round"
+                                strokeDasharray={solid ? undefined : "4 4"}
+                              />
                             );
                           })}
                         </svg>
 
-                        {/* Train micro-motion capsule gliding along the track into active stations */}
+                        {/* Travel only on the solid approach, resetting while invisible. */}
                         {line.stations.map((st, sIdx) => {
                           if (reduceMotion || st.effectiveStatus !== "active") return null;
-                          const cx = stationCenterX(sIdx);
-                          const startX = sIdx > 0 ? stationCenterX(sIdx - 1) + 16 : 18;
-                          const endX = cx - 15;
-                          const travelStart = Math.max(startX, endX - 38);
+                          if (sIdx > 0 && line.stations[sIdx - 1].effectiveStatus !== "done") return null;
+                          const from = sIdx > 0 ? stationCenterX(sIdx - 1) + 16 : LEAD_W;
+                          const to = stationCenterX(sIdx) - 16;
                           return (
-                            <motion.span
+                            <span
                               key={`train-${st.id}`}
                               className="mui-mm-train"
                               style={{
-                                top: TRACK_Y - 3,
-                                left: 0,
-                                background: line.resolvedColor,
-                                boxShadow: `0 0 0 2px var(--mui-panel), 0 0 10px ${line.resolvedColor}`,
+                                top: TRACK_Y,
+                                left: from,
+                                color: line.resolvedColor,
+                                ["--mui-mm-travel" as string]: `${to - from}px`,
                               }}
                               aria-hidden="true"
-                              initial={{ x: travelStart, opacity: 0.35 }}
-                              animate={{ x: [travelStart, endX - 4, travelStart], opacity: [0.45, 1, 0.45] }}
-                              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
                             />
                           );
                         })}
@@ -551,10 +556,10 @@ export function AgentMetroMap({
                         })}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 );
               })}
-            </div>
+            </motion.div>
           </div>
         )}
 
@@ -641,16 +646,17 @@ const css = `
   -webkit-overflow-scrolling:touch;
   scrollbar-width:thin;
 }
-.mui-mm-rows{display:flex;flex-direction:column}
+.mui-mm-rows{display:flex;flex-direction:column;isolation:isolate}
 
 .mui-mm-row{
   display:flex;align-items:flex-start;
-  border-bottom:1px solid var(--mui-border);
   background:var(--mui-panel);
-  transition:filter var(--mui-dur-base) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out);
+  transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
-.mui-mm-row:last-child{border-bottom:0}
-.mui-mm-row.is-dim{filter:grayscale(.82)}
+.mui-mm-row:not(:last-child),.mui-mm-row:not(:last-child) .mui-mm-line-col{
+  box-shadow:inset 0 -1px var(--mui-border);
+}
+.mui-mm-row.is-dim .mui-mm-rail-strip,.mui-mm-row.is-dim .mui-mm-route{filter:grayscale(.82)}
 .mui-mm-row.is-focus{background:var(--mui-surface)}
 
 .mui-mm-line-col{
@@ -662,7 +668,7 @@ const css = `
   display:flex;align-items:center;gap:8px;width:100%;min-height:32px;
   padding:5px 8px;border:1px solid transparent;border-radius:9px;
   background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
-  transition:background-color var(--mui-dur-fast),border-color var(--mui-dur-fast);
+  transition:background-color var(--mui-dur-fast),border-color var(--mui-dur-fast),filter var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-mm-route:hover{background:var(--mui-surface-2)}
 .mui-mm-route.is-pinned{
@@ -694,19 +700,26 @@ const css = `
   .mui-mm-route-name{white-space:normal;overflow-wrap:anywhere}
   .mui-mm-meta{margin-left:0}
 }
-.mui-mm-track-col{position:relative;align-self:stretch;flex:none;padding:4px 16px 12px 0}
-.mui-mm-track-col:has(.mui-mm-transfer){padding-bottom:20px}
-.mui-mm-transfer{position:absolute;bottom:9px;pointer-events:none;color:var(--mui-faint)}
-.mui-mm-transfer::before{content:"";position:absolute;top:16px;bottom:0;border-left:2px dashed}
-.mui-mm-transfer span{position:absolute;border:0 dashed}
-.mui-mm-transfer span:first-child{top:0;height:16px;border-bottom-width:2px}
-.mui-mm-transfer span:last-child{top:100%;height:10px;border-top-width:2px}
-.mui-mm-rail-strip{position:relative}
+.mui-mm-track-col{position:relative;align-self:stretch;flex:none;padding:0 16px 12px 0}
+.mui-mm-track-col:has(.mui-mm-handoffs){padding-bottom:20px}
+.mui-mm-handoffs{position:absolute;left:0;overflow:visible;pointer-events:none;z-index:1}
+.mui-mm-rail-strip{position:relative;z-index:2;transition:filter var(--mui-dur-base) var(--mui-ease-out)}
 .mui-mm-svg{overflow:visible;position:absolute;left:0;top:0;display:block;pointer-events:none}
 
 .mui-mm-train{
-  position:absolute;z-index:1;width:10px;height:6px;border-radius:99px;
-  pointer-events:none;
+  position:absolute;z-index:1;width:8px;height:8px;margin:-4px 0 0 -4px;
+  border-radius:50%;border:2px solid currentColor;background:#fff;
+  box-shadow:0 0 0 1px var(--mui-panel),0 0 8px currentColor;
+  pointer-events:none;opacity:0;
+}
+@media (prefers-reduced-motion: no-preference){
+  .mui-mm-train{animation:mui-mm-travel 1.8s linear infinite}
+}
+@keyframes mui-mm-travel{
+  0%{transform:translateX(0);opacity:0}
+  12%,82%{opacity:1}
+  95%,100%{opacity:0}
+  100%{transform:translateX(var(--mui-mm-travel))}
 }
 
 .mui-mm-node-wrap{
@@ -755,16 +768,17 @@ const css = `
 }
 .mui-mm-dot.status-waiting{
   border:2px dashed var(--mui-amber);
-  background:var(--mui-amber-soft);
 }
 .mui-mm-dot.status-queued{
   border:2px solid var(--mui-faint);
   background:var(--mui-panel);
 }
+.mui-mm-dot.status-waiting,.mui-mm-dot.status-approval{
+  background:linear-gradient(var(--mui-amber-soft),var(--mui-amber-soft)),var(--mui-panel);
+}
 .mui-mm-dot.status-approval{
   width:22px;height:22px;
   border:1.5px solid var(--mui-amber);
-  background:var(--mui-amber-soft);
   color:var(--mui-amber);
 }
 .mui-mm-node-wrap.is-shared .mui-mm-dot.status-approval{
