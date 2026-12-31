@@ -467,8 +467,8 @@ const css = `
   .mui-da-composer{grid-template-columns:minmax(0,1fr)}
 }
 .mui-da-line{
-  display:grid;grid-template-columns:26px 38px 38px 18px 1fr;align-items:stretch;
-  font:12px/20px var(--mui-mono);
+  display:grid;grid-template-columns:30px 38px 38px 18px 1fr;align-items:stretch;
+  font:12px/26px var(--mui-mono);
 }
 .mui-da-line.add{background:var(--mui-da-add-bg)}
 .mui-da-line.del{background:var(--mui-da-del-bg)}
@@ -482,14 +482,19 @@ const css = `
 .mui-da-text{font:inherit;white-space:pre;padding-right:16px}
 .mui-da-plus{
   display:inline-flex;align-items:center;justify-content:center;align-self:center;
-  width:18px;height:18px;margin-left:5px;padding:0;border:0;border-radius:5px;
-  background:var(--mui-blue);color:#fff;cursor:pointer;opacity:0;
+  width:26px;height:26px;margin-left:2px;padding:0;border:4px solid transparent;border-radius:9px;
+  background:var(--mui-blue) padding-box;color:var(--mui-primary-text);cursor:pointer;opacity:0;
   transition:opacity var(--mui-dur-instant) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out);
 }
 .mui-da-line:hover .mui-da-plus,.mui-da-plus:focus-visible,.mui-da-plus[aria-expanded="true"],.mui-da-line.has-notes .mui-da-plus{opacity:1}
-.mui-da-line.has-notes:not(:hover) .mui-da-plus:not(:focus-visible):not([aria-expanded="true"]){opacity:.45}
+@media (hover:hover){.mui-da-line.has-notes:not(:hover) .mui-da-plus:not(:focus-visible):not([aria-expanded="true"]){opacity:.65}}
 .mui-da-plus:active{transform:scale(.9)}
-@media (hover:none){.mui-da-plus{opacity:.7}}
+@media (hover:none){
+  .mui-da-line .mui-da-plus{opacity:1}
+  .mui-da-line .mui-da-plus:not(:focus-visible):not([aria-expanded="true"]){
+    background:var(--mui-blue-soft) padding-box;color:var(--mui-blue);opacity:1;
+  }
+}
 
 .mui-da-thread{list-style:none;margin:0;padding:0}
 .mui-da-note{overflow:hidden}

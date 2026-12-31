@@ -602,11 +602,11 @@ const css = `
 label.mui-sp-row-label{cursor:pointer}
 .mui-sp-row-desc{margin-top:1px;font-size:12.5px;color:var(--mui-muted)}
 .mui-sp-row-control{flex:0 0 auto;max-width:100%}
-.mui-sp-switch{position:relative;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-sp-switch{position:relative;width:40px;height:24px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-sp-switch:active{transform:scale(.97)}
 .mui-sp-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-sp-switch.on{background:var(--mui-primary);box-shadow:inset 0 0 0 1px var(--mui-primary)}
-.mui-sp-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color var(--mui-dur-base) var(--mui-ease-out)}
+.mui-sp-knob{position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);display:block;transition:background-color var(--mui-dur-base) var(--mui-ease-out)}
 .mui-sp-switch.on .mui-sp-knob{background:var(--mui-primary-text)}
 .mui-sp-select-wrap{position:relative;display:inline-block}
 .mui-sp-select{appearance:none;-webkit-appearance:none;min-height:32px;padding:5px 30px 5px 11px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);font:13px var(--mui-font);color:var(--mui-text);cursor:pointer;transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out)}

@@ -448,6 +448,7 @@ export function ScheduleCard({
 const css = `
 .mui-sc,.mui-sc *{box-sizing:border-box}
 .mui-sc{
+  container:mui-sc / inline-size;
   --mui-sc-amber-text:#b45309;
   position:relative;
   border:1px solid var(--mui-border);
@@ -508,7 +509,7 @@ const css = `
   display:inline-flex;
   align-items:center;
   gap:5px;
-  height:23px;
+  min-height:26px;
   padding:0 8px;
   border:1px solid var(--mui-border);
   border-radius:6px;
@@ -548,8 +549,8 @@ const css = `
 
 .mui-sc-switch{
   position:relative;
-  width:38px;
-  height:22px;
+  width:40px;
+  height:24px;
   padding:0;
   border:0;
   border-radius:99px;
@@ -562,8 +563,8 @@ const css = `
 .mui-sc-switch:active{transform:scale(.97)}
 .mui-sc-switch i{
   position:absolute;
-  top:3px;
-  left:3px;
+  top:4px;
+  left:4px;
   width:16px;
   height:16px;
   border-radius:50%;
@@ -590,7 +591,7 @@ const css = `
 }
 .mui-sc-countdown-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .mui-sc-micro{
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;
@@ -628,7 +629,7 @@ const css = `
   flex:none;
 }
 @media (prefers-reduced-motion: no-preference){
-  .mui-sc-live-dot{animation:mui-sc-pulse 1.3s ease-in-out infinite}
+  .mui-sc-live-dot{animation:mui-sc-pulse 1.6s ease-in-out infinite}
 }
 @keyframes mui-sc-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
 
@@ -655,7 +656,7 @@ const css = `
   display:flex;
   align-items:center;
   gap:8px;
-  flex-wrap:nowrap;
+  flex-wrap:wrap;
   padding:11px 16px 13px;
 }
 .mui-sc-micro{flex:none}
@@ -663,14 +664,18 @@ const css = `
   display:inline-flex;
   align-items:center;
   gap:2px;
-  flex:none;
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto;
+  scrollbar-width:thin;
 }
 .mui-sc-dot-btn{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:16px;
-  height:16px;
+  flex:none;
+  width:26px;
+  height:26px;
   padding:0;
   border:0;
   border-radius:50%;
@@ -693,7 +698,7 @@ const css = `
 .mui-sc-dot.running{background:var(--mui-blue)}
 .mui-sc-dot.skipped{background:var(--mui-border-strong)}
 @media (prefers-reduced-motion: no-preference){
-  .mui-sc-dot.running{animation:mui-sc-pulse 1.3s ease-in-out infinite}
+  .mui-sc-dot.running{animation:mui-sc-pulse 1.6s ease-in-out infinite}
 }
 
 .mui-sc-last{
@@ -701,22 +706,20 @@ const css = `
   display:inline-flex;
   align-items:center;
   gap:4px;
-  min-width:0;
+  min-width:min(100%,140px);
+  flex:1;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  overflow-wrap:anywhere;
   font-size:12px;
   color:var(--mui-muted);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
+  white-space:normal;
 }
 .mui-sc-last-status{font-weight:600}
 .mui-sc-last-status.success{color:var(--mui-green-text)}
 .mui-sc-last-status.failed{color:var(--mui-red)}
 .mui-sc-last-status.running{color:var(--mui-blue)}
 .mui-sc-last-status.skipped{color:var(--mui-muted)}
-.mui-sc-last .detail{
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
 
 .mui-sc-cron:focus-visible,
 .mui-sc-switch:focus-visible,
@@ -726,9 +729,14 @@ const css = `
   outline-offset:2px;
 }
 
-@media (max-width:500px){
-  .mui-sc-foot{flex-wrap:wrap}
-  .mui-sc-last{margin-left:0;width:100%}
+.mui-sc-dot-btn:focus-visible{outline-offset:-2px}
+@container mui-sc (max-width:500px){
+  .mui-sc-last{margin-left:0;flex-basis:100%;justify-content:flex-start}
+}
+@container mui-sc (max-width:360px){
+  .mui-sc-head{flex-wrap:wrap}
+  .mui-sc-title-group{flex-basis:100%}
+  .mui-sc-toggle-wrap{margin-left:auto}
 }
 @media (prefers-reduced-motion: reduce){
   .mui-sc-switch:active,.mui-sc-run-btn:active:not(:disabled){transform:none}

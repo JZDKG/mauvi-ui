@@ -447,9 +447,9 @@ const css = `
 .mui-uc-seg-btn.active{color:var(--mui-text);font-weight:600}
 .mui-uc-seg-pill{position:absolute;inset:0;border-radius:6px;background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);z-index:0}
 .mui-uc-seg-label{position:relative;z-index:1}
-.mui-uc-plot{position:relative;height:178px;margin:16px 0 0 42px}
+.mui-uc-plot{position:relative;height:178px;margin:16px 0 0 46px}
 .mui-uc-grid{position:absolute;left:0;right:0;border-top:1px dashed var(--mui-border);pointer-events:none}
-.mui-uc-grid-label{position:absolute;right:calc(100% + 8px);top:0;transform:translateY(-50%);font-size:10.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mui-uc-grid-label{position:absolute;right:calc(100% + 8px);top:0;transform:translateY(-50%);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-uc-bars{position:absolute;inset:0;display:flex;align-items:stretch}
 .mui-uc-col{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;min-width:0;border-radius:6px;cursor:pointer}
 .mui-uc-col:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:4}
@@ -463,8 +463,8 @@ const css = `
 .mui-uc-tip{position:absolute;z-index:8;display:flex;flex-direction:column;gap:1px;padding:6px 10px;border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);box-shadow:var(--mui-shadow);font-size:12px;font-weight:600;color:var(--mui-text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-uc-tip-label{font-size:11px;font-weight:500;color:var(--mui-muted)}
 .mui-uc-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.mui-uc-xlabels{display:flex;margin:8px 0 0 42px}
-.mui-uc-xlabel{flex:1;min-width:0;display:flex;justify-content:center;font-size:10.5px;color:var(--mui-muted);white-space:nowrap;font-variant-numeric:tabular-nums;transition:color var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-uc-xlabels{display:flex;margin:8px 0 0 46px}
+.mui-uc-xlabel{flex:1;min-width:0;display:flex;justify-content:center;font-size:11.5px;color:var(--mui-muted);white-space:nowrap;font-variant-numeric:tabular-nums;transition:color var(--mui-dur-fast) var(--mui-ease-out)}
 @container mui-uc (max-width:320px){
   .mui-uc-xlabels[data-range="7"] .mui-uc-xlabel:nth-child(even):not(:last-child),
   .mui-uc-xlabels[data-range="30"] .mui-uc-xlabel:not(:nth-child(10n+1),:last-child){visibility:hidden}

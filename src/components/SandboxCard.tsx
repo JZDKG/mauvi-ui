@@ -306,7 +306,7 @@ export function SandboxCard({
                   aria-label={L.fileDiffAria(f.path, f.additions, f.deletions)}
                 >
                   <IconFile size={13} className="mui-sb-file-icon" />
-                  <span className="mui-sb-file-path">{f.path}</span>
+                  <span className="mui-sb-file-path" title={f.path}><bdi dir="ltr">{f.path}</bdi></span>
                   <span className="mui-sb-diff-pills" aria-hidden="true">
                     <span className="mui-sb-add">+{f.additions}</span>
                     <span className="mui-sb-del">−{f.deletions}</span>
@@ -425,7 +425,7 @@ const css = `
 .mui-sb-status.running{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-sb-status.running .mui-sb-dot{background:var(--mui-green)}
 @media (prefers-reduced-motion: no-preference){
-  .mui-sb-status.running .mui-sb-dot{animation:mui-sb-pulse 1.5s ease-in-out infinite}
+  .mui-sb-status.running .mui-sb-dot{animation:mui-sb-pulse 1.6s ease-in-out infinite}
   .mui-sb-btn .spin{animation:mui-sb-spin .9s linear infinite}
 }
 @keyframes mui-sb-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.82)}}
@@ -478,7 +478,7 @@ const css = `
 .mui-sb-btn.primary:hover:not(:disabled){opacity:.9;background:var(--mui-primary)}
 
 .mui-sb-micro{
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;
@@ -548,6 +548,8 @@ const css = `
 }
 .mui-sb-file-icon{flex:none;color:var(--mui-muted)}
 .mui-sb-file-path{
+  direction:rtl;
+  text-align:left;
   flex:1;
   min-width:0;
   font:12px/1.4 var(--mui-mono);
@@ -593,7 +595,7 @@ const css = `
   border-bottom:1px solid #242426;
   background:#1b1b1d;
   color:#a3a3a3;
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;

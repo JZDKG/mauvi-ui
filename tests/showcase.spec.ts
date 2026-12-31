@@ -368,3 +368,36 @@ test("all demos load and pass automated WCAG checks in both themes", async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+test("compact controls keep usable hit areas and readable text in both themes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto("/?lang=zh#agent-plan");
+  await mountDemos(page, [
+    "agent-plan", "ai-answer", "citation-sources", "schedule-card", "diff-annotation",
+    "agent-queue", "effort-slider", "attachment-tray", "file-tree", "agent-metro-map",
+  ]);
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.locator(".top-actions button.ghost-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const selector of [
+      ".mui-ap-grip", ".mui-aa-cite", ".mui-cs-cite", ".mui-sc-dot-btn", ".mui-da-plus",
+      ".mui-aq-switch", ".mui-effort-tick",
+    ]) {
+      const sizes = await page.locator(selector).evaluateAll(els =>
+        els.map(el => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height)),
+      );
+      expect(sizes.length, selector).toBeGreaterThan(0);
+      expect(Math.min(...sizes), selector).toBeGreaterThanOrEqual(24);
+    }
+    for (const selector of [".mui-ft-badge", ".mui-tray-pct", ".mui-tray-ext", ".mui-mm-st-shared"]) {
+      const text = page.locator(selector).first();
+      await expect(text).toBeVisible();
+      expect(await text.evaluate(el => parseFloat(getComputedStyle(el).fontSize)), selector).toBeGreaterThanOrEqual(11);
+    }
+    const title = page.locator(".mui-aq-task-title").first();
+    const priority = page.locator(".mui-aq-badge").first();
+    const box = (await title.boundingBox())!;
+    expect((await priority.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+  }
+  await checkWidth(page);
+});

@@ -715,7 +715,7 @@ const css = `
 @keyframes mui-mcp-spin{to{transform:rotate(360deg)}}
 
 .mui-mcp-micro{
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;
@@ -905,7 +905,7 @@ const css = `
   border-radius:99px;
   background:var(--mui-surface-2);
   color:var(--mui-muted);
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   flex:none;
 }

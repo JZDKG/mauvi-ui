@@ -715,7 +715,7 @@ const css = `
   border-radius:5px;
   background:var(--mui-red-soft);
   color:var(--mui-red);
-  font:700 10.5px/1 var(--mui-mono);
+  font:700 12px/1 var(--mui-mono);
   letter-spacing:.02em;
   white-space:nowrap;
 }

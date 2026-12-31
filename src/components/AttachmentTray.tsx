@@ -201,7 +201,7 @@ export function AttachmentTray({
                         aria-valuemax={100}
                         aria-valuenow={pct}
                       >
-                        <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+                        <svg width="46" height="46" viewBox="0 0 38 38" aria-hidden="true">
                           <circle cx="19" cy="19" r={RING_R} className="mui-tray-ring-bg" />
                           <motion.circle
                             cx="19"
@@ -221,12 +221,11 @@ export function AttachmentTray({
                     ) : null}
 
                     {a.status === "parsing" ? <span className="mui-tray-shimmer" aria-hidden="true" /> : null}
-
-                    {a.truncated ? <span className="mui-tray-badge">{L.truncated}</span> : null}
                   </div>
 
                   <div className="mui-tray-meta">
                     <span className="mui-tray-name" title={a.name}>{a.name}</span>
+                    {a.truncated && <span className="mui-tray-badge">{L.truncated}</span>}
                     <span className="mui-tray-sub">
                       {isErr ? (
                         <span className="mui-tray-fail">
@@ -281,15 +280,15 @@ const css = `
 .mui-tray-thumb{position:relative;height:64px;border-radius:8px;background:var(--mui-surface-2);display:grid;place-items:center;overflow:hidden}
 .mui-tray-img-glyph{width:26px;height:18px;border-radius:4px;border:1.5px solid rgba(255,255,255,.85);background:linear-gradient(160deg,transparent 55%,rgba(255,255,255,.7) 56%);opacity:.9}
 .mui-tray-fileicon{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mui-icon)}
-.mui-tray-ext{font:600 10px/1 var(--mui-mono);letter-spacing:.04em;color:var(--mui-muted)}
+.mui-tray-ext{font:600 11.5px/1 var(--mui-mono);letter-spacing:.04em;color:var(--mui-muted)}
 .mui-tray-overlay{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--mui-panel) 72%,transparent);backdrop-filter:blur(2px)}
 .mui-tray-overlay svg{grid-area:1/1}
 .mui-tray-ring-bg{fill:none;stroke:var(--mui-border-strong);stroke-width:3}
 .mui-tray-ring{fill:none;stroke:var(--mui-blue);stroke-width:3;stroke-linecap:round}
-.mui-tray-pct{grid-area:1/1;font:600 9.5px/1 var(--mui-font);font-variant-numeric:tabular-nums}
+.mui-tray-pct{grid-area:1/1;font:600 11px/1 var(--mui-font);font-variant-numeric:tabular-nums}
 .mui-tray-shimmer{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:99px;background:linear-gradient(90deg,var(--mui-border) 0%,var(--mui-blue) 50%,var(--mui-border) 100%) 0 0/200% 100%;animation:mui-tray-shimmer 1.3s linear infinite}
 @keyframes mui-tray-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
-.mui-tray-badge{position:absolute;left:5px;top:5px;padding:1px 6px;border-radius:99px;background:var(--mui-amber-soft);color:var(--mui-amber);border:1px solid color-mix(in srgb,var(--mui-amber) 35%,transparent);font-size:10px;font-weight:600}
+.mui-tray-badge{align-self:flex-start;max-width:100%;overflow-wrap:anywhere;margin:2px 0;padding:1px 6px;border-radius:99px;background:var(--mui-amber-soft);color:var(--mui-amber);border:1px solid color-mix(in srgb,var(--mui-amber) 35%,transparent);font-size:11px;font-weight:600}
 .mui-tray-meta{display:flex;flex-direction:column;min-width:0;padding:0 2px}
 .mui-tray-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-tray-sub{font-size:11px;color:var(--mui-muted);min-height:16px}

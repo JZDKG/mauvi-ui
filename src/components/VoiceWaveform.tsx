@@ -609,7 +609,7 @@ const css = `
 .mui-vw-badge.rec{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-vw-badge.rec .mui-vw-dot{background:var(--mui-red)}
 @media (prefers-reduced-motion: no-preference){
-  .mui-vw-badge.rec .mui-vw-dot{animation:mui-vw-blink 1.2s ease-in-out infinite}
+  .mui-vw-badge.rec .mui-vw-dot{animation:mui-vw-blink 1.6s ease-in-out infinite}
 }
 @keyframes mui-vw-blink{0%,100%{opacity:1}50%{opacity:.32}}
 
@@ -694,14 +694,14 @@ const css = `
   margin-bottom:6px;
 }
 .mui-vw-micro{
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
 }
 .mui-vw-interim-tag{
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   padding:1px 6px;
   border-radius:5px;

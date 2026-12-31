@@ -497,33 +497,38 @@ export function TraceWaterfall({
               onMouseEnter={() => { cancelHide(); setActiveId(span.id); }}
               onMouseLeave={() => scheduleHide(span.id)}
             >
-              <motion.button
+              <button
                 type="button"
-                className={`mui-tw-bar ${active ? "hovered" : ""} ${isSlowest ? "slowest" : ""}`}
-                style={{
-                  left: `${left}%`,
-                  width: `${width}%`,
-                  background: meta.color,
-                  y: "-50%",
-                  transformOrigin: "left center",
-                }}
-                initial={reduceMotion ? false : { scaleX: 0, opacity: 0.5 }}
-                animate={{ scaleX: 1, opacity: active ? 1 : 0.88 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : {
-                        scaleX: { duration: 0.34, delay: Math.min(orderIndex, 12) * 0.032, ease: EASE_OUT },
-                        opacity: { duration: muiMotion.duration.fast, ease: EASE_OUT },
-                      }
-                }
+                className="mui-tw-hit"
                 aria-label={L.barAria(span.label, descParts)}
                 aria-describedby={active ? tipId : undefined}
                 onFocus={() => { cancelHide(); setActiveId(span.id); }}
                 onBlur={() => scheduleHide(span.id)}
+                onClick={() => { cancelHide(); setActiveId(span.id); }}
               >
-                {labelInside && <span className="mui-tw-bar-label">{formatMs(duration)}</span>}
-              </motion.button>
+                <motion.span
+                  className={`mui-tw-bar ${active ? "hovered" : ""} ${isSlowest ? "slowest" : ""}`}
+                  style={{
+                    left: `${left}%`,
+                    width: `${width}%`,
+                    background: meta.color,
+                    y: "-50%",
+                    transformOrigin: "left center",
+                  }}
+                  initial={reduceMotion ? false : { scaleX: 0, opacity: 0.5 }}
+                  animate={{ scaleX: 1, opacity: active ? 1 : 0.88 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : {
+                          scaleX: { duration: 0.34, delay: Math.min(orderIndex, 12) * 0.032, ease: EASE_OUT },
+                          opacity: { duration: muiMotion.duration.fast, ease: EASE_OUT },
+                        }
+                  }
+                >
+                  {labelInside && <span className="mui-tw-bar-label">{formatMs(duration)}</span>}
+                </motion.span>
+              </button>
               {!labelInside && (
                 <span
                   className="mui-tw-out-label"
@@ -742,10 +747,11 @@ const css = `
 .mui-tw-fold-pill:hover{background:var(--mui-panel);border-color:var(--mui-border-strong);color:var(--mui-text)}
 .mui-tw-fold-pill:active{transform:scale(.96)}
 .mui-tw-fold-pill:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-tw-hit{position:absolute;inset:0;padding:0;border:0;border-radius:5px;background:none;font:inherit;cursor:pointer}
 .mui-tw-bar{position:absolute;top:50%;height:18px;min-width:4px;padding:0;border:0;border-radius:5px;cursor:pointer;font:inherit;transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tw-bar.slowest{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .mui-tw-bar.hovered{box-shadow:0 0 0 2px var(--mui-panel),0 0 0 3.5px var(--mui-border-strong)}
-.mui-tw-bar:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
+.mui-tw-hit:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
 .mui-tw-bar-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mui-primary-text);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .mui-tw-out-label{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;color:var(--mui-muted);font-family:var(--mui-mono);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .mui-tw-tooltip{position:absolute;bottom:calc(100% + 6px);transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;gap:3px;min-width:156px;max-width:min(280px,calc(100vw - 48px));padding:8px 10px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-primary);color:var(--mui-primary-text);box-shadow:var(--mui-shadow);font-size:12px;line-height:1.4;white-space:nowrap}

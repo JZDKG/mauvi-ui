@@ -575,19 +575,19 @@ const css = `
 }
 
 .mui-cs-cite{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-width:18px;
-  height:18px;
-  margin:0 1.5px 0 3px;
+  display:inline-grid;
+  place-items:center;
+  min-width:24px;
+  height:24px;
+  margin:0 1.5px;
   padding:0 5px;
-  border:1px solid var(--mui-border-strong);
+  border:1px solid transparent;
   border-radius:6px;
-  background:var(--mui-surface);
+  background:var(--mui-blue-soft);
   color:var(--mui-blue);
-  font:650 10.5px/1 var(--mui-mono);
-  vertical-align:1px;
+  font:650 12px/1 var(--mui-font);
+  font-variant-numeric:tabular-nums;
+  vertical-align:middle;
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out);
 }
@@ -598,7 +598,7 @@ const css = `
 .mui-cs-cite.active{
   background:var(--mui-blue);
   border-color:var(--mui-blue);
-  color:#ffffff;
+  color:var(--mui-primary-text);
 }
 .mui-cs-cite:active{transform:scale(.94)}
 
@@ -804,9 +804,13 @@ div.mui-cs-card{cursor:default}
   font-weight:600;
   line-height:1.35;
   color:var(--mui-text);
-  white-space:nowrap;
+  min-width:0;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow-wrap:anywhere;
+  white-space:normal;
   overflow:hidden;
-  text-overflow:ellipsis;
 }
 .mui-cs-card-sub{
   display:flex;
