@@ -1237,8 +1237,8 @@ const en: ShowcaseMessages = {
       code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "Research",\n      stations: [{ id: "s1", label: "Scan repo", status: "done" },\n        { id: "ho", label: "Spec handoff", status: "done", shared: true }] },\n    { id: "review", name: "Review",\n      stations: [{ id: "g1", label: "Release gate", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
     },
     "web-search-trail": {
-      subtitle: "Staggered search rail & source fan",
-      desc: "Follow each search query and expand its sources.",
+      subtitle: "Collapsible sources by query",
+      desc: "Toggle sources for each query, or collapse the entire search history.",
       props: [
         ["queries", "SearchTrailQuery[]", "id, query, status ('searching' | 'done'), sources: { id, title, domain, faviconColor? }[]"],
         ["collapsed", "boolean", "Optional controlled collapsed state when all queries are done"],
@@ -2335,7 +2335,7 @@ const en: ShowcaseMessages = {
             { id: "scan", label: "Scan repo", status: "done", detail: "14 files" },
             { id: "trace", label: "Trace APIs", status: "done", detail: "3 routes" },
             { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "→ Code" },
-            { id: "cite", label: "Cite docs", status: "done", detail: "4 refs" },
+            { id: "cite", label: "Cite docs", status: "active", detail: "3 / 4 refs" },
           ],
         },
         {
@@ -2344,15 +2344,15 @@ const en: ShowcaseMessages = {
           stations: [
             { id: "handoff-spec", label: "Spec handoff", status: "done", shared: true, detail: "From Research" },
             { id: "patch", label: "Edit limiter", status: "done", detail: "+84 −12" },
-            { id: "test", label: "Run tests", status: "active", detail: "285 / 285" },
-            { id: "handoff-pr", label: "PR handoff", status: "queued", shared: true, detail: "→ Review" },
+            { id: "test", label: "Run tests", status: "done", detail: "285 / 285" },
+            { id: "handoff-pr", label: "PR handoff", status: "done", shared: true, detail: "→ Review" },
           ],
         },
         {
           id: "review",
           name: "Review",
           stations: [
-            { id: "diff", label: "Diff audit", status: "done", detail: "0 issues" },
+            { id: "handoff-pr", label: "PR handoff", status: "done", shared: true, detail: "From Code" },
             { id: "sandbox", label: "Egress check", status: "done", detail: "Sandbox OK" },
             { id: "gate", label: "Release gate", status: "approval", detail: "Tag v0.5.0" },
             { id: "publish", label: "Publish", status: "queued", detail: "npm & tag" },
@@ -3426,6 +3426,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     linesSummary: (lineCount, activeCount) =>
       activeCount > 0 ? `${lineCount} 条线路 · ${activeCount} 站进行中` : `${lineCount} 条线路`,
     statusDone: "已完成",
+    approvalsSummary: count => `${count} 站待审批`,
     statusActive: "进行中",
     statusWaiting: "等待中",
     statusQueued: "排队中",
@@ -3457,6 +3458,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     collapse: "收起",
     collapseAria: "收起搜索轨迹为摘要",
     querySearchingAria: (query) => `正在检索：${query}`,
+    sourceUnit: () => "处来源",
     queryDoneAria: (query, count) => `已检索：${query}（${count} 处来源）`,
     empty: "暂无搜索记录",
     collapsedAnnouncement: (summaryText) => `已折叠搜索轨迹：${summaryText}`,
@@ -4143,8 +4145,8 @@ const zh: ShowcaseMessages = {
       code: `<AgentMetroMap\n  lines={[\n    { id: "research", name: "研究",\n      stations: [{ id: "s1", label: "扫描仓库", status: "done" },\n        { id: "ho", label: "规格交接", status: "done", shared: true }] },\n    { id: "review", name: "评审",\n      stations: [{ id: "g1", label: "发版审批", status: "approval" }] },\n  ]}\n  onApprove={(lineId, stationId) => approve(lineId, stationId)} />`,
     },
     "web-search-trail": {
-      subtitle: "阶梯入场搜索轨迹与扇形来源",
-      desc: "追踪搜索过程，展开查看每次查询的来源。",
+      subtitle: "按查询折叠搜索来源",
+      desc: "单独展开或收起每次查询的来源，也可以收起整组搜索记录。",
       props: [
         ["queries", "SearchTrailQuery[]", "id、query、status（'searching' | 'done'）、sources: { id, title, domain, faviconColor? }[]"],
         ["collapsed", "boolean", "全部完成时的可选受控折叠状态"],
@@ -5241,24 +5243,24 @@ const zh: ShowcaseMessages = {
             { id: "scan", label: "扫描仓库", status: "done", detail: "14 个文件" },
             { id: "trace", label: "梳理接口", status: "done", detail: "3 条路由" },
             { id: "handoff-spec", label: "规格交接", status: "done", shared: true, detail: "→ 编码" },
-            { id: "cite", label: "整理引用", status: "done", detail: "4 篇文档" },
+            { id: "cite", label: "整理引用", status: "active", detail: "3 / 4 篇文档" },
           ],
         },
         {
           id: "code",
           name: "编码",
           stations: [
-            { id: "handoff-spec", label: "规格交接", status: "done", shared: true, detail: "自 研究" },
+            { id: "handoff-spec", label: "规格交接", status: "done", shared: true, detail: "来自研究" },
             { id: "patch", label: "编写限流器", status: "done", detail: "+84 −12" },
-            { id: "test", label: "回归测试", status: "active", detail: "285 / 285" },
-            { id: "handoff-pr", label: "PR 交接", status: "queued", shared: true, detail: "→ 评审" },
+            { id: "test", label: "回归测试", status: "done", detail: "285 / 285" },
+            { id: "handoff-pr", label: "PR 交接", status: "done", shared: true, detail: "→ 评审" },
           ],
         },
         {
           id: "review",
           name: "评审",
           stations: [
-            { id: "diff", label: "差异审查", status: "done", detail: "0 项回归" },
+            { id: "handoff-pr", label: "PR 交接", status: "done", shared: true, detail: "来自编码" },
             { id: "sandbox", label: "出站校验", status: "done", detail: "沙箱正常" },
             { id: "gate", label: "发版审批", status: "approval", detail: "推送 v0.5.0" },
             { id: "publish", label: "正式发布", status: "queued", detail: "npm 与标签" },

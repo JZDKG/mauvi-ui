@@ -196,8 +196,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
               </g>
             </svg>
             <div className="mui-vr-ring-center">
-              <strong>{total === 0 ? "–" : `${Math.round(passPct)}%`}</strong>
-              <span>{L.ringCaption}</span>
+              <strong title={L.ringCaption}>{total === 0 ? "–" : `${Math.round(passPct)}%`}</strong>
             </div>
           </div>
 
@@ -354,7 +353,6 @@ const css = `
 .mui-vr-ring-seg.failed{stroke:var(--mui-red)}
 .mui-vr-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .mui-vr-ring-center strong{font:650 14px/1.1 var(--mui-font);font-variant-numeric:tabular-nums}
-.mui-vr-ring-center span{font-size:9.5px;color:var(--mui-muted);margin-top:1px}
 .mui-vr-sum{flex:1 1 160px;min-width:0}
 .mui-vr-title{margin:0 0 4px;font:650 14px/1.3 var(--mui-font)}
 .mui-vr-counts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mui-muted)}
@@ -409,7 +407,7 @@ button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
 .mui-vr-chev.open{transform:rotate(180deg)}
 .mui-vr-panel-wrap{overflow:hidden}
 .mui-vr-panel{display:grid;gap:10px;margin:2px 10px 8px 39px;padding:10px 12px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface)}
-.mui-vr-micro{margin-bottom:4px;font:600 10.5px/1.2 var(--mui-font);letter-spacing:.05em;text-transform:uppercase;color:var(--mui-faint)}
+.mui-vr-micro{margin-bottom:4px;font:600 12px/1.2 var(--mui-font);letter-spacing:.05em;text-transform:uppercase;color:var(--mui-faint)}
 .mui-vr-detail{margin:0;font:12px/1.55 var(--mui-mono);white-space:pre-wrap;word-break:break-word;color:var(--mui-text)}
 .mui-vr-row.failed .mui-vr-detail{color:var(--mui-red)}
 .mui-vr-shot{display:inline-flex;flex-direction:column;gap:4px;max-width:260px;color:var(--mui-muted);font-size:11.5px;text-decoration:none}

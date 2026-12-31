@@ -29,6 +29,7 @@ export interface WebSearchTrailLabels {
   collapse?: string;
   collapseAria?: string;
   querySearchingAria?: (query: string) => string;
+  sourceUnit?: (count: number) => string;
   queryDoneAria?: (query: string, sourceCount: number) => string;
   empty?: string;
   collapsedAnnouncement?: (summaryText: string) => string;
@@ -52,6 +53,7 @@ const DEFAULT_LABELS: Required<WebSearchTrailLabels> = {
   collapse: "Collapse",
   collapseAria: "Collapse web search trail",
   querySearchingAria: (query) => `Searching: ${query}`,
+  sourceUnit: (count) => count === 1 ? "source" : "sources",
   queryDoneAria: (query, count) =>
     `Searched: ${query} (${count} ${count === 1 ? "source" : "sources"})`,
   empty: "No searches recorded yet",
@@ -72,7 +74,7 @@ const DEFAULT_QUERIES: SearchTrailQuery[] = [];
 
 // Integer-pixel left rail geometry matching AgentActivityLog (#83c7fe --mui-rail)
 const RAIL_CENTER_X = 5;
-const NODE_CENTER_Y = 14;
+const NODE_CENTER_Y = 20;
 const EASE_OUT = muiMotion.ease.out;
 
 function colorForSource(source: SearchTrailSource): string {
@@ -101,7 +103,24 @@ export function WebSearchTrail({
   const panelId = `${uid}-panel`;
 
   const [internalCollapsed, setInternalCollapsed] = useState<boolean>(collapsedProp ?? false);
-  const [hoveredQueryId, setHoveredQueryId] = useState<string | null>(null);
+  // Keep local disclosures independent of the controlled whole-trail toggle.
+  const [folded, setFolded] = useState(() => new Set<string>());
+  useEffect(() => {
+    setFolded((previous) => {
+      if (!previous.size) return previous;
+      const next = new Set(queries.filter((q) => previous.has(q.id)).map((q) => q.id));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [queries]);
+
+  function toggleQuery(id: string) {
+    setFolded((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
   const [announce, setAnnounce] = useState("");
 
   const hasEnteredRef = useRef(false);
@@ -239,9 +258,24 @@ export function WebSearchTrail({
                     const isFirst = qIdx === 0;
                     const isLast = qIdx === queries.length - 1;
                     const isSearching = q.status === "searching";
-                    const isSpread = hoveredQueryId === q.id;
+                    const expanded = !folded.has(q.id);
+                    const sourcesId = `${uid}-sources-${qIdx}`;
                     const chipCount = q.sources.length;
-                    const mid = (chipCount - 1) / 2;
+                    const queryLabel = isSearching
+                      ? L.querySearchingAria(q.query)
+                      : L.queryDoneAria(q.query, chipCount);
+                    const content = (
+                      <>
+                        <span className={`mui-wst-query${isSearching ? " is-shimmer" : ""}`}>{q.query}</span>
+                        {isSearching && <span className="mui-wst-searching-tag">{L.searchingBadge}</span>}
+                        {chipCount > 0 && (
+                          <span className="mui-wst-count">
+                            {chipCount}<span className="mui-wst-sr"> {L.sourceUnit(chipCount)}</span>
+                            <IconChevronDown size={14} className="mui-wst-query-chev" />
+                          </span>
+                        )}
+                      </>
+                    );
                     const rowStaggerDelay =
                       reduceMotion || hasEnteredRef.current ? 0 : Math.min(10, qIdx * 2) * muiMotion.stagger;
 
@@ -249,10 +283,6 @@ export function WebSearchTrail({
                       <li
                         key={q.id}
                         className={`mui-wst-item${isSearching ? " is-searching" : ""}`}
-                        onMouseEnter={() => setHoveredQueryId(q.id)}
-                        onMouseLeave={() =>
-                          setHoveredQueryId((cur) => (cur === q.id ? null : cur))
-                        }
                       >
                         {/* Seamless hairline rail segments anchored outside y-animated body */}
                         <span className="mui-wst-gutter" aria-hidden="true">
@@ -300,83 +330,40 @@ export function WebSearchTrail({
                             ease: EASE_OUT,
                           }}
                         >
-                          <div
-                            className="mui-wst-query-line"
-                            role="group"
-                            aria-label={
-                              isSearching
-                                ? L.querySearchingAria(q.query)
-                                : L.queryDoneAria(q.query, chipCount)
-                            }
-                          >
-                            <span
-                              className={`mui-wst-query${isSearching ? " is-shimmer" : ""}`}
-                            >
-                              {q.query}
-                            </span>
-                            {isSearching && (
-                              <span className="mui-wst-searching-tag">
-                                <IconArcSpinner size={12} className="mui-wst-spinner" />
-                                <span>{L.searchingBadge}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {chipCount > 0 && (
-                            <div className={`mui-wst-sources${isSpread ? " is-spread" : ""}`}>
-                              {q.sources.map((src, sIdx) => {
-                                const rel = Math.max(-2, Math.min(2, sIdx - mid));
-                                const tuckStep = chipCount > 3 ? 8 : 6;
-                                const fanX = reduceMotion ? 0 : -Math.min(sIdx * tuckStep, 12);
-                                const fanY = reduceMotion
-                                  ? 0
-                                  : Math.abs(rel) * 1.4 + (sIdx % 2 === 1 ? 1.2 : 0);
-                                const fanRotate =
-                                  reduceMotion || chipCount <= 1 ? 0 : rel * 1.65;
-                                const chipEnterDelay =
-                                  reduceMotion || hasEnteredRef.current
-                                    ? 0
-                                    : Math.min(10, qIdx * 2 + 2 + sIdx) * muiMotion.stagger;
-                                const badgeColor = colorForSource(src);
-
-                                return (
-                                  <motion.span
-                                    key={src.id}
-                                    className="mui-wst-chip"
-                                    style={{ zIndex: sIdx + 1 }}
-                                    initial={
-                                      reduceMotion
-                                        ? false
-                                        : { opacity: 0, x: -10, y: 6, scale: 0.94, rotate: 0 }
-                                    }
-                                    animate={{
-                                      opacity: 1,
-                                      x: isSpread ? 0 : fanX,
-                                      y: isSpread && !reduceMotion ? -3 : fanY,
-                                      rotate: isSpread ? 0 : fanRotate,
-                                      scale: 1,
-                                    }}
-                                    whileHover={
-                                      reduceMotion
-                                        ? undefined
-                                        : { y: -6, scale: 1.025, zIndex: 20 }
-                                    }
-                                    transition={reduceMotion
-                                      ? { duration: 0 }
-                                      : { ...muiMotion.spring.gentle, delay: chipEnterDelay }}
-                                  >
-                                    <span
-                                      className="mui-wst-fav"
-                                      style={{ background: badgeColor }}
-                                      aria-hidden="true"
-                                    >
-                                      {monogramForDomain(src.domain)}
-                                    </span>
-                                    <span className="mui-wst-chip-title">{src.title}</span>
-                                    <span className="mui-wst-chip-domain">{src.domain}</span>
-                                  </motion.span>
-                                );
-                              })}
+                          {chipCount > 0 ? (
+                            <>
+                              <button
+                                type="button"
+                                className="mui-wst-query-line"
+                                aria-expanded={expanded}
+                                aria-controls={sourcesId}
+                                onClick={() => toggleQuery(q.id)}
+                              >
+                                {content}
+                              </button>
+                              <div id={sourcesId} className="mui-wst-disclosure" inert={!expanded}>
+                                <div className="mui-wst-clip">
+                                  <div className="mui-wst-sources" role="group" aria-label={queryLabel}>
+                                    {q.sources.map((src) => (
+                                      <span key={src.id} className="mui-wst-chip">
+                                        <span
+                                          className="mui-wst-fav"
+                                          style={{ background: colorForSource(src) }}
+                                          aria-hidden="true"
+                                        >
+                                          {monogramForDomain(src.domain)}
+                                        </span>
+                                        <span className="mui-wst-chip-title">{src.title}</span>
+                                        <span className="mui-wst-chip-domain">{src.domain}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="mui-wst-query-line" role="group" aria-label={queryLabel}>
+                              {content}
                             </div>
                           )}
                         </motion.div>
@@ -485,7 +472,7 @@ const css = `
   display:flex;flex-direction:column;
 }
 .mui-wst-item{
-  position:relative;padding:4px 0 12px 22px;
+  position:relative;padding:2px 0 4px 20px;
 }
 .mui-wst-item:last-child{padding-bottom:2px}
 
@@ -514,10 +501,29 @@ const css = `
 
 .mui-wst-body{min-width:0}
 .mui-wst-query-line{
-  display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:20px;
+  display:flex;align-items:center;gap:8px;min-height:36px;width:100%;
+  background:none;border:0;padding:6px 0;font:inherit;color:inherit;text-align:left;
+}
+button.mui-wst-query-line{cursor:pointer;border-radius:6px}
+button.mui-wst-query-line:hover .mui-wst-count{color:var(--mui-blue)}
+button.mui-wst-query-line:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-wst-count{
+  flex:none;margin-left:auto;display:inline-flex;gap:6px;align-items:center;
+  font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums;
+}
+.mui-wst-query-chev{transition:transform var(--mui-dur-base) var(--mui-ease-out)}
+.mui-wst-query-line[aria-expanded=true] .mui-wst-query-chev{transform:rotate(180deg)}
+.mui-wst-disclosure{
+  display:grid;grid-template-rows:1fr;visibility:visible;
+  transition:grid-template-rows var(--mui-dur-base) var(--mui-ease-out),visibility var(--mui-dur-base);
+}
+.mui-wst-disclosure[inert]{grid-template-rows:0fr;visibility:hidden}
+.mui-wst-clip{min-height:0;overflow:hidden}
+.mui-wst-query-line .mui-wst-query{
+  min-width:0;flex:1;
 }
 .mui-wst-query{
-  font-family:var(--mui-mono);font-size:12.5px;font-weight:550;
+  font-family:var(--mui-font);font-size:13px;font-weight:600;
   color:var(--mui-text);line-height:1.45;overflow-wrap:anywhere;
 }
 @media (prefers-reduced-motion: no-preference){
@@ -551,38 +557,22 @@ const css = `
 }
 
 .mui-wst-sources{
-  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
-  margin-top:8px;padding:4px 0 2px;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+  gap:8px;padding:4px 0 8px;
 }
 .mui-wst-chip{
-  position:relative;
-  display:inline-flex;align-items:center;gap:6px;
-  max-width:min(240px,100%);height:26px;padding:0 9px 0 6px;
-  border-radius:8px;border:1px solid var(--mui-border);
-  background:var(--mui-panel);
-  box-shadow:var(--mui-shadow-sm);
-  transform-origin:left bottom;
-  cursor:default;
-  transition:border-color var(--mui-dur-fast),box-shadow var(--mui-dur-fast);
-}
-.mui-wst-sources.is-spread .mui-wst-chip{
-  border-color:var(--mui-border-strong);
-  box-shadow:0 3px 10px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
-}
-[data-theme="dark"] .mui-wst-sources.is-spread .mui-wst-chip{
-  box-shadow:0 4px 12px rgba(0,0,0,.38);
+  display:grid;align-content:start;grid-template-columns:18px minmax(0,1fr);
+  gap:2px 8px;padding:8px 10px;border-radius:9px;
+  border:1px solid var(--mui-border);background:var(--mui-surface);
 }
 .mui-wst-fav{
-  flex:none;width:15px;height:15px;border-radius:4px;
+  grid-row:1 / 3;width:18px;height:18px;border-radius:5px;
   display:inline-flex;align-items:center;justify-content:center;
-  color:#fff;font:700 9.5px/1 var(--mui-font);
+  color:#fff;font:700 11px/1 var(--mui-font);
 }
-.mui-wst-chip-title{
-  min-width:0;flex:1;font-size:12px;font-weight:500;color:var(--mui-text);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
+.mui-wst-chip-title{font-size:12.5px;font-weight:500;overflow-wrap:anywhere}
 .mui-wst-chip-domain{
-  flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11px/1 var(--mui-mono);color:var(--mui-muted);
+  grid-column:2;font:11.5px/1.4 var(--mui-mono);color:var(--mui-muted);overflow-wrap:anywhere;
 }
 
 @container mui-wst (max-width: 320px){
@@ -591,5 +581,6 @@ const css = `
 }
 @media (prefers-reduced-motion: reduce){
   .mui-wst-spinner{animation:none!important}
+  .mui-wst-query-chev,.mui-wst-disclosure{transition:none!important}
 }
 `;

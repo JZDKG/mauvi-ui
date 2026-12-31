@@ -1277,7 +1277,7 @@
       "name": "web-search-trail",
       "type": "registry:ui",
       "title": "WebSearchTrail",
-      "description": "Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary",
+      "description": "Search history with independently collapsible source lists and a one-line summary",
       "dependencies": [
         "motion"
       ],

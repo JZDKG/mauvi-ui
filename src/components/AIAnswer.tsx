@@ -468,7 +468,7 @@ const css = `
 }
 .mui-aa-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-aa-dot{width:6px;height:6px;border-radius:2px;background:#f97316;flex:none;transition:opacity var(--mui-dur-base) var(--mui-ease-out)}
-.mui-aa-dot.live{animation:mui-aa-pulse 1.4s ease-in-out infinite}
+.mui-aa-dot.live{animation:mui-aa-pulse 1.6s ease-in-out infinite}
 @keyframes mui-aa-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .mui-aa-status-dot{
   margin-left:auto;
@@ -490,20 +490,20 @@ const css = `
 .mui-aa-cite-wrap{
   position:relative;
   display:inline-flex;
-  vertical-align:super;
+  vertical-align:middle;
   margin:0 1.5px;
 }
 .mui-aa-cite{
   display:inline-grid;
   place-items:center;
-  min-width:16px;
-  height:16px;
-  padding:0 4px;
+  min-width:24px;
+  height:24px;
+  padding:0 5px;
   border:0;
-  border-radius:5px;
+  border-radius:6px;
   background:var(--mui-blue-soft);
   color:var(--mui-blue);
-  font:700 10px/1 var(--mui-font);
+  font:650 12px/1 var(--mui-font);
   font-variant-numeric:tabular-nums;
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
@@ -525,7 +525,7 @@ const css = `
 }
 .mui-aa-cite.missing{
   margin:0 1.5px;
-  vertical-align:super;
+  vertical-align:middle;
   background:var(--mui-surface-2);
   color:var(--mui-faint);
   cursor:default;
@@ -574,7 +574,7 @@ const css = `
   border-radius:4px;
   background:var(--mui-blue-soft);
   color:var(--mui-blue);
-  font:700 10px/1 var(--mui-font);
+  font:650 12px/1 var(--mui-font);
   font-variant-numeric:tabular-nums;
 }
 .mui-aa-tip-domain{

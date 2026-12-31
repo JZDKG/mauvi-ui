@@ -17,7 +17,7 @@ export interface MetroStation {
   label: string;
   status: MetroStationStatus;
   detail?: string;
-  /** Shared / handoff interchange station rendered with a double-ring marker */
+  /** Shared / handoff interchange station marked with a double ring. Use the same id on adjacent lines to connect them. */
   shared?: boolean;
 }
 
@@ -33,6 +33,7 @@ export interface AgentMetroMapLabels {
   mapAria?: string;
   linesSummary?: (lineCount: number, activeCount: number) => string;
   statusDone?: string;
+  approvalsSummary?: (count: number) => string;
   statusActive?: string;
   statusWaiting?: string;
   statusQueued?: string;
@@ -74,6 +75,7 @@ const DEFAULT_LABELS: Required<AgentMetroMapLabels> = {
       ? `${lineCount} ${lineCount === 1 ? "line" : "lines"} · ${activeCount} active`
       : `${lineCount} ${lineCount === 1 ? "line" : "lines"}`,
   statusDone: "Done",
+  approvalsSummary: (count) => `${count} pending approval`,
   statusActive: "Active",
   statusWaiting: "Waiting",
   statusQueued: "Queued",
@@ -239,23 +241,11 @@ export function AgentMetroMap({
     [lines, approved],
   );
 
-  const sharedLineIndices = useMemo(() => {
-    const indices: number[] = [];
-    resolvedLines.forEach((line, idx) => {
-      if (line.stations.some((s) => s.shared)) indices.push(idx);
-    });
-    return indices;
-  }, [resolvedLines]);
-
-  const activeStationCount = useMemo(
-    () =>
-      resolvedLines.reduce(
-        (acc, line) =>
-          acc + line.stations.filter((s) => s.effectiveStatus === "active" || s.effectiveStatus === "approval").length,
-        0,
-      ),
-    [resolvedLines],
+  const countStations = (status: MetroStation["status"]) => resolvedLines.reduce(
+    (total, line) => total + line.stations.filter(st => st.effectiveStatus === status).length, 0,
   );
+  const activeStationCount = countStations("active");
+  const approvalCount = countStations("approval");
 
   const maxStationCols = useMemo(
     () => resolvedLines.reduce((max, line) => Math.max(max, line.stations.length), 0),
@@ -281,6 +271,7 @@ export function AgentMetroMap({
           <span className="mui-mm-meta">
             {activeStationCount > 0 && <i className="mui-mm-live-dot" aria-hidden="true" />}
             <span>{L.linesSummary(resolvedLines.length, activeStationCount)}</span>
+            {approvalCount > 0 && <span>· {L.approvalsSummary(approvalCount)}</span>}
           </span>
         </div>
 
@@ -290,7 +281,7 @@ export function AgentMetroMap({
           <div className="mui-mm-scroll">
             <div
               className="mui-mm-rows"
-              style={{ minWidth: 136 + LEAD_W + Math.max(maxStationCols, 1) * COL_W + 20 }}
+              style={{ minWidth: `calc(var(--mui-mm-route-width) + ${LEAD_W + Math.max(maxStationCols, 1) * COL_W + 16}px)` }}
             >
               {resolvedLines.map((line, lineIdx) => {
                 const isDimmed = spotlightLineId !== null && spotlightLineId !== line.id;
@@ -300,15 +291,15 @@ export function AgentMetroMap({
                 const svgW = LEAD_W + Math.max(stCount, 1) * COL_W + 16;
                 const firstCx = stCount > 0 ? stationCenterX(0) : LEAD_W + 32;
                 const firstActive = stCount > 0 && isReached(line.stations[0].effectiveStatus);
-                const hasSharedAbove = sharedLineIndices.some((i) => i < lineIdx);
-                const hasSharedBelow = sharedLineIndices.some((i) => i > lineIdx);
+                const previous = resolvedLines[lineIdx - 1];
+                const following = resolvedLines[lineIdx + 1];
 
                 return (
                   <motion.div
                     key={line.id}
                     className={`mui-mm-row${isDimmed ? " is-dim" : ""}${isHighlighted ? " is-focus" : ""}`}
                     initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: isDimmed ? 0.36 : 1, y: 0 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={{
                       opacity: { duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT },
                       y: { duration: reduceMotion ? 0 : muiMotion.duration.slow, delay: reduceMotion ? 0 : Math.min(lineIdx, 8) * muiMotion.stagger, ease: EASE_OUT },
@@ -349,6 +340,29 @@ export function AgentMetroMap({
                     </div>
 
                     <div className="mui-mm-track-col" style={{ width: svgW }}>
+                      {/* Route each matching handoff through the gutter between captions.
+                          The vertical segment stretches with the tallest caption or approval. */}
+                      {line.stations.map((st, i) => {
+                        if (!st.shared || !following) return null;
+                        const target = following.stations.findIndex(peer => peer.shared && peer.id === st.id);
+                        if (target < 0) return null;
+                        const from = stationCenterX(i);
+                        const to = stationCenterX(target);
+                        const gutter = from + (target < i ? -1 : 1) * COL_W / 2;
+                        return (
+                          <span key={st.id} className="mui-mm-transfer" aria-hidden="true"
+                            style={{ left: gutter, top: TRACK_Y + 4 }}>
+                            <span style={{
+                              left: Math.min(from - gutter, 0), width: COL_W / 2,
+                              borderLeftWidth: from < gutter ? 2 : 0, borderRightWidth: from > gutter ? 2 : 0,
+                            }} />
+                            <span style={{
+                              left: Math.min(to - gutter, 0), width: Math.abs(to - gutter),
+                              borderLeftWidth: to < gutter ? 2 : 0, borderRightWidth: to > gutter ? 2 : 0,
+                            }} />
+                          </span>
+                        );
+                      })}
                       <div className="mui-mm-rail-strip" style={{ width: svgW, height: TRACK_H }}>
                         <svg
                           className="mui-mm-svg"
@@ -386,23 +400,9 @@ export function AgentMetroMap({
 
                             return (
                               <g key={st.id}>
-                                {st.shared && hasSharedAbove && (
-                                  <path
-                                    d={`M ${cx - 16} 0 V ${TRACK_Y - TURN_R} A ${TURN_R} ${TURN_R} 0 0 0 ${cx - 16 + TURN_R} ${TRACK_Y} H ${cx}`}
-                                    fill="none"
-                                    stroke="var(--mui-border-strong)"
-                                    strokeWidth={2}
-                                    strokeDasharray="3 3"
-                                  />
-                                )}
-                                {st.shared && (hasSharedBelow || resolvedLines.length === 1) && (
-                                  <path
-                                    d={`M ${cx} ${TRACK_Y} H ${cx + 16 - TURN_R} A ${TURN_R} ${TURN_R} 0 0 1 ${cx + 16} ${TRACK_Y + TURN_R} V ${resolvedLines.length === 1 ? 38 : TRACK_H}`}
-                                    fill="none"
-                                    stroke="var(--mui-border-strong)"
-                                    strokeWidth={2}
-                                    strokeDasharray="3 3"
-                                  />
+                                {st.shared && previous?.stations.some(peer => peer.shared && peer.id === st.id) && (
+                                  <path d={`M ${cx} -4 V ${TRACK_Y}`} fill="none"
+                                    stroke="var(--mui-faint)" strokeWidth={2} strokeDasharray="3 3" />
                                 )}
                                 {nextCx !== null && (
                                   <line
@@ -423,7 +423,7 @@ export function AgentMetroMap({
 
                         {/* Train micro-motion capsule gliding along the track into active stations */}
                         {line.stations.map((st, sIdx) => {
-                          if (st.effectiveStatus !== "active") return null;
+                          if (reduceMotion || st.effectiveStatus !== "active") return null;
                           const cx = stationCenterX(sIdx);
                           const startX = sIdx > 0 ? stationCenterX(sIdx - 1) + 16 : 18;
                           const endX = cx - 15;
@@ -439,20 +439,9 @@ export function AgentMetroMap({
                                 boxShadow: `0 0 0 2px var(--mui-panel), 0 0 10px ${line.resolvedColor}`,
                               }}
                               aria-hidden="true"
-                              initial={{ x: reduceMotion ? endX - 5 : travelStart, opacity: reduceMotion ? 1 : 0.35 }}
-                              animate={
-                                reduceMotion
-                                  ? { x: endX - 5, opacity: 1 }
-                                  : {
-                                      x: [travelStart, endX - 4, travelStart],
-                                      opacity: [0.45, 1, 0.45],
-                                    }
-                              }
-                              transition={
-                                reduceMotion
-                                  ? { duration: 0 }
-                                  : { duration: 2.2, repeat: Infinity, ease: "easeInOut" }
-                              }
+                              initial={{ x: travelStart, opacity: 0.35 }}
+                              animate={{ x: [travelStart, endX - 4, travelStart], opacity: [0.45, 1, 0.45] }}
+                              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
                             />
                           );
                         })}
@@ -601,6 +590,7 @@ export function AgentMetroMap({
 const css = `
 .mui-mm,.mui-mm *{box-sizing:border-box}
 .mui-mm{
+  container-type:inline-size;
   --mui-mm-line-0:#2f7cf6;
   --mui-mm-line-1:#8b5cf6;
   --mui-mm-line-2:#0891b2;
@@ -625,25 +615,27 @@ const css = `
 }
 
 .mui-mm-head{
-  display:flex;align-items:center;gap:8px;padding:11px 16px;
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:11px 16px;
   border-bottom:1px solid var(--mui-border);
 }
 .mui-mm-title{font-size:13px;font-weight:600}
 .mui-mm-meta{
-  margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+  margin-left:auto;display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px 6px;
   font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums;
 }
 .mui-mm-live-dot{
   width:6px;height:6px;border-radius:50%;background:var(--mui-blue);
 }
 @media (prefers-reduced-motion: no-preference){
-  .mui-mm-live-dot{animation:mui-mm-blink 1.5s ease-in-out infinite}
+  .mui-mm-live-dot{animation:mui-mm-blink 1.6s ease-in-out infinite}
 }
 @keyframes mui-mm-blink{0%,100%{opacity:1}50%{opacity:.35}}
 
 .mui-mm-empty{padding:24px 16px;text-align:center;color:var(--mui-faint);font-size:12.5px}
 
 .mui-mm-scroll{
+  --mui-mm-route-width:136px;
+  scroll-padding-inline-start:var(--mui-mm-route-width);
   overflow-x:auto;
   overscroll-behavior-x:contain;
   -webkit-overflow-scrolling:touch;
@@ -663,7 +655,7 @@ const css = `
 
 .mui-mm-line-col{
   position:sticky;left:0;z-index:3;
-  flex:none;width:136px;padding:11px 10px 11px 14px;
+  align-self:stretch;flex:none;width:var(--mui-mm-route-width);padding:5px 10px 5px 14px;
   background:inherit;
 }
 .mui-mm-route{
@@ -695,9 +687,22 @@ const css = `
   font-variant-numeric:tabular-nums;
 }
 
-.mui-mm-track-col{flex:none;padding:4px 16px 12px 0}
+@container (max-width:480px){
+  .mui-mm-scroll{--mui-mm-route-width:90px}
+  .mui-mm-line-col{padding-inline:4px}
+  .mui-mm-route{gap:5px;padding-inline:4px}
+  .mui-mm-route-name{white-space:normal;overflow-wrap:anywhere}
+  .mui-mm-meta{margin-left:0}
+}
+.mui-mm-track-col{position:relative;align-self:stretch;flex:none;padding:4px 16px 12px 0}
+.mui-mm-track-col:has(.mui-mm-transfer){padding-bottom:20px}
+.mui-mm-transfer{position:absolute;bottom:9px;pointer-events:none;color:var(--mui-faint)}
+.mui-mm-transfer::before{content:"";position:absolute;top:16px;bottom:0;border-left:2px dashed}
+.mui-mm-transfer span{position:absolute;border:0 dashed}
+.mui-mm-transfer span:first-child{top:0;height:16px;border-bottom-width:2px}
+.mui-mm-transfer span:last-child{top:100%;height:10px;border-top-width:2px}
 .mui-mm-rail-strip{position:relative}
-.mui-mm-svg{position:absolute;left:0;top:0;display:block;pointer-events:none}
+.mui-mm-svg{overflow:visible;position:absolute;left:0;top:0;display:block;pointer-events:none}
 
 .mui-mm-train{
   position:absolute;z-index:1;width:10px;height:6px;border-radius:99px;
@@ -753,7 +758,7 @@ const css = `
   background:var(--mui-amber-soft);
 }
 .mui-mm-dot.status-queued{
-  border:2px solid var(--mui-border-strong);
+  border:2px solid var(--mui-faint);
   background:var(--mui-panel);
 }
 .mui-mm-dot.status-approval{
@@ -794,10 +799,10 @@ const css = `
   display:inline-flex;align-items:center;height:16px;padding:0 6px;
   border-radius:99px;background:var(--mui-surface-2);
   border:1px solid var(--mui-border);
-  font-size:10px;font-weight:600;color:var(--mui-muted);line-height:1;
+  font-size:11.5px;font-weight:600;color:var(--mui-muted);line-height:1;
 }
 .mui-mm-st-detail{
-  max-width:100%;font-size:11px;line-height:1.3;color:var(--mui-muted);
+  max-width:100%;font-size:12px;line-height:1.3;color:var(--mui-muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   font-variant-numeric:tabular-nums;
 }
@@ -806,7 +811,7 @@ const css = `
 .mui-mm-approve-wrap .mui-action-error{display:block;margin:4px 0;font-size:12px}
 .mui-mm-approve-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:4px;
-  min-height:24px;padding:0 9px;border-radius:7px;
+  min-height:30px;padding:0 9px;border-radius:7px;
   border:1px solid color-mix(in srgb,var(--mui-amber) 48%,var(--mui-border));
   background:var(--mui-amber-soft);color:var(--mui-text);
   font:600 11.5px/1 var(--mui-font);cursor:pointer;
@@ -845,7 +850,7 @@ const css = `
   background:var(--mui-amber-soft);color:var(--mui-amber);
 }
 .mui-mm-leg-dot.queued{
-  border:1.8px solid var(--mui-border-strong);background:var(--mui-panel);
+  border:1.8px solid var(--mui-faint);background:var(--mui-panel);
 }
 .mui-mm-leg-dot.shared-ring{
   width:13px;height:13px;border:1.6px solid var(--mui-text);

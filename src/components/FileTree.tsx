@@ -506,11 +506,11 @@ const css = `
 .mui-ft-chevron.open{transform:rotate(90deg)}
 .mui-ft-chevron-spacer{flex:none;width:13px}
 .mui-ft-folder{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;color:var(--mui-blue)}
-.mui-ft-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font:700 8.5px var(--mui-mono);letter-spacing:-.02em}
+.mui-ft-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font:700 11px var(--mui-mono);letter-spacing:-.02em}
 .mui-ft-badge.ts{background:rgba(47,124,246,.14);color:var(--mui-blue)}
-.mui-ft-badge.tsx{background:rgba(20,184,166,.14);color:#0d9488}
-.mui-ft-badge.js{background:rgba(245,158,11,.16);color:#d97706}
-.mui-ft-badge.jsx{background:rgba(20,184,166,.14);color:#0d9488}
+.mui-ft-badge.tsx{background:rgba(20,184,166,.14);color:#09665f}
+.mui-ft-badge.js{background:rgba(245,158,11,.16);color:var(--mui-amber)}
+.mui-ft-badge.jsx{background:rgba(20,184,166,.14);color:#09665f}
 [data-theme="dark"] .mui-ft-badge.tsx,[data-theme="dark"] .mui-ft-badge.jsx{color:#2dd4bf}
 [data-theme="dark"] .mui-ft-badge.js{color:#fbbf24}
 .mui-ft-badge.css{background:var(--mui-purple-soft);color:var(--mui-purple)}

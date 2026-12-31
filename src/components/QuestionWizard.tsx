@@ -516,14 +516,14 @@ const css = `
   flex:1;height:6px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);cursor:pointer;
   position:relative;transition:background var(--mui-dur-base);
 }
-.mui-qw-dot::after{content:"";position:absolute;inset:-8px 0}
+.mui-qw-dot::after{content:"";position:absolute;inset:-10px 0}
 .mui-qw-dot.done{background:color-mix(in srgb,var(--mui-qw-accent) 45%,var(--mui-surface-2))}
 .mui-qw-dot.current{background:var(--mui-qw-accent)}
 .mui-qw-dot:disabled{cursor:default}
 
 .mui-qw-stage{padding:14px 15px 4px;overflow:hidden}
 .mui-qw-q{margin:0;font:600 15px/1.4 var(--mui-font);color:var(--mui-text);outline:none}
-.mui-qw-req{margin-left:8px;padding:1px 6px;border-radius:5px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:10.5px;font-weight:600;vertical-align:middle}
+.mui-qw-req{margin-left:8px;padding:1px 6px;border-radius:5px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:600;vertical-align:middle}
 .mui-qw-desc{margin:4px 0 0;color:var(--mui-muted);font-size:13px}
 
 .mui-qw-opts{display:flex;flex-direction:column;gap:7px;margin-top:12px}
@@ -546,7 +546,7 @@ const css = `
 .mui-qw-kbd{
   flex:none;align-self:center;min-width:20px;height:20px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--mui-border);border-bottom-width:2px;border-radius:5px;background:var(--mui-surface);
-  color:var(--mui-muted);font:600 10.5px/1 var(--mui-mono);
+  color:var(--mui-muted);font:600 11.5px/1 var(--mui-mono);
 }
 
 .mui-qw-free{

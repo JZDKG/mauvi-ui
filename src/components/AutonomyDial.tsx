@@ -491,7 +491,7 @@ const css = `
   border-radius:99px;
   background:var(--mui-panel);
   border:1px solid var(--mui-border);
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   color:var(--mui-muted);
   white-space:nowrap;

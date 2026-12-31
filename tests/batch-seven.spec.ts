@@ -108,3 +108,62 @@ test("quota omits invalid limits and expires its countdown", async ({ page }) =>
   await update(page, { quota: { ...quota, limit: 0 } });
   await expect(page.locator(".mui-cu-quota")).toHaveCount(0);
 });
+
+test("metro only links matching adjacent handoffs and separates active from approval", async ({ page }) => {
+  const handoff = { id: "spec", label: "Spec", shared: true, status: "done" };
+  const work = { id: "work", label: "Work", status: "active" };
+  const first = { id: "a", name: "Research", stations: [handoff, work] };
+  const second = { id: "b", name: "Code", stations: [lines[0].stations[0], handoff] };
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mount(page, "AgentMetroMap", { lines: [first, second] }, ["onApprove"]);
+  const meta = page.locator(".mui-mm-meta");
+  await expect(meta).toContainText("1 active");
+  await expect(meta).toContainText("1 pending approval");
+  await expect(page.locator(".mui-mm-transfer")).toHaveCount(1);
+  await expect(page.locator(".mui-mm-train")).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".mui-mm-train")).toHaveCount(0);
+  await page.locator(".mui-mm-approve-btn").click();
+  await expect(meta).not.toContainText("pending approval");
+  await expect(meta).toContainText("1 active");
+  await update(page, { lines: [first, { ...second, stations: [{ ...handoff, id: "pr" }] }] });
+  await expect(page.locator(".mui-mm-transfer")).toHaveCount(0);
+  await expect(page.locator(".mui-mm-shared-ring")).toHaveCount(2);
+});
+
+test("search queries fold independently and retain state by id through reorder and summary", async ({ page }) => {
+  const sources = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i), title: "Reference " + i, domain: "a".repeat(60) + ".example",
+  }));
+  const queries = ["Alpha", "Beta", "Empty"].map((query, i) => ({
+    id: query, query, status: "done", sources: i === 2 ? [] : sources.slice(0, i ? 1 : 12),
+  }));
+  await page.setViewportSize({ width: 320, height: 660 });
+  await mount(page, "WebSearchTrail", { queries }, ["onToggle"]);
+  const alpha = page.getByRole("button", { name: /Alpha/ });
+  const beta = page.getByRole("button", { name: /Beta/ });
+  await expect(page.locator("button.mui-wst-query-line")).toHaveCount(2);
+  const list = page.locator(".mui-wst-item").filter({ has: alpha }).locator(".mui-wst-disclosure");
+  await expect(alpha).toHaveAccessibleName(/Alpha\s*12\s*sources/);
+  await expect(list.locator(".mui-wst-chip")).toHaveCount(12);
+  expect(await list.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await alpha.press("Enter");
+  await alpha.press("Space");
+  await alpha.press("Enter");
+  await expect(alpha).toBeFocused();
+  await expect(alpha).toHaveAttribute("aria-expanded", "false");
+  await expect(list).toBeHidden();
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  await update(page, { queries: [...queries].reverse() });
+  await expect(alpha).toHaveAttribute("aria-expanded", "false");
+  expect(await events(page)).toEqual([]);
+  await page.locator(".mui-wst-fold-btn").click();
+  await page.locator(".mui-wst-summary-bar").click();
+  await expect(alpha).toHaveAttribute("aria-expanded", "false");
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await alpha.press("Space");
+  await expect(list).toBeVisible();
+  await expect(list).toHaveCSS("transition-duration", "0s");
+  expect(await events(page)).toEqual([["onToggle", true], ["onToggle", false]]);
+});

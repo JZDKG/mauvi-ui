@@ -328,6 +328,7 @@ const css = `
 .mui-ma{display:flex;align-items:center;gap:6px;height:36px}
 .mui-ma-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-ma-btn{position:relative;display:grid;place-items:center;min-width:26px;min-height:26px;padding:3px;border:0;border-radius:7px;background:none;color:var(--mui-icon);cursor:pointer;font:inherit;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+@media (pointer:coarse),(max-width:600px){.mui-ma-btn{min-width:32px;min-height:32px}}
 .mui-ma-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-btn:active{transform:scale(.97)}
 .mui-ma-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}

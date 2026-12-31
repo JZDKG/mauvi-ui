@@ -77,7 +77,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `ExecutorCard` | CLI 执行器生命周期卡：五态动画状态胶囊与图标、等宽路径/版本行、模型与沙箱可用性标签、弹簧启停开关、带加载动画的探测与自检及诊断结果行 |
 | `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
 | `AgentMetroMap` | 多 Agent 地铁图：每 Agent 一条线、步骤是站、双环交接站、有人审批站，hover 其他线变灰 |
-| `WebSearchTrail` | 搜索轨迹：query 沿 rail 落下、来源 chip 扇形展开、完成折叠成一行摘要 |
+| `WebSearchTrail` | 每次查询的来源可单独展开和收起，也可将整组搜索记录折叠为一行摘要 |
 | `AttachmentTray` | 附件托盘：tile 落入+上传环、解析 shimmer、截断徽标、重试/移除、n/max 计数 |
 | `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
 

@@ -659,8 +659,8 @@ const css = `
   display:flex;
   align-items:center;
   gap:6px;
-  height:28px;
-  padding:0 4px 0 9px;
+  min-height:32px;
+  padding:0 2px 0 9px;
   border:1px solid var(--mui-border);
   border-radius:8px;
   background:var(--mui-bg);
@@ -675,8 +675,8 @@ const css = `
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:22px;
-  height:22px;
+  width:28px;
+  height:28px;
   padding:0;
   border:0;
   border-radius:6px;
@@ -773,7 +773,7 @@ const css = `
   overflow:hidden;
   transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),background-color var(--mui-dur-base) var(--mui-ease-out);
 }
-.mui-bp-sk-search .has-val{color:var(--mui-text);font-family:var(--mui-mono);font-size:10.5px}
+.mui-bp-sk-search .has-val{color:var(--mui-text);font-family:var(--mui-mono);font-size:11.5px}
 
 .mui-bp-sk-hero{margin-top:11px;display:flex;flex-direction:column;gap:6px;padding:0 2px}
 .mui-bp-sk-bar{display:block;height:6px;border-radius:99px;background:var(--mui-surface-2)}
@@ -802,7 +802,7 @@ const css = `
 .mui-bp-sk-card.is-visited{border-color:color-mix(in srgb,var(--mui-blue) 36%,var(--mui-border))}
 .mui-bp-sk-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .mui-bp-sk-card-title{font-size:11.5px;font-weight:600;color:var(--mui-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mui-bp-sk-card-meta{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:10.5px/1.4 var(--mui-mono);color:var(--mui-muted)}
+.mui-bp-sk-card-meta{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:11.5px/1.4 var(--mui-mono);color:var(--mui-muted)}
 .mui-bp-sk-lines{margin-top:8px;display:flex;flex-direction:column;gap:5px}
 
 .mui-bp-sk-check{
@@ -942,9 +942,7 @@ const css = `
   min-width:0;
   font-weight:550;
   color:var(--mui-text);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
+  overflow-wrap:anywhere;
 }
 .mui-bp-step-time{
   flex:none;
@@ -1044,6 +1042,8 @@ const css = `
   .mui-bp-cursor-tag{position:absolute;right:100%;margin-right:2px}
 }
 @container mui-bp (max-width:360px){
+  .mui-bp-caption{flex-wrap:wrap;justify-content:space-between;row-gap:4px}
+  .mui-bp-step-label{order:1;flex-basis:100%}
   .mui-bp-chrome{flex-wrap:wrap;justify-content:space-between;row-gap:6px}
   .mui-bp-omnibox{order:1;flex-basis:100%}
   .mui-bp-sk-grid{gap:6px}

@@ -564,7 +564,7 @@ const css = `
 .mui-pe-subhead{padding:10px 14px 4px}
 .mui-pe-micro{
   display:block;
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;

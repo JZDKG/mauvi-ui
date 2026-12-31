@@ -192,27 +192,6 @@ export function AgentHealthCard({
         ? "var(--mui-amber)"
         : "var(--mui-red)";
 
-  const tipLeftPct =
-    activeBar !== null && runs.length > 0
-      ? ((activeBar + 0.5) / runs.length) * 100
-      : 50;
-  const tipShift =
-    activeBar === null || runs.length <= 1
-      ? "-50%"
-      : activeBar === 0
-        ? "0%"
-        : activeBar === runs.length - 1
-          ? "-100%"
-          : "-50%";
-  const tipPosLeft =
-    activeBar === null || runs.length <= 1
-      ? "50%"
-      : activeBar === 0
-        ? "0%"
-        : activeBar === runs.length - 1
-          ? "100%"
-          : `${tipLeftPct}%`;
-
   return (
     <MotionConfig reducedMotion="user">
       <motion.div
@@ -302,7 +281,7 @@ export function AgentHealthCard({
                   id={activeTipId}
                   role="tooltip"
                   className="mui-ahc-tooltip"
-                  style={{ left: tipPosLeft, x: tipShift }}
+                  style={{ left: "50%", x: "-50%" }}
                   initial={reduceMotion ? false : { opacity: 0, y: 3, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 2, scale: 0.97 }}
@@ -311,7 +290,7 @@ export function AgentHealthCard({
                   onMouseLeave={() => scheduleHide(activeBar)}
                 >
                   <strong>
-                    {activeRun.label ? `${activeRun.label} · ` : ""}
+                    {activeRun.label || L.runFallbackLabel(activeBar + 1)} ·{" "}
                     {runLabels[activeRun.status]}
                   </strong>
                   {activeRun.detail && <span>{activeRun.detail}</span>}
@@ -333,6 +312,7 @@ export function AgentHealthCard({
                     onMouseEnter={() => { cancelHide(); setActiveBar(i); }}
                     onMouseLeave={() => scheduleHide(i)}
                     onFocus={() => { cancelHide(); setActiveBar(i); }}
+                    onClick={() => { cancelHide(); setActiveBar(i); }}
                     onBlur={() => scheduleHide(i)}
                   >
                     <motion.span
@@ -445,15 +425,15 @@ const css = `
 .mui-ahc-legend i.failed{background:var(--mui-red)}
 .mui-ahc-empty{margin-top:8px;padding:12px;border:1px dashed var(--mui-border-strong);border-radius:10px;font-size:12.5px;color:var(--mui-muted);text-align:center}
 .mui-ahc-bars-wrap{position:relative;margin-top:8px}
-.mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;min-height:32px}
-.mui-ahc-bar-btn{position:relative;flex:1;min-width:0;min-height:32px;display:flex;align-items:flex-end;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;transition:opacity var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ahc-bars{display:flex;align-items:flex-end;gap:4px;min-height:32px;overflow-x:auto;scrollbar-width:thin;scroll-snap-type:x proximity;scroll-padding-inline:4px;padding:4px;margin:-4px}
+.mui-ahc-bar-btn{position:relative;flex:1;min-width:24px;scroll-snap-align:start;min-height:32px;display:flex;align-items:flex-end;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer;transition:opacity var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ahc-bar-btn.is-dimmed{opacity:.42}
 .mui-ahc-bar-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px;z-index:2}
 .mui-ahc-bar{display:block;width:100%;height:28px;border-radius:4px;transform-origin:bottom center}
 .mui-ahc-bar.success{background:var(--mui-green)}
 .mui-ahc-bar.retry{background:var(--mui-amber);height:20px}
 .mui-ahc-bar.failed{background:var(--mui-red);height:14px}
-.mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:220px;padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;z-index:10;box-shadow:var(--mui-shadow)}
+.mui-ahc-tooltip{position:absolute;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;width:max-content;max-width:min(100%,260px);overflow-wrap:anywhere;padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);font:inherit;font-size:11.5px;line-height:1.45;text-align:left;white-space:normal;z-index:10;box-shadow:var(--mui-shadow)}
 .mui-ahc-tooltip span{opacity:.8}
 .mui-ahc-errors-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;margin-top:14px;padding:6px 0;border:0;border-top:1px solid var(--mui-border);background:transparent;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform .12s ease-out}
 .mui-ahc-errors-toggle:hover{color:var(--mui-muted)}

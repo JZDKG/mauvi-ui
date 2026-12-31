@@ -357,7 +357,7 @@ const css = `
   border-radius:6px;
   background:var(--mui-surface-2);
   color:var(--mui-muted);
-  font-size:10.5px;
+  font-size:11.5px;
   font-weight:600;
   letter-spacing:.06em;
   text-transform:uppercase;
@@ -413,12 +413,12 @@ const css = `
 .mui-ns-action:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
 .mui-ns-close{
   position:absolute;
-  top:12px;
-  right:12px;
+  top:9px;
+  right:9px;
   display:grid;
   place-items:center;
-  min-width:26px;
-  min-height:26px;
+  min-width:32px;
+  min-height:32px;
   border:0;
   border-radius:7px;
   background:none;

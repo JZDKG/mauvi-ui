@@ -589,8 +589,8 @@ const css = `
 }
 .mui-ex-switch{
   position:relative;
-  width:38px;
-  height:22px;
+  width:40px;
+  height:24px;
   padding:0;
   border:0;
   border-radius:99px;
@@ -603,8 +603,8 @@ const css = `
 .mui-ex-switch:active{transform:scale(.97)}
 .mui-ex-switch i{
   position:absolute;
-  top:3px;
-  left:3px;
+  top:4px;
+  left:4px;
   width:16px;
   height:16px;
   border-radius:50%;
@@ -637,7 +637,7 @@ const css = `
 .mui-ex-key{
   width:68px;
   flex:none;
-  font-size:10.5px;
+  font-size:12px;
   font-weight:600;
   letter-spacing:.05em;
   text-transform:uppercase;

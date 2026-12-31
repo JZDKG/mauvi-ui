@@ -81,7 +81,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `ExecutorCard` | CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row |
 | `McpServerCard` | MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result |
 | `AgentMetroMap` | Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines |
-| `WebSearchTrail` | Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary |
+| `WebSearchTrail` | Search history with independently collapsible source lists and a one-line summary |
 | `AttachmentTray` | Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter |
 | `EffortSlider` | Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes |
 

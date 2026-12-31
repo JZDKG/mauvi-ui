@@ -635,8 +635,8 @@ export function PlanWorkbench({
                     )}
 
                     {it.conflictFiles && it.conflictFiles.length > 0 && it.status !== "merged" && it.status !== "discarded" && (
-                      <div className="mui-pw-conflicts">
-                        <span className="mui-pw-micro">{L.conflictsHeading(it.conflictFiles.length)}</span>
+                      <details className="mui-pw-conflicts" open={it.conflictFiles.length <= 2}>
+                        <summary className="mui-pw-micro">{L.conflictsHeading(it.conflictFiles.length)}</summary>
                         <ul className="mui-pw-files">
                           {it.conflictFiles.map((f) => (
                             <li key={f} className="mui-pw-file" aria-label={L.conflictFileAria(f)}>
@@ -645,7 +645,7 @@ export function PlanWorkbench({
                             </li>
                           ))}
                         </ul>
-                      </div>
+                      </details>
                     )}
 
                     {actions.length > 0 && <div className="mui-pw-actions">{actions}</div>}
@@ -697,8 +697,8 @@ const css = `
 .mui-pw-paused{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:var(--mui-amber-soft);color:var(--mui-pw-amber-text);font-size:12px;font-weight:500;overflow:hidden}
 
 .mui-pw-dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:var(--mui-faint);flex:none}
-.running .mui-pw-dot{background:var(--mui-blue);animation:mui-pw-pulse 1.4s ease-in-out infinite}
-.verifying .mui-pw-dot{background:var(--mui-purple);animation:mui-pw-pulse 1.4s ease-in-out infinite}
+.running .mui-pw-dot{background:var(--mui-blue);animation:mui-pw-pulse 1.6s ease-in-out infinite}
+.verifying .mui-pw-dot{background:var(--mui-purple);animation:mui-pw-pulse 1.6s ease-in-out infinite}
 .review .mui-pw-dot{background:var(--mui-amber)}
 .merged .mui-pw-dot{background:var(--mui-green)}
 .failed .mui-pw-dot{background:var(--mui-red)}
@@ -747,15 +747,18 @@ const css = `
 }
 .mui-pw-cmd svg{flex:none}
 .mui-pw-cmd code{min-width:0;font:12px/1.4 var(--mui-mono);color:var(--mui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mui-pw-conflicts{margin-top:8px}
-.mui-pw-micro{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mui-muted)}
+.mui-pw-conflicts{margin-top:6px}
+.mui-pw-conflicts summary{cursor:pointer;line-height:28px;border-radius:4px}
+.mui-pw-conflicts summary:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-pw-micro{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mui-muted)}
 .mui-pw-files{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px}
 .mui-pw-file{
   display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 7px;border-radius:6px;
   background:var(--mui-amber-soft);color:var(--mui-pw-amber-text);
   border:1px solid color-mix(in srgb,var(--mui-amber) 35%,transparent);font:11.5px/1.4 var(--mui-mono);
 }
-.mui-pw-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mui-pw-file svg{flex:none}
+.mui-pw-file span{overflow-wrap:anywhere}
 .mui-pw-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .mui-pw-btn{
   height:28px;padding:0 11px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-panel);

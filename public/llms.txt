@@ -77,4 +77,4 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [UsageChart](https://jzdkg.github.io/mauvi-ui/r/usage-chart.json): Usage chart: 7/30-day bars, line overlay, peak label
 - [VerificationReport](https://jzdkg.github.io/mauvi-ui/r/verification-report.json): Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence
 - [VoiceWaveform](https://jzdkg.github.io/mauvi-ui/r/voice-waveform.json): Voice dictation waveform: pulsing mic control, real-time rAF bars, timer, interim/final streaming transcript, replay & clear
-- [WebSearchTrail](https://jzdkg.github.io/mauvi-ui/r/web-search-trail.json): Web-search trail: queries drop in along a rail, source chips fan out on hover, collapses to a one-line summary
+- [WebSearchTrail](https://jzdkg.github.io/mauvi-ui/r/web-search-trail.json): Search history with independently collapsible source lists and a one-line summary
