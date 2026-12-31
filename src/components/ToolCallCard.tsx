@@ -355,7 +355,7 @@ const css = `
 .mui-tcc-json{margin:0;padding:14px 16px;background:var(--mui-surface);border:1px solid var(--mui-border);border-radius:12px;font-family:var(--mui-mono);font-size:12.5px;line-height:20px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--mui-text)}
 .mui-tcc-key{color:#404040} [data-theme="dark"] .mui-tcc-key{color:#d4d4d4}
 .mui-tcc-str{color:#036791} [data-theme="dark"] .mui-tcc-str{color:#38bdf8}
-.mui-tcc-num{color:#ea580c} [data-theme="dark"] .mui-tcc-num{color:#fb923c}
+.mui-tcc-num{color:#c2410c} [data-theme="dark"] .mui-tcc-num{color:#fb923c}
 .mui-tcc-kw{color:#7c3aed} [data-theme="dark"] .mui-tcc-kw{color:#a78bfa}
 .mui-tcc-showall{justify-self:start;margin-top:6px;min-height:24px;padding:0 2px;border:0;background:none;color:var(--mui-blue);font:inherit;font-size:12.5px;cursor:pointer;border-radius:4px;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-showall:hover{text-decoration:underline}

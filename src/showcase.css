@@ -120,6 +120,7 @@ a {
   background: var(--mui-surface-2);
 }
 .directory-trigger {
+  min-height: 40px;
   width: min(30vw, 310px);
   color: var(--mui-muted);
   padding: 6px 10px;
@@ -132,6 +133,7 @@ a {
   padding: 2px 6px;
   border-radius: 5px;
 }
+.installation,
 .directory {
   background: var(--mui-panel);
   color: var(--mui-text);
@@ -141,10 +143,11 @@ a {
   border: 1px solid var(--mui-border);
   box-shadow: 0 20px 64px #0e0b232a;
 }
+.installation::backdrop,
 .directory::backdrop {
   background: #13132e66;
 }
-html:has(.directory[open]) {
+html:has(:is(.directory, .installation)[open]) {
   overflow: hidden;
 }
 .directory-body {
@@ -179,8 +182,9 @@ html:has(.directory[open]) {
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-radius: 8px;
+  font-size: 15px;
   font-weight: 550;
 }
 .directory a span {
@@ -189,13 +193,18 @@ html:has(.directory[open]) {
   color: var(--mui-muted);
   text-align: right;
 }
+.directory a[aria-current] {
+  color: var(--accent);
+  background: var(--mui-surface);
+  box-shadow: inset 3px 0 var(--accent);
+}
 .directory a:hover,
 .directory a:focus-visible {
   background: var(--mui-surface-2);
 }
 .hero {
   text-align: center;
-  padding: clamp(42px, 6vw, 76px) 0 40px;
+  padding: 48px 0 36px;
 }
 .hero h1 {
   margin: 0 auto 16px;
@@ -225,7 +234,7 @@ html:has(.directory[open]) {
 }
 .hero-cta {
   padding: 0 17px;
-  height: 42px;
+  height: 44px;
   box-shadow: var(--mui-shadow-sm);
   font-size: 14px;
 }
@@ -237,11 +246,52 @@ html:has(.directory[open]) {
 .hero-cta.primary:hover {
   background: var(--accent);
 }
-.hero-demo {
+.installation-body {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.installation-head,
+.install-feedback {
   display: flex;
-  justify-content: center;
-  margin-top: 22px;
-  min-height: 30px;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.installation-head {
+  justify-content: space-between;
+}
+.installation h3 {
+  font-size: 18px;
+  margin: 0;
+}
+.installation code {
+  display: block;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--mui-surface-2);
+  font: 13px/1.65 var(--mui-mono);
+  user-select: all;
+}
+.install-feedback {
+  margin: 12px 0 18px;
+  border-bottom: 1px solid var(--mui-border);
+  padding-bottom: 18px;
+}
+.install-feedback span:empty {
+  display: none;
+}
+.installation ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 0;
+  list-style: none;
+}
+.installation a {
+  font: 13px/2 var(--mui-mono);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sec {
   padding: 34px 0 48px;
@@ -252,7 +302,6 @@ html:has(.directory[open]) {
   outline: none;
 }
 .section-heading {
-  justify-content: space-between;
   flex-wrap: wrap;
 }
 .section-heading h2 {
@@ -263,24 +312,37 @@ html:has(.directory[open]) {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.section-subtitle {
+  color: var(--mui-muted);
+  font-size: 14px;
+}
+.install-trigger {
+  background: none;
+  border: 0;
+  margin-left: auto;
+}
+.install-trigger,
 .view-source {
+  min-height: 40px;
+  min-width: 40px;
   gap: 5px;
   font-weight: 550;
   font-size: 13px;
   color: var(--accent);
   padding: 4px 0;
 }
+.install-trigger:hover,
 .view-source:hover {
   text-decoration: underline;
 }
 .sec-desc {
   color: var(--mui-muted);
-  margin: 8px 0 20px;
+  margin: 4px 0 18px;
   max-width: 790px;
 }
 .panel {
   position: relative;
-  padding: 48px 32px 56px;
+  padding: 32px 32px 60px;
   border: 1px solid var(--mui-border);
   border-radius: 18px;
   background:
@@ -302,13 +364,35 @@ html:has(.directory[open]) {
 .demo-placeholder {
   height: 170px;
 }
+.demo-caption {
+  position: absolute;
+  left: 16px;
+  bottom: 19px;
+  color: var(--mui-muted);
+  font-size: 12px;
+}
 .reset-btn {
   position: absolute;
   right: 12px;
-  bottom: 12px;
-  height: 28px;
+  bottom: 8px;
+  height: 40px;
   color: var(--mui-muted);
   font-size: 12px;
+}
+.doc-switch {
+  display: none;
+}
+.usage-wrap .mui-cb-code > code {
+  width: auto;
+}
+.usage-wrap .mui-cb-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.usage-wrap p {
+  color: var(--mui-muted);
+  font-size: 12px;
+  margin: 8px 2px 0;
 }
 .sec-grid {
   margin-top: 18px;
@@ -482,10 +566,14 @@ html:has(.directory[open]) {
     font-size: 16px;
   }
   .ghost-btn {
+    min-height: 40px;
     padding: 0 8px;
   }
+  .lang-switch .mui-seg-track .mui-seg-opt {
+    min-height: 34px;
+  }
   .directory-trigger {
-    width: 34px;
+    width: 40px;
     justify-content: center;
     padding: 6px;
     margin-left: auto;
@@ -497,11 +585,52 @@ html:has(.directory[open]) {
   .top-actions a {
     display: none;
   }
+  .section-heading {
+    gap: 8px;
+  }
+  .section-subtitle {
+    display: none;
+  }
+  .doc-switch {
+    display: flex;
+    gap: 12px;
+    margin: 10px 0;
+  }
+  .doc-switch button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    padding: 0 6px;
+    min-height: 40px;
+    font-weight: 550;
+    color: var(--mui-muted);
+  }
+  .doc-switch button[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: currentColor;
+  }
   .sec-grid {
     grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+  .sec-grid[data-doc="usage"] .props-wrap,
+  .sec-grid[data-doc="props"] .usage-wrap {
+    display: none;
   }
   .hero {
-    padding: 38px 0 28px;
+    padding: 30px 0 26px;
+  }
+  .hero h1 {
+    margin-bottom: 12px;
+  }
+  :lang(zh) .hero h1 {
+    font-size: clamp(26px, 7.4vw, 29px);
+  }
+  .hero p {
+    max-width: 23em;
+  }
+  .hero-actions {
+    margin-top: 18px;
   }
   .hero-cta {
     font-size: 13px;
@@ -509,10 +638,13 @@ html:has(.directory[open]) {
     gap: 6px;
   }
   .sec {
-    padding: 26px 0 32px;
+    padding: 16px 0 32px;
+  }
+  .sec-desc {
+    margin: 0 0 14px;
   }
   .panel {
-    padding: 30px 12px 52px;
+    padding: 18px 12px 58px;
   }
   .props th,
   .props td {
