@@ -1,0 +1,1 @@
+import{x as a,H as u,r as t,J as c}from"./index-OufRr5Iu.js";function f(o){const e=a(()=>u(o)),{isStatic:s}=t.useContext(c);if(s){const[,n]=t.useState(o);t.useEffect(()=>e.on("change",n),[])}return e}export{f as u};
