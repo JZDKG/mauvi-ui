@@ -1,6 +1,6 @@
 # Mauvi UI
 
-> 52 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` on any ancestor. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
+> 53 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` on any ancestor. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
 
 ## Install
 
@@ -39,6 +39,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [AgentMetroMap](https://jzdkg.github.io/mauvi-ui/r/agent-metro-map.json): Follow trains across shared stations and approve or reject a handoff on the map.
 - [AgentPlan](https://jzdkg.github.io/mauvi-ui/r/agent-plan.json): Execution plan: drag to reorder, double-click to rename, progress bar
 - [AgentQueue](https://jzdkg.github.io/mauvi-ui/r/agent-queue.json): Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth.
+- [AgentSteering](https://jzdkg.github.io/mauvi-ui/r/agent-steering.json): Queue instructions, interrupt a step and track pickup during a run.
 - [AgentTree](https://jzdkg.github.io/mauvi-ui/r/agent-tree.json): Follow live branches, roll up cost and resolve requests or failures on a card.
 - [ApprovalCard](https://jzdkg.github.io/mauvi-ui/r/approval-card.json): Action preview with risk level, in-card shortcuts, countdown and optional undo
 - [ArtifactPreview](https://jzdkg.github.io/mauvi-ui/r/artifact-preview.json): Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand
