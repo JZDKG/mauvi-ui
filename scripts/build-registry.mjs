@@ -74,7 +74,7 @@ output("registry.json", JSON.stringify(catalog, null, 2) + "\n");
 const lines = [
   "# Mauvi UI",
   "",
-  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` on any ancestor. UI strings default to English and are overridable via an optional \`labels\` prop on every component.`,
+  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` on any ancestor. Use the \`labels\` prop where available. The interactive agent views and prompt editor accept \`locale="en"\` or \`locale="zh"\`.`,
   "",
   "## Install",
   "",
@@ -97,6 +97,8 @@ const lines = [
   `- [Live demo](${SITE}/?lang=en): every component interactive, with props and code`,
   `- [GitHub](${REPO})`,
   `- [Registry catalog](${SITE}/r/registry.json)`,
+  `- [Interactive agent examples](${REPO}/blob/main/src/AgentDemos.tsx) use local sample data. Pass jobs and workers for AgentQueue, a nested root for TraceWaterfall, a root with a task for AgentTree, or stations and lines for AgentMetroMap.`,
+  `- [ChatComposer demo](${SITE}/?lang=en#components/chat-composer) supports plans, folders, apps, permissions and model selection. Use onSubmitPrompt for the full context or onSend for text and model ID.`,
   "",
   "## Components",
   "",
