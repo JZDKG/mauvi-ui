@@ -1,0 +1,1 @@
+import{x as a,J as u,r as t,K as c}from"./index-DwnWy8i6.js";function f(o){const e=a(()=>u(o)),{isStatic:s}=t.useContext(c);if(s){const[,n]=t.useState(o);t.useEffect(()=>e.on("change",n),[])}return e}export{f as u};
