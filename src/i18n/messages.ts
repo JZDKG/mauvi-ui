@@ -2496,7 +2496,7 @@ const en: ShowcaseMessages = {
   },
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
-    note: "Inspired by affectUI's exploration of agent interfaces. Original implementation with an independent visual language.",
+    note: "The agent views and prompt editor reference Affect UI’s public demos.",
   },
 };
 
@@ -5396,7 +5396,7 @@ const zh: ShowcaseMessages = {
   componentLabels: zhComponentLabels,
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
-    note: "灵感来自 affectUI 的 Agent 界面探索；本库为原创实现，视觉语言独立设计。",
+    note: "Agent 视图和输入框参考了 Affect UI 的公开演示。",
   },
 };
 

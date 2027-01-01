@@ -14,9 +14,11 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 ## Interactive agent demos
 
+[Agent Tree](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-tree) · [Agent Queue](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-queue) · [Trace Waterfall](https://jzdkg.github.io/mauvi-ui/?lang=en#components/trace-waterfall) · [Agent Metro Map](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-metro-map)
+
 Choose Affect UI in the preview style selector to compare the four agent views. For a standalone light preview, load `examples/agent-reference.css` and wrap the view in an element with `data-agent-tones="reference"`. See the [interaction checks and measurements](./AGENT-VIEWS-QA.zh-CN.md) (Chinese).
 
-Open `#components/chat-composer` for the prompt editor. `onSubmitPrompt(text, model, context)` carries the mode, folder, connected app IDs and plan flag. `onSend(text, modelId)` remains available. Use one submission callback to avoid sending twice. `variant="classic"` keeps the MCP and context toolbar.
+Open the [prompt editor](https://jzdkg.github.io/mauvi-ui/?lang=en#components/chat-composer) or read the [interaction notes](./CHAT-COMPOSER-QA.zh-CN.md) (Chinese). `onSubmitPrompt(text, model, context)` carries the mode, folder, connected app IDs and plan flag. `onSend(text, modelId)` remains available. Use one submission callback to avoid sending twice. `variant="classic"` keeps the MCP and context toolbar.
 
 The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall, `root.task` for AgentTree and top-level `stations` for AgentMetroMap. The original prop shapes continue to select the original views. Supply stable IDs and update the data after actions. The gallery uses local sample jobs, simulated dictation and file metadata. The host owns permissions, model execution, speech recognition and app authorization.
 
@@ -24,7 +26,7 @@ The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall,
 
 Not on npm yet. Three ways to get a component (React 19 required):
 
-**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
+**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -32,7 +34,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
 
-**2. Copy the file** — take what you need from `src/components/`, together with the shared `shared.ts`, `icons.tsx` and, when imported, `agent-ui.tsx`. One file per component, styles included. Components with richer motion need `npm install motion`.
+**2. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
 
 **3. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
@@ -190,7 +192,7 @@ Plus `stagger` (0.04s per item), `rise` (6px), `blur` (4px) and `press` (scale 0
 
 ## Acknowledgements
 
-Inspired by [affectUI](https://www.affectui.com)'s exploration of agent interfaces. This library is an **original implementation**: no source code copied, no paid component designs replicated — only generic interface patterns such as tool-call cards and approval inboxes, with independent visual design and code.
+The interactive agent views and prompt editor use [Affect UI](https://www.affectui.com/) as a visual and interaction reference. The examples include sample data and SVG geometry from public demos. Brand marks belong to their respective owners. See the [Inter license](public/fonts/Inter-LICENSE.txt) and [icon credits](src/components/agent-ui.tsx).
 
 ## License
 

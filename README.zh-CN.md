@@ -10,7 +10,9 @@
 
 ## 交互演示与接入
 
-进入 `#components/chat-composer` 试用输入框。`onSubmitPrompt(text, model, context)` 返回模型对象及审批模式、工作目录、应用 ID 和计划模式。仍可使用原来的 `onSend(text, modelId)`，提交逻辑任选其一，避免重复发送。`variant="classic"` 保留 MCP 和上下文工具栏。
+[协作树](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-tree) · [任务队列](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-queue) · [调用瀑布图](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/trace-waterfall) · [地铁图](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-metro-map)
+
+试用 [Agent 输入框](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/chat-composer)，查看[交互状态对照](./CHAT-COMPOSER-QA.zh-CN.md)。`onSubmitPrompt(text, model, context)` 返回模型对象及审批模式、工作目录、应用 ID 和计划模式。仍可使用原来的 `onSend(text, modelId)`，提交逻辑任选其一，避免重复发送。`variant="classic"` 保留 MCP 和上下文工具栏。
 
 新版 AgentQueue 使用 `jobs`，TraceWaterfall 使用嵌套 `root`，AgentTree 使用 `root.task`，AgentMetroMap 使用顶层 `stations`。传入原有数据结构时仍显示旧视图。请保留稳定 ID，处理回调后更新数据。演示使用本地模拟任务、示例转写和文件元数据。权限校验、模型请求、语音识别及应用授权由宿主实现。
 
@@ -20,7 +22,7 @@
 
 尚未发布到 npm。三种获取方式（需要 React 19）：
 
-**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -28,7 +30,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
 
-**2. 直接复制**——复制 `src/components/` 下需要的组件文件（连同公共文件 `shared.ts`、`icons.tsx` 及按需引入的 `agent-ui.tsx`），一个组件一个文件，样式内含。带丰富动效的组件另行 `npm install motion`。
+**2. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
 
 **3. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
@@ -200,7 +202,7 @@ npm pack           # prepack 自动构建组件库
 
 ## 致谢
 
-灵感来自 [affectUI](https://www.affectui.com) 对 Agent 界面的探索。本库为**原创实现**：未复制其源码，未复刻其付费组件设计，仅借鉴「工具调用卡片、审批收件箱」等通用界面模式，视觉与代码均独立设计。
+Agent 视图和输入框的视觉与交互参考了 [Affect UI](https://www.affectui.com/)，部分示例数据和 SVG 图形取自公开演示。品牌标识归各自权利人所有。另见 [Inter 字体许可](public/fonts/Inter-LICENSE.txt)和[图标来源](src/components/agent-ui.tsx)。
 
 ## License
 
