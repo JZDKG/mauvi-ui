@@ -5,6 +5,7 @@ import * as ui from "../dist-lib/index.js";
 import { events, fixture } from "./helpers";
 
 const samples: Record<string, Record<string, unknown>> = {
+  ReasoningSummary: { text: "Checking limits" },
   AgentSteering: { targetId: "run", title: "Build", model: "Agent", elapsedMs: 0, status: "running", steps: [] },
   AgentMetroMap: { lines: [{ id: "r", name: "Review", stations: [{ id: "g", label: "Gate", status: "approval" }] }] },
   WebSearchTrail: { queries: [{ id: "q", query: "Search", status: "done", sources: [] }] },
@@ -45,7 +46,7 @@ const samples: Record<string, Record<string, unknown>> = {
 };
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`all 53 components hydrate with ${reducedMotion}`, async ({ page }) => {
+  test(`all 54 components hydrate with ${reducedMotion}`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (message) => {
@@ -59,11 +60,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         const props = samples[name] ?? {};
         return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
       });
-    expect(cases).toHaveLength(53);
+    expect(cases).toHaveLength(54);
     await page.evaluate((inputs) => {
       for (const { name, html, props } of inputs) window.hydrate(name, html, props);
     }, cases);
-    await expect(page.locator("main > div")).toHaveCount(53);
+    await expect(page.locator("main > div")).toHaveCount(54);
     await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);
     await page.getByRole("button", { name: "Approve", exact: true }).first().focus();
     await page.locator(".mui-ac-btn.primary").press("Enter");

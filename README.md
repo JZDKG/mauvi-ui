@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**53 open-source React components for AI agent interfaces.**
+**54 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -23,6 +23,8 @@ Open the [prompt editor](https://jzdkg.github.io/mauvi-ui/?lang=en#components/ch
 The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall, `root.task` for AgentTree and top-level `stations` for AgentMetroMap. The original prop shapes continue to select the original views. Supply stable IDs and update the data after actions. The gallery uses local sample jobs, simulated dictation and file metadata. The host owns permissions, model execution, speech recognition and app authorization.
 
 [Agent Steering comparison](./AGENT-STEERING-QA.zh-CN.md) covers 56 interaction states and 932 frame pairs. Open `/?lang=en#components/agent-steering` locally to try the receipt, rejection and target-change examples.
+
+[Reasoning Summary comparison](./REASONING-SUMMARY-QA.zh-CN.md) includes frame measurements and interaction checks. Open `/?lang=en#components/reasoning-summary` locally to try the model breakdown, streaming summary and compact preview.
 
 ## Install
 
@@ -68,6 +70,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `ModelPicker` | Model picker: search, recommended group, speed/price tags, keyboard nav |
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Command palette: ⌘K, fuzzy search, grouped commands |
+| `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
 | `AgentSteering` | Queue instructions, interrupt a step and track pickup during a run. |
 | `AgentQueue` | Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth. |
 | `AgentHealthCard` | Health card: success rate, latency, error rate, recent-run strip |

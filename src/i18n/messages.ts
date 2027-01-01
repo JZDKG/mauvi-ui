@@ -144,6 +144,7 @@ export type SectionId =
   | "model-picker"
   | "diff-view"
   | "command-menu"
+  | "reasoning-summary"
   | "agent-steering"
   | "agent-queue"
   | "agent-health-card"
@@ -582,7 +583,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "53 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "54 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -614,6 +615,7 @@ const en: ShowcaseMessages = {
         { id: "agent-handoff", label: "Handoff" },
         { id: "context-usage", label: "Context" },
         { id: "cost-card", label: "Cost" },
+        { id: "reasoning-summary", label: "Reasoning" },
         { id: "agent-steering", label: "Steering" },
         { id: "agent-queue", label: "Queue" },
         { id: "agent-health-card", label: "Health" },
@@ -670,7 +672,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "53 open-source components. Install what you need or copy the source.",
+    subtitle: "54 open-source components. Install what you need or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -976,6 +978,17 @@ const en: ShowcaseMessages = {
         ["open / onOpenChange", "boolean / callback", "Controlled open state"],
       ],
       code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// Toggles globally on ⌘K / Ctrl+K`,
+    },
+    "reasoning-summary": {
+      subtitle: "Reasoning summary",
+      desc: "Explore time by activity and model, inspect sources or expand a streaming summary.",
+      props: [
+        ["text / streaming / compact", "string / boolean / boolean", "Displayable summary, live mode and compact preview"],
+        ["steps / models / totalMs", "ReasoningStep[] / ReasoningModel[] / number", "Elapsed steps and model details, keyed by stable IDs"],
+        ["sources / sourceCount / evidence", "ReasoningSource[] / number / string", "Source rows, total count and optional supporting text"],
+        ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
+      ],
+      code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
     "agent-steering": {
       subtitle: "Steer a running agent",
@@ -3554,7 +3567,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "53 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "54 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3586,6 +3599,7 @@ const zh: ShowcaseMessages = {
         { id: "agent-handoff", label: "任务交接" },
         { id: "context-usage", label: "上下文用量" },
         { id: "cost-card", label: "成本卡" },
+        { id: "reasoning-summary", label: "思考摘要" },
         { id: "agent-steering", label: "追加指令" },
         { id: "agent-queue", label: "任务队列" },
         { id: "agent-health-card", label: "健康卡" },
@@ -3642,7 +3656,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "53 个开源组件，支持按需安装或复制源码。",
+    subtitle: "54 个开源组件，支持按需安装或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -3948,6 +3962,17 @@ const zh: ShowcaseMessages = {
         ["open / onOpenChange", "boolean/回调", "受控开关"],
       ],
       code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`,
+    },
+    "reasoning-summary": {
+      subtitle: "思考过程折叠",
+      desc: "按活动和模型查看用时，展开步骤、来源或流式摘要。",
+      props: [
+        ["text / streaming / compact", "string / boolean / boolean", "可展示的摘要、实时模式与紧凑预览"],
+        ["steps / models / totalMs", "ReasoningStep[] / ReasoningModel[] / number", "用稳定 ID 关联步骤耗时和模型详情"],
+        ["sources / sourceCount / evidence", "ReasoningSource[] / number / string", "来源、总数与可选证据文本"],
+        ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
+      ],
+      code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
     "agent-steering": {
       subtitle: "运行中追加指令",

@@ -51,3 +51,4 @@ export { AgentMetroMap, type GridLine, type GridStation, type NetworkProps, type
 export { WebSearchTrail, type WebSearchTrailProps, type WebSearchTrailLabels, type SearchTrailQuery, type SearchTrailSource, type SearchQueryStatus } from "./components/WebSearchTrail.js";
 export { AttachmentTray, type AttachmentTrayProps, type AttachmentTrayLabels, type AttachmentItem, type AttachmentKind, type AttachmentStatus } from "./components/AttachmentTray.js";
 export { EffortSlider, type EffortSliderProps, type EffortSliderLabels, type EffortLevel } from "./components/EffortSlider.js";
+export { ReasoningSummary, type ReasoningSummaryProps, type ReasoningStep, type ReasoningModel, type ReasoningSource } from "./components/ReasoningSummary.js";

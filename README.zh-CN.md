@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**53 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**54 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -19,6 +19,8 @@
 四个 Agent 视图的浅色对照模式、交互步骤、243 组逐帧与数据节点测量结果见[对照记录](./AGENT-VIEWS-QA.zh-CN.md)。在预览的样式菜单选择 Affect UI，或加载 `examples/agent-reference.css` 并在容器上设置 `data-agent-tones="reference"`。
 
 [Agent Steering 对照记录](./AGENT-STEERING-QA.zh-CN.md) 包含 56 个交互状态和 932 组逐帧数据。在本地访问 `/?lang=zh#components/agent-steering`，可演示核对回执、请求被拒和目标变化。
+
+[Reasoning Summary 对照记录](./REASONING-SUMMARY-QA.zh-CN.md) 包含逐帧数据与验收步骤。本地打开 `/?lang=zh#components/reasoning-summary` 可切换模型与步骤、流式摘要和紧凑摘要。
 
 ## 安装
 
@@ -64,6 +66,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
+| `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
 | `AgentSteering` | 运行中追加指令，排到下一步或立即打断，跟踪指令读取状态。 |
 | `AgentQueue` | 观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。 |
 | `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |

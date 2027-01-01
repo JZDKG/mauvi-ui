@@ -1000,6 +1000,24 @@
       ]
     },
     {
+      "name": "reasoning-summary",
+      "type": "registry:ui",
+      "title": "ReasoningSummary",
+      "description": "Inspect steps, model time and sources or expand a streaming summary.",
+      "files": [
+        {
+          "path": "src/components/ReasoningSummary.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ReasoningSummary.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
       "name": "sandbox-card",
       "type": "registry:ui",
       "title": "SandboxCard",

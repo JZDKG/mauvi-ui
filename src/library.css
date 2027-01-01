@@ -181,3 +181,11 @@ html:has(.lib-drawer[open]) { overflow: hidden; }
 @media(max-width:370px){
   .lib-detail #agent-steering .panel[data-agent-tones=reference]{margin-inline:6px}
 }
+
+.lib-detail #reasoning-summary .panel[data-agent-tones=reference] {
+  isolation:isolate;overflow:hidden;clip-path:inset(0 round 18px);background:#fafafa;min-height:540px;padding-block:56px 32px;
+}
+[data-theme=dark] .lib-detail #reasoning-summary .panel[data-agent-tones=reference]{background:#1f1f21}
+@media(max-width:700px){
+  .lib-detail #reasoning-summary .panel[data-agent-tones=reference]{padding:28px 15px;min-height:0}
+}

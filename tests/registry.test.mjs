@@ -10,7 +10,8 @@ test("registry and llms.txt match the current sources", () => {
   execFileSync(process.execPath, ["scripts/build-registry.mjs", "--check"]);
   const catalog = JSON.parse(read("registry.json"));
   assert.ok(catalog.items.some(item => item.name === "agent-steering"));
-  assert.equal(catalog.items.length, 53);
+  assert.ok(catalog.items.some(item => item.name === "reasoning-summary"));
+  assert.equal(catalog.items.length, 54);
   assert.equal(read("registry.json"), read("public/r/registry.json"));
   assert.deepEqual(readdirSync("public/r").filter(f => f.endsWith(".json")).sort(),
     ["registry.json", ...catalog.items.map(i => i.name + ".json")].sort());
