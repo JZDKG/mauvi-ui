@@ -50,6 +50,7 @@ Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
 
 ## Interactive agent views
 
+- Use `AgentSteering` for instructions during a run. Bind `targetId` to the execution and assignment, check uncertain delivery via `onRecover`, and pass `onInterrupt` only when supported.
 - Pass `jobs` and `workers` to AgentQueue for the live queue. Use `tasks` for drag reordering.
 - Pass a nested `root` to TraceWaterfall for the timeline and a `root` with a `task` to AgentTree for the card view.
 - AgentMetroMap accepts top-level `stations` and `lines` for the network view. Omit `stations` for the linear view.

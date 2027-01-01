@@ -22,6 +22,7 @@ export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownIt
 export { ModelPicker, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { AgentSteering, type AgentSteeringProps, type SteeringStep, type SteeringRequest, type SteeringNote, type SteeringReceipt } from "./components/AgentSteering.js";
 export { AgentQueue, type QueueJob, type JobQueueProps, type TaskQueueProps,  type AgentQueueProps, type AgentQueueLabels, type QueueTask, type QueueWorker, type QueuePriority, type QueueWorkerStatus } from "./components/AgentQueue.js";
 export { AgentHealthCard, type AgentHealthCardProps, type AgentHealthCardLabels, type HealthRun, type HealthError, type HealthRunStatus } from "./components/AgentHealthCard.js";
 export { FileTree, type FileTreeProps, type FileTreeLabels, type FileNode, type GitStatus } from "./components/FileTree.js";

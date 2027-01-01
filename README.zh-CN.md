@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**52 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**53 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -17,6 +17,8 @@
 新版 AgentQueue 使用 `jobs`，TraceWaterfall 使用嵌套 `root`，AgentTree 使用 `root.task`，AgentMetroMap 使用顶层 `stations`。传入原有数据结构时仍显示旧视图。请保留稳定 ID，处理回调后更新数据。演示使用本地模拟任务、示例转写和文件元数据。权限校验、模型请求、语音识别及应用授权由宿主实现。
 
 四个 Agent 视图的浅色对照模式、交互步骤、243 组逐帧与数据节点测量结果见[对照记录](./AGENT-VIEWS-QA.zh-CN.md)。在预览的样式菜单选择 Affect UI，或加载 `examples/agent-reference.css` 并在容器上设置 `data-agent-tones="reference"`。
+
+[Agent Steering 对照记录](./AGENT-STEERING-QA.zh-CN.md) 包含 56 个交互状态和 932 组逐帧数据。在本地访问 `/?lang=zh#components/agent-steering`，可演示核对回执、请求被拒和目标变化。
 
 ## 安装
 
@@ -62,6 +64,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
+| `AgentSteering` | 运行中追加指令，排到下一步或立即打断，跟踪指令读取状态。 |
 | `AgentQueue` | 观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。 |
 | `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |
 | `FileTree` | 文件树：展开折叠动画、扩展名着色、git 状态标记、键盘导航、搜索高亮 |
@@ -148,6 +151,7 @@ export function Example({ runId }: { runId: string }) {
 - AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
+- AgentSteering 将草稿绑定到唯一的执行与分配标识，只传入可用动作。`onQueue` 和 `onInterrupt` 返回 `accepted`、`rejected` 或 `unknown`。结果未知时用 `onRecover` 核对原回执，确认未送达才可复用原键重试。确认读取后，再把同一 ID 的指令移入 `steps[].notes`。
 - AgentQueue 优先按 `workerId` 匹配。未指定时，旧字段 `agent` 先匹配执行器 ID，再匹配唯一名称。目标忙碌或无法确定时，任务继续排队。
 - 请显式传入指标、用量、运行记录和生成物内容。SandboxCard 的 `onStop`、`onRestart` 和 ScheduleCard 的 `onRunNow` 可返回布尔值或 Promise。同步回调无返回值时，请分别更新 `status` 或 `recentRuns` 以结束等待。SettingsPanel 在收到成功回执后显示成功，省略 `onDanger` 时隐藏危险操作。
 - `McpServerCard` 和 `ExecutorCard` 由外部传入配置，切换后须回传最新数据。接入 `onTest` 或 `onSelfTest` 后可检测，支持直接或通过 Promise 返回布尔值或 `{ ok, detail }`。若由外部管理结果，回调可不返回值，并更新 `testResult` 或 `selfTestResult`。

@@ -24,6 +24,7 @@ const AgentHealthCard = lazy(() => import("./components/AgentHealthCard").then((
 const AgentInbox = lazy(() => import("./components/AgentInbox").then((m) => ({ default: m.AgentInbox })));
 const AgentMemory = lazy(() => import("./components/AgentMemory").then((m) => ({ default: m.AgentMemory })));
 const AgentPlan = lazy(() => import("./components/AgentPlan").then((m) => ({ default: m.AgentPlan })));
+const SteeringDemo = lazy(() => import("./SteeringDemo"));
 const AgentQueue = lazy(() => import("./components/AgentQueue").then((m) => ({ default: m.AgentQueue })));
 const AgentTree = lazy(() => import("./components/AgentTree").then((m) => ({ default: m.AgentTree })));
 const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => ({ default: m.ApprovalCard })));
@@ -254,6 +255,7 @@ function Demos() {
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
   const library = useContext(LibraryContext);
+  const [steeringKey, setSteeringKey] = useState(0);
   const toolDetail = library?.selected === "tool-call-card";
   const reduced = useHydratedReducedMotion();
   const [step, setStep] = useState(toolDetail && !reduced ? 0 : 3);
@@ -725,6 +727,10 @@ function Demos() {
 
         <Section id="command-menu" name="CommandMenu" width={460}>
           <CommandMenu commands={commandItems} labels={t.componentLabels.commandMenu} />
+        </Section>
+
+        <Section id="agent-steering" name="AgentSteering" width={460} onReset={() => setSteeringKey(k => k + 1)}>
+          <SteeringDemo key={steeringKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
 
         <Section

@@ -297,6 +297,24 @@
       ]
     },
     {
+      "name": "agent-steering",
+      "type": "registry:ui",
+      "title": "AgentSteering",
+      "description": "Queue instructions, interrupt a step and track pickup during a run.",
+      "files": [
+        {
+          "path": "src/components/AgentSteering.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/AgentSteering.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
       "name": "agent-tree",
       "type": "registry:ui",
       "title": "AgentTree",

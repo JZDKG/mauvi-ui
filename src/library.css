@@ -163,3 +163,21 @@ html:has(.lib-drawer[open]) { overflow: hidden; }
 .lib-detail :is(#agent-queue,#agent-tree,#trace-waterfall,#agent-metro-map) .panel{padding-block:68px}
 @media(max-width:700px){.lib-detail :is(#agent-queue,#agent-tree,#trace-waterfall,#agent-metro-map) .panel{padding-block:32px}}
 @font-face{font-family:Inter;src:url('/fonts/inter-latin-wght-normal.woff2') format('woff2');font-display:swap;font-weight:100 900}
+
+.lib-detail #agent-steering .panel:not([hidden]){min-height:560px;padding-block:56px 32px}
+/* Clip the preview at the panel edge, leaving the card shadow inside the padding.
+   The rounded clip also affects how Chromium composites translucent moving icons. */
+.lib-detail #agent-steering .panel[data-agent-tones=reference] {
+  isolation: isolate;
+  overflow: hidden;
+  background: #fafafa;
+}
+[data-theme=dark] .lib-detail #agent-steering .panel[data-agent-tones=reference]{background:#1f1f21}
+@media(max-width:700px){
+  .lib-detail #agent-steering .panel:not([hidden]){padding-block:28px;min-height:0}
+  /* 16px page gutter + 1px panel border + 11px padding on either side. */
+  .lib-detail #agent-steering .panel[data-agent-tones=reference]{padding-inline:11px}
+}
+@media(max-width:370px){
+  .lib-detail #agent-steering .panel[data-agent-tones=reference]{margin-inline:6px}
+}

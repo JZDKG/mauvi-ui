@@ -232,7 +232,7 @@ function Documentation({ id, name, width, onReset, children }: SectionProps) {
   const library = useContext(LibraryContext);
   const labels = useLibraryText();
   const [code, setCode] = useState(false);
-  const [reference, setReference] = useState(false);
+  const [reference, setReference] = useState(!!library && id === "agent-steering");
   const { t, locale } = useI18n();
   const copy = t.sections[id];
   const ui = t.sectionUi;
@@ -306,7 +306,7 @@ function Documentation({ id, name, width, onReset, children }: SectionProps) {
               <PreviewSettings
                 reference={reference}
                 onReference={
-                  ["chat-composer", "agent-queue", "agent-tree", "agent-metro-map", "trace-waterfall"].includes(id)
+                  ["chat-composer", "agent-steering", "agent-queue", "agent-tree", "agent-metro-map", "trace-waterfall"].includes(id)
                     ? setReference
                     : undefined
                 }

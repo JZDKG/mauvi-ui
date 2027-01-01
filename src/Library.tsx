@@ -30,7 +30,7 @@ const messages = {
   },
 };
 
-const latest = new Set<SectionId>(["agent-metro-map", "web-search-trail", "attachment-tray", "effort-slider"]);
+const latest = new Set<SectionId>(["agent-steering", "agent-metro-map", "web-search-trail", "attachment-tray", "effort-slider"]);
 const savedKey = "mauvi-ui-saved";
 function readSaved(): SectionId[] {
   try {

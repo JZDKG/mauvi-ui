@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**52 open-source React components for AI agent interfaces.**
+**53 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -21,6 +21,8 @@ Choose Affect UI in the preview style selector to compare the four agent views. 
 Open the [prompt editor](https://jzdkg.github.io/mauvi-ui/?lang=en#components/chat-composer) or read the [interaction notes](./CHAT-COMPOSER-QA.zh-CN.md) (Chinese). `onSubmitPrompt(text, model, context)` carries the mode, folder, connected app IDs and plan flag. `onSend(text, modelId)` remains available. Use one submission callback to avoid sending twice. `variant="classic"` keeps the MCP and context toolbar.
 
 The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall, `root.task` for AgentTree and top-level `stations` for AgentMetroMap. The original prop shapes continue to select the original views. Supply stable IDs and update the data after actions. The gallery uses local sample jobs, simulated dictation and file metadata. The host owns permissions, model execution, speech recognition and app authorization.
+
+[Agent Steering comparison](./AGENT-STEERING-QA.zh-CN.md) covers 56 interaction states and 932 frame pairs. Open `/?lang=en#components/agent-steering` locally to try the receipt, rejection and target-change examples.
 
 ## Install
 
@@ -66,6 +68,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `ModelPicker` | Model picker: search, recommended group, speed/price tags, keyboard nav |
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Command palette: ⌘K, fuzzy search, grouped commands |
+| `AgentSteering` | Queue instructions, interrupt a step and track pickup during a run. |
 | `AgentQueue` | Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth. |
 | `AgentHealthCard` | Health card: success rate, latency, error rate, recent-run strip |
 | `FileTree` | File tree: animated expand/collapse, extension colors, git status marks |
@@ -139,6 +142,7 @@ Dark mode:
 - AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
+- AgentSteering binds drafts to an immutable execution and assignment ID. Pass only supported actions. Return `accepted`, `rejected` or `unknown` from `onQueue` and `onInterrupt`. For uncertain delivery, provide `onRecover` to check the original receipt and reuse its key only after confirmed non-delivery. Move a queued note to `steps[].notes` with the same ID when the agent reads it.
 - AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
 - Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
 - Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.

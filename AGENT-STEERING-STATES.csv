@@ -1,0 +1,57 @@
+﻿state,状态,input_equal,text_equal,svg_equal,fonts_equal,motion_equal,svg_nodes,animations
+initial,初始计划,True,True,True,True,True,19,3
+entry,第一步完成,True,True,True,True,True,19,3
+stable,执行中,True,True,True,True,True,20,5
+running,开始运行与标题扫光,True,True,True,True,True,20,5
+typing,输入第一条指令,True,True,True,True,True,20,5
+autoqueue,自动入队,True,True,True,True,True,24,9
+pickup,下一步读取,True,True,True,True,True,25,13
+second,输入第二条指令,True,True,True,True,True,25,7
+again,再次入队,True,True,True,True,True,29,11
+autonow,自动打断,True,True,True,True,True,29,12
+restart,重启当前步骤,True,True,True,True,True,29,7
+next,进入试运行,True,True,True,True,True,30,10
+finalstep,创建拉取请求,True,True,True,True,True,31,11
+done,全部完成,True,True,True,True,True,28,8
+beforepause,暂停前,True,True,True,True,True,20,6
+holdpause,暂停 2.2 秒,True,True,True,True,True,19,3
+justresumed,恢复瞬间,True,True,True,True,True,20,5
+resumedstep,恢复 200 毫秒,True,True,True,True,True,20,4
+resumedtick,恢复 300 毫秒,True,True,True,True,True,20,4
+hover,悬停暂停键,True,True,True,True,True,20,6
+pause,按下暂停,True,True,True,True,True,19,5
+paused,暂停后移开鼠标,True,True,True,True,True,19,4
+resume,继续运行,True,True,True,True,True,20,5
+keyboard,键盘焦点,True,True,True,True,True,20,4
+focus,聚焦输入框,True,True,True,True,True,20,6
+ime,输入法选词,True,True,True,True,True,20,7
+filled,输入内容,True,True,True,True,True,20,5
+multi,Shift + Enter 换行,True,True,True,True,True,20,4
+escape,Esc 清空,True,True,True,True,True,20,5
+ready,第一条手动指令,True,True,True,True,True,20,5
+enqueue,Enter 排到下一步,True,True,True,True,True,24,9
+retype,输入下一条,True,True,True,True,True,24,5
+twice,连续两条入队,True,True,True,True,True,28,8
+removehover,悬停移除键,True,True,True,True,True,28,6
+remove,移除队首,True,True,True,True,True,24,9
+nowhover,悬停 Now,True,True,True,True,True,24,6
+now,立即应用队列指令,True,True,True,True,True,24,11
+metaready,输入立即应用内容,True,True,True,True,True,20,4
+meta,⌘ + Enter 打断,True,True,True,True,True,24,11
+beforectrl,输入打断内容,True,True,True,True,True,20,7
+ctrl,Ctrl + Enter 打断,True,True,True,True,True,24,11
+afterctrl,打断后继续计时,True,True,True,True,True,24,4
+sendhover,悬停发送键,True,True,True,True,True,20,7
+press,按住发送键,True,True,True,True,True,20,5
+click,鼠标发送,True,True,True,True,True,24,12
+manualqueued,手动发送后,True,True,True,True,True,24,12
+manualpicked,手动指令被读取,True,True,True,True,True,25,13
+manualdone,手动运行完成,True,True,True,True,True,24,11
+dark,深色 · 运行,True,True,True,True,True,20,4
+darkfocus,深色 · 输入,True,True,True,True,True,20,7
+darkqueue,深色 · 入队,True,True,True,True,True,24,9
+darkpickup,深色 · 读取,True,True,True,True,True,25,13
+darkdone,深色 · 结束,True,True,True,True,True,24,11
+mobile,手机 · 运行,True,True,True,True,True,20,4
+mobileinput,手机 · 换行,True,True,True,True,True,20,7
+mobilequeue,手机 · 入队,True,True,True,True,True,24,9

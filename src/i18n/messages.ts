@@ -144,6 +144,7 @@ export type SectionId =
   | "model-picker"
   | "diff-view"
   | "command-menu"
+  | "agent-steering"
   | "agent-queue"
   | "agent-health-card"
   | "file-tree"
@@ -581,7 +582,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "52 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "53 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -613,6 +614,7 @@ const en: ShowcaseMessages = {
         { id: "agent-handoff", label: "Handoff" },
         { id: "context-usage", label: "Context" },
         { id: "cost-card", label: "Cost" },
+        { id: "agent-steering", label: "Steering" },
         { id: "agent-queue", label: "Queue" },
         { id: "agent-health-card", label: "Health" },
         { id: "usage-chart", label: "Usage" },
@@ -668,7 +670,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "52 open-source components. Install what you need or copy the source.",
+    subtitle: "53 open-source components. Install what you need or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -974,6 +976,24 @@ const en: ShowcaseMessages = {
         ["open / onOpenChange", "boolean / callback", "Controlled open state"],
       ],
       code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// Toggles globally on ⌘K / Ctrl+K`,
+    },
+    "agent-steering": {
+      subtitle: "Steer a running agent",
+      desc: "Queue instructions for the next step or interrupt immediately. Follow each note from submission to pickup.",
+      props: [
+        ["title / model / elapsedMs", "string / string / number", "Task, model and run time in milliseconds"],
+        ["targetId", "string | null", "Unique execution and assignment ID. Use null when unavailable."],
+        ["status", "running | paused | done | stopped", "Current run state"],
+        ["steps / queue", "SteeringStep[] / SteeringNote[]", "Move notes to a step with the same ID only after pickup."],
+        ["onQueue / onInterrupt", "(request) => SteeringReceipt | Promise<SteeringReceipt>", "Return accepted, rejected or unknown. Omit onInterrupt to disable immediate delivery."],
+        ["onRecover", "(request) => Promise<SteeringReceipt>", "Check the original receipt before retrying with the same key."],
+        ["onPause / onResume / onStop", "callbacks", "Optional run controls"],
+        ["onApplyNow / onRemove", "(id) => void", "Optional actions on a queued note"],
+        ["topTray / controls / locale", "ReactNode / ReactNode / en | zh", "Optional tray, toolbar and language"],
+        ["hidden / onPresenceChange", "boolean / callback", "Keep the draft mounted and report whether it holds the input area"],
+        ["showReceipt", "boolean", "Show acknowledgement separately from pickup"],
+      ],
+      code: `<AgentSteering targetId={run.id} title={run.title}\n  model={run.model} status={run.status} elapsedMs={run.elapsedMs}\n  steps={run.steps} queue={run.queue}\n  onQueue={enqueue} onRecover={checkReceipt} />`,
     },
     "agent-queue": {
       subtitle: "Priority dispatch queue",
@@ -3534,7 +3554,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "52 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "53 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3566,6 +3586,7 @@ const zh: ShowcaseMessages = {
         { id: "agent-handoff", label: "任务交接" },
         { id: "context-usage", label: "上下文用量" },
         { id: "cost-card", label: "成本卡" },
+        { id: "agent-steering", label: "追加指令" },
         { id: "agent-queue", label: "任务队列" },
         { id: "agent-health-card", label: "健康卡" },
         { id: "usage-chart", label: "用量图表" },
@@ -3621,7 +3642,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "52 个开源组件，支持按需安装或复制源码。",
+    subtitle: "53 个开源组件，支持按需安装或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -3927,6 +3948,24 @@ const zh: ShowcaseMessages = {
         ["open / onOpenChange", "boolean/回调", "受控开关"],
       ],
       code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`,
+    },
+    "agent-steering": {
+      subtitle: "运行中追加指令",
+      desc: "指令可以排到下一步，也可以立即打断。跟踪每条指令从提交到被读取的过程。",
+      props: [
+        ["title / model / elapsedMs", "string / string / number", "任务、模型与累计运行毫秒数"],
+        ["targetId", "string | null", "唯一标识本次执行及分配，无法追加时传 null"],
+        ["status", "running | paused | done | stopped", "运行状态"],
+        ["steps / queue", "SteeringStep[] / SteeringNote[]", "确认读取后，将队列中的指令以相同 ID 放入对应步骤"],
+        ["onQueue / onInterrupt", "(request) => SteeringReceipt | Promise<SteeringReceipt>", "返回 accepted、rejected 或 unknown。省略 onInterrupt 可禁用立即打断"],
+        ["onRecover", "(request) => Promise<SteeringReceipt>", "核对原回执，仅在确认未送达后以原键重试"],
+        ["onPause / onResume / onStop", "callbacks", "按需提供暂停、恢复和停止操作"],
+        ["onApplyNow / onRemove", "(id) => void", "立即应用或移除队列中的指令"],
+        ["topTray / controls / locale", "ReactNode / ReactNode / en | zh", "可选托盘、工具栏和语言"],
+        ["hidden / onPresenceChange", "boolean / callback", "隐藏时保留草稿，向宿主报告是否占用输入区"],
+        ["showReceipt", "boolean", "单独显示受理回执，等待实际读取"],
+      ],
+      code: `<AgentSteering locale="zh" targetId={run.id} title={run.title}\n  model={run.model} status={run.status} elapsedMs={run.elapsedMs}\n  steps={run.steps} queue={run.queue}\n  onQueue={enqueue} onRecover={checkReceipt} />`,
     },
     "agent-queue": {
       subtitle: "任务队列",
