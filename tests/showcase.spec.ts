@@ -44,7 +44,7 @@ test("collapsed tool calls keep the same height and alignment across statuses", 
 
 test("hero opens the searchable directory and mobile docs keep the demo in place", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.goto("/?lang=zh");
+  await page.goto("/?lang=zh#docs");
   const hero = page.locator(".hero");
   await expect(hero.getByRole("status")).toHaveCount(0);
   const tool = page.locator("#tool-call-card");
@@ -93,7 +93,7 @@ test("install shows the selected registry entry and reports clipboard denial hon
       },
     });
   });
-  await page.goto("/?lang=zh");
+  await page.goto("/?lang=zh#docs");
   for (const id of ["tool-call-card", "approval-card", "mcp-server-card"]) {
     const item = items.find((entry) => entry.name === id)!;
     const section = page.locator("#" + id);
@@ -216,7 +216,7 @@ test("finds a lazy demo by keyboard, changes its version, and keeps its state on
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?lang=en");
+  await page.goto("/?lang=en#docs");
   await expect(page.locator("section.sec")).toHaveCount(52);
   const badge = page.locator("#artifact-preview .mui-art-ver-badge");
   await expect(badge).toHaveCount(0);
@@ -249,7 +249,7 @@ test("finds a lazy demo by keyboard, changes its version, and keeps its state on
 });
 
 test("the command shortcut works before scrolling and respects the directory modal", async ({ page }) => {
-  await page.goto("/?lang=en");
+  await page.goto("/?lang=en#docs");
   await expect(page.locator(".mui-cm-trigger")).toBeAttached();
   await page.keyboard.press("Control+k");
   await expect(page.locator(".mui-cm-panel")).toBeVisible();
@@ -323,7 +323,7 @@ test("all demos load and pass automated WCAG checks in both themes", async ({ pa
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?lang=en");
+  await page.goto("/?lang=en#docs");
   const sections = page.locator("section.sec");
   await expect(sections).toHaveCount(52);
   // Visit each panel with real intersection events. Batch the scrolling in the

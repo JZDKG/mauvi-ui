@@ -12,9 +12,9 @@ Not on npm yet. Three ways to get a component:
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 ```
 
-   This writes the component (plus shared.ts / icons.tsx when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
+   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
 
-2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`.
+2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` or `composer-icons.tsx`.
 
 3. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
 
@@ -34,17 +34,17 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [AgentHealthCard](https://jzdkg.github.io/mauvi-ui/r/agent-health-card.json): Health card: success rate, latency, error rate, recent-run strip
 - [AgentInbox](https://jzdkg.github.io/mauvi-ui/r/agent-inbox.json): Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry
 - [AgentMemory](https://jzdkg.github.io/mauvi-ui/r/agent-memory.json): Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget
-- [AgentMetroMap](https://jzdkg.github.io/mauvi-ui/r/agent-metro-map.json): Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines
+- [AgentMetroMap](https://jzdkg.github.io/mauvi-ui/r/agent-metro-map.json): Follow trains across shared stations and approve or reject a handoff on the map.
 - [AgentPlan](https://jzdkg.github.io/mauvi-ui/r/agent-plan.json): Execution plan: drag to reorder, double-click to rename, progress bar
-- [AgentQueue](https://jzdkg.github.io/mauvi-ui/r/agent-queue.json): Task queue: priority badges, drag reorder, worker slots, claim animation
-- [AgentTree](https://jzdkg.github.io/mauvi-ui/r/agent-tree.json): Live sub-agent tree: breathing status dots, cost roll-up, foldable branches
+- [AgentQueue](https://jzdkg.github.io/mauvi-ui/r/agent-queue.json): Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth.
+- [AgentTree](https://jzdkg.github.io/mauvi-ui/r/agent-tree.json): Follow live branches, roll up cost and resolve requests or failures on a card.
 - [ApprovalCard](https://jzdkg.github.io/mauvi-ui/r/approval-card.json): Action preview with risk level, in-card shortcuts, countdown and optional undo
 - [ArtifactPreview](https://jzdkg.github.io/mauvi-ui/r/artifact-preview.json): Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand
 - [AttachmentTray](https://jzdkg.github.io/mauvi-ui/r/attachment-tray.json): Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter
 - [AutonomyDial](https://jzdkg.github.io/mauvi-ui/r/autonomy-dial.json): Three-tier autonomy dial: actions move between "run automatically" and "ask me first"
 - [BriefingDigest](https://jzdkg.github.io/mauvi-ui/r/briefing-digest.json): Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit
 - [BrowserPreview](https://jzdkg.github.io/mauvi-ui/r/browser-preview.json): Agent browser preview: window chrome, lock URL bar, keyframe cursor clicks with ripple highlights, snapshot strip, replay
-- [ChatComposer](https://jzdkg.github.io/mauvi-ui/r/chat-composer.json): Prompt composer: auto-grow, model picker, voice input, MCP toggles, context ring
+- [ChatComposer](https://jzdkg.github.io/mauvi-ui/r/chat-composer.json): Write a prompt, choose permissions and a model, and connect apps or a folder.
 - [CitationSources](https://jzdkg.github.io/mauvi-ui/r/citation-sources.json): Cited answer & source cards: numbered `[1][2]` badges, focus-safe hover/click preview card, linked highlights, collapsible list
 - [CodeBlock](https://jzdkg.github.io/mauvi-ui/r/code-block.json): Code block with header, line numbers, syntax tinting, highlighted lines, shell variant
 - [CommandMenu](https://jzdkg.github.io/mauvi-ui/r/command-menu.json): Command palette: ⌘K, fuzzy search, grouped commands
@@ -73,7 +73,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [TerminalView](https://jzdkg.github.io/mauvi-ui/r/terminal-view.json): Terminal: typewriter output, ANSI colors, stop/replay/copy
 - [ThinkingLoader](https://jzdkg.github.io/mauvi-ui/r/thinking-loader.json): Small thinking pill with rolling phase labels
 - [ToolCallCard](https://jzdkg.github.io/mauvi-ui/r/tool-call-card.json): One-line tool call: icon, monospace name, status and duration; expands to ARGUMENTS / RESULT
-- [TraceWaterfall](https://jzdkg.github.io/mauvi-ui/r/trace-waterfall.json): Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary
+- [TraceWaterfall](https://jzdkg.github.io/mauvi-ui/r/trace-waterfall.json): Inspect parallel spans, token counts, errors and slow calls on a live timeline.
 - [UsageChart](https://jzdkg.github.io/mauvi-ui/r/usage-chart.json): Usage chart: 7/30-day bars, line overlay, peak label
 - [VerificationReport](https://jzdkg.github.io/mauvi-ui/r/verification-report.json): Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence
 - [VoiceWaveform](https://jzdkg.github.io/mauvi-ui/r/voice-waveform.json): Voice dictation waveform: pulsing mic control, real-time rAF bars, timer, interim/final streaming transcript, replay & clear

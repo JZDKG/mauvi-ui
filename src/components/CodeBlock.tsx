@@ -14,6 +14,10 @@ export interface CodeBlockProps {
   filename?: string;
   language?: string;
   showLineNumbers?: boolean;
+  wrap?: boolean;
+  maxHeight?: CSSProperties["maxHeight"];
+  copyable?: boolean;
+  onCopy?: (code: string) => void;
   /** 重点行（1 起始行号）浅蓝通栏高亮 */
   highlightLines?: number[];
   /** shell 裸形态：无头栏、无行号 */
@@ -101,6 +105,10 @@ export function CodeBlock({
   filename,
   language,
   showLineNumbers = true,
+  wrap = false,
+  maxHeight,
+  copyable = true,
+  onCopy,
   highlightLines = EMPTY_HIGHLIGHT_LINES,
   variant = "card",
   labels,
@@ -143,6 +151,7 @@ export function CodeBlock({
     } catch {
       ok = legacyCopy(code);
     }
+    if (ok) onCopy?.(code);
     if (!mountedRef.current) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
@@ -172,7 +181,7 @@ export function CodeBlock({
         <div className="mui-cb-head">
           <span className="mui-cb-file">{filename ?? language ?? "code"}</span>
           {language && filename && <span className="mui-cb-lang">{language}</span>}
-          <span className="mui-cb-copy-wrap">
+          {copyable && <span className="mui-cb-copy-wrap">
             <span
               className={`mui-cb-tip ${copyState !== "idle" ? "show" : ""} ${copyState === "ok" ? "ok" : copyState === "fail" ? "fail" : ""}`}
               role="status"
@@ -191,10 +200,10 @@ export function CodeBlock({
               <span className="mui-cb-icon mui-cb-icon-ok" aria-hidden="true"><IconCheck size={14} /></span>
               <span className="mui-cb-icon mui-cb-icon-fail" aria-hidden="true"><IconX size={14} /></span>
             </button>
-          </span>
+          </span>}
         </div>
       )}
-      <pre className="mui-cb-code" tabIndex={0} aria-label={preLabel}>
+      <pre className={`mui-cb-code${wrap ? " wrap" : ""}`} style={{ maxHeight }} tabIndex={0} aria-label={preLabel}>
         <code>{renderedLines}</code>
       </pre>
     </div>
@@ -349,6 +358,9 @@ const css = `
 .mui-cb-code::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
 .mui-cb-code:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
 .mui-cb-code>code{display:block;min-width:100%;width:max-content;font:inherit}
+.mui-cb-code.wrap>code{width:auto}
+.mui-cb-code.wrap .mui-cb-line{white-space:pre-wrap;overflow-wrap:anywhere}
+.mui-cb-code.wrap .mui-cb-text{min-width:0}
 .mui-cb-line{display:flex;white-space:pre;padding-right:16px}
 .mui-cb-line.hl{
   background:var(--mui-cb-hl-bg);

@@ -16,6 +16,12 @@ export interface ModelOption {
 }
 
 export interface ModelPickerLabels {
+  thinking?: string;
+  webSearch?: string;
+  effort?: string;
+  low?: string;
+  medium?: string;
+  high?: string;
   placeholder?: string;
   searchPlaceholder?: string;
   searchAria?: string;
@@ -34,11 +40,24 @@ export interface ModelPickerProps {
   models?: ModelOption[];
   /** 受控选中模型 id */
   value?: string;
+  defaultValue?: string;
+  thinking?: boolean;
+  onThinkingChange?: (enabled: boolean) => void;
+  webSearch?: boolean;
+  onWebSearchChange?: (enabled: boolean) => void;
+  effort?: "low" | "medium" | "high";
+  onEffortChange?: (effort: "low" | "medium" | "high") => void;
   onChange?: (id: string) => void;
   labels?: ModelPickerLabels;
 }
 
 const DEFAULT_LABELS: Required<ModelPickerLabels> = {
+  thinking: "Extended thinking",
+  webSearch: "Web search",
+  effort: "Effort",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
   placeholder: "Select model",
   searchPlaceholder: "Search models…",
   searchAria: "Search models",
@@ -78,7 +97,10 @@ interface Row {
   group: string;
 }
 
-export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }: ModelPickerProps) {
+export function ModelPicker({
+  models = DEFAULT_MODELS, value, defaultValue, onChange, labels,
+  thinking, onThinkingChange, effort, onEffortChange, webSearch, onWebSearchChange,
+}: ModelPickerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;
@@ -87,7 +109,7 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const [innerSelected, setInnerSelected] = useState<string>(
-    value ?? models.find((m) => m.recommended)?.id ?? models[0]?.id ?? "",
+    value ?? defaultValue ?? models.find((m) => m.recommended)?.id ?? models[0]?.id ?? "",
   );
   const selected = value ?? innerSelected;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -428,6 +450,29 @@ export function ModelPicker({ models = DEFAULT_MODELS, value, onChange, labels }
                 )}
               </AnimatePresence>
             </motion.div>
+            {(onThinkingChange || onWebSearchChange) && <div className="mui-mp-settings">
+              {onThinkingChange && (
+                <button type="button" role="switch" aria-checked={!!thinking} onClick={() => onThinkingChange(!thinking)}>
+                  {L.thinking}<span aria-hidden="true" />
+                </button>
+              )}
+              {thinking && onEffortChange && (
+                <motion.div role="group" aria-label={L.effort} className="mui-mp-effort"
+                  initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
+                  transition={{ duration: reduceMotion ? 0 : muiMotion.duration.base, ease: EASE_OUT }}>
+                  <span>{L.effort}</span>
+                  {(["low", "medium", "high"] as const).map(level => (
+                    <button type="button" key={level} aria-pressed={(effort ?? "medium") === level}
+                      onClick={() => onEffortChange(level)}>{L[level]}</button>
+                  ))}
+                </motion.div>
+              )}
+              {onWebSearchChange && (
+                <button type="button" role="switch" aria-checked={!!webSearch} onClick={() => onWebSearchChange(!webSearch)}>
+                  {L.webSearch}<span aria-hidden="true" />
+                </button>
+              )}
+            </div>}
           </motion.div>
         )}
       </AnimatePresence>
@@ -511,6 +556,17 @@ const css = `
 .mui-mp-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-mp-clear:active{transform:scale(.97)}
 .mui-mp-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-mp-settings{padding:6px 10px;border-top:1px solid var(--mui-border)}
+.mui-mp-settings button{border:none;border-radius:7px;background:transparent;cursor:pointer;color:inherit;font:inherit;min-height:32px}
+.mui-mp-settings button:focus-visible{outline:2px solid var(--mui-blue)}
+.mui-mp-settings [role=switch]{display:flex;justify-content:space-between;align-items:center;width:100%}
+.mui-mp-settings [role=switch] span{display:block;width:28px;height:16px;border-radius:99px;padding:2px;background:var(--mui-faint)}
+.mui-mp-settings [role=switch] span::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--mui-panel);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
+.mui-mp-settings [aria-checked=true] span{background:var(--mui-blue)}
+.mui-mp-settings [aria-checked=true] span::before{transform:translateX(12px)}
+.mui-mp-effort{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding-inline:6px;overflow:hidden;font-size:12px;color:var(--mui-muted)}
+.mui-mp-effort span{margin-right:auto}
+.mui-mp-effort button[aria-pressed=true]{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-mp-list{
   position:relative;
   max-height:320px;

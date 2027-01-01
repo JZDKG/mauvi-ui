@@ -1,0 +1,31 @@
+/* For comparing the light preview at its original contrast. Wrap ChatComposer
+   in <div data-composer-tones="reference">. Some secondary text is below AA. */
+[data-composer-tones="reference"] .mc-agent.mu-live {
+  color: rgb(0 0 0 / 61%);
+  --sub: rgb(0 0 0 / 45%);
+  --mc-icon: rgb(0 0 0 / 44.7%);
+  --mc-light: rgb(0 0 0 / 36%);
+  --mui-panel: #fff;
+  --mui-text: rgb(0 0 0 / 88%);
+  --mui-blue: rgb(0 96 226 / 70%);
+  --mui-surface-2: #f5f5f5;
+  --mui-primary: rgb(0 0 0 / 88%);
+  --mui-red: #c4320a;
+  --mui-primary-text: #fcfcfc;
+  --mc-tint: rgb(0 0 0 / 3%);
+  --pop: 0 0 0 .5px rgb(0 0 0 / 8%), 0 12px 28px -10px rgb(0 0 0 / 16%), 0 1px 2px rgb(0 0 0 / 5%);
+  --soft: rgb(0 0 0 / 6%);
+  --elev: 0 0 0 .5px rgb(0 0 0 / 6%), 0 1px 1px -1px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 5%);
+}
+[data-composer-tones="reference"] .mc-write {
+  box-shadow: 0 0 0 .5px rgb(0 0 0 / 6%), 0 1px 2px rgb(0 0 0 / 4%);
+}
+[data-composer-tones="reference"] .mc-agent .mc-editor textarea:not([readonly]) { color: black; }
+[data-composer-tones="reference"] .mc-agent .mc-option:not([data-mode=full]) { color: var(--mui-text); }
+[data-composer-tones="reference"] .mc-agent textarea::placeholder { color: var(--mc-light); }
+[data-composer-tones="reference"] .mc-agent .mc-send:disabled { color: rgb(0 0 0 / 27%); opacity: 1; }
+[data-composer-tones="reference"] .mc-agent .mc-heard span { color: rgb(0 0 0 / 27%); }
+[data-composer-tones="reference"] .mc-agent .mc-foot { --mc-tint: rgb(0 0 0 / 4%); }
+[data-composer-tones="reference"] .mc-agent .mc-heard,
+[data-composer-tones="reference"] .mc-option[aria-selected=true] .mc-option-label { color: black; }
+[data-composer-tones="reference"] .mc-agent .mc-voice { color: rgb(0 0 0 / 61%); }

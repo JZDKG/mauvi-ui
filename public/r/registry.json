@@ -212,7 +212,7 @@
       "name": "agent-metro-map",
       "type": "registry:ui",
       "title": "AgentMetroMap",
-      "description": "Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines",
+      "description": "Follow trains across shared stations and approve or reject a handoff on the map.",
       "dependencies": [
         "motion"
       ],
@@ -231,6 +231,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/agent-ui.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/agent-ui.tsx"
         }
       ]
     },
@@ -264,7 +269,7 @@
       "name": "agent-queue",
       "type": "registry:ui",
       "title": "AgentQueue",
-      "description": "Task queue: priority badges, drag reorder, worker slots, claim animation",
+      "description": "Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth.",
       "dependencies": [
         "motion"
       ],
@@ -283,6 +288,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/agent-ui.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/agent-ui.tsx"
         }
       ]
     },
@@ -290,7 +300,10 @@
       "name": "agent-tree",
       "type": "registry:ui",
       "title": "AgentTree",
-      "description": "Live sub-agent tree: breathing status dots, cost roll-up, foldable branches",
+      "description": "Follow live branches, roll up cost and resolve requests or failures on a card.",
+      "dependencies": [
+        "motion"
+      ],
       "files": [
         {
           "path": "src/components/AgentTree.tsx",
@@ -306,6 +319,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/agent-ui.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/agent-ui.tsx"
         }
       ]
     },
@@ -464,7 +482,7 @@
       "name": "chat-composer",
       "type": "registry:ui",
       "title": "ChatComposer",
-      "description": "Prompt composer: auto-grow, model picker, voice input, MCP toggles, context ring",
+      "description": "Write a prompt, choose permissions and a model, and connect apps or a folder.",
       "dependencies": [
         "motion"
       ],
@@ -483,6 +501,16 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/agent-ui.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/agent-ui.tsx"
+        },
+        {
+          "path": "src/components/composer-icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/composer-icons.tsx"
         }
       ]
     },
@@ -1178,7 +1206,7 @@
       "name": "trace-waterfall",
       "type": "registry:ui",
       "title": "TraceWaterfall",
-      "description": "Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary",
+      "description": "Inspect parallel spans, token counts, errors and slow calls on a live timeline.",
       "dependencies": [
         "motion"
       ],
@@ -1197,6 +1225,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/agent-ui.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/agent-ui.tsx"
         }
       ]
     },
