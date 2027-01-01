@@ -24,8 +24,9 @@ Component names in the registry are kebab-case. Full catalog:
 https://jzdkg.github.io/mauvi-ui/r/registry.json
 
 Fallback: copy `src/components/<Name>.tsx` from
-https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`
-(the component imports them as `./shared` / `./icons`, keep them side by side).
+https://github.com/JZDKG/mauvi-ui along with the files listed in its registry entry.
+Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
+`agent-ui.tsx` and `composer-icons.tsx` where used.
 
 ## Which component for which problem
 
@@ -38,7 +39,7 @@ https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`
   `PlanWorkbench` (dependencies/conflicts/verify/merge), `AgentMetroMap` (lines/stations)
 - Debugging a run: `TraceWaterfall` (where time/cost went), `VerificationReport`
   (acceptance checks), `AgentCheckpoints` (rollback), `DiffView`, `DiffAnnotation`
-- Chat surface: `ChatComposer` (model/voice/MCP/context ring), `AIAnswer`,
+- Chat surface: `ChatComposer` (model, permissions, plan mode, apps, folders, voice), `AIAnswer`,
   `MessageActions`, `CitationSources`, `WebSearchTrail`, `AttachmentTray`
 - State & config: `ContextUsage` (tokens + quota/reset), `CostCard`, `UsageChart`,
   `ModelPicker`, `EffortSlider`, `SettingsPanel`, `McpServerCard`, `ExecutorCard`
@@ -47,11 +48,18 @@ https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`
 - Generated output: `ArtifactPreview`, `BrowserPreview`, `SandboxCard`, `PromptEditor`,
   `VoiceWaveform`, `FileTree`, `CommandMenu`, `SegmentedControl`, `EmptyState`
 
+## Interactive agent views
+
+- Pass `jobs` and `workers` to AgentQueue for the live queue. Use `tasks` for drag reordering.
+- Pass a nested `root` to TraceWaterfall for the timeline and a `root` with a `task` to AgentTree for the card view.
+- AgentMetroMap accepts top-level `stations` and `lines` for the network view. Omit `stations` for the linear view.
+- Use ChatComposer’s `onSubmitPrompt` for the full prompt context or `onSend` for text and model ID. Supplying both fires both callbacks. Set `variant="classic"` for the MCP toolbar.
+- Use `locale="zh"` or `locale="en"` in these views. Supply real data and handle permissions, uploads, transcription and approval decisions in the host.
+
 ## Conventions to respect
 
-- **Labels / i18n**: every component takes an optional `labels` prop; defaults are
-  English. Pass a full labels object for another language — types are exported
-  as `<Name>Labels`. Never edit default strings inside the component file.
+- **Labels / i18n**: For components that accept `labels`, pass a translated
+  `<Name>Labels` object to override their English defaults. Never edit default strings inside the component file.
 - **Motion dependency**: components with richer animation import `motion/react`
   and say so in a `// @dependency motion` header comment. The registry installs
   it automatically; manual copies need `npm install motion`. Pure-CSS components
@@ -63,4 +71,3 @@ https://github.com/JZDKG/mauvi-ui together with `shared.ts` and `icons.tsx`
 - **Controlled state**: components are controlled/presentational — wire
   `onApprove`/`onDecide`/`onSubmit` etc. to your agent runtime; demo data in
   the showcase is not part of the component.
-- Keep `shared.ts`/`icons.tsx` next to copied components; imports are relative.

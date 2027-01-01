@@ -12,11 +12,21 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 - **Restrained motion** — mostly 150–250ms ease-out, respects `prefers-reduced-motion`
 - **MIT licensed** — free for personal and commercial projects
 
+## Interactive agent demos
+
+[Agent Tree](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-tree) · [Agent Queue](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-queue) · [Trace Waterfall](https://jzdkg.github.io/mauvi-ui/?lang=en#components/trace-waterfall) · [Agent Metro Map](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-metro-map)
+
+Choose Affect UI in the preview style selector to compare the four agent views. For a standalone light preview, load `examples/agent-reference.css` and wrap the view in an element with `data-agent-tones="reference"`. See the [interaction checks and measurements](./AGENT-VIEWS-QA.zh-CN.md) (Chinese).
+
+Open the [prompt editor](https://jzdkg.github.io/mauvi-ui/?lang=en#components/chat-composer) or read the [interaction notes](./CHAT-COMPOSER-QA.zh-CN.md) (Chinese). `onSubmitPrompt(text, model, context)` carries the mode, folder, connected app IDs and plan flag. `onSend(text, modelId)` remains available. Use one submission callback to avoid sending twice. `variant="classic"` keeps the MCP and context toolbar.
+
+The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall, `root.task` for AgentTree and top-level `stations` for AgentMetroMap. The original prop shapes continue to select the original views. Supply stable IDs and update the data after actions. The gallery uses local sample jobs, simulated dictation and file metadata. The host owns permissions, model execution, speech recognition and app authorization.
+
 ## Install
 
 Not on npm yet. Three ways to get a component (React 19 required):
 
-**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
+**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -24,7 +34,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
 
-**2. Copy the file** — take what you need from `src/components/`, together with the shared `shared.ts` and `icons.tsx`. One file per component, styles included. Components with richer motion need `npm install motion`.
+**2. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
 
 **3. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
@@ -42,10 +52,10 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `NotificationStack` | Paper-stack notifications; the next card springs in when one is dismissed |
 | `ApprovalCard` | Action preview with risk level, in-card shortcuts, countdown and optional undo |
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
-| `AgentTree` | Live sub-agent tree: breathing status dots, cost roll-up, foldable branches |
-| `TraceWaterfall` | Trace waterfall: LLM/tool/sub-agent bars, tree connectors, cost summary |
+| `AgentTree` | Follow live branches, roll up cost and resolve requests or failures on a card. |
+| `TraceWaterfall` | Inspect parallel spans, token counts, errors and slow calls on a live timeline. |
 | `AgentPlan` | Execution plan: drag to reorder, double-click to rename, progress bar |
-| `ChatComposer` | Prompt composer: auto-grow, model picker, voice input, MCP toggles, context ring |
+| `ChatComposer` | Write a prompt, choose permissions and a model, and connect apps or a folder. |
 | `AIAnswer` | Streaming answer with word-by-word reveal and citation chips |
 | `AutonomyDial` | Three-tier autonomy dial: actions move between "run automatically" and "ask me first" |
 | `ContextUsage` | Segmented context-usage bar with legend highlighting and overflow warning |
@@ -56,7 +66,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `ModelPicker` | Model picker: search, recommended group, speed/price tags, keyboard nav |
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Command palette: ⌘K, fuzzy search, grouped commands |
-| `AgentQueue` | Task queue: priority badges, drag reorder, worker slots, claim animation |
+| `AgentQueue` | Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth. |
 | `AgentHealthCard` | Health card: success rate, latency, error rate, recent-run strip |
 | `FileTree` | File tree: animated expand/collapse, extension colors, git status marks |
 | `TerminalView` | Terminal: typewriter output, ANSI colors, stop/replay/copy |
@@ -80,7 +90,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `SessionSidebar` | Agent session sidebar: search filter, project/time grouping with sticky headers, spring active rail, unread dot & attention badge, hover inline rename/archive/delete-confirm, executor status footer |
 | `ExecutorCard` | CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row |
 | `McpServerCard` | MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result |
-| `AgentMetroMap` | Multi-agent metro map: one line per agent, stations for steps, double-ring handoffs, a human approval station, hover dims other lines |
+| `AgentMetroMap` | Follow trains across shared stations and approve or reject a handoff on the map. |
 | `WebSearchTrail` | Search history with independently collapsible source lists and a one-line summary |
 | `AttachmentTray` | Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter |
 | `EffortSlider` | Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes |
@@ -126,6 +136,9 @@ Dark mode:
 
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
+- AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
+- AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
+- The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
 - Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
 - Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.
@@ -143,6 +156,10 @@ npm run registry   # refresh shadcn registry files and llms.txt
 npm test           # builds, package consumers, SSR and Chromium regressions
 npm pack           # prepack builds the library from a clean checkout
 ```
+
+Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
+
+See the [component comparison with Affect UI](./AFFECTUI-COMPARISON.zh-CN.md) (Chinese) for the visual, motion and interaction findings.
 
 The packed library requires React 19, React DOM 19 and Motion 15. The single-file workflow only needs Motion when a copied component imports it. Tests use the installed Chromium or the executable selected by `CHROMIUM_PATH`.
 
@@ -175,7 +192,7 @@ Plus `stagger` (0.04s per item), `rise` (6px), `blur` (4px) and `press` (scale 0
 
 ## Acknowledgements
 
-Inspired by [affectUI](https://www.affectui.com)'s exploration of agent interfaces. This library is an **original implementation**: no source code copied, no paid component designs replicated — only generic interface patterns such as tool-call cards and approval inboxes, with independent visual design and code.
+The interactive agent views and prompt editor use [Affect UI](https://www.affectui.com/) as a visual and interaction reference. The examples include sample data and SVG geometry from public demos. Brand marks belong to their respective owners. See the [Inter license](public/fonts/Inter-LICENSE.txt) and [icon credits](src/components/agent-ui.tsx).
 
 ## License
 

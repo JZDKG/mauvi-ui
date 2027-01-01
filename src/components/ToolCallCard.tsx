@@ -8,6 +8,7 @@ import {
 export type ToolCallStatus = "running" | "done" | "error";
 
 export interface ToolCallCardLabels {
+  waiting?: string;
   statusRunning?: string;
   statusDone?: string;
   statusError?: string;
@@ -35,12 +36,17 @@ export interface ToolCallCardProps {
   error?: string;
   onRetry?: () => void;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  openOnError?: boolean;
+  startedAt?: number;
   /** 左侧图标；不传按工具名推断 */
   icon?: ReactNode;
   labels?: ToolCallCardLabels;
 }
 
 const DEFAULT_LABELS: Required<ToolCallCardLabels> = {
+  waiting: "Waiting for result…",
   statusRunning: "Running",
   statusDone: "Completed",
   statusError: "Failed",
@@ -200,7 +206,8 @@ export function ToolCallCard(props: ToolCallCardProps) {
   const { name, summary, status = "done", durationMs, args, result, error, onRetry, defaultOpen = false, icon, labels } = props;
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const statusLabel = status === "running" ? L.statusRunning : status === "error" ? L.statusError : L.statusDone;
-  const [open, setOpen] = useState(defaultOpen);
+  const [manual, setManual] = useState<boolean>();
+  const open = props.open ?? manual ?? (props.openOnError && status === "error" ? true : defaultOpen);
   const [elapsed, setElapsed] = useState(() => sanitizeDuration(durationMs));
   const startRef = useRef(Date.now());
   const panelId = useId();
@@ -212,13 +219,15 @@ export function ToolCallCard(props: ToolCallCardProps) {
       return;
     }
     setElapsed(initial);
-    startRef.current = Date.now() - initial;
+    startRef.current = props.startedAt !== undefined && Number.isFinite(props.startedAt)
+      ? Math.min(Date.now(), props.startedAt) : Date.now() - initial;
+    setElapsed(Date.now() - startRef.current);
     const t = setInterval(() => setElapsed(Date.now() - startRef.current), 100);
     return () => clearInterval(t);
-  }, [status, durationMs]);
+  }, [status, durationMs, props.startedAt]);
 
   const canRetry = status === "error" && !!onRetry;
-  const hasDetail = args !== undefined || result !== undefined || !!error || canRetry;
+  const hasDetail = status === "running" || args !== undefined || result !== undefined || !!error || canRetry;
   const isOpen = hasDetail && open;
 
   const headContent = (
@@ -243,7 +252,10 @@ export function ToolCallCard(props: ToolCallCardProps) {
         <button
           type="button"
           className="mui-tcc-head"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (props.open === undefined) setManual(!open);
+            props.onOpenChange?.(!open);
+          }}
           aria-expanded={isOpen}
           aria-controls={panelId}
         >
@@ -257,6 +269,9 @@ export function ToolCallCard(props: ToolCallCardProps) {
           <div className="mui-tcc-detail">
             {args !== undefined && <DetailBlock label={L.arguments} value={args} labels={L} />}
             {result !== undefined && <DetailBlock label={L.result} value={result} labels={L} />}
+            {status === "running" && result === undefined && (
+              <div className="mui-tcc-waiting" role="status">{L.waiting}</div>
+            )}
             {error && (
               <div className="mui-tcc-block">
                 <div className="mui-tcc-labelrow"><span className="mui-tcc-label err">{L.error}</span></div>
@@ -276,10 +291,12 @@ export function ToolCallCard(props: ToolCallCardProps) {
 }
 
 /** 一组工具调用的组头：重叠小方块 + shimmer 文案 + 计时 + 折叠箭头 */
-export function ToolCallGroup({ label, durationMs, running, children, defaultOpen = true }: {
+export function ToolCallGroup({ label, durationMs, running, children, defaultOpen = true, open: controlled, onOpenChange }: {
   label: string; durationMs?: number; running?: boolean; children: ReactNode; defaultOpen?: boolean;
+  open?: boolean; onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [expanded, setExpanded] = useState(defaultOpen);
+  const open = controlled ?? expanded;
   const [elapsed, setElapsed] = useState(() => sanitizeDuration(durationMs));
   const panelId = useId();
   useEffect(() => {
@@ -299,7 +316,10 @@ export function ToolCallGroup({ label, durationMs, running, children, defaultOpe
       <button
         type="button"
         className="mui-tcg-head"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (controlled === undefined) setExpanded(!open);
+          onOpenChange?.(!open);
+        }}
         aria-expanded={open}
         aria-controls={panelId}
       >
@@ -316,6 +336,7 @@ export function ToolCallGroup({ label, durationMs, running, children, defaultOpe
 }
 
 const css = `
+.mui-tcc-waiting{color:var(--mui-muted);font-size:13px;padding:6px 0}
 .mui-tcc,.mui-tcc *,.mui-tcg,.mui-tcg *{box-sizing:border-box}
 .mui-tcc-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-tcc{border:1px solid var(--mui-border);border-radius:var(--mui-radius);background:var(--mui-bg);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}

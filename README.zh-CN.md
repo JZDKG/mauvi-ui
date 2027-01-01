@@ -8,11 +8,21 @@
 - **动效克制**：150–250ms ease-out 为主、弹簧参数克制，尊重 `prefers-reduced-motion`
 - **MIT 开源**，可自由用于个人与商业项目
 
+## 交互演示与接入
+
+[协作树](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-tree) · [任务队列](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-queue) · [调用瀑布图](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/trace-waterfall) · [地铁图](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/agent-metro-map)
+
+试用 [Agent 输入框](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/chat-composer)，查看[交互状态对照](./CHAT-COMPOSER-QA.zh-CN.md)。`onSubmitPrompt(text, model, context)` 返回模型对象及审批模式、工作目录、应用 ID 和计划模式。仍可使用原来的 `onSend(text, modelId)`，提交逻辑任选其一，避免重复发送。`variant="classic"` 保留 MCP 和上下文工具栏。
+
+新版 AgentQueue 使用 `jobs`，TraceWaterfall 使用嵌套 `root`，AgentTree 使用 `root.task`，AgentMetroMap 使用顶层 `stations`。传入原有数据结构时仍显示旧视图。请保留稳定 ID，处理回调后更新数据。演示使用本地模拟任务、示例转写和文件元数据。权限校验、模型请求、语音识别及应用授权由宿主实现。
+
+四个 Agent 视图的浅色对照模式、交互步骤、243 组逐帧与数据节点测量结果见[对照记录](./AGENT-VIEWS-QA.zh-CN.md)。在预览的样式菜单选择 Affect UI，或加载 `examples/agent-reference.css` 并在容器上设置 `data-agent-tones="reference"`。
+
 ## 安装
 
 尚未发布到 npm。三种获取方式（需要 React 19）：
 
-**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -20,7 +30,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
 
-**2. 直接复制**——复制 `src/components/` 下需要的组件文件（连同公共文件 `shared.ts` 与 `icons.tsx`），一个组件一个文件，样式内含。带丰富动效的组件另行 `npm install motion`。
+**2. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
 
 **3. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
@@ -38,10 +48,10 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
 | `ApprovalCard` | 行动审批卡，含风险提示、动作预览、卡内快捷键、倒计时和可选撤销 |
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
-| `AgentTree` | 子 Agent 实时树：状态呼吸点、成本向上汇总、分支折叠为摘要行 |
-| `TraceWaterfall` | 耗时瀑布：LLM/工具/子 Agent 横条、树形父子连接线与子树折叠汇总、时间刻度、hover 详情、成本汇总 |
+| `AgentTree` | 跟踪并行分支和累计费用，在卡片上审批、拒绝或重试。 |
+| `TraceWaterfall` | 在实时时间轴中查看并行调用、词元用量、错误和最慢步骤。 |
 | `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
-| `ChatComposer` | 提示词输入框：自适应高度、模型下拉、语音输入、MCP 服务开关面板、上下文用量环、发送/停止切换 |
+| `ChatComposer` | 输入任务，选择审批权限和模型，关联应用或工作目录。 |
 | `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
 | `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
 | `ContextUsage` | 上下文用量：分段横条 + 图例联动高亮，过高警告与一键压缩动画 |
@@ -52,7 +62,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
-| `AgentQueue` | 任务队列：优先级徽章、拖拽排序、等待行移除退出动画、worker 槽位、领取滑入动画、暂停/恢复 |
+| `AgentQueue` | 观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。 |
 | `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |
 | `FileTree` | 文件树：展开折叠动画、扩展名着色、git 状态标记、键盘导航、搜索高亮 |
 | `TerminalView` | 终端视图：逐字打字、逐行输出、ANSI 颜色、停止/重播/复制 |
@@ -76,7 +86,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `SessionSidebar` | 会话侧边栏：即时搜索过滤、按项目/时间分组吸顶组头、弹簧激活竖条、未读蓝点与等你处理徽标、悬停行内重命名/归档/确认删除、执行器状态底栏 |
 | `ExecutorCard` | CLI 执行器生命周期卡：五态动画状态胶囊与图标、等宽路径/版本行、模型与沙箱可用性标签、弹簧启停开关、带加载动画的探测与自检及诊断结果行 |
 | `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
-| `AgentMetroMap` | 多 Agent 地铁图：每 Agent 一条线、步骤是站、双环交接站、有人审批站，hover 其他线变灰 |
+| `AgentMetroMap` | 跟踪列车和换乘站，直接在站点中批准或拒绝交接。 |
 | `WebSearchTrail` | 每次查询的来源可单独展开和收起，也可将整组搜索记录折叠为一行摘要 |
 | `AttachmentTray` | 附件托盘：tile 落入+上传环、解析 shimmer、截断徽标、重试/移除、n/max 计数 |
 | `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
@@ -135,6 +145,9 @@ export function Example({ runId }: { runId: string }) {
 
 - 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
 - AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
+- AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
+- AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
+- ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - AgentQueue 优先按 `workerId` 匹配。未指定时，旧字段 `agent` 先匹配执行器 ID，再匹配唯一名称。目标忙碌或无法确定时，任务继续排队。
 - 请显式传入指标、用量、运行记录和生成物内容。SandboxCard 的 `onStop`、`onRestart` 和 ScheduleCard 的 `onRunNow` 可返回布尔值或 Promise。同步回调无返回值时，请分别更新 `status` 或 `recentRuns` 以结束等待。SettingsPanel 在收到成功回执后显示成功，省略 `onDanger` 时隐藏危险操作。
 - `McpServerCard` 和 `ExecutorCard` 由外部传入配置，切换后须回传最新数据。接入 `onTest` 或 `onSelfTest` 后可检测，支持直接或通过 Promise 返回布尔值或 `{ ok, detail }`。若由外部管理结果，回调可不返回值，并更新 `testResult` 或 `selfTestResult`。
@@ -154,7 +167,9 @@ npm test           # 构建、包消费、服务端渲染与 Chromium 回归
 npm pack           # prepack 自动构建组件库
 ```
 
-落地展示页在 `src/App.tsx`，每个组件都有可交互演示、props 简表和用法代码，右上角可切换深/浅色。
+首页可按分类浏览、搜索（Ctrl / ⌘ + K）和收藏组件。打开 `#components/agent-inbox` 可切换预览与源码、调整预览宽度或重置演示。收藏仅保存在当前浏览器，演示使用本地数据。长文档保留在 `#docs`，原有的 `#agent-inbox` 等锚点仍然有效。
+
+参阅 [与 Affect UI 的逐项对比](./AFFECTUI-COMPARISON.zh-CN.md)，了解改动前的视觉、动效、功能差异和本次改动。
 
 整包使用需要 React 19、React DOM 19 和 Motion 15。按文件复制时只需给依赖 Motion 的组件安装 Motion。测试可通过 `CHROMIUM_PATH` 选择浏览器可执行文件。
 
@@ -187,7 +202,7 @@ npm pack           # prepack 自动构建组件库
 
 ## 致谢
 
-灵感来自 [affectUI](https://www.affectui.com) 对 Agent 界面的探索。本库为**原创实现**：未复制其源码，未复刻其付费组件设计，仅借鉴「工具调用卡片、审批收件箱」等通用界面模式，视觉与代码均独立设计。
+Agent 视图和输入框的视觉与交互参考了 [Affect UI](https://www.affectui.com/)，部分示例数据和 SVG 图形取自公开演示。品牌标识归各自权利人所有。另见 [Inter 字体许可](public/fonts/Inter-LICENSE.txt)和[图标来源](src/components/agent-ui.tsx)。
 
 ## License
 

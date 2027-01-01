@@ -2,6 +2,7 @@ import {
   Component,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -9,13 +10,16 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { IconArrowUpRight } from "./components/icons";
+import { IconArrowUpRight, IconRefresh } from "./components/icons";
 import { CodeBlock } from "./components/CodeBlock";
 import { useI18n } from "./i18n";
 import type { SectionId } from "./i18n/messages";
 import { Installation, registry, sourceUrl } from "./Installation";
 
-export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) {
+import { Glyph, LibraryCard, LibraryContext, PreviewSettings, SaveButton, useLibraryText } from "./Library";
+import { CopySource, SourceViewer } from "./SourceViewer";
+
+export function ComponentDirectory({ ref, library }: { ref: Ref<{ open: () => void }>; library?: boolean }) {
   const { t, locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -25,14 +29,9 @@ export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) 
   const groups = t.navGroups.map(({ items, ...group }) => ({
     ...group,
     items: items.filter(({ id, label }) =>
-      [
-        id,
-        label,
-        t.sections[id].subtitle,
-        group.label,
-        t.sections[id].desc,
-        t.sections[id].keywords ?? "",
-      ].some((text) => text.toLowerCase().replace(/[\s-]/g, "").includes(needle)),
+      [id, label, t.sections[id].subtitle, group.label, t.sections[id].desc, t.sections[id].keywords ?? ""].some(
+        (text) => text.toLowerCase().replace(/[\s-]/g, "").includes(needle),
+      ),
     ),
   }));
   const first = groups.find((group) => group.items.length)?.items[0];
@@ -51,11 +50,15 @@ export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (
-        event.key !== "/" ||
+        !(
+          (event.key === "/" && !event.ctrlKey && !event.metaKey) ||
+          (library &&
+            location.hash !== "#components/command-menu" &&
+            event.key.toLowerCase() === "k" &&
+            (event.ctrlKey || event.metaKey))
+        ) ||
         event.defaultPrevented ||
         event.isComposing ||
-        event.ctrlKey ||
-        event.metaKey ||
         event.altKey ||
         document.querySelector("dialog[open], [aria-modal=true]")
       )
@@ -68,16 +71,22 @@ export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) 
       event.preventDefault();
       open();
     }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open, library]);
   useEffect(() => {
     if (dialog.current?.open && !query) {
       dialog.current.querySelector('[aria-current="location"]')?.scrollIntoView({ block: "nearest" });
     }
   }, [current, query]);
+  const href = (id: SectionId) => (library ? "#components/" + id : "#" + id);
   const select = (id: SectionId) => {
     dialog.current?.close();
+    if (library) {
+      if (location.hash === href(id)) window.scrollTo(0, 0);
+      else location.hash = href(id);
+      return;
+    }
     const target = document.getElementById(id);
     if (location.hash !== "#" + id) location.hash = id;
     target?.scrollIntoView();
@@ -155,7 +164,7 @@ export function ComponentDirectory({ ref }: { ref: Ref<{ open: () => void }> }) 
                     <h2>{group.label}</h2>
                     {group.items.map(({ id, label }) => (
                       <a
-                        href={`#${id}`}
+                        href={href(id)}
                         key={id}
                         aria-current={current === id ? "location" : undefined}
                         onClick={(e) => {
@@ -195,19 +204,35 @@ class DemoBoundary extends Component<{ children: ReactNode; retry: string }> {
   }
 }
 
-export function Section({
-  id,
-  name,
-  width,
-  onReset,
-  children,
-}: {
+export function Section(props: SectionProps) {
+  const library = useContext(LibraryContext);
+  const { id, name, width, children } = props;
+  const { locale, t } = useI18n();
+  if (!library) return <Documentation {...props} />;
+  if (library.selected) return library.selected === id ? <Documentation {...props} /> : null;
+  if (!library.visible.has(id)) return null;
+  return (
+    <LibraryCard id={id} name={name} width={width}>
+      <DemoBoundary key={locale} retry={t.sectionUi.resetDemo}>
+        <Suspense fallback={<div className="demo-placeholder" aria-busy="true" />}>{children}</Suspense>
+      </DemoBoundary>
+    </LibraryCard>
+  );
+}
+
+type SectionProps = {
   id: SectionId;
   name: string;
   width: number;
   onReset?: () => void;
   children: ReactNode;
-}) {
+};
+
+function Documentation({ id, name, width, onReset, children }: SectionProps) {
+  const library = useContext(LibraryContext);
+  const labels = useLibraryText();
+  const [code, setCode] = useState(false);
+  const [reference, setReference] = useState(false);
   const { t, locale } = useI18n();
   const copy = t.sections[id];
   const ui = t.sectionUi;
@@ -218,7 +243,7 @@ export function Section({
   const panel = useRef<HTMLDivElement>(null);
   // The command palette registers its global shortcut on mount.
   const [ready, setReady] = useState(
-    () => id === "tool-call-card" || id === "command-menu" || location.hash === "#" + id,
+    () => !!library || id === "tool-call-card" || id === "command-menu" || location.hash === "#" + id,
   );
   useEffect(() => {
     if (ready || !panel.current) return;
@@ -242,6 +267,7 @@ export function Section({
       <div className="section-heading">
         <h2 id={id + "-title"}>{name}</h2>
         <span className="section-subtitle">{copy.subtitle}</span>
+        {library && <SaveButton id={id} showText />}
         <button
           type="button"
           className="install-trigger"
@@ -263,16 +289,60 @@ export function Section({
       </div>
       {installing && <Installation id={id} onClose={() => setInstalling(false)} />}
       <p className="sec-desc">{copy.desc}</p>
-      <div className="panel" ref={panel}>
-        <div className="panel-inner" style={{ maxWidth: width }}>
+      {library && (
+        <div className="lib-tools">
+          <div className="lib-switch">
+            <button type="button" aria-pressed={!code} onClick={() => setCode(false)}>
+              <Glyph name="eye" />
+              {labels.preview}
+            </button>
+            <button type="button" aria-pressed={code} onClick={() => setCode(true)}>
+              <Glyph name="code" />
+              {labels.code}
+            </button>
+          </div>
+          {!code && (
+            <div className="lib-options">
+              <PreviewSettings
+                reference={reference}
+                onReference={
+                  ["chat-composer", "agent-queue", "agent-tree", "agent-metro-map", "trace-waterfall"].includes(id)
+                    ? setReference
+                    : undefined
+                }
+              />
+              <button
+                type="button"
+                className="lib-reset"
+                title={ui.resetDemo}
+                aria-label={ui.resetDemo}
+                onClick={library.reset}
+              >
+                <IconRefresh />
+              </button>
+              <CopySource id={id} label={labels.copy + " " + name} failed={labels.failed} />
+            </div>
+          )}
+        </div>
+      )}
+      {code && <SourceViewer id={id} ui={labels} />}
+      <div
+        className="panel"
+        ref={panel}
+        hidden={code}
+        data-composer-frame={library && id === "chat-composer" ? "" : undefined}
+        data-agent-tones={reference ? "reference" : undefined}
+        data-composer-tones={reference && id === "chat-composer" ? "reference" : undefined}
+      >
+        <div className="panel-inner" style={{ maxWidth: library?.narrow ? Math.min(width, 340) : width }}>
           {ready && (
             <DemoBoundary key={locale} retry={t.sectionUi.resetDemo}>
               <Suspense fallback={<div className="demo-placeholder" aria-busy="true" />}>{children}</Suspense>
             </DemoBoundary>
           )}
         </div>
-        {id === "tool-call-card" && <span className="demo-caption">{ui.demo}</span>}
-        {onReset && ready && (
+        {!library && id === "tool-call-card" && <span className="demo-caption">{ui.demo}</span>}
+        {!library && onReset && ready && (
           <button type="button" className="reset-btn" onClick={onReset}>
             {t.sectionUi.resetDemo}
           </button>

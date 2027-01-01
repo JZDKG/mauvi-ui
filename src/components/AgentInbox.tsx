@@ -18,6 +18,9 @@ export interface InboxTask {
 
 export interface AgentInboxLabels {
   title?: string;
+  board?: string;
+  list?: string;
+  needsYou?: string;
   tabAll?: string;
   tabRunning?: string;
   tabWaiting?: string;
@@ -45,6 +48,9 @@ export interface AgentInboxLabels {
 
 export interface AgentInboxProps {
   tasks: InboxTask[];
+  view?: "list" | "board";
+  defaultView?: "list" | "board";
+  onViewChange?: (view: "list" | "board") => void;
   /** 任务 id 唯一。同步返回 true 或 Promise 成功表示已确认，false/抛错允许重试。
    * 无返回值时等待宿主更新任务状态或移除任务。 */
   onAction?: (id: string, action: InboxAction) => unknown;
@@ -61,6 +67,9 @@ type Filter = "all" | "running" | "waiting" | "failed";
 
 const DEFAULT_LABELS: Required<AgentInboxLabels> = {
   title: "Agent Inbox",
+  board: "Board",
+  list: "List",
+  needsYou: "Needs you",
   tabAll: "All",
   tabRunning: "Running",
   tabWaiting: "Needs approval",
@@ -88,7 +97,9 @@ const DEFAULT_LABELS: Required<AgentInboxLabels> = {
 
 const EASE_OUT = muiMotion.ease.out;
 
-export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentInboxProps) {
+export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, defaultView = "list", onViewChange }: AgentInboxProps) {
+  const [localView, setLocalView] = useState(defaultView);
+  const board = (view ?? localView) === "board";
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
   const tabs: { key: Filter; label: string }[] = [
@@ -160,6 +171,12 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
 
   const count = (f: Filter) => (f === "all" ? tasks.length : tasks.filter((t) => t.status === f).length);
   const visible = filter === "all" ? tasks : tasks.filter((t) => t.status === filter);
+
+  const columns = [
+    { id: "attention", label: L.needsYou, rows: visible.filter(t => t.status === "waiting" || t.status === "failed") },
+    { id: "running", label: L.statusRunning, rows: visible.filter(t => t.status === "running") },
+    { id: "done", label: L.statusDone, rows: visible.filter(t => t.status === "done") },
+  ];
 
   const act = async (e: MouseEvent, task: InboxTask, action: InboxAction) => {
     e.stopPropagation();
@@ -239,6 +256,119 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
     ? { duration: 0 }
     : { duration: 0.2, ease: EASE_OUT };
 
+  const renderTask = (task: InboxTask, i: number) => {
+    const expanded = expandedId === task.id;
+    const panelId = `${baseId}-row-${task.id}`;
+    const state = feedback.get(task.id);
+    const fbAction = state?.status === task.status ? state.feedback : undefined;
+    const locked = !onAction || (fbAction !== undefined && fbAction !== "failed");
+    const isNew = newIds.has(task.id);
+    return (
+      <motion.div
+        key={task.id}
+        layout={reduceMotion ? false : "position"}
+        className={`mui-ai-row ${expanded ? "is-open" : ""} ${isNew ? "is-new" : ""}`}
+        initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reduceMotion
+            ? { duration: 0 }
+            : { duration: 0.18, delay: Math.min(i, 6) * 0.025, ease: EASE_OUT }
+        }
+        onKeyDown={(e) => onRowKeyDown(e, task.id, expanded)}
+      >
+        <button
+          ref={(el) => {
+            if (el) triggerRefs.current.set(task.id, el);
+            else triggerRefs.current.delete(task.id);
+          }}
+          type="button"
+          className="mui-ai-row-main"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => setExpandedId(expanded ? null : task.id)}
+        >
+          <span className={`mui-ai-pill status-${task.status}`}>
+            <i
+              className={`mui-ai-dot ${task.status === "running" ? "pulse" : ""}`}
+              aria-hidden="true"
+            />
+            {statusLabels[task.status]}
+          </span>
+          <span className="mui-ai-task">
+            <span className="mui-ai-task-title">{task.title}</span>
+            {task.executor && <span className="mui-ai-executor">{task.executor}</span>}
+          </span>
+          <span className="mui-ai-time">{task.timeLabel}</span>
+          <IconChevronDown size={15} className={`mui-ai-chevron ${expanded ? "open" : ""}`} />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              key="fold"
+              id={panelId}
+              className="mui-ai-fold"
+              inert={!expanded}
+              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1, pointerEvents: "auto" }}
+              exit={reduceMotion ? { opacity: 0, pointerEvents: "none" } : { height: 0, opacity: 0, pointerEvents: "none" }}
+              transition={foldTransition}
+              style={{ overflow: "hidden" }}
+            >
+              <div className="mui-ai-detail">
+                {task.steps && task.steps.length > 0 && (
+                  <ul className="mui-ai-steps" aria-label={L.recentStepsAria}>
+                    {task.steps.map((step, si) => (
+                      <li key={si} className="mui-ai-step">
+                        <span className="mui-ai-step-rail" aria-hidden="true">
+                          <i className="mui-ai-step-dot" />
+                        </span>
+                        <span className="mui-ai-step-text">{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mui-ai-actions" aria-busy={fbAction === "pending"}>
+                  {task.status === "waiting" && (
+                    <>
+                      <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "approve")}>{L.approve}</button>
+                      <button type="button" className="mui-ai-btn" disabled={locked} onClick={(e) => act(e, task, "reject")}>{L.reject}</button>
+                    </>
+                  )}
+                  {task.status === "failed" && (
+                    <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "retry")}>
+                      <IconRefresh size={13} /> {L.retry}
+                    </button>
+                  )}
+                  <button type="button" className="mui-ai-btn" disabled={!onAction} onClick={(e) => act(e, task, "open")}>
+                    {L.open} <IconArrowUpRight size={13} />
+                  </button>
+                  <AnimatePresence>
+                    {fbAction && (
+                      <motion.span
+                        key={fbAction}
+                        className={`mui-ai-feedback is-${fbAction}`}
+                        role="status"
+                        initial={reduceMotion ? false : { opacity: 0, y: 2, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
+                      >
+                        {fbAction !== "pending" && fbAction !== "failed" && <IconCheck size={12} />}
+                        {actionFeedback[fbAction]}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    );
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <motion.div
@@ -251,6 +381,16 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
         <div className="mui-ai-head">
           <span className="mui-ai-title">{title}</span>
           <span className="mui-ai-count" aria-label={L.totalCountAria(tasks.length)}>{tasks.length}</span>
+          <div className="mui-ai-views">
+            {(["list", "board"] as const).map(mode => (
+              <button key={mode} type="button" aria-pressed={(view ?? localView) === mode}
+                onClick={() => {
+                  if ((view ?? localView) === mode) return;
+                  if (view === undefined) setLocalView(mode);
+                  onViewChange?.(mode);
+                }}>{L[mode]}</button>
+            ))}
+          </div>
         </div>
 
         <div className="mui-ai-tabs" role="tablist" aria-label={L.filterAria(title)}>
@@ -297,8 +437,8 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={filter}
-              className="mui-ai-list-inner"
+              key={filter + (board ? "-board" : "-list")}
+              className={board && visible.length ? "mui-ai-board" : "mui-ai-list-inner"}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
@@ -318,118 +458,12 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels }: AgentI
                   )}
                 </div>
               ) : (
-                visible.map((task, i) => {
-                  const expanded = expandedId === task.id;
-                  const panelId = `${baseId}-row-${task.id}`;
-                  const state = feedback.get(task.id);
-                  const fbAction = state?.status === task.status ? state.feedback : undefined;
-                  const locked = !onAction || (fbAction !== undefined && fbAction !== "failed");
-                  const isNew = newIds.has(task.id);
-                  return (
-                    <motion.div
-                      key={task.id}
-                      layout={reduceMotion ? false : "position"}
-                      className={`mui-ai-row ${expanded ? "is-open" : ""} ${isNew ? "is-new" : ""}`}
-                      initial={reduceMotion ? false : { opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { duration: 0.18, delay: Math.min(i, 6) * 0.025, ease: EASE_OUT }
-                      }
-                      onKeyDown={(e) => onRowKeyDown(e, task.id, expanded)}
-                    >
-                      <button
-                        ref={(el) => {
-                          if (el) triggerRefs.current.set(task.id, el);
-                          else triggerRefs.current.delete(task.id);
-                        }}
-                        type="button"
-                        className="mui-ai-row-main"
-                        aria-expanded={expanded}
-                        aria-controls={panelId}
-                        onClick={() => setExpandedId(expanded ? null : task.id)}
-                      >
-                        <span className={`mui-ai-pill status-${task.status}`}>
-                          <i
-                            className={`mui-ai-dot ${task.status === "running" ? "pulse" : ""}`}
-                            aria-hidden="true"
-                          />
-                          {statusLabels[task.status]}
-                        </span>
-                        <span className="mui-ai-task">
-                          <span className="mui-ai-task-title">{task.title}</span>
-                          {task.executor && <span className="mui-ai-executor">{task.executor}</span>}
-                        </span>
-                        <span className="mui-ai-time">{task.timeLabel}</span>
-                        <IconChevronDown size={15} className={`mui-ai-chevron ${expanded ? "open" : ""}`} />
-                      </button>
-
-                      <AnimatePresence initial={false}>
-                        {expanded && (
-                          <motion.div
-                            key="fold"
-                            id={panelId}
-                            className="mui-ai-fold"
-                            inert={!expanded}
-                            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1, pointerEvents: "auto" }}
-                            exit={reduceMotion ? { opacity: 0, pointerEvents: "none" } : { height: 0, opacity: 0, pointerEvents: "none" }}
-                            transition={foldTransition}
-                            style={{ overflow: "hidden" }}
-                          >
-                            <div className="mui-ai-detail">
-                              {task.steps && task.steps.length > 0 && (
-                                <ul className="mui-ai-steps" aria-label={L.recentStepsAria}>
-                                  {task.steps.map((step, si) => (
-                                    <li key={si} className="mui-ai-step">
-                                      <span className="mui-ai-step-rail" aria-hidden="true">
-                                        <i className="mui-ai-step-dot" />
-                                      </span>
-                                      <span className="mui-ai-step-text">{step}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                              <div className="mui-ai-actions" aria-busy={fbAction === "pending"}>
-                                {task.status === "waiting" && (
-                                  <>
-                                    <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "approve")}>{L.approve}</button>
-                                    <button type="button" className="mui-ai-btn" disabled={locked} onClick={(e) => act(e, task, "reject")}>{L.reject}</button>
-                                  </>
-                                )}
-                                {task.status === "failed" && (
-                                  <button type="button" className="mui-ai-btn primary" disabled={locked} onClick={(e) => act(e, task, "retry")}>
-                                    <IconRefresh size={13} /> {L.retry}
-                                  </button>
-                                )}
-                                <button type="button" className="mui-ai-btn" disabled={!onAction} onClick={(e) => act(e, task, "open")}>
-                                  {L.open} <IconArrowUpRight size={13} />
-                                </button>
-                                <AnimatePresence>
-                                  {fbAction && (
-                                    <motion.span
-                                      key={fbAction}
-                                      className={`mui-ai-feedback is-${fbAction}`}
-                                      role="status"
-                                      initial={reduceMotion ? false : { opacity: 0, y: 2, scale: 0.96 }}
-                                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                                      transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT }}
-                                    >
-                                      {fbAction !== "pending" && fbAction !== "failed" && <IconCheck size={12} />}
-                                      {actionFeedback[fbAction]}
-                                    </motion.span>
-                                  )}
-                                </AnimatePresence>
-                              </div>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  );
-                })
+                board ? columns.filter(c => c.rows.length || filter === "all").map(column => (
+                  <div className="mui-ai-lane" role="group" key={column.id} aria-label={column.label}>
+                    <div className="mui-ai-lane-title">{column.label}<span>{column.rows.length}</span></div>
+                    {column.rows.map(renderTask)}
+                  </div>
+                )) : visible.map(renderTask)
               )}
             </motion.div>
           </AnimatePresence>
@@ -511,6 +545,22 @@ const css = `
   .mui-ai-chevron{grid-row:1/3;grid-column:3}
   .mui-ai-pill{justify-self:start}
 }
+.mui-ai-views{display:flex;gap:2px;flex:none;margin-left:auto;background:var(--mui-surface-2);padding:2px;border-radius:8px}
+.mui-ai-views button{padding:0 8px;height:26px;font:500 12px var(--mui-font);background:transparent;border:none;border-radius:6px;color:var(--mui-muted);cursor:pointer}
+.mui-ai-views button[aria-pressed=true]{background:var(--mui-panel);box-shadow:var(--mui-shadow-sm);color:var(--mui-text)}
+.mui-ai-views button:focus-visible{outline:2px solid var(--mui-blue)}
+.mui-ai-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:8px;padding:4px}
+@container mui-ai (max-width:570px){.mui-ai-board{grid-template-columns:minmax(0,1fr)}}
+.mui-ai-lane{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:11px;background:var(--mui-surface-2)}
+.mui-ai-lane-title{display:flex;align-items:center;justify-content:space-between;padding:2px 4px;font-size:12px;font-weight:600;color:var(--mui-muted)}
+.mui-ai-board .mui-ai-row{display:block;background:var(--mui-panel);border-color:var(--mui-border)}
+.mui-ai-board .mui-ai-row-main{display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:6px;padding:9px}
+.mui-ai-board .mui-ai-pill{grid-row:1;grid-column:1;justify-self:start}
+.mui-ai-board .mui-ai-chevron{grid-row:1;grid-column:2}
+.mui-ai-board .mui-ai-task,.mui-ai-board .mui-ai-time{display:grid;grid-column:1/-1;grid-row:auto;gap:3px;justify-self:start}
+.mui-ai-board .mui-ai-task-title,.mui-ai-board .mui-ai-executor,.mui-ai-board .mui-ai-time{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.mui-ai-board .mui-ai-detail{padding-inline:6px}
+.mui-ai-board .mui-ai-actions{flex-wrap:wrap}
 .mui-ai-detail{padding:2px 12px 12px 12px;border-top:1px solid var(--mui-border);margin:0 4px}
 .mui-ai-steps{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column}
 .mui-ai-step{position:relative;display:flex;align-items:stretch;gap:9px;color:var(--mui-muted);font-size:13px;line-height:1.5}

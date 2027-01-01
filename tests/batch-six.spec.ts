@@ -256,7 +256,7 @@ test("batch six production demos fit a 320px viewport in Chinese and English", a
     "briefing-digest", "session-sidebar", "executor-card", "mcp-server-card"];
   await page.setViewportSize({ width: 320, height: 800 });
   for (const lang of ["zh", "en"]) {
-    await page.goto("http://127.0.0.1:4173/?lang=" + lang);
+    await page.goto("http://127.0.0.1:4173/?lang=" + lang + "#docs");
     for (const id of ids) {
       const section = page.locator("#" + id);
       await section.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));

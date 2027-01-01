@@ -1,14 +1,17 @@
+import { QueueDemo, TreeDemo, TraceDemo, MetroDemo } from "./AgentDemos";
 import { BatchSix } from "./BatchSix";
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
+import { useHydratedReducedMotion } from "./components/shared";
 import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
 import { CommandMenu } from "./components/CommandMenu";
 import { CodeBlock } from "./components/CodeBlock";
 import { ThinkingLoader } from "./components/ThinkingLoader";
 import { SegmentedControl } from "./components/SegmentedControl";
-import type { CommandItem, ComposerMcpServer, EmptyStateVariant, ScheduleRunRecord } from "./index";
+import type { AttachmentItem, CommandItem, EmptyStateVariant, ScheduleRunRecord } from "./index";
 import { ComponentDirectory, Section } from "./Showcase";
 import "./showcase.css";
+import { Library, LibraryContext, useRoute, useLibraryText } from "./Library";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 
@@ -93,14 +96,6 @@ function CommandIcon({ kind }: { kind: CommandIconKind }) {
   }
 }
 
-type ComposerNoteState =
-  | { kind: "idle" }
-  | { kind: "recording" }
-  | { kind: "recorded" }
-  | { kind: "mcp"; name: string; enabled: boolean }
-  | { kind: "sent"; modelId: string; mcpCount: number; preview: string }
-  | { kind: "stopped" };
-
 function MessageDemo() {
   const { t, locale } = useI18n();
   const [msgBusy, setMsgBusy] = useState(false);
@@ -126,6 +121,74 @@ function MessageDemo() {
       </div>
     </div>
   );
+}
+
+function ModelDemo() {
+  const { t } = useI18n();
+  const [thinking, setThinking] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
+  const [effort, setEffort] = useState<"low" | "medium" | "high">("medium");
+  return (
+    <div className="row">
+      <span className="demo-hint">{t.demos.modelPicker.activeLabel}</span>
+      <ModelPicker models={t.demos.modelPicker.models} labels={t.componentLabels.modelPicker}
+        thinking={thinking} onThinkingChange={setThinking} effort={effort} onEffortChange={setEffort}
+        webSearch={webSearch} onWebSearchChange={setWebSearch} />
+    </div>
+  );
+}
+
+function InboxDemo({ board }: { board: boolean }) {
+  const { t, locale } = useI18n();
+  const [tasks, setTasks] = useState(t.demos.agentInbox.tasks);
+  const [opened, setOpened] = useState("");
+  const selected = tasks.find(task => task.id === opened);
+  return (
+    <>
+      <AgentInbox defaultView={board ? "board" : "list"}
+        title={t.demos.agentInbox.title} tasks={tasks} labels={t.componentLabels.agentInbox}
+        onAction={async (id, action) => {
+          if (action === "open") return setOpened(id);
+          await demoSave();
+          setTasks(prev => action === "reject" ? prev.filter(t => t.id !== id) : prev.map(task =>
+            task.id !== id ? task : { ...task, status: "running", timeLabel: locale === "zh" ? "刚刚" : "Just now",
+              steps: [...(task.steps ?? []), action === "retry" ? (locale === "zh" ? "已重试" : "Retried") : (locale === "zh" ? "已批准" : "Approved")] }));
+        }}
+      />
+      {selected && <div className="inbox-inspector">
+        <strong>{selected.title}</strong> · {selected.executor}
+        <ol>{selected.steps?.map((step, i) => <li key={i}>{step}</li>)}</ol>
+        <button className="mini-btn" type="button" onClick={() => setOpened("")}>{t.topbar.close}</button>
+      </div>}
+    </>
+  );
+}
+
+function AnswerDemo() {
+  const { t, locale } = useI18n();
+  const [index, setIndex] = useState(0);
+  const zh = locale === "zh";
+  const questions = zh
+    ? ["Mauvi 有哪些权限档位？", "完全访问权限何时失效？", "子 Agent 也能完全访问吗？"]
+    : ["How do Mauvi permissions work?", "When does full access expire?", "Do sub-agents get full access?"];
+  const answers = [
+    t.demos.aiAnswer.text,
+    zh ? "它只对当前会话有效。重启或更换设备后，需要重新授权。[1]" :
+      "Full access is scoped to the current session. Restarting or changing devices requires a fresh grant.[1]",
+    zh ? "子 Agent 和无人值守的调度任务始终在独立的沙箱里运行。[2]" :
+      "Sub-agents and unattended schedules stay inside isolated sandboxes regardless of the parent session’s permissions.[2]",
+  ];
+  const [feedback, setFeedback] = useState("");
+  return <>
+    <AIAnswer key={index} streaming question={questions[index]} text={answers[index]}
+      sources={t.demos.aiAnswer.sources} labels={t.componentLabels.aiAnswer} modelLabel="Mauvi · claude"
+      followUps={questions.filter((_, i) => i !== index)}
+      onFollowUp={q => { setIndex(questions.indexOf(q)); setFeedback(""); }}
+      onRegenerate={() => setFeedback("")}
+      onFeedback={vote => setFeedback(vote === "up" ? (zh ? "感谢你的反馈" : "Thanks for the feedback") : "")}
+    />
+    {feedback && <div role="status" className="demo-hint">{feedback}</div>}
+  </>;
 }
 
 function ScheduleDemo() {
@@ -175,10 +238,8 @@ const testMs = 2040;
 const editMs = 1840;
 const retryMs = 1600;
 
-function ShowcasePage() {
-  const directory = useRef<{ open: () => void }>(null);
-  const { locale, setLocale, t } = useI18n();
-  const [dark, setDark] = useState(false);
+function Demos() {
+  const { locale, t } = useI18n();
   const retryTimer = useRef<number | undefined>(undefined);
   const sendTimer = useRef<number | undefined>(undefined);
   const [agentInboxKey, setAgentInboxKey] = useState(0);
@@ -192,6 +253,16 @@ function ShowcasePage() {
   const [notifKey, setNotifKey] = useState(0);
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
+  const library = useContext(LibraryContext);
+  const toolDetail = library?.selected === "tool-call-card";
+  const reduced = useHydratedReducedMotion();
+  const [step, setStep] = useState(toolDetail && !reduced ? 0 : 3);
+  useEffect(() => {
+    if (reduced) return setStep(3);
+    if (step >= 3) return;
+    const timer = setTimeout(() => setStep(step + 1), [readMs, testMs, editMs][step]);
+    return () => clearTimeout(timer);
+  }, [step, reduced]);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
   const retrying = toolStatus === "running";
   // The edit and group both include time spent on the failed attempt.
@@ -199,15 +270,11 @@ function ShowcasePage() {
   const [approvalKey, setApprovalKey] = useState(0);
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
+  const upload = useRef<HTMLInputElement>(null);
+  const nextFile = useRef(0);
+  const [files, setFiles] = useState<AttachmentItem[]>([]);
   const [generating, setGenerating] = useState(false);
-  const [voiceRec, setVoiceRec] = useState(false);
-  const [composerVoiceSeeded, setComposerVoiceSeeded] = useState(false);
-  const [composerNoteState, setComposerNoteState] = useState<ComposerNoteState>({ kind: "idle" });
-  const [mcpServers, setMcpServers] = useState<ComposerMcpServer[]>([
-    { id: "fs", name: "Filesystem", status: "connected", enabled: true, tools: ["read_file", "write_file", "list_dir"] },
-    { id: "github", name: "GitHub", status: "connected", enabled: true, tools: ["list_issues", "create_pr", "get_diff"] },
-    { id: "postgres", name: "Postgres", status: "disconnected", enabled: false, tools: ["query_sql", "describe_table"] },
-  ]);
+  const [composerNote, setComposerNote] = useState("");
   const [ctxKey, setCtxKey] = useState(0);
   const [metroKey, setMetroKey] = useState(0);
   const [searchTrailKey, setSearchTrailKey] = useState(0);
@@ -237,36 +304,10 @@ function ShowcasePage() {
   const [sandboxKey, setSandboxKey] = useState(0);
   const [promptKey, setPromptKey] = useState(0);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
-
   useEffect(() => () => {
     clearTimeout(retryTimer.current);
     clearTimeout(sendTimer.current);
   }, []);
-
-  useEffect(() => {
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, []);
-
-  const composerNote = (() => {
-    const c = t.demos.chatComposer;
-    switch (composerNoteState.kind) {
-      case "idle":
-        return c.noteIdle;
-      case "recording":
-        return c.noteRecording;
-      case "recorded":
-        return c.noteRecorded;
-      case "mcp":
-        return c.noteMcpToggled(composerNoteState.name, composerNoteState.enabled);
-      case "sent":
-        return c.noteSent(composerNoteState.modelId, composerNoteState.mcpCount, composerNoteState.preview);
-      case "stopped":
-        return c.noteStopped;
-    }
-  })();
 
   const commandItems = useMemo<CommandItem[]>(
     () =>
@@ -284,56 +325,7 @@ function ShowcasePage() {
   const activeEmpty = t.demos.emptyState.variants[emptyVariant];
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <div className="topbar-inner">
-        <a className="brand" href="#top"><span className="brand-mark">M</span> Mauvi UI</a>
-        <ComponentDirectory ref={directory} />
-        <div className="top-actions">
-          <div className="lang-switch">
-            <SegmentedControl
-              variant="track"
-              ariaLabel={t.topbar.langAriaLabel}
-              value={locale}
-              onChange={(next) => {
-                if (next === "en" || next === "zh") setLocale(next as Locale);
-              }}
-              options={LANG_OPTIONS}
-              labels={t.componentLabels.segmentedControl}
-            />
-          </div>
-          <button
-            type="button"
-            className="ghost-btn"
-            onClick={() => setDark((d) => !d)}
-            title={t.topbar.themeToggleAria}
-          >
-            {dark ? t.topbar.light : t.topbar.dark}
-          </button>
-          <a
-            className="ghost-btn"
-            href="https://github.com/JZDKG/mauvi-ui"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t.topbar.github}
-          </a>
-        </div>
-        </div>
-      </header>
-
-      <main id="top" className="wrap">
-        <div className="hero">
-          <h1>{t.hero.title}</h1>
-          <p>{t.hero.subtitle}</p>
-          <div className="hero-actions">
-            <button className="hero-cta primary" type="button" aria-haspopup="dialog" onClick={() => directory.current?.open()}>
-              {t.topbar.search}
-            </button>
-            <a className="hero-cta" href="#tool-call-card">{t.hero.tryDemo}</a>
-          </div>
-        </div>
-
+    <>
         <Section
           id="tool-call-card"
           name="ToolCallCard"
@@ -347,35 +339,37 @@ function ShowcasePage() {
           <div key={toolKey} className="col">
             <div className="user-bubble">{t.demos.toolCall.userPrompt}</div>
             <ToolCallGroup
-              label={retrying ? t.demos.toolCall.retryLabel : t.demos.toolCall.groupLabel}
-              running={retrying}
-              durationMs={readMs + testMs + editTotalMs}
+              label={step < 3 ? (locale === "zh" ? "正在调用工具" : "Running tools") :
+                retrying ? t.demos.toolCall.retryLabel : t.demos.toolCall.groupLabel}
+              running={retrying || step < 3}
+              durationMs={[0, readMs, readMs + testMs, readMs + testMs + editTotalMs][step]}
             >
               <ToolCallCard
                 name="read_file"
                 summary={t.demos.toolCall.readSummary}
-                status="done"
-                durationMs={readMs}
+                status={step === 0 ? "running" : "done"}
+                durationMs={step === 0 ? 0 : readMs}
                 args={{ path: "DESIGN.md" }}
-                result={{ lines: 412, tokens: 6800 }}
+                result={step === 0 ? undefined : { lines: 412, tokens: 6800 }}
                 labels={t.componentLabels.toolCallCard}
               />
-              <ToolCallCard
+              {step >= 1 && <ToolCallCard
                 name="shell"
                 summary="pnpm test:fast"
-                status="done"
-                durationMs={testMs}
+                status={step === 1 ? "running" : "done"}
+                durationMs={step === 1 ? 0 : testMs}
                 args={{ cmd: "pnpm test:fast", cwd: "~/Mauvi" }}
-                result={"✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
+                result={step === 1 ? undefined : "✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
                 labels={t.componentLabels.toolCallCard}
-              />
-              <ToolCallCard
+              />}
+              {step >= 2 && <ToolCallCard
                 name="edit_file"
+                openOnError={toolDetail}
                 summary={t.demos.toolCall.editSummary}
-                status={toolStatus}
-                durationMs={editTotalMs}
+                status={step === 2 ? "running" : toolStatus}
+                durationMs={step === 2 ? 0 : editTotalMs}
                 args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
-                error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
+                error={step === 3 && toolStatus === "error" ? t.demos.toolCall.editError : undefined}
                 result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
                 onRetry={() => {
                   setToolStatus("running");
@@ -383,7 +377,7 @@ function ShowcasePage() {
                   retryTimer.current = window.setTimeout(() => setToolStatus("done"), retryMs);
                 }}
                 labels={t.componentLabels.toolCallCard}
-              />
+              />}
             </ToolCallGroup>
           </div>
         </Section>
@@ -548,29 +542,29 @@ function ShowcasePage() {
           </div>
         </Section>
 
-        <Section id="agent-inbox" name="AgentInbox" width={520} onReset={() => setAgentInboxKey(k => k + 1)}>
-          <AgentInbox key={agentInboxKey} onAction={() => true}
-            title={t.demos.agentInbox.title}
-            tasks={t.demos.agentInbox.tasks}
-            labels={t.componentLabels.agentInbox}
-          />
+        <Section id="agent-inbox" name="AgentInbox" width={library ? 780 : 520} onReset={() => setAgentInboxKey(k => k + 1)}>
+          <InboxDemo board={!!library} key={agentInboxKey} />
         </Section>
 
-        <Section id="agent-tree" name="AgentTree" width={520}>
+        <Section id="agent-tree" name="AgentTree" width={library ? 760 : 520}>
+          {library ? <TreeDemo key={locale} /> : (
           <AgentTree root={t.demos.agentTree.root} labels={t.componentLabels.agentTree} />
+          )}
         </Section>
 
         <Section
           id="trace-waterfall"
           name="TraceWaterfall"
-          width={640}
+          width={library ? 756 : 640}
           onReset={() => setTraceKey((k) => k + 1)}
         >
+          {library ? <TraceDemo key={locale} /> : (
           <TraceWaterfall
             key={`${traceKey}-${locale}`}
             spans={t.demos.traceWaterfall.spans}
             labels={t.componentLabels.traceWaterfall}
           />
+          )}
         </Section>
 
         <Section
@@ -590,60 +584,41 @@ function ShowcasePage() {
 
         <Section id="chat-composer" name="ChatComposer" width={560}>
           <div className="col">
+            <input type="file" multiple hidden ref={upload} onChange={event => {
+              const added: AttachmentItem[] = Array.from(event.target.files ?? [], file => ({
+                id: String(++nextFile.current), name: file.name, size: file.size, status: "ready",
+                kind: file.type.startsWith("image/") ? "image" : "file",
+              }));
+              setFiles(prev => [...prev, ...added]);
+              event.target.value = "";
+            }} />
             <ChatComposer
-              models={t.demos.chatComposer.models}
-              value={composerVoiceSeeded ? t.demos.chatComposer.voiceSample : undefined}
-              contextUsed={0.62}
-              generating={generating}
-              voiceRecording={voiceRec}
-              mcpServers={mcpServers}
-              placeholder={t.demos.chatComposer.placeholder}
-              labels={t.componentLabels.chatComposer}
-              onVoiceInput={(rec) => {
-                setVoiceRec(rec);
-                if (rec) {
-                  setComposerVoiceSeeded(false);
-                  setComposerNoteState({ kind: "recording" });
-                } else {
-                  setComposerVoiceSeeded(true);
-                  setComposerNoteState({ kind: "recorded" });
+              variant="agent" locale={locale}
+              onAttach={item => {
+                if (item==="files") upload.current?.click();
+                else if(item!=="folder" && item!=="plan") {
+                  const names = { claude: "Claude", goal: locale==="zh"?"目标":"Goal", skill: locale==="zh"?"录制技能":"Record a skill", draw: locale==="zh"?"绘图":"Draw", documents:locale==="zh"?"文档":"Documents",pdf:"PDF" };
+                  setComposerNote((locale==="zh"?"演示操作 · ":"Demo action · ")+names[item]);
                 }
               }}
-              onMcpToggle={(serverId, enabled) => {
-                const target = mcpServers.find((s) => s.id === serverId);
-                setMcpServers((prev) =>
-                  prev.map((s) =>
-                    s.id === serverId
-                      ? { ...s, enabled, status: enabled ? "connected" : "disconnected" }
-                      : s,
-                  ),
-                );
-                setComposerNoteState({
-                  kind: "mcp",
-                  name: target?.name ?? serverId,
-                  enabled,
-                });
-              }}
-              onSend={(text, modelId) => {
-                const enabledCount = mcpServers.filter((s) => s.enabled !== false).length;
-                setComposerVoiceSeeded(false);
+              onPlanChange={enabled=>setComposerNote(enabled ? (locale==="zh"?"已开启计划模式":"Plan mode on") : "")}
+              tray={files.length ? <AttachmentTray attachments={files} labels={t.componentLabels.attachmentTray}
+                onRemove={id => setFiles(prev => prev.filter(f => f.id !== id))} /> : null}
+              generating={generating}
+              onSubmitPrompt={(text,model,context) => {
+                setFiles([]);
                 setGenerating(true);
-                setComposerNoteState({
-                  kind: "sent",
-                  modelId,
-                  mcpCount: enabledCount,
-                  preview: `${text.slice(0, 26)}${text.length > 26 ? "…" : ""}`,
-                });
+                setComposerNote([model.name,context.folder,context.connectedApps.join(", "),text.slice(0,64),...files.map(file=>file.name)].filter(Boolean).join(" · "));
                 clearTimeout(sendTimer.current);
                 sendTimer.current = window.setTimeout(() => setGenerating(false), 3200);
               }}
               onStop={() => {
                 clearTimeout(sendTimer.current);
                 setGenerating(false);
-                setComposerNoteState({ kind: "stopped" });
+                setComposerNote(t.demos.chatComposer.noteStopped);
               }}
             />
-            <div className="demo-hint" role="status" aria-live="polite">{composerNote}</div>
+            {composerNote && <div className="demo-hint" role="status">{composerNote}</div>}
           </div>
         </Section>
 
@@ -653,14 +628,7 @@ function ShowcasePage() {
           width={520}
           onReset={() => setAnswerKey((k) => k + 1)}
         >
-          <AIAnswer
-            key={`${answerKey}-${locale}`}
-            streaming
-            modelLabel="Mauvi · claude"
-            text={t.demos.aiAnswer.text}
-            sources={t.demos.aiAnswer.sources}
-            labels={t.componentLabels.aiAnswer}
-          />
+          <AnswerDemo key={`${answerKey}-${locale}`} />
         </Section>
 
         <Section id="autonomy-dial" name="AutonomyDial" width={560}>
@@ -748,14 +716,7 @@ function ShowcasePage() {
         </Section>
 
         <Section id="model-picker" name="ModelPicker" width={420}>
-          <div className="row">
-            <span style={{ color: "var(--mui-muted)", fontSize: 13 }}>{t.demos.modelPicker.activeLabel}</span>
-            <ModelPicker
-              key={locale}
-              models={t.demos.modelPicker.models}
-              labels={t.componentLabels.modelPicker}
-            />
-          </div>
+          <ModelDemo />
         </Section>
 
         <Section id="diff-view" name="DiffView" width={620}>
@@ -769,12 +730,13 @@ function ShowcasePage() {
         <Section
           id="agent-queue"
           name="AgentQueue"
-          width={560}
+          width={library ? 756 : 560}
           onReset={() => {
             setRemovedQueueId(null);
             setQueueKey((k) => k + 1);
           }}
         >
+          {library ? <QueueDemo key={locale} /> : (
           <div className="col">
             <AgentQueue
               key={`${queueKey}-${locale}`}
@@ -790,6 +752,7 @@ function ShowcasePage() {
               </div>
             )}
           </div>
+          )}
         </Section>
 
         <Section id="agent-health-card" name="AgentHealthCard" width={520}>
@@ -1000,15 +963,17 @@ function ShowcasePage() {
         <Section
           id="agent-metro-map"
           name="AgentMetroMap"
-          width={680}
+          width={library ? 804 : 680}
           onReset={() => setMetroKey((k) => k + 1)}
         >
+          {library ? <MetroDemo key={locale} /> : (
           <AgentMetroMap
             key={`${metroKey}-${locale}`}
             lines={t.demos.agentMetroMap.lines}
             onApprove={demoSave}
             labels={t.componentLabels.agentMetroMap}
           />
+          )}
         </Section>
 
         <Section
@@ -1048,6 +1013,89 @@ function ShowcasePage() {
           />
         </Section>
 
+    </>
+  );
+}
+
+function ShowcasePage() {
+  const directory = useRef<{ open: () => void }>(null);
+  const { locale, setLocale, t } = useI18n();
+  const [dark, setDark] = useState(false);
+  const { docs, selected } = useRoute();
+  const ui = useLibraryText();
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
+
+  useEffect(() => {
+    if (docs) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [docs]);
+
+  const actions = (
+        <div className="top-actions">
+          <div className="lang-switch">
+            <SegmentedControl
+              variant="track"
+              ariaLabel={t.topbar.langAriaLabel}
+              value={locale}
+              onChange={(next) => {
+                if (next === "en" || next === "zh") setLocale(next as Locale);
+              }}
+              options={LANG_OPTIONS}
+              labels={t.componentLabels.segmentedControl}
+            />
+          </div>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => setDark((d) => !d)}
+            title={t.topbar.themeToggleAria}
+          >
+            {dark ? t.topbar.light : t.topbar.dark}
+          </button>
+          <a
+            className="ghost-btn"
+            href="https://github.com/JZDKG/mauvi-ui"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t.topbar.github}
+          </a>
+        </div>
+  );
+
+  if (!docs) return (
+    <div className="page">
+      <Library selected={selected} actions={actions} directory={<ComponentDirectory ref={directory} library />}>
+        <Demos key={selected ?? "catalog"} />
+      </Library>
+    </div>
+  );
+
+  return (
+    <div className="page">
+      <header className="topbar">
+        <div className="topbar-inner">
+        <a className="brand" href="#library"><span className="brand-mark">M</span> Mauvi UI</a>
+        <a className="docs-library" href="#library">{ui.library}</a>
+        <ComponentDirectory ref={directory} />
+        {actions}
+        </div>
+      </header>
+
+      <main id="top" className="wrap">
+        <div className="hero" id="docs">
+          <h1>{t.hero.title}</h1>
+          <p>{t.hero.subtitle}</p>
+          <div className="hero-actions">
+            <button className="hero-cta primary" type="button" aria-haspopup="dialog" onClick={() => directory.current?.open()}>
+              {t.topbar.search}
+            </button>
+            <a className="hero-cta" href="#tool-call-card">{t.hero.tryDemo}</a>
+          </div>
+        </div>
+
+        <Demos />
         <footer className="footer">
           <p>{t.footer.license}</p>
           <p className="footer-sub">{t.footer.note}</p>

@@ -1,10 +1,41 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
+import { AgentStyles, placePanel } from "./agent-ui";
+import { ComposerIcon } from "./composer-icons";
 
-export interface ComposerModel { id: string; name: string; tag?: string }
+export interface ComposerModel {
+  id: string;
+  name: string;
+  tag?: string;
+  description?: string;
+  logo?: ReactNode;
+}
+export interface ComposerApp {
+  id: string;
+  name: string;
+  logo?: ReactNode;
+}
+export type ApprovalMode = "ask" | "auto" | "full";
+export type ComposerAction =
+  "files" | "claude" | "folder" | "goal" | "plan" | "skill" | "draw" | "documents" | "pdf";
+export interface ComposerContext {
+  approval: ApprovalMode;
+  folder: string | null;
+  connectedApps: string[];
+  plan: boolean;
+}
 
 export type McpServerStatus = "connected" | "connecting" | "error" | "disconnected";
 
@@ -56,7 +87,24 @@ export interface ChatComposerProps {
   onSend?: (text: string, modelId: string) => void;
   generating?: boolean;
   onStop?: () => void;
-  onAttach?: () => void;
+  onAttach?: (action: ComposerAction) => void;
+  variant?: "agent" | "classic";
+  locale?: "zh" | "en";
+  approval?: ApprovalMode;
+  onApprovalChange?: (next: ApprovalMode) => void;
+  onLearnMore?: () => void;
+  folders?: string[];
+  folder?: string | null;
+  onFolderChange?: (folder: string | null) => void;
+  apps?: ComposerApp[];
+  connectedApps?: string[];
+  onAppsChange?: (apps: string[]) => void;
+  dictation?: string;
+  onPlanChange?: (active: boolean) => void;
+  onSubmitPrompt?: (text: string, model: ComposerModel, context: ComposerContext) => void;
+  onModelChange?: (id: string) => void;
+  tray?: ReactNode;
+  foot?: ReactNode;
   /** 上下文用量 0–1 */
   contextUsed?: number;
   placeholder?: string;
@@ -143,13 +191,23 @@ function fmtRecDuration(sec: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
-export function ChatComposer({
+export function ChatComposer(props: ChatComposerProps) {
+  const classic = props.variant
+    ? props.variant === "classic"
+    : !!(props.mcpServers || props.contextUsed !== undefined);
+  return classic ? <ClassicComposer {...props} /> : <AgentComposer {...props} />;
+}
+
+function ClassicComposer({
   models = DEFAULT_MODELS,
   value,
   onSend,
   generating,
   onStop,
   onAttach,
+  onModelChange,
+  tray,
+  foot,
   contextUsed = 0,
   placeholder: placeholderProp,
   onVoiceInput,
@@ -432,6 +490,7 @@ export function ChatComposer({
       const picked = models[idx];
       if (picked) {
         setModelId(picked.id);
+        onModelChange?.(picked.id);
         setMenuOpen(false);
         triggerRef.current?.focus();
       }
@@ -454,6 +513,7 @@ export function ChatComposer({
         transition={enterTransition}
       >
         <ComponentStyles name="ChatComposer" css={css} />
+        {tray && <div className="mui-cc-tray">{tray}</div>}
         <textarea
           ref={areaRef}
           className="mui-cc-area"
@@ -467,15 +527,15 @@ export function ChatComposer({
           onBlur={() => setFocused(false)}
         />
         <div className="mui-cc-row">
-          <button
+          {onAttach && <button
             type="button"
             className="mui-cc-icon"
             aria-label={L.attachAria}
             title={L.attachAria}
-            onClick={onAttach}
+            onClick={()=>onAttach("files")}
           >
             <Paperclip />
-          </button>
+          </button>}
 
           <div
             className="mui-cc-model-wrap"
@@ -532,6 +592,7 @@ export function ChatComposer({
                       onKeyDown={(e) => onOptionKeyDown(e, idx)}
                       onClick={() => {
                         setModelId(m.id);
+                        onModelChange?.(m.id);
                         setMenuOpen(false);
                         triggerRef.current?.focus();
                       }}
@@ -785,6 +846,7 @@ export function ChatComposer({
             </AnimatePresence>
           </button>
         </div>
+        {foot && <div className="mui-cc-foot">{foot}</div>}
       </motion.div>
     </MotionConfig>
   );
@@ -798,6 +860,8 @@ const css = `
 @media (forced-colors: active){.mui-cc.focused{outline:2px solid Highlight;outline-offset:2px}}
 .mui-cc-area{display:block;width:100%;max-height:140px;padding:2px 4px;border:0;outline:none;resize:none;background:none;color:var(--mui-text);font:inherit;line-height:1.55;overflow-y:auto}
 .mui-cc-area::placeholder{color:var(--mui-faint)}
+.mui-cc-tray{margin-bottom:12px}
+.mui-cc-foot{margin-top:10px;border-top:1px solid var(--mui-border);padding-top:10px;color:var(--mui-muted);font-size:12px}
 .mui-cc-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
 .mui-cc-spacer{flex:1;min-width:4px}
 .mui-cc-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
@@ -900,4 +964,883 @@ const css = `
   .mui-cc,.mui-cc-icon,.mui-cc-model,.mui-cc-chev,.mui-cc-opt,.mui-cc-mcp-btn,.mui-cc-mcp-item,.mui-cc-switch,.mui-cc-knob,.mui-cc-ring,.mui-cc-ring-arc,.mui-cc-mic,.mui-cc-send{transition:none}
   .mui-cc-icon:active,.mui-cc-model:active:not(:disabled),.mui-cc-mcp-btn:active,.mui-cc-switch:active,.mui-cc-mic:active,.mui-cc-send:active:not(:disabled){transform:none}
 }
+`;
+
+type MenuName = "add" | "approval" | "model" | "folder" | "apps";
+type Choice = { id: string; name: string; icon?: ReactNode; detail?: string; checked?: boolean; heading?: string };
+const agentModels: ComposerModel[] = [
+  "Auto",
+  "Claude Fable 5.1",
+  "Claude Opus 5.5",
+  "Claude Sonnet 5.5",
+  "Claude Haiku 5.5",
+  "GPT-5",
+  "GPT-5 mini",
+].map((name) => ({ id: name.toLowerCase().replaceAll(" ", "-"), name }));
+const appList = [
+  { id: "gmail", name: "Gmail" },
+  { id: "slack", name: "Slack" },
+  { id: "clickup", name: "ClickUp" },
+];
+
+// Keep each popup in place for its exit, even if a different trigger opens.
+function ComposerPopup({
+  name,
+  open,
+  reduced,
+  triggers,
+  onDismiss,
+  children,
+  active,
+  highlight,
+  keyboard,
+  count,
+}: {
+  name: MenuName;
+  open: boolean;
+  reduced: boolean;
+  triggers: React.RefObject<Partial<Record<MenuName, HTMLButtonElement>>>;
+  onDismiss: () => void;
+  children: () => ReactNode;
+  active: number;
+  highlight: boolean;
+  keyboard: boolean;
+  count: number;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const slide = useRef<HTMLSpanElement>(null);
+  const dismiss = useRef(onDismiss);
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => {
+    dismiss.current = onDismiss;
+  });
+  useLayoutEffect(() => {
+    const box = panel.current;
+    if (!box) return;
+    if (!open) {
+      delete box.dataset.open;
+      if (reduced) {
+        setMounted(false);
+        return;
+      }
+      const timer = window.setTimeout(() => setMounted(false), 300);
+      return () => window.clearTimeout(timer);
+    }
+    const anchor = triggers.current[name] ?? triggers.current.add;
+    if (!anchor || !count) {
+      dismiss.current();
+      return;
+    }
+    setMounted(true);
+    const updateFade = () => {
+      if (name === "add") box.toggleAttribute("data-more", box.scrollHeight - box.scrollTop > box.clientHeight + 1);
+    };
+    const place = () => {
+      const align = name === "add" ? "span" : name === "model" || name === "apps" ? "right" : "left";
+      placePanel(box, anchor, align, true);
+      updateFade();
+      const rect = box.getBoundingClientRect();
+      const zoom = rect.width / box.offsetWidth || 1;
+      const left = Math.max(0, (anchor.getBoundingClientRect().left - rect.left) / zoom);
+      const height = box.scrollHeight > box.clientHeight ? rect.height / zoom : box.offsetHeight;
+      const crop = Math.max(0, height - anchor.offsetHeight);
+      const above = box.dataset.above === "true";
+      box.style.setProperty(
+        "--mc-closed",
+        `inset(${above ? crop : 0}px 0px ${above ? 0 : crop}px ${left}px round 6px)`,
+      );
+    };
+    const scroll = (e: Event) => {
+      if (e.target === box) updateFade();
+      else place();
+    };
+    const outside = (e: PointerEvent) => {
+      if (!box.contains(e.target as Node) && !anchor.contains(e.target as Node)) dismiss.current();
+    };
+    place();
+    // Resolve the measured crop before the opening CSS transition starts.
+    box.getBoundingClientRect();
+    box.dataset.open = "true";
+    box.querySelector<HTMLElement>(".mc-choices")?.focus({ preventScroll: true });
+    const selected = box.querySelector<HTMLElement>('[aria-selected="true"]');
+    box.scrollTop = selected ? Math.max(0, selected.offsetTop + selected.offsetHeight - box.clientHeight) : 0;
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    observer.observe(box.parentElement!);
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, name, count, triggers, reduced]);
+  useLayoutEffect(() => {
+    const box = panel.current,
+      bar = slide.current;
+    const option = box?.querySelector<HTMLElement>("[data-active=true]");
+    if (!open || !box || !option || !bar) return;
+    const top = option.offsetTop,
+      height = option.offsetHeight;
+    if (keyboard) {
+      if (top < box.scrollTop) box.scrollTop = top;
+      else if (top + height > box.scrollTop + box.clientHeight) box.scrollTop = top + height - box.clientHeight;
+    }
+    if (!highlight) {
+      delete bar.dataset.visible;
+      return;
+    }
+    bar.style.transform = `translateY(${top}px)`;
+    bar.style.height = height + "px";
+    if (!bar.dataset.visible) {
+      bar.getBoundingClientRect();
+      bar.dataset.visible = "true";
+    }
+  }, [active, open, highlight, keyboard, count]);
+  if (!open && !mounted) return null;
+  return (
+    <div ref={panel} className={"mc-popup mc-popup-" + name} inert={!open} aria-hidden={!open}>
+      <span ref={slide} className="mc-hover" aria-hidden />
+      {children()}
+    </div>
+  );
+}
+
+const voiceBars = 16;
+const sampleInterval = 120;
+const quietLevel = 2;
+const silentTrace = () => Array<number>(voiceBars).fill(quietLevel);
+
+function VoiceTrace({ recording, duration }: { recording: boolean; duration: number }) {
+  const [levels, setLevels] = useState(silentTrace);
+  useLayoutEffect(() => {
+    if (!recording) return;
+    setLevels(silentTrace());
+    let elapsed = 0;
+    let quietSamples = 0;
+    const timer = window.setInterval(() => {
+      elapsed += sampleInterval;
+      const speaking = elapsed < duration;
+      const level = speaking && Math.random() > 0.3 ? 4.8 + Math.random() * 11.2 : quietLevel;
+      setLevels((previous) => [...previous.slice(1), level]);
+      // Continue advancing until the last spoken sample has left the trace.
+      if (!speaking && ++quietSamples === voiceBars) window.clearInterval(timer);
+    }, sampleInterval);
+    return () => window.clearInterval(timer);
+  }, [recording, duration]);
+  return (
+    <div aria-hidden className="mc-wave">
+      {levels.map((height, i) => (
+        <i key={i} style={{ height }} />
+      ))}
+    </div>
+  );
+}
+
+// Animate the natural button width without fixing the width across locales or resizes.
+function ComposerFace({
+  choice,
+  icon,
+  label,
+  model,
+  reduced,
+}: {
+  choice: string;
+  icon?: ReactNode;
+  label: string;
+  model?: boolean;
+  reduced: boolean;
+}) {
+  const face = useRef<HTMLSpanElement>(null);
+  const last = useRef({ choice, width: 0 });
+  useLayoutEffect(() => {
+    const el = face.current!,
+      button = el.parentElement!;
+    const width = button.offsetWidth;
+    if (last.current.choice !== choice && !reduced) {
+      if (model && last.current.width !== width) {
+        button.animate([{ width: last.current.width + "px" }, { width: width + "px" }], {
+          duration: 460,
+          easing: "cubic-bezier(.25,1,.5,1)",
+        });
+      }
+      el.querySelector(".mc-name")?.animate(
+        [
+          { opacity: 0, transform: "translateY(30%)", filter: "blur(3px)" },
+          { opacity: 1, transform: "none", filter: "none" },
+        ],
+        { duration: 460, easing: "cubic-bezier(.25,1,.5,1)" },
+      );
+      el.querySelector(".mc-symbol")?.animate(
+        [
+          { opacity: 0, transform: "scale(.6) rotate(-12deg)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 520, easing: "cubic-bezier(.25,1,.5,1)" },
+      );
+    }
+    last.current = { choice, width };
+  }, [choice, model, reduced]);
+  return (
+    <span ref={face} className={model ? "mc-model-face" : "mc-mode " + choice}>
+      {icon && <span className="mc-symbol">{icon}</span>}
+      <span className="mu-elide mc-name">{label}</span>
+    </span>
+  );
+}
+
+function AgentComposer(p: ChatComposerProps) {
+  const zh = p.locale === "zh";
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const labels = resolveLabels(DEFAULT_LABELS, p.labels);
+  const models = p.models?.length ? p.models : agentModels;
+  const folders =
+    p.folders ??
+    (zh ? ["第三季度活动", "品牌素材", "招聘", "调研"] : ["Q3 Campaign", "Brand assets", "Hiring", "Research"]);
+  const apps: ComposerApp[] = p.apps ?? appList;
+  const [text, setText] = useState(p.value ?? "");
+  const [modelId, setModel] = useState(models[0].id);
+  const model = models.find((m) => m.id === modelId) ?? models[0];
+  const [approval, setApproval] = useState<ApprovalMode>(p.approval ?? "ask");
+  const [folder, setFolder] = useState(p.folder ?? null);
+  const [connected, setApps] = useState(p.connectedApps ?? (p.apps ? [] : ["gmail"]));
+  const [plan, setPlan] = useState(false);
+  const [note, announce] = useState("");
+  const [learning, setLearning] = useState(false);
+  const [menu, open] = useState<MenuName | null>(null);
+  const [active, highlight] = useState(0);
+  const [highlightSource, setHighlight] = useState<"pointer" | "key" | null>(null);
+  const [record, setRecord] = useState(false);
+  const recording = p.voiceRecording ?? record;
+  const [heard, setHeard] = useState(0);
+  const reduced = useHydratedReducedMotion();
+  const area = useRef<HTMLTextAreaElement>(null),
+    dictationView = useRef<HTMLDivElement>(null),
+    measure = useRef<HTMLTextAreaElement>(null);
+  const triggers = useRef<Partial<Record<MenuName, HTMLButtonElement>>>({});
+  const id = useId();
+  const tray = p.tray !== false;
+  const sample =
+    p.dictation ??
+    t("Draft a short update for the team about this week's progress", "给团队起草一份本周工作进展简报。");
+  const tokens = useMemo(() => sample.match(/\S+\s*|\s+/gu) ?? [], [sample]);
+  const transcript = zh ? Array.from(sample) : tokens;
+  const wordInterval = zh ? 136 : 320;
+  const heardText = transcript.slice(0, heard).join("").trimEnd();
+  const joiner = text && !/\s$/.test(text) && !zh ? " " : "";
+  useLayoutEffect(() => {
+    const el = dictationView.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [heardText, recording]);
+  const modes: Choice[] = [
+    {
+      id: "ask",
+      name: t("Request approval", "请求审批"),
+      icon: <ComposerIcon name="hand" />,
+      detail: t("Always ask before editing outside files or using the internet", "修改外部文件或使用网络前先询问"),
+    },
+    {
+      id: "auto",
+      name: t("Approve for me", "自动审批"),
+      icon: <ComposerIcon name="circle-check" />,
+      detail: t("Only ask for potentially unsafe actions", "仅在操作可能有风险时询问"),
+    },
+    {
+      id: "full",
+      name: t("Full access", "完全访问"),
+      icon: <ComposerIcon name="shield-alert" />,
+      detail: t(
+        "Unrestricted access to the internet and all files on your computer",
+        "允许访问网络及电脑上的全部文件",
+      ),
+    },
+  ];
+  const mode = modes.find((m) => m.id === approval) ?? modes[0];
+  const headings = {
+    add: t("Add", "添加"),
+    approval: t("How should actions be approved?", "如何审批操作？"),
+    model: t("Select a model", "选择模型"),
+    folder: t("Work in a folder", "在文件夹中工作"),
+    apps: t("Apps", "应用"),
+  };
+  const actions: Choice[] = [
+    { id: "files", name: t("Files and folders", "文件和文件夹"), icon: <ComposerIcon name="paperclip" /> },
+    { id: "claude", name: t("Attach Claude", "附加 Claude"), icon: <ComposerIcon name="claude" /> },
+    ...(tray && folders.length
+      ? [
+          {
+            id: "folder",
+            name: headings.folder,
+            icon: <ComposerIcon name="folder" />,
+            detail: t("Choose a folder for this chat", "为本次会话选择文件夹"),
+          },
+        ]
+      : []),
+    {
+      id: "goal",
+      name: t("Goal", "目标"),
+      icon: <ComposerIcon name="target" />,
+      detail: t("Set a goal to keep working toward", "设置持续执行的目标"),
+    },
+    {
+      id: "plan",
+      name: t("Plan mode", "计划模式"),
+      icon: <ComposerIcon name="lightbulb" />,
+      checked: plan,
+      detail: plan ? t("Turn off plan mode", "关闭计划模式") : t("Turn on plan mode", "打开计划模式"),
+    },
+    { id: "skill", name: t("Record a skill", "录制技能"), icon: <ComposerIcon name="circle-dot" /> },
+    {
+      id: "draw",
+      name: t("Draw", "绘图"),
+      icon: <ComposerIcon name="draw" />,
+      detail: t("Sketch a drawing", "绘制草图"),
+    },
+    {
+      id: "documents",
+      name: t("Documents", "文档"),
+      icon: <ComposerIcon name="documents" />,
+      heading: t("Plugins", "插件"),
+      detail: t("Create and edit documents", "创建和编辑文档"),
+    },
+    {
+      id: "pdf",
+      name: "PDF",
+      icon: <ComposerIcon name="pdf" />,
+      detail: t("Read, create and verify PDFs", "读取、创建与验证 PDF"),
+    },
+    ...(!tray && apps.length
+      ? [{ id: "apps", name: t("Connect apps", "连接应用"), icon: <ComposerIcon name="link-2" /> }]
+      : []),
+  ];
+  const menus: Record<MenuName, Choice[]> = {
+    add: actions,
+    approval: modes.map((m) => ({ ...m, checked: m.id === approval })),
+    model: models.map((m) => ({
+      ...m,
+      icon: m.logo ?? <ComposerIcon name={m.name} />,
+      checked: m.id === model.id,
+      detail: m.description ?? m.tag,
+    })),
+    folder: folders.map((name) => ({
+      id: name,
+      name,
+      icon: <ComposerIcon name="folder" />,
+      checked: name === folder,
+    })),
+    apps: apps.map((a) => ({
+      ...a,
+      icon: a.logo ?? <ComposerIcon name={a.id} />,
+      checked: connected.includes(a.id),
+    })),
+  };
+  const rows = menu ? menus[menu] : [];
+  const hovered = Math.min(active, rows.length - 1);
+
+  useEffect(() => {
+    setText(p.value ?? "");
+  }, [p.value]);
+  useEffect(() => {
+    setApproval(p.approval ?? "ask");
+  }, [p.approval]);
+  useEffect(() => {
+    setFolder(p.folder ?? null);
+  }, [p.folder]);
+  useEffect(() => {
+    if (p.connectedApps) setApps(p.connectedApps);
+  }, [p.connectedApps]);
+  useLayoutEffect(() => {
+    const input = area.current!,
+      mirror = measure.current!;
+    const size = () => {
+      input.style.height = Math.min(80, Math.max(40, mirror.scrollHeight)) + "px";
+    };
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(mirror);
+    return () => observer.disconnect();
+  }, [text, recording, heardText]);
+  useEffect(() => {
+    if (!recording) {
+      setHeard(0);
+      return;
+    }
+    if (!transcript.length) return;
+    let count = 0;
+    const timer = window.setInterval(() => {
+      setHeard(++count);
+      if (count >= transcript.length) window.clearInterval(timer);
+    }, wordInterval);
+    return () => window.clearInterval(timer);
+  }, [recording, transcript.length, wordInterval]);
+  function close(focus = true) {
+    if (focus && menu) (triggers.current[menu] ?? triggers.current.add)?.focus({ preventScroll: true });
+    open(null);
+    setLearning(false);
+  }
+  function show(next: MenuName) {
+    if (menu === next) {
+      close();
+      return;
+    }
+    setLearning(false);
+    setHighlight(null);
+    highlight(
+      Math.max(
+        0,
+        menus[next].findIndex((o) => o.checked),
+      ),
+    );
+    open(next);
+  }
+  function voice(use: boolean) {
+    if (use && heardText) setText(text + joiner + heardText);
+    setRecord(false);
+    p.onVoiceInput?.(false);
+    area.current?.focus();
+  }
+  function choose(item: Choice) {
+    const key = item.id;
+    announce(item.name);
+    if (menu === "add") {
+      if (key === "apps") {
+        show("apps");
+        return;
+      }
+      p.onAttach?.(key as ComposerAction);
+      if (key === "folder") {
+        show("folder");
+        return;
+      }
+      if (key === "plan") {
+        setPlan(!plan);
+        p.onPlanChange?.(!plan);
+      }
+    } else if (menu === "apps") {
+      const next = connected.includes(key) ? connected.filter((a) => a !== key) : [...connected, key];
+      setApps(next);
+      p.onAppsChange?.(next);
+      announce(item.name + (next.includes(key) ? t(" connected", " 已连接") : t(" disconnected", " 已断开")));
+    } else if (menu === "model") {
+      setModel(key);
+      p.onModelChange?.(key);
+    } else if (menu === "approval") {
+      setApproval(key as ApprovalMode);
+      p.onApprovalChange?.(key as ApprovalMode);
+    } else if (menu === "folder") {
+      const next = key === folder ? null : key;
+      setFolder(next);
+      p.onFolderChange?.(next);
+      if (!next) announce(headings.folder);
+    }
+    close();
+  }
+  function pointAt(index: number) {
+    highlight(index);
+    setHighlight("pointer");
+  }
+  function navigate(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Tab") {
+      close();
+      return;
+    }
+    if (!rows.length || e.target !== e.currentTarget) return;
+    if (e.key === "Home") highlight(0);
+    else if (e.key === "End") highlight(rows.length - 1);
+    else if (["ArrowUp", "ArrowDown"].includes(e.key))
+      highlight((hovered + (e.key === "ArrowUp" ? -1 : 1) + rows.length) % rows.length);
+    else if (e.key === "Enter" || e.key === " ") choose(rows[hovered]);
+    else return;
+    setHighlight("key");
+    e.preventDefault();
+  }
+  function trigger(key: MenuName, label: string, children: ReactNode) {
+    return (
+      <button
+        type="button"
+        className={"mc-" + key}
+        aria-label={label}
+        ref={(el) => {
+          triggers.current[key] = el ?? undefined;
+        }}
+        aria-haspopup={key === "add" || key === "apps" ? "menu" : "listbox"}
+        aria-expanded={menu === key}
+        aria-controls={menu === key ? id + "-" + key : undefined}
+        onClick={() => show(key)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            show(key);
+          }
+        }}
+      >
+        {children}
+      </button>
+    );
+  }
+  function send() {
+    // Enter in the focused field submits only the draft. Dictation stays
+    // separate until the user explicitly accepts it.
+    if (!text.trim() || p.generating) return;
+    p.onSend?.(text.trim(), model.id);
+    p.onSubmitPrompt?.(text.trim(), model, {
+      approval,
+      folder: tray ? folder : null,
+      connectedApps: connected,
+      plan,
+    });
+    setText("");
+    area.current?.focus();
+  }
+  const appLabel = t("Connect apps", "连接应用");
+  return (
+    <section
+      className="mui-anim mu-live mc-agent"
+      aria-label={t("Message composer", "消息输入框")}
+      onKeyDown={(e) => {
+        // Escape belongs to the focused control. An open menu gets the first Escape.
+        if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (menu) close();
+        else if (recording) voice(false);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <AgentStyles />
+      <ComponentStyles name="AgentComposer" css={agentComposerCss} />
+      <div
+        className="mc-write"
+        onClick={(e) => {
+          if (!(e.target as Element).closest("button,input,textarea,a")) area.current?.focus();
+        }}
+      >
+        {typeof p.tray !== "boolean" && p.tray}
+        <div className="mc-editor">
+          <textarea
+            className="mc-measure"
+            ref={measure}
+            rows={1}
+            tabIndex={-1}
+            readOnly
+            inert
+            aria-hidden
+            value={recording && heardText ? text + joiner + heardText : text}
+          />
+          <textarea
+            ref={area}
+            className="mui-cc-area"
+            aria-label={p.labels?.inputAria ?? t("Message", "消息")}
+            rows={2}
+            readOnly={recording}
+            value={text}
+            placeholder={
+              recording ? "" : (p.placeholder ?? p.labels?.placeholder ?? t("Start by typing...", "开始输入…"))
+            }
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {recording && (
+            <div className="mc-heard" ref={dictationView} aria-hidden>
+              {text}
+              {heardText && joiner}
+              <span>{heardText}</span>
+            </div>
+          )}
+        </div>
+        <div className="mc-bar">
+          {trigger("add", headings.add, <ComposerIcon name="plus" />)}
+          {trigger(
+            "approval",
+            mode.name,
+            <ComposerFace choice={approval} icon={mode.icon} label={mode.name} reduced={reduced} />,
+          )}
+          <div className="mc-swap">
+            <div className="mc-normal" inert={recording} aria-hidden={recording}>
+              {trigger(
+                "model",
+                model.name,
+                <>
+                  <ComposerFace
+                    model
+                    choice={model.id}
+                    icon={model.logo ?? (model.name !== "Auto" && <ComposerIcon name={model.name} size={14} />)}
+                    label={model.name}
+                    reduced={reduced}
+                  />
+                  <span className="mc-chevron">
+                    <ComposerIcon name="chevron-down" size={14} />
+                  </span>
+                </>,
+              )}
+              <button
+                className="mc-mic"
+                type="button"
+                aria-label={p.labels?.voiceStartAria ?? t("Voice input", "语音输入")}
+                disabled={p.generating}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setRecord(true);
+                  p.onVoiceInput?.(true);
+                }}
+              >
+                <ComposerIcon name="mic" />
+              </button>
+              <button
+                type="button"
+                className="mc-send"
+                aria-label={
+                  p.generating
+                    ? (p.labels?.stopGenerating ?? t(labels.stopGenerating, "停止生成"))
+                    : (p.labels?.send ?? t("Send message", "发送消息"))
+                }
+                disabled={p.generating ? !p.onStop : !text.trim()}
+                onClick={p.generating ? () => p.onStop?.() : send}
+              >
+                {p.generating ? <span /> : <ComposerIcon name="arrow-up" />}
+              </button>
+            </div>
+            <div className="mc-voice" inert={!recording} aria-hidden={!recording}>
+              <VoiceTrace recording={recording} duration={transcript.length * wordInterval} />
+              <button
+                className="mc-discard"
+                type="button"
+                aria-label={t("Discard recording", "放弃录音")}
+                onClick={() => voice(false)}
+              >
+                <ComposerIcon name="x" />
+              </button>
+              <button
+                className="mc-confirm"
+                type="button"
+                aria-label={t("Use recording", "使用录音")}
+                onClick={() => voice(true)}
+              >
+                <ComposerIcon name="check" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {tray && (
+        <div className="mc-foot">
+          {p.foot ?? (
+            <>
+              {folders.length > 0 &&
+                trigger(
+                  "folder",
+                  folder || headings.folder,
+                  <>
+                    <ComposerIcon name="folder-blue" />
+                    <span className="mu-elide">{folder || headings.folder}</span>
+                  </>,
+                )}
+              {apps.length > 0 &&
+                trigger(
+                  "apps",
+                  appLabel,
+                  <>
+                    <span>{appLabel}</span>
+                    <span className="mc-logos">
+                      {apps.slice(0, 3).map((app) => (
+                        <span key={app.id}>{app.logo ?? <ComposerIcon name={app.id} size={13} />}</span>
+                      ))}
+                    </span>
+                  </>,
+                )}
+            </>
+          )}
+        </div>
+      )}
+      <span role="status" className="mu-sr">
+        {note}
+      </span>
+      {(Object.keys(menus) as MenuName[]).map((name) => {
+        const menuId = id + "-" + name;
+        const selectable = name !== "apps" && name !== "add";
+        return (
+          <ComposerPopup
+            key={name}
+            name={name}
+            open={menu === name}
+            reduced={reduced}
+            triggers={triggers}
+            onDismiss={() => close(false)}
+            active={hovered}
+            highlight={!!highlightSource}
+            keyboard={highlightSource === "key"}
+            count={menus[name].length}
+          >
+            {() => (
+              <>
+                {name !== "model" && (
+                  <div className="mc-caption">
+                    {headings[name]}
+                    {name === "approval" && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          if (p.onLearnMore) {
+                            p.onLearnMore();
+                            close();
+                          } else setLearning(!learning);
+                        }}
+                      >
+                        {t("Learn more", "了解更多")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {learning && menu === name && (
+                  <p>
+                    {t(
+                      "Choose what the agent may do without asking. Your host enforces the selected permissions.",
+                      "选择哪些操作可免审批执行。实际权限由宿主系统控制。",
+                    )}
+                  </p>
+                )}
+                <div
+                  className="mc-choices"
+                  tabIndex={-1}
+                  id={menuId}
+                  role={selectable ? "listbox" : "menu"}
+                  aria-label={name === "add" ? t("Add to the chat", "添加到对话") : headings[name]}
+                  aria-activedescendant={hovered >= 0 ? menuId + "-" + hovered : undefined}
+                  onKeyDown={navigate}
+                >
+                  {menus[name].map((item, i) => (
+                    <div key={item.id}>
+                      {item.heading && <div className="mc-caption">{item.heading}</div>}
+                      <div
+                        className="mc-option"
+                        data-active={i === hovered}
+                        id={menuId + "-" + i}
+                        data-mode={name === "approval" ? item.id : undefined}
+                        role={selectable ? "option" : item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                        aria-checked={selectable ? undefined : item.checked}
+                        aria-selected={selectable ? item.checked : undefined}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType !== "touch" && highlightSource !== "key") pointAt(i);
+                        }}
+                        onPointerMove={(e) => {
+                          if (e.pointerType !== "touch" && highlightSource !== "pointer") pointAt(i);
+                        }}
+                        onPointerLeave={() => {
+                          if (highlightSource === "pointer") setHighlight(null);
+                        }}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => choose(item)}
+                      >
+                        <span>{item.icon}</span>
+                        <span className="mc-option-label">
+                          {item.name}
+                          {item.detail && <small>{item.detail}</small>}
+                        </span>
+                        <span className="mc-check" data-checked={!!item.checked} aria-hidden>
+                          <ComposerIcon name="check" />
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </ComposerPopup>
+        );
+      })}
+    </section>
+  );
+}
+
+const agentComposerCss = `
+.mc-agent.mu-live{font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:normal;letter-spacing:normal;font-feature-settings:normal;font-variation-settings:normal;max-width:560px;background:var(--mui-surface-2);border-radius:16px;box-shadow:var(--elev);--sub:color-mix(in srgb,var(--mui-text) 64%,var(--mui-panel));--mc-light:var(--sub);--mc-icon:color-mix(in srgb,var(--mui-text) 49%,var(--mui-panel));--mc-ease:cubic-bezier(.22,1,.36,1);--mc-tint:color-mix(in srgb,var(--mui-text) 3%,transparent)}
+.mc-agent .mc-write{z-index:2;border-radius:16px;cursor:text;padding:14px 10px 10px;background:var(--mui-panel);box-shadow:var(--elev);position:relative}
+.mc-editor{padding:0 4px;position:relative}
+.mc-agent .mc-editor textarea{display:block;background:none;border:0;outline:none;resize:none;line-height:20px;padding:0;width:100%;color:var(--mui-text)}
+.mc-agent textarea.mui-cc-area{min-height:40px;max-height:80px;transition:height .26s var(--mc-ease)}
+.mc-agent textarea.mc-measure{position:absolute;visibility:hidden;pointer-events:none;height:0;overflow:hidden;width:calc(100% - 8px)}
+.mc-agent textarea::placeholder{color:var(--sub);opacity:1}
+.mc-agent .mc-choices:focus{outline:none}
+.mc-agent .mc-mic,.mc-agent .mc-add,.mc-mode.ask svg,.mc-mode.auto svg{color:var(--mc-icon)}
+.mc-bar,.mc-foot,.mc-mode,.mc-caption,.mc-normal,.mc-voice,.mc-model-face,.mc-symbol,.mc-chevron{display:flex;align-items:center}
+.mc-bar{margin-top:14px;gap:4px;color:var(--sub)}
+.mc-agent button{transition:background-color .16s,color .16s,transform .16s var(--mc-ease)}
+.mc-agent .mc-bar button{height:28px;min-width:28px;border-radius:8px}
+.mc-agent :is(.mc-foot,.mc-bar) button:is(:hover,[aria-expanded=true]):enabled{background:var(--mc-tint);color:var(--mui-text)}
+.mc-agent .mc-approval{overflow:clip;white-space:nowrap;padding:0 10px 0 8px;transition-duration:.2s,.16s,.16s;flex:none}
+.mc-mode,.mc-model-face{gap:6px;min-width:0}
+.mc-symbol{flex:none}
+.mc-mode.full,.mc-option[data-mode=full]{color:var(--mui-red)}
+.mc-bar .mc-model{color:var(--mui-text);padding:0 6px 0 8px;gap:4px;min-width:0;overflow:hidden}
+.mc-chevron{color:var(--mc-icon);justify-content:center;flex:none;width:16px;height:16px}
+.mc-chevron svg{transition:transform .22s var(--mc-ease)}
+.mc-model[aria-expanded=true] .mc-chevron svg{transform:rotate(180deg)}
+.mc-swap{display:grid;grid-template-columns:minmax(0,1fr);margin-left:auto;min-width:0}
+.mc-normal,.mc-voice{grid-area:1 / 1;justify-content:flex-end;min-width:0;gap:4px;transition:opacity .22s ease-out,transform .32s var(--mc-ease)}
+.mc-voice{gap:6px}
+.mc-swap [inert]{pointer-events:none;opacity:0}
+.mc-normal[inert]{transform:translateY(-6px)}
+.mc-voice[inert]{transform:translateY(6px)}
+.mc-agent :is(.mc-send,.mc-confirm){margin-left:2px}
+.mc-agent .mc-bar button:is(.mc-send,.mc-confirm):enabled{background:var(--mui-primary);color:var(--mui-primary-text)}
+.mc-agent .mc-bar button:is(.mc-send,.mc-confirm){transition-duration:.2s,.2s,.16s}
+.mc-agent .mc-send:disabled{background:var(--soft);color:var(--mc-icon);opacity:.8}
+.mc-send span{background:currentColor;width:10px;height:10px;border-radius:2px}
+.mc-agent button:active:not(:disabled){transform:scale(.97)}
+.mc-foot{min-height:36px;padding:0 6px;gap:8px;line-height:16px;justify-content:space-between;color:var(--sub);font-size:12px;--mc-tint:color-mix(in srgb,var(--mui-text) 4%,transparent)}
+.mc-foot button{height:26px;padding:0 8px 0 7px}
+.mc-foot .mc-folder{min-width:0;justify-content:flex-start;gap:7px}
+.mc-agent svg{display:block;flex-shrink:0}
+.mc-foot .mc-apps{flex:none;margin-left:auto;gap:10px;white-space:nowrap}
+.mc-logos{display:flex;align-items:center;gap:6px}
+.mc-logos>span{display:grid;place-items:center}
+.mc-foot .mc-folder>svg,.mc-logos{translate:0 -.25px}
+.mc-foot img,.mc-popup img{display:block}
+.mc-agent .mc-editor textarea[readonly]{color:transparent;caret-color:transparent}
+.mc-agent .mc-heard{position:absolute;inset:0 4px;white-space:pre-wrap;color:var(--mui-text);overflow:hidden;pointer-events:none;overflow-wrap:anywhere}
+.mc-heard span{color:var(--sub)}
+.mc-wave{height:20px;display:flex;gap:3px;align-items:center;margin-right:6px;overflow:hidden}
+.mc-wave i{width:2px;flex:none;background:rgb(0 96 226 / .765);border-radius:1px;transition:height .11s ease-out}
+.mc-agent .mc-bar button.mc-discard:enabled{transition:background-color .16s,transform .16s var(--mc-ease);box-shadow:var(--elev);color:var(--mui-text);background:var(--mui-panel)}
+.mc-agent .mc-bar button.mc-discard:enabled:hover{background:color-mix(in srgb,var(--mui-text) 2%, var(--mui-panel))}
+.mc-agent .mc-popup{position:absolute;z-index:30;outline:none;width:min(260px,100%);max-height:300px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--mui-panel);box-shadow:var(--pop);border-radius:10px;padding:4px;clip-path:var(--mc-closed);transition:clip-path .26s cubic-bezier(.4,0,.2,1)}
+.mc-agent .mc-popup[inert]{pointer-events:none;z-index:29}
+.mc-agent .mc-popup[data-open]{clip-path:inset(-40px round 10px);transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
+.mc-agent .mc-popup-approval{width:min(468px,100%)}
+.mc-agent .mc-popup-add{width:100%;border-radius:16px;box-shadow:var(--elev)}
+.mc-popup-add[data-more]::after{display:block;content:"";pointer-events:none;position:sticky;bottom:-4px;margin:-28px -4px -4px;height:28px;background:linear-gradient(transparent,var(--mui-panel) 90%)}
+.mc-choices .mc-caption{margin-top:4px}
+.mc-agent .mc-popup-add[data-open]{clip-path:inset(-2px round 16px)}
+.mc-popup>:is(.mc-caption,.mc-choices,p){opacity:0;transition:opacity .12s ease-in}
+.mc-popup[data-open]>:is(.mc-caption,.mc-choices,p){opacity:1;transition:opacity .22s ease-out .1s}
+.mc-caption{justify-content:space-between;color:var(--sub);font-size:12px;padding:6px 8px 2px;line-height:16px}
+.mc-popup-approval .mc-caption{padding-bottom:4px;color:var(--mc-light)}
+.mc-caption button{color:var(--sub);white-space:nowrap}
+.mc-caption button:hover{text-decoration:underline}
+.mc-option{position:relative;display:flex;align-items:center;gap:10px;min-height:32px;padding:6px 8px;cursor:pointer}
+.mc-hover{position:absolute;top:0;left:4px;right:4px;background:var(--soft);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .16s ease-out}
+.mc-hover[data-visible]{opacity:1;transition:opacity .16s ease-out,transform .19s cubic-bezier(.25,1,.3,1),height .19s cubic-bezier(.25,1,.3,1)}
+.mc-option>span{display:flex;align-items:center;min-width:0}
+.mc-option>.mc-option-label{flex:1;display:block;overflow-wrap:anywhere}
+.mc-option small{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--mc-light)}
+.mc-option>.mc-check{color:var(--mui-text);transition:opacity .16s ease-out,transform .26s cubic-bezier(.34,1.5,.64,1)}
+.mc-check[data-checked=false]{opacity:0;transform:scale(.6)}
+.mc-popup-add small{display:inline;margin-left:8px;font-size:13px}
+.mc-popup-approval .mc-option{align-items:flex-start}
+.mc-popup-approval .mc-option>span:not(.mc-option-label){margin-top:2px}
+.mc-popup-approval p{padding:0 8px}
+.mc-popup .mc-option:not([data-mode=full])>span:first-child{color:var(--mc-icon)}
+@container(max-width:399px){.mc-mode .mc-name{display:none}.mc-agent .mc-approval{overflow:clip;white-space:nowrap;padding:0}.mc-popup-add small{display:block;margin:0}}
+@container(max-width:249px){.mc-wave{gap:2px}.mc-foot{gap:4px}.mc-foot .mc-folder{gap:2px}}
+@container(max-width:224px){.mc-foot .mc-folder .mu-elide{display:none}.mc-bar .mc-model{padding-inline:5px 4px;gap:3px}}
+@container(max-width:207px){.mc-apps>span:first-child{display:none}.mc-foot{padding-inline:2px}}
+@media(prefers-reduced-motion:reduce){.mc-agent *{transition:none!important}}
+
 `;

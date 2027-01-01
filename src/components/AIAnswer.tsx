@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
-import { IconCheck, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
+import { IconCheck, IconChevronRight, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
-export interface AnswerSource { title: string; domain: string }
+export interface AnswerSource { title: string; domain: string; snippet?: string }
 
 export interface AIAnswerLabels {
   missingSource?: string;
@@ -18,14 +18,24 @@ export interface AIAnswerLabels {
   regenerate?: string;
   helpful?: string;
   notHelpful?: string;
+  related?: string;
+  stop?: string;
+  stopped?: string;
+  thanks?: string;
+  reasons?: string[];
 }
 
 export interface AIAnswerProps {
   /** 正文，[1][2] 会渲染为引用角标（对应 sources 下标+1） */
   text: string;
   sources?: AnswerSource[];
-  /** 逐词流式显示；text 变化时重置 */
+  /** 逐词显示，追加文本时继续播放，替换正文时重新开始 */
   streaming?: boolean;
+  question?: string;
+  followUps?: string[];
+  onFollowUp?: (question: string) => void;
+  onStop?: () => void;
+  onFeedback?: (value: "up" | "down", reason?: string) => void;
   onRegenerate?: () => void;
   modelLabel?: string;
   labels?: AIAnswerLabels;
@@ -43,11 +53,19 @@ const DEFAULT_LABELS: Required<AIAnswerLabels> = {
   regenerate: "Regenerate",
   helpful: "Helpful",
   notHelpful: "Not helpful",
+  related: "Related questions",
+  stop: "Stop generating",
+  stopped: "Stopped",
+  thanks: "Thanks for the feedback",
+  reasons: ["Inaccurate", "Wrong source", "Too long"],
 };
 
 const EASE_OUT = muiMotion.ease.out;
 
-export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi", labels }: AIAnswerProps) {
+export function AIAnswer({
+  text, sources = [], streaming, onRegenerate, modelLabel = "Mauvi", labels,
+  question, followUps, onFollowUp, onStop, onFeedback,
+}: AIAnswerProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useHydratedReducedMotion();
   // 分词：引用角标 / 英文词 / 空白 / 单个汉字或标点（u 标志保护代理对 / emoji）
@@ -58,6 +76,11 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
   const [count, setCount] = useState(streaming && !reduceMotion ? 0 : tokens.length);
   const [prevCount, setPrevCount] = useState(streaming && !reduceMotion ? 0 : tokens.length);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const [replay, setReplay] = useState(0);
+  const [stoppedText, setStoppedText] = useState<string | null>(null);
+  const stopped = stoppedText !== null;
+  const [reason, setReason] = useState("");
+  const lastText = useRef("");
   const [spinning, setSpinning] = useState(false);
   const [vote, setVote] = useState<"up" | "down" | null>(null);
   const [activeCite, setActiveCite] = useState<number | null>(null);
@@ -71,7 +94,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
   const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeCiteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countRef = useRef(count);
-  countRef.current = count;
+  const totalRef = useRef(tokens.length);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -84,31 +107,47 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
   }, []);
 
   useEffect(() => {
+    totalRef.current = tokens.length;
+    const append = lastText.current !== "" && text.startsWith(lastText.current);
+    lastText.current = text;
+    if (!append) {
+      setActiveCite(null);
+      setSelectedSource(null);
+      setStoppedText(null);
+      setVote(null);
+      setReason("");
+    }
+    if (append && stopped) return;
     if (!streaming || reduceMotion || tokens.length === 0) {
       countRef.current = tokens.length;
       setPrevCount(tokens.length);
       setCount(tokens.length);
       return;
     }
-    countRef.current = 0;
-    setPrevCount(0);
-    setCount(0);
-    setActiveCite(null);
-    setSelectedSource(null);
-    const step = Math.max(1, Math.ceil(tokens.length / 140));
+    if (!append) {
+      countRef.current = 0;
+      setPrevCount(0);
+      setCount(0);
+    }
+  }, [tokens, text, streaming, reduceMotion, replay, stopped]);
+
+  const done = stopped || count >= tokens.length;
+  const isStreamingActive = Boolean(streaming && !done && !reduceMotion);
+
+  // Keep one clock running when the host appends chunks faster than a reveal step.
+  useEffect(() => {
+    if (!isStreamingActive) return;
     const iv = setInterval(() => {
+      const total = totalRef.current;
       const c = countRef.current;
-      const next = Math.min(tokens.length, c + step);
+      if (c >= total) return;
+      const next = Math.min(total, c + Math.ceil(total / 140));
       countRef.current = next;
       setPrevCount(c);
       setCount(next);
-      if (next >= tokens.length) clearInterval(iv);
     }, 26);
     return () => clearInterval(iv);
-  }, [tokens, streaming, reduceMotion]);
-
-  const done = count >= tokens.length;
-  const isStreamingActive = Boolean(streaming && !done && !reduceMotion);
+  }, [isStreamingActive]);
 
   const cancelCloseCite = useCallback(() => {
     if (closeCiteTimerRef.current) {
@@ -157,7 +196,7 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
   const copy = async () => {
     let ok = false;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(stoppedText ?? text);
       ok = true;
     } catch {
       ok = false;
@@ -174,6 +213,9 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
   const regen = () => {
     if (spinning) return;
     setSpinning(true);
+    lastText.current = "";
+    setStoppedText(null);
+    setReplay(n => n + 1);
     onRegenerate?.();
     if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
     regenTimerRef.current = setTimeout(() => {
@@ -275,39 +317,12 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
       );
     });
 
-  const settledText = isStreamingActive ? tokens.slice(0, prevCount).join("") : tokens.slice(0, count).join("");
+  const settledText = stoppedText ?? tokens.slice(0, isStreamingActive ? prevCount : count).join("");
   const freshText = isStreamingActive ? tokens.slice(prevCount, count).join("") : "";
 
-  return (
-    <motion.div
-      ref={rootRef}
-      className="mui-anim mui-aa"
-      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
-    >
-      <ComponentStyles name="AIAnswer" css={css} />
-      <div className="mui-aa-model">
-        <span className={`mui-aa-dot${isStreamingActive ? " live" : ""}`} aria-hidden="true" />
-        <span className="mui-aa-model-name">{modelLabel}</span>
-        {isStreamingActive && <span className="mui-aa-status-dot">{L.streaming}</span>}
-      </div>
-
-      <div className="mui-aa-body">
-        {renderSegmentText(settledText, "base", false)}
-        {freshText && renderSegmentText(freshText, "fresh", true)}
-        {isStreamingActive && (
-          <motion.span
-            className="mui-aa-cursor"
-            aria-hidden="true"
-            animate={{ opacity: [1, 1, 0, 0] }}
-            transition={{ duration: 0.95, repeat: Infinity, times: [0, 0.5, 0.55, 1] }}
-          />
-        )}
-      </div>
-
+  const sourceCards = (
       <AnimatePresence initial={false}>
-        {done && sources.length > 0 && (
+        {(question || done) && sources.length > 0 && (
           <motion.div
             key="sources"
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
@@ -342,8 +357,56 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
         )}
       </AnimatePresence>
 
+  );
+
+  return (
+    <motion.div
+      ref={rootRef}
+      className="mui-anim mui-aa"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+    >
+      <ComponentStyles name="AIAnswer" css={css} />
+      {question && <><div className="mui-aa-question">{question}</div>{sourceCards}</>}
+      <div className="mui-aa-model">
+        <span className={`mui-aa-dot${isStreamingActive ? " live" : ""}`} aria-hidden="true" />
+        <span className="mui-aa-model-name">{modelLabel}</span>
+        {stopped && <span role="status">{L.stopped}</span>}
+        {isStreamingActive && <span className="mui-aa-status-dot">{L.streaming}</span>}
+      </div>
+
+      <div className="mui-aa-body">
+        {renderSegmentText(settledText, "base", false)}
+        {freshText && renderSegmentText(freshText, "fresh", true)}
+        {isStreamingActive && (
+          <motion.span
+            className="mui-aa-cursor"
+            aria-hidden="true"
+            animate={{ opacity: [1, 1, 0, 0] }}
+            transition={{ duration: 0.95, repeat: Infinity, times: [0, 0.5, 0.55, 1] }}
+          />
+        )}
+      </div>
+
+      {!question && sourceCards}
+      {isStreamingActive && (
+        <button type="button" className="mui-aa-stop" onClick={() => {
+          setStoppedText(settledText + freshText);
+          onStop?.();
+        }}>{L.stop}</button>
+      )}
+      {done && !stopped && onFollowUp && !!followUps?.length && (
+        <div className="mui-aa-related">
+          <span>{L.related}</span>
+          {followUps.map((q, i) => <button key={i} type="button" onClick={() => onFollowUp(q)}>
+            {q}<IconChevronRight size={14} />
+          </button>)}
+        </div>
+      )}
       <motion.div
         className="mui-aa-actions"
+        hidden={!done}
         inert={!done}
         initial={false}
         animate={done ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
@@ -426,7 +489,11 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
           aria-label={L.helpful}
           aria-pressed={vote === "up"}
           title={L.helpful}
-          onClick={() => setVote(vote === "up" ? null : "up")}
+          onClick={() => {
+            setVote(vote === "up" ? null : "up");
+            setReason("");
+            if (vote !== "up") onFeedback?.("up");
+          }}
         >
           <IconThumbUp size={14} />
         </button>
@@ -436,11 +503,25 @@ export function AIAnswer({ text, sources = [], streaming, onRegenerate, modelLab
           aria-label={L.notHelpful}
           aria-pressed={vote === "down"}
           title={L.notHelpful}
-          onClick={() => setVote(vote === "down" ? null : "down")}
+          onClick={() => {
+            setVote(vote === "down" ? null : "down");
+            setReason("");
+            if (vote !== "down" && !L.reasons.length) onFeedback?.("down");
+          }}
         >
           <IconThumbDown size={14} />
         </button>
       </motion.div>
+      {done && vote === "down" && onFeedback && (
+        <div className="mui-aa-reasons">
+          {reason || !L.reasons.length ? <span role="status">{L.thanks}</span> : L.reasons.map((option, i) => (
+            <button type="button" key={i} onClick={() => {
+              setReason(option);
+              onFeedback("down", option);
+            }}>{option}</button>
+          ))}
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -456,6 +537,18 @@ const css = `
   font:13.5px/1.68 var(--mui-font);
   color:var(--mui-text);
 }
+.mui-aa-actions[hidden]{display:none}
+.mui-aa-question{font-size:15px;font-weight:600;overflow-wrap:anywhere;margin-bottom:10px}
+.mui-aa-question+div .mui-aa-sources{padding:0 0 14px}
+.mui-aa-snippet{display:block;margin-top:4px;color:var(--mui-muted);font-size:12px;overflow-wrap:anywhere}
+.mui-aa-related,.mui-aa-reasons{margin-top:14px;font-size:12px;color:var(--mui-muted)}
+.mui-aa-reasons{display:flex;gap:6px;flex-wrap:wrap}
+.mui-aa-related button,.mui-aa-reasons button,.mui-aa-stop{font:500 13px/1.5 var(--mui-font);color:var(--mui-text);text-align:left;cursor:pointer;background:transparent;overflow-wrap:anywhere}
+.mui-aa-related button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 0;border:none;border-top:1px solid var(--mui-border)}
+.mui-aa-related button:first-of-type{margin-top:5px}
+.mui-aa-stop,.mui-aa-reasons button{border:1px solid var(--mui-border);border-radius:8px;padding:5px 10px}
+.mui-aa-stop{margin-top:10px}
+.mui-aa-related button:hover,.mui-aa-reasons button:hover,.mui-aa-stop:hover{color:var(--mui-blue);background:var(--mui-surface)}
 .mui-aa-model{
   display:flex;
   align-items:center;
@@ -535,7 +628,7 @@ const css = `
 .mui-aa-cite-tip{
   position:absolute;
   bottom:calc(100% + 7px);
-  transform:translateX(-50%);
+  translate:-50% 0;
   transform-origin:bottom center;
   width:max-content;
   min-width:156px;
