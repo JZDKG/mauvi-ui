@@ -12,7 +12,8 @@ Machine-readable index: https://jzdkg.github.io/mauvi-ui/llms.txt
 
 ## Install a component
 
-Not on npm yet. Prefer the shadcn registry — it writes the component plus
+The whole library is on npm (`npm install mauvi-ui`). To add a single component,
+prefer the shadcn registry — it writes the component plus
 its shared files into `components/mauvi-ui/` and installs `motion` when needed:
 
 ```bash

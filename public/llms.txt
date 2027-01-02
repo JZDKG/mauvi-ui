@@ -4,7 +4,7 @@
 
 ## Install
 
-Four ways to get a component:
+Four ways to get a component (React 19 required):
 
 1. npm (whole library): `npm install mauvi-ui` — https://www.npmjs.com/package/mauvi-ui
 

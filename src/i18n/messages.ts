@@ -686,7 +686,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "60 open-source components. npm install mauvi-ui, or copy the source.",
+    subtitle: "60 open-source components. Install from npm or shadcn, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -3784,7 +3784,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "60 个开源组件，npm install mauvi-ui，或复制源码。",
+    subtitle: "60 个开源组件，可通过 npm 或 shadcn 安装，也可复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {

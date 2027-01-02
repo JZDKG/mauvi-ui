@@ -44,7 +44,7 @@ Four ways to get a component (React 19 required):
 npm install mauvi-ui
 ```
 
-Published on [npm](https://www.npmjs.com/package/mauvi-ui); releases are automated via GitHub Actions trusted publishing. The live demo shows a public visitor count in the footer.
+Published on [npm](https://www.npmjs.com/package/mauvi-ui). Each GitHub release is published to npm from GitHub Actions via trusted publishing, with provenance.
 
 **2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
@@ -187,7 +187,7 @@ npm test           # builds, package consumers, SSR and Chromium regressions
 npm pack           # prepack builds the library from a clean checkout
 ```
 
-Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
+Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. The footer shows an anonymous visit count. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
 
 See the [component comparison with Affect UI](./AFFECTUI-COMPARISON.zh-CN.md) (Chinese) for the visual, motion and interaction findings.
 
