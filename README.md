@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**60 open-source React components for AI agent interfaces.**
+**63 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -69,7 +69,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `CodeBlock` | Code block with header, line numbers, syntax tinting, highlighted lines, shell variant |
 | `AgentActivityLog` | Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now |
 | `SegmentedControl` | Segmented control in pills / track / underline forms, draggable, keyboard-friendly |
-| `NotificationStack` | Paper-stack notifications; the next card springs in when one is dismissed |
+| `NotificationStack` | Layered cards, inline status and retry notices for stale data |
 | `WorkspacePicker` | Explore a file tree, search recent projects or browse and confirm an absolute folder path. |
 | `MarkdownMessage` | Read a formatted reply, copy code or open a task. Try the report and streaming examples. |
 | `TableBlock` | Sort columns or copy selected rows as Markdown or CSV. Double-click a cell in Design Stack to edit it. |
@@ -93,6 +93,9 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
+| `PlanExploration` | Inspect planning steps, sources, evidence, answers and active time. |
+| `ThreadTranscript` | Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts. |
 | `AgentSteering` | Queue instructions, interrupt a step and track pickup during a run. |
 | `AgentQueue` | Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth. |
 | `AgentHealthCard` | Health card: success rate, latency, error rate, recent-run strip |
@@ -101,7 +104,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `StreamingText` | Streaming text: word fade-in, speed control, pause/resume |
 | `UsageChart` | Usage chart: 7/30-day bars, line overlay, peak label |
 | `SettingsPanel` | Settings: grouped switches/selects/sliders, instant-save feedback, danger zone |
-| `EmptyState` | Empty states: no tasks / no results / error, line-art illustrations |
+| `EmptyState` | Actionable empty panels, bare placeholders and loading skeletons |
 | `BrowserPreview` | Agent browser preview: window chrome, lock URL bar, keyframe cursor clicks with ripple highlights, snapshot strip, replay |
 | `ArtifactPreview` | Generated artifact card: Document / line-numbered Code / animated SVG Chart tabs, version switcher, copy/download/expand |
 | `AgentMemory` | Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget |
@@ -165,10 +168,15 @@ Dark mode:
 
 - Pass a stable `threadId` and the current grants to SessionGrants. The host fetches grants and revokes by `grantKey`. Return false or reject on failure. Use `onChanged` to refresh after success. Omit `onRevoke` for read-only display.
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
+- ApprovalCard, PermissionRequest, SessionGrants and the approval gates in AgentMetroMap never assume success. Return `true`, `"accepted"` or a Promise that resolves to confirm. Return `false`, `"rejected"`, throw or reject to allow a retry. After `"unknown"`, or a synchronous callback that returns nothing, they show “Awaiting confirmation” until the host updates `status`, `decision`, `grants` or `lines`.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
 - AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
+- ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
+- PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.
+- PlanExploration accepts `steps` for playback or `exploration` and a matching `run` for live progress. While waiting for answers the timer freezes. Update `progress.pausedMs` on resume. Use `PlanRunStatusBar` for status alone.
+- ThreadTranscript accepts complete turn snapshots. Turns and parts sort by `seq`, then `id`. Highest `revision` wins per ID, last snapshot wins ties. Use `threadId` to isolate conversations. Provide `request.onDecision` and controlled `status` for approvals.
 - AgentSteering binds drafts to an immutable execution and assignment ID. Pass only supported actions. Return `accepted`, `rejected` or `unknown` from `onQueue` and `onInterrupt`. For uncertain delivery, provide `onRecover` to check the original receipt and reuse its key only after confirmed non-delivery. Move a queued note to `steps[].notes` with the same ID when the agent reads it.
 - AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
 - Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
@@ -230,3 +238,5 @@ The interactive agent views and prompt editor use [Affect UI](https://www.affect
 [MIT](LICENSE) © 2026 JZDKG
 
 WorkspacePicker adapts [Tree View (Clean)](https://github.com/flohoeller/affectui/blob/5f44064aa6432b45fbe486bc8f8229504fbeec54/components/tree-view-clean.tsx) by Florian Höller under the [MIT license](public/affectui-LICENSE.txt).
+
+Empty panels, notice cards and loading skeletons adapt [Affect UI](https://github.com/flohoeller/affectui/tree/5f44064aa6432b45fbe486bc8f8229504fbeec54) by Florian Höller under the [MIT license](public/affectui-LICENSE.txt). See the [C5 checks](FEEDBACK-QA.zh-CN.md) in Chinese.

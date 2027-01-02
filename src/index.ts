@@ -5,7 +5,7 @@ export { MessageActions, type MessageActionsProps, type MessageActionsLabels } f
 export { CodeBlock, type CodeBlockProps, type CodeBlockLabels } from "./components/CodeBlock.js";
 export { AgentActivityLog, type AgentActivityLogProps, type AgentActivityLogLabels, type ActivityEntry, type ActivityKind } from "./components/AgentActivityLog.js";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedControlLabels, type SegmentedOption, type SegmentedVariant } from "./components/SegmentedControl.js";
-export { NotificationStack, type NotificationStackProps, type NotificationStackLabels, type NotificationItem } from "./components/NotificationStack.js";
+export { NotificationStack, InlineNotice, ErrorNotice, type NoticePattern, type InlineNoticeProps, type ErrorNoticeProps, type NotificationStackProps, type NotificationStackLabels, type NotificationItem } from "./components/NotificationStack.js";
 export { InterruptedPanel, type InterruptedPanelProps, type ResolveOutcome, type TaskCheckpointInfo, RunControls, type RunControlsProps, type RunStatus, type RunMode, type RunPermission } from "./components/InterruptedPanel.js";
 export { SessionGrants, type SessionGrantsProps, type SessionGrant, PermissionRequest, type PermissionRequestProps, type PermissionDecision, type PermissionScope } from "./components/SessionGrants.js";
 export { ApprovalCard, type ApprovalCardProps, type ApprovalCardLabels, type ApprovalRisk, type ApprovalDecision, type ApprovalField, type ApprovalStatus } from "./components/ApprovalCard.js";
@@ -25,6 +25,9 @@ export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownIt
 export { ModelPicker, ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { PlanInputContext, type PlanInputContextProps, type PlanInputData, type PlanInputPart } from "./components/PlanInputContext.js";
+export { PlanExploration, PlanRunStatusBar, type PlanExplorationProps, type PlanExplorationData, type PlanExplorationRun, type ExplorationStep, type ExplorationSource } from "./components/PlanExploration.js";
+export { ThreadTranscript, type ThreadTranscriptProps, type TranscriptTurn, type TranscriptPart, type TranscriptTool } from "./components/ThreadTranscript.js";
 export { AgentSteering, type AgentSteeringProps, type SteeringStep, type SteeringRequest, type SteeringNote, type SteeringReceipt } from "./components/AgentSteering.js";
 export { AgentQueue, type QueueJob, type JobQueueProps, type TaskQueueProps,  type AgentQueueProps, type AgentQueueLabels, type QueueTask, type QueueWorker, type QueuePriority, type QueueWorkerStatus } from "./components/AgentQueue.js";
 export { AgentHealthCard, type AgentHealthCardProps, type AgentHealthCardLabels, type HealthRun, type HealthError, type HealthRunStatus } from "./components/AgentHealthCard.js";
@@ -33,7 +36,7 @@ export { TerminalView, type TerminalViewProps, type TerminalViewLabels, type Ter
 export { StreamingText, type StreamingTextProps, type StreamingTextLabels } from "./components/StreamingText.js";
 export { UsageChart, formatUsage, type UsageChartProps, type UsageChartLabels, type UsagePoint } from "./components/UsageChart.js";
 export { SettingsPanel, type SettingsPanelProps, type SettingsPanelLabels, type SettingGroup, type SettingItem, type SettingType, type SettingValue, type DangerAction } from "./components/SettingsPanel.js";
-export { EmptyState, type EmptyStateProps, type EmptyStateLabels, type EmptyStateVariant } from "./components/EmptyState.js";
+export { EmptyState, LoadingState, Skeleton, type LoadingStateProps, type SkeletonProps, type EmptyStateProps, type EmptyStateLabels, type EmptyStateVariant } from "./components/EmptyState.js";
 export { BrowserPreview, type BrowserPreviewProps, type BrowserPreviewLabels, type BrowserPreviewStep, type BrowserTargetId } from "./components/BrowserPreview.js";
 export { ArtifactPreview, type ArtifactPreviewProps, type ArtifactPreviewLabels, type ArtifactTabId, type ArtifactTabContent, type ArtifactDocSection, type ArtifactChartPoint, type ArtifactVersion } from "./components/ArtifactPreview.js";
 export { AgentMemory, type AgentMemoryProps, type AgentMemoryLabels, type MemoryItem, type MemoryCategory } from "./components/AgentMemory.js";

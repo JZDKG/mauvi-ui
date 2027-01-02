@@ -114,7 +114,13 @@ export interface ChatComposerProps {
   apps?: ComposerApp[];
   connectedApps?: string[];
   onAppsChange?: (apps: string[]) => void;
+  /**
+   * Live transcript from your speech service, shown and inserted exactly as supplied.
+   * Clear it when onVoiceInput reports a new recording.
+   */
   dictation?: string;
+  /** Microphone level from 0 to 1 while recording. Omit it to show a neutral recording line. */
+  voiceLevel?: number;
   onPlanChange?: (active: boolean) => void;
   onSubmitPrompt?: (text: string, model: ComposerModel, context: ComposerContext) => void;
   onModelChange?: (id: string) => void;
@@ -1267,27 +1273,33 @@ function ComposerPopup({
 const voiceBars = 16;
 const sampleInterval = 120;
 const quietLevel = 2;
+const loudLevel = 16;
 const silentTrace = () => Array<number>(voiceBars).fill(quietLevel);
 
-function VoiceTrace({ recording, duration }: { recording: boolean; duration: number }) {
+// Draws only levels measured by the host. Without them the bars stay level instead of faking speech.
+function VoiceTrace({ recording, level }: { recording: boolean; level?: number }) {
   const [levels, setLevels] = useState(silentTrace);
+  const metered = level !== undefined;
+  const latest = useRef(0);
+  useLayoutEffect(() => {
+    latest.current = Number.isFinite(level) ? Math.min(1, Math.max(0, level!)) : 0;
+  }, [level]);
   useLayoutEffect(() => {
     if (!recording) return;
     setLevels(silentTrace());
-    let elapsed = 0;
-    let quietSamples = 0;
+    if (!metered) return;
     const timer = window.setInterval(() => {
-      elapsed += sampleInterval;
-      const speaking = elapsed < duration;
-      const level = speaking && Math.random() > 0.3 ? 4.8 + Math.random() * 11.2 : quietLevel;
-      setLevels((previous) => [...previous.slice(1), level]);
-      // Continue advancing until the last spoken sample has left the trace.
-      if (!speaking && ++quietSamples === voiceBars) window.clearInterval(timer);
+      const height = quietLevel + latest.current * (loudLevel - quietLevel);
+      setLevels((previous) =>
+        height === quietLevel && previous.every((bar) => bar === quietLevel)
+          ? previous
+          : [...previous.slice(1), height],
+      );
     }, sampleInterval);
     return () => window.clearInterval(timer);
-  }, [recording, duration]);
+  }, [recording, metered]);
   return (
-    <div aria-hidden className="mc-wave">
+    <div aria-hidden className="mc-wave" data-unmetered={(recording && !metered) || undefined}>
       {levels.map((height, i) => (
         <i key={i} style={{ height }} />
       ))}
@@ -1383,7 +1395,6 @@ function AgentComposer(p: ChatComposerProps) {
   const [highlightSource, setHighlight] = useState<"pointer" | "key" | null>(null);
   const [record, setRecord] = useState(false);
   const recording = p.voiceRecording ?? record;
-  const [heard, setHeard] = useState(0);
   const reduced = useHydratedReducedMotion();
   const area = useRef<HTMLTextAreaElement>(null),
     dictationView = useRef<HTMLDivElement>(null),
@@ -1391,13 +1402,8 @@ function AgentComposer(p: ChatComposerProps) {
   const triggers = useRef<Partial<Record<MenuName, HTMLButtonElement>>>({});
   const id = useId();
   const tray = p.tray !== false;
-  const sample =
-    p.dictation ??
-    t("Draft a short update for the team about this week's progress", "给团队起草一份本周工作进展简报。");
-  const tokens = useMemo(() => sample.match(/\S+\s*|\s+/gu) ?? [], [sample]);
-  const transcript = zh ? Array.from(sample) : tokens;
-  const wordInterval = zh ? 136 : 320;
-  const heardText = transcript.slice(0, heard).join("").trimEnd();
+  const showVoice = !!p.onVoiceInput || p.voiceRecording !== undefined;
+  const heardText = recording ? (p.dictation ?? "").trim() : "";
   const joiner = text && !/\s$/.test(text) && !zh ? " " : "";
   useLayoutEffect(() => {
     const el = dictationView.current;
@@ -1542,19 +1548,6 @@ function AgentComposer(p: ChatComposerProps) {
     observer.observe(mirror);
     return () => observer.disconnect();
   }, [text, recording, heardText]);
-  useEffect(() => {
-    if (!recording) {
-      setHeard(0);
-      return;
-    }
-    if (!transcript.length) return;
-    let count = 0;
-    const timer = window.setInterval(() => {
-      setHeard(++count);
-      if (count >= transcript.length) window.clearInterval(timer);
-    }, wordInterval);
-    return () => window.clearInterval(timer);
-  }, [recording, transcript.length, wordInterval]);
   function close(focus = true) {
     if (menu === "approval") host.cancel();
     if (focus && menu) (triggers.current[menu] ?? triggers.current.add)?.focus({ preventScroll: true });
@@ -1835,19 +1828,21 @@ function AgentComposer(p: ChatComposerProps) {
                   </span>
                 </>,
               )}
-              <button
-                className="mc-mic"
-                type="button"
-                aria-label={p.labels?.voiceStartAria ?? t("Voice input", "语音输入")}
-                disabled={p.generating}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  setRecord(true);
-                  p.onVoiceInput?.(true);
-                }}
-              >
-                <ComposerIcon name="mic" />
-              </button>
+              {showVoice && (
+                <button
+                  className="mc-mic"
+                  type="button"
+                  aria-label={p.labels?.voiceStartAria ?? t("Voice input", "语音输入")}
+                  disabled={p.generating}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setRecord(true);
+                    p.onVoiceInput?.(true);
+                  }}
+                >
+                  <ComposerIcon name="mic" />
+                </button>
+              )}
               <button
                 type="button"
                 className="mc-send"
@@ -1863,7 +1858,7 @@ function AgentComposer(p: ChatComposerProps) {
               </button>
             </div>
             <div className="mc-voice" inert={!recording} aria-hidden={!recording}>
-              <VoiceTrace recording={recording} duration={transcript.length * wordInterval} />
+              <VoiceTrace recording={recording} level={p.voiceLevel} />
               <button
                 className="mc-discard"
                 type="button"
@@ -2092,6 +2087,8 @@ const agentComposerCss = `
 .mc-agent .mc-heard{position:absolute;inset:0 4px;white-space:pre-wrap;color:var(--mui-text);overflow:hidden;pointer-events:none;overflow-wrap:anywhere}
 .mc-heard span{color:var(--sub)}
 .mc-wave{height:20px;display:flex;gap:3px;align-items:center;margin-right:6px;overflow:hidden}
+.mc-wave[data-unmetered]{animation:mc-recording 1.6s ease-in-out infinite}
+@keyframes mc-recording{50%{opacity:.35}}
 .mc-wave i{width:2px;flex:none;background:rgb(0 96 226 / .765);border-radius:1px;transition:height .11s ease-out}
 .mc-agent .mc-bar button.mc-discard:enabled{transition:background-color .16s,transform .16s var(--mc-ease);box-shadow:var(--elev);color:var(--mui-text);background:var(--mui-panel)}
 .mc-agent .mc-bar button.mc-discard:enabled:hover{background:color-mix(in srgb,var(--mui-text) 2%, var(--mui-panel))}

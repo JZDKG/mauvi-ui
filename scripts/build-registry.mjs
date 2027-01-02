@@ -21,7 +21,7 @@ for (const line of readme.split("\n")) {
 }
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
-const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx"].includes(f)).sort();
+const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"].includes(f)).sort();
 const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
 const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
 
@@ -54,9 +54,18 @@ for (const file of files) {
   if (src.includes('from "./composer-icons"')) {
     itemFiles.push(sourceFile("composer-icons.tsx", "registry:lib", readFileSync(join(compDir, "composer-icons.tsx"), "utf8")));
   }
-  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx"]) {
+  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"]) {
     if (src.includes('from "./' + helper.replace(/\.tsx$/, ".js") + '"')) {
       itemFiles.push(sourceFile(helper, "registry:lib", readFileSync(join(compDir, helper), "utf8")));
+    }
+  }
+  if (name === "PlanExploration") {
+    itemFiles.push(sourceFile("ReasoningSummary.tsx", "registry:lib", readFileSync(join(compDir, "ReasoningSummary.tsx"), "utf8")));
+  }
+  if (name === "ThreadTranscript") {
+    for (const helper of ["ApprovalCard", "ContextCompaction", "ReasoningSummary", "MarkdownMessage", "TableBlock", "message-copy"]) {
+      const file = helper + ".tsx";
+      itemFiles.push(sourceFile(file, "registry:lib", readFileSync(join(compDir, file), "utf8")));
     }
   }
   const item = {
@@ -66,7 +75,7 @@ for (const file of files) {
     title: name,
     description: desc.get(name) ?? `${name} component from Mauvi UI.`,
     ...(src.includes('from "motion/react"') ? { dependencies: ["motion"] } : {}),
-    ...(name === "MarkdownMessage" ? { dependencies: ["react-markdown@^10", "remark-gfm@^4"] } : {}),
+    ...(name === "MarkdownMessage" || name === "ThreadTranscript" ? { dependencies: ["react-markdown@^10", "remark-gfm@^4"] } : {}),
     files: itemFiles,
   };
   output(`public/r/${slug}.json`, JSON.stringify(item, null, 2) + "\n");

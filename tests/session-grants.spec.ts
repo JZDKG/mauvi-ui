@@ -26,6 +26,7 @@ test("confirm only the selected grant, escape, handle stale polling, allow a new
   page,
 }) => {
   await mount(page, "SessionGrants", { grants }, ["onRevoke", "onChanged"]);
+  await page.evaluate(() => window.setResult("onRevoke", true));
   const summary = page.locator(".msc-summary");
   await summary.click();
   const trigger = page.getByRole("button", { name: "Revoke · Checks", exact: true });
@@ -106,6 +107,7 @@ test("permission request uses host time, expires, reopens and enforces destructi
   page,
 }) => {
   await mount(page, "PermissionRequest", { ...request, now: 0, duration: 2 }, ["onDecisionChange"]);
+  await page.evaluate(() => window.setResult("onDecisionChange", true));
   await page.getByRole("radio", { name: "Just once" }).press("ArrowRight");
   await page.getByText("Allow for 2 min").click();
   expect(await events(page)).toEqual([
@@ -127,6 +129,7 @@ test("permission request uses host time, expires, reopens and enforces destructi
 test("local shortcuts and reduced motion do not authorize on their own", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mount(page, "PermissionRequest", request, ["onDecisionChange"]);
+  await page.evaluate(() => window.setResult("onDecisionChange", true));
   await page.locator("#outside").press("Enter");
   expect(await events(page)).toEqual([]);
   await page.getByRole("radio", { name: "Always" }).press("Escape");

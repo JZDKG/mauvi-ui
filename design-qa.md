@@ -39,4 +39,26 @@
 - 分批回归覆盖 87 个浏览器用例。原 52 个演示页的自动可访问性复测通过。最后用生产构建复测本轮新增的 8 项，全部通过，包括五个新版视图和审批菜单的明暗主题检查。
 - 离线 HTML 在断网 Chromium 页面载入，验证了参考灰度切换时保留草稿、示例语音提交、五个视图的窄屏布局、重试和批准后继续行进。环境限制直接打开本地文件网址，离线检查通过加载 HTML 内容完成。
 
+## C5 空态、通知与加载
+
+[对照及验收范围](./FEEDBACK-QA.zh-CN.md) · [逐帧记录](./FEEDBACK-FRAMES.csv)
+
+公开演示的 34 个状态分别在桌面浅色、桌面深色和 390px 浅色下采集。统一时钟与浏览器合成条件后，1,437 对帧的差异像素为 0。另检查了 320px 宽度、重试期间的旧数据位置、键盘关闭后的焦点和减少动态效果设置。Mauvi 专属场景独立验证。
+
 final result: passed
+
+## C6 完整对话记录
+
+[对照与验收范围](./THREAD-TRANSCRIPT-QA.zh-CN.md) · [逐帧记录](./THREAD-TRANSCRIPT-FRAMES.csv)
+
+Agent / Thread 对话列共 13 个状态，分别在桌面浅色、深色与 390px 浅色下采集。1,104 对受控帧的差异像素为 0。另检查多轮回放、审批、核对回执、上下文压缩、键盘与滚动跟随。
+
+final result: passed
+
+## D1 · PlanExploration
+
+英文 Thinking State 参考示例覆盖 3 种显示条件、20 段状态，共 1,620 对采样帧。统一时钟与合成条件后，记录的节点字段、SVG、动效参数和像素均相同。等待、恢复、重试、任务及问答通过独立功能测试核验。详见 [核验说明](./PLAN-EXPLORATION-QA.zh-CN.md) 和 [逐帧记录](./PLAN-EXPLORATION-FRAMES.csv)。
+
+## D2 · PlanInputContext
+
+规划依据默认折叠，按需显示原始目标、对话、附件和精修记录。以 Context Window 的前三组来源为对照，三种显示条件共 678 对采样帧零像素差异。数字滚动只核对更新前后，业务扩展另测。见 [核验说明](PLAN-INPUT-CONTEXT-QA.zh-CN.md) 和 [逐帧记录](PLAN-INPUT-CONTEXT-FRAMES.csv)。

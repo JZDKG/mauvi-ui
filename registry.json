@@ -789,7 +789,7 @@
       "name": "empty-state",
       "type": "registry:ui",
       "title": "EmptyState",
-      "description": "Empty states: no tasks / no results / error, line-art illustrations",
+      "description": "Actionable empty panels, bare placeholders and loading skeletons",
       "files": [
         {
           "path": "src/components/EmptyState.tsx",
@@ -800,6 +800,16 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/empty-panel.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/empty-panel.tsx"
+        },
+        {
+          "path": "src/components/loading-state.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/loading-state.tsx"
         }
       ]
     },
@@ -996,7 +1006,7 @@
       "name": "notification-stack",
       "type": "registry:ui",
       "title": "NotificationStack",
-      "description": "Paper-stack notifications; the next card springs in when one is dismissed",
+      "description": "Layered cards, inline status and retry notices for stale data",
       "dependencies": [
         "motion"
       ],
@@ -1015,6 +1025,57 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/notice-cards.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/notice-cards.tsx"
+        },
+        {
+          "path": "src/components/inline-notice.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/inline-notice.tsx"
+        }
+      ]
+    },
+    {
+      "name": "plan-exploration",
+      "type": "registry:ui",
+      "title": "PlanExploration",
+      "description": "Inspect planning steps, sources, evidence, answers and active time.",
+      "files": [
+        {
+          "path": "src/components/PlanExploration.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanExploration.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/ReasoningSummary.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/ReasoningSummary.tsx"
+        }
+      ]
+    },
+    {
+      "name": "plan-input-context",
+      "type": "registry:ui",
+      "title": "PlanInputContext",
+      "description": "Review the original goal, included turns, attachments, truncation and refinements.",
+      "files": [
+        {
+          "path": "src/components/PlanInputContext.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanInputContext.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
         }
       ]
     },
@@ -1350,6 +1411,58 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
+      "name": "thread-transcript",
+      "type": "registry:ui",
+      "title": "ThreadTranscript",
+      "description": "Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts.",
+      "dependencies": [
+        "react-markdown@^10",
+        "remark-gfm@^4"
+      ],
+      "files": [
+        {
+          "path": "src/components/ThreadTranscript.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ThreadTranscript.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/ApprovalCard.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/ApprovalCard.tsx"
+        },
+        {
+          "path": "src/components/ContextCompaction.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/ContextCompaction.tsx"
+        },
+        {
+          "path": "src/components/ReasoningSummary.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/ReasoningSummary.tsx"
+        },
+        {
+          "path": "src/components/MarkdownMessage.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/MarkdownMessage.tsx"
+        },
+        {
+          "path": "src/components/TableBlock.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/TableBlock.tsx"
+        },
+        {
+          "path": "src/components/message-copy.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/message-copy.tsx"
         }
       ]
     },

@@ -16,6 +16,9 @@ import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 import { VisitorCount } from "./VisitorCount";
 
+const InputContextDemo = lazy(() => import("./InputContextDemo"));
+const ExplorationDemo = lazy(() => import("./ExplorationDemo"));
+const TranscriptDemo = lazy(() => import("./TranscriptDemo"));
 const AIAnswer = lazy(() => import("./components/AIAnswer").then((m) => ({ default: m.AIAnswer })));
 const AgentActivityLog = lazy(() => import("./components/AgentActivityLog").then((m) => ({ default: m.AgentActivityLog })));
 const AgentBoard = lazy(() => import("./components/AgentBoard").then((m) => ({ default: m.AgentBoard })));
@@ -41,7 +44,7 @@ const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => 
 const ArtifactPreview = lazy(() => import("./components/ArtifactPreview").then((m) => ({ default: m.ArtifactPreview })));
 const AutonomyDial = lazy(() => import("./components/AutonomyDial").then((m) => ({ default: m.AutonomyDial })));
 const BrowserPreview = lazy(() => import("./components/BrowserPreview").then((m) => ({ default: m.BrowserPreview })));
-const ChatComposer = lazy(() => import("./components/ChatComposer").then((m) => ({ default: m.ChatComposer })));
+const VoiceDemo = lazy(() => import("./VoiceDemo"));
 const CitationSources = lazy(() => import("./components/CitationSources").then((m) => ({ default: m.CitationSources })));
 const ContextUsage = lazy(() => import("./components/ContextUsage").then((m) => ({ default: m.ContextUsage })));
 const CostCard = lazy(() => import("./components/CostCard").then((m) => ({ default: m.CostCard })));
@@ -50,6 +53,7 @@ const DiffView = lazy(() => import("./components/DiffView").then((m) => ({ defau
 const EmptyState = lazy(() => import("./components/EmptyState").then((m) => ({ default: m.EmptyState })));
 const FileTree = lazy(() => import("./components/FileTree").then((m) => ({ default: m.FileTree })));
 const MessageActions = lazy(() => import("./components/MessageActions").then((m) => ({ default: m.MessageActions })));
+const FeedbackDemo = lazy(() => import("./FeedbackDemo"));
 const ModelControlsDemo = lazy(() => import("./ModelDemo"));
 const ModelPicker = lazy(() => import("./components/ModelPicker").then((m) => ({ default: m.ModelPicker })));
 const NotificationStack = lazy(() => import("./components/NotificationStack").then((m) => ({ default: m.NotificationStack })));
@@ -514,11 +518,15 @@ function Demos() {
           width={380}
           onReset={() => setNotifKey((k) => k + 1)}
         >
-          <NotificationStack
-            key={`${notifKey}-${locale}`}
-            items={t.demos.notifications.items}
-            labels={t.componentLabels.notificationStack}
-          />
+          {library ? (
+            <FeedbackDemo key={notifKey + locale} zh={locale === "zh"} detail={!!library.selected} notifications />
+          ) : (
+            <NotificationStack
+              key={`${notifKey}-${locale}`}
+              items={t.demos.notifications.items}
+              labels={t.componentLabels.notificationStack}
+            />
+          )}
         </Section>
 
         <Section
@@ -622,7 +630,7 @@ function Demos() {
               event.target.value = "";
             }} />
             <PermissionDemo composer detail={!!library?.selected} zh={locale==="zh"}>{(host,home)=>
-            <ChatComposer permissionHost={host} newThread={home}
+            <VoiceDemo permissionHost={host} newThread={home}
               variant="agent" locale={locale}
               onAttach={item => {
                 if (item==="files") upload.current?.click();
@@ -767,6 +775,15 @@ function Demos() {
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
+        <Section id="plan-input-context" name="PlanInputContext" width={360}>
+          <InputContextDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="plan-exploration" name="PlanExploration" width={440}>
+          <ExplorationDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="thread-transcript" name="ThreadTranscript" width={728}>
+          <TranscriptDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
         <Section id="agent-steering" name="AgentSteering" width={460} onReset={() => setSteeringKey(k => k + 1)}>
           <SteeringDemo key={steeringKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
@@ -864,7 +881,9 @@ function Demos() {
         </Section>
 
         <Section id="empty-state" name="EmptyState" width={440}>
-          {locale === "zh" ? (
+          {library ? (
+            <FeedbackDemo key={locale} zh={locale === "zh"} detail={!!library.selected} />
+          ) : locale === "zh" ? (
             <EmptyState showSwitcher labels={t.componentLabels.emptyState} />
           ) : (
             <div className="empty-demo-wrap">

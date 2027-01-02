@@ -127,6 +127,7 @@ test("server expiry never reuses old edited arguments after recheck", async ({ p
 test("countdown pauses for focus and sends a single timeout denial", async ({ page }) => {
   await page.clock.install();
   await mount(page, "ApprovalCard", { ...request, expiresIn: 8 }, ["onExpire", "onDecision"]);
+  await page.evaluate(() => window.setResult("onDecision", true));
   await page.getByRole("checkbox").focus();
   await page.clock.fastForward(12000);
   expect(await events(page)).toEqual([]);

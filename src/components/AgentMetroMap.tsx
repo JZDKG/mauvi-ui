@@ -57,13 +57,17 @@ export interface AgentMetroMapLabels {
   legendQueued?: string;
   legendShared?: string;
   empty?: string;
+  approvalWaiting?: string;
   approvalFailed?: string;
   approvedAnnouncement?: (lineName: string, stationLabel: string) => string;
 }
 
 export interface LinearMetroProps {
   lines?: MetroLine[];
-  /** Return false or reject to leave the station available for retry. */
+  /**
+   * Return true, "accepted" or a promise that resolves to confirm. Return false or reject to allow
+   * a retry. A synchronous callback that returns nothing waits for a new station status.
+   */
   onApprove?: (lineId: string, stationId: string) => unknown;
   labels?: AgentMetroMapLabels;
 }
@@ -95,6 +99,7 @@ const DEFAULT_LABELS: Required<AgentMetroMapLabels> = {
   legendQueued: "Queued",
   legendShared: "Handoff",
   empty: "No agent lines scheduled",
+  approvalWaiting: "Awaiting confirmation…",
   approvalFailed: "Approval failed. Try again.",
   approvedAnnouncement: (lineName, stationLabel) =>
     `Approved ${stationLabel} on ${lineName}`,
@@ -170,7 +175,8 @@ function ApprovalGate({ line, station, labels, onApprove, onAccepted }: {
   onApprove: LinearMetroProps["onApprove"];
   onAccepted: (button: HTMLButtonElement) => void;
 }) {
-  const { busy, failed, run } = usePendingAction();
+  const { busy, failed, waiting, run } = usePendingAction({ until: station.status });
+  const held = busy || waiting;
   const present = useIsPresent();
   const live = useRef(present);
   useEffect(() => { live.current = present; }, [present]);
@@ -181,10 +187,10 @@ function ApprovalGate({ line, station, labels, onApprove, onAccepted }: {
         className="mui-mm-approve-btn"
         disabled={!onApprove || !present}
         aria-busy={busy}
-        aria-disabled={busy || !onApprove || !present}
+        aria-disabled={held || !onApprove || !present}
         aria-label={labels.approveAria(line.name, station.label)}
         onClick={(event) => {
-          if (!onApprove || busy) return;
+          if (!onApprove || held) return;
           const button = event.currentTarget;
           void run(() => onApprove(line.id, station.id), () => {
             if (live.current) onAccepted(button);
@@ -194,6 +200,7 @@ function ApprovalGate({ line, station, labels, onApprove, onAccepted }: {
         <IconCheck size={11} />
         <span>{labels.approve}</span>
       </button>
+      {waiting && <span role="status" className="mui-mm-approve-note">{labels.approvalWaiting}</span>}
       {failed && <span role="alert" className="mui-action-error">{labels.approvalFailed}</span>}
     </>
   );
@@ -823,7 +830,8 @@ const css = `
 }
 
 .mui-mm-approve-wrap{margin-top:4px}
-.mui-mm-approve-wrap .mui-action-error{display:block;margin:4px 0;font-size:12px}
+.mui-mm-approve-wrap .mui-action-error,.mui-mm-approve-note{display:block;margin:4px 0;font-size:12px}
+.mui-mm-approve-note{color:var(--mui-muted)}
 .mui-mm-approve-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:4px;
   min-height:30px;padding:0 9px;border-radius:7px;
@@ -839,6 +847,7 @@ const css = `
 }
 .mui-mm-approve-btn:active:not(:disabled){transform:scale(var(--mui-press))}
 .mui-mm-approve-btn[aria-busy="true"]{opacity:.7;cursor:progress}
+.mui-mm-approve-btn[aria-disabled="true"]:not(:disabled,[aria-busy="true"]){opacity:.55;cursor:default}
 .mui-mm-approve-btn:disabled{opacity:.55;cursor:default}
 .mui-mm-approve-btn:focus-visible{
   outline:2px solid var(--mui-blue);outline-offset:2px;

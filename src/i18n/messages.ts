@@ -151,6 +151,9 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "plan-input-context"
+  | "plan-exploration"
+  | "thread-transcript"
   | "agent-steering"
   | "agent-queue"
   | "agent-health-card"
@@ -591,7 +594,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "60 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "63 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -627,6 +630,9 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "plan-input-context", label: "Plan Inputs" },
+        { id: "plan-exploration", label: "Plan Exploration" },
+        { id: "thread-transcript", label: "Thread Transcript" },
         { id: "agent-steering", label: "Steering" },
         { id: "agent-queue", label: "Queue" },
         { id: "agent-health-card", label: "Health" },
@@ -686,7 +692,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "60 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "63 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -799,14 +805,17 @@ const en: ShowcaseMessages = {
       code: `<SegmentedControl variant="track"\n  options={[\n    { value: "readonly", label: "Read-only" },\n    { value: "approve", label: "Ask to approve" },\n    { value: "full", label: "Full access", disabled: true },\n  ]} />`,
     },
     "notification-stack": {
-      subtitle: "Spring-stacked cards",
-      desc: "Expand the stack to review or dismiss a notification.",
+      subtitle: "Notification cards",
+      desc: "Dismiss cards one by one, or show a retry beside the affected data.",
       props: [
+        ["variant", '"stack" | "cards"', "Expandable stack or layered cards"],
+        ["ErrorNotice", "message / stale / onRetry", "Retry without replacing existing rows"],
+        ["InlineNotice", "tone / title / children", "Info, success or error"],
         ["items", "NotificationItem[]", "Notifications (badge, actionLabel)"],
         ["autoDismissMs", "number", "Auto-dismiss delay in ms (0 disables)"],
         ["onAction", "(id) => void", "Primary action callback"],
       ],
-      code: `<NotificationStack items={[\n  { id: "1", badge: "Credits",\n    title: "$100 credits added",\n    actionLabel: "View API key" },\n]} />`,
+      code: `<NotificationStack variant="cards" items={[\n  { id: "1", badge: "Credits",\n    title: "$100 credits added",\n    actionLabel: "View API key" },\n]} />`,
     },
     "interrupted-panel": {
       subtitle: "Verify and recover",
@@ -826,7 +835,7 @@ const en: ShowcaseMessages = {
       props: [
         ["grants", "SessionGrant[]", "Current session records. An empty list hides the section"],
         ["threadId", "string", "Reset transient state when switching threads"],
-        ["onRevoke", "(grantKey) => unknown", "Revoke one grant. Reject or return false to retry"],
+        ["onRevoke", "(grantKey) => unknown", "Revoke one grant. Return true or a promise to confirm, false or reject to retry. Returning nothing keeps the grant listed"],
         ["onChanged", "() => void", "Refresh the host after success"],
         ["open / defaultOpen", "boolean", "Controlled or initial disclosure state"],
       ],
@@ -842,10 +851,10 @@ const en: ShowcaseMessages = {
         ["preview / details", "ReactNode / array", "Custom preview and label-value rows"],
         ["editableFields", "ApprovalField[]", "Edits are submitted with one-time scope only"],
         ["allowSessionGrant / allowAlways", "boolean", "Opt in to a broader scope with onDecision"],
-        ["onDecision", "(decision: ApprovalDecision) => unknown", "Approve with scope and optional editedArgs, or deny. Overrides onDecide"],
+        ["onDecision", "(decision: ApprovalDecision) => unknown", "Approve with scope and optional editedArgs, or deny. Return true or a promise to confirm, false to retry. Returning nothing waits for a new status. Overrides onDecide"],
         ["expired / expiresAt / onRecheck", "boolean / ISO or epoch ms / callback", "Reissue a fresh requestId after validation. Enforce policy on the server"],
         ["timeoutSec", "number", "Countdown in seconds (0 disables)"],
-        ["onDecide / onUndo", "callbacks", "Undo appears only when onUndo is supplied"],
+        ["onDecide / onUndo", "callbacks", "Same receipt rules as onDecision. Undo appears only when onUndo is supplied"],
       ],
       code: `<ApprovalCard requestId={requestId}\n  agent="Builder" risk="high"\n  title="Execute shell command"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => decide(requestId, ok)} />`,
     },
@@ -944,7 +953,8 @@ const en: ShowcaseMessages = {
         ["folders / folder / onFolderChange", "string[] / string / callback", "Select again to clear the folder."],
         ["apps / connectedApps / onAppsChange", "ComposerApp[] / string[] / callback", "App list, initial IDs and selection changes"],
         ["onAttach / onPlanChange", "callbacks", "Receive a plus menu action and plan mode changes."],
-        ["dictation / onVoiceInput", "string / callback", "Demo transcript and recording state. Escape closes a menu first, then discards dictation while focus is in the composer."],
+        ["onVoiceInput", "(recording) => void", "Shows the microphone. Start or stop your speech service here. Escape closes a menu first, then discards the recording while focus is in the composer."],
+        ["dictation / voiceLevel", "string / number", "Live transcript, inserted as supplied, and microphone level from 0 to 1. Clear the transcript when a recording starts."],
         ["onSubmitPrompt", "(text, model, context) => void", "Includes approval, folder, connectedApps and plan. Enter sends, Shift+Enter adds a line."],
         ["onSend / generating / onStop", "callback / boolean / callback", "Simple send handler (text, modelId) and generation controls"],
         ["tray / foot", "ReactNode", "Attachment area and custom footer. Set tray to false to move apps into Add."],
@@ -1092,6 +1102,44 @@ const en: ShowcaseMessages = {
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
+    "plan-input-context": {
+      subtitle: "Plan inputs",
+      desc: "Review the original goal, included turns, attachments and refinements. Switch to Context sources to try removing a file.",
+      props: [
+        ["context", "PlanInputData", "Provide goal, threadContext, attachments and refinements. Empty records are hidden."],
+        ["contextId", "string", "Reset disclosures on plan changes."],
+        ["title / locale", "string / en | zh", "Header and interface language."],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "Controlled or initial expansion. Closed by default."],
+        ["onOpenAttachment", "(file, index) => void", "Open an attachment in the host. Only the name and summary are displayed."],
+        ["parts / onRemoveItem", "PlanInputPart[] / (partId, itemId) => void", "Use instead of context to group token counts. Pass a handler for removable files."],
+      ],
+      code: `<PlanInputContext contextId={plan.id} context={plan.inputContext} />`,
+    },
+    "plan-exploration": {
+      subtitle: "Planning progress and elapsed time",
+      desc: "Follow searches and task creation, inspect evidence and pause the clock while waiting for answers.",
+      props: [
+        ["steps", "ExplorationStep[]", "Play search sources and steps in sequence. Use steps or exploration."],
+        ["stepMs / loop / collapseOnDone", "number / boolean / boolean", "Default interval 1300 ms. Optionally repeat or fold after completion."],
+        ["doneLabel / onDone", "string / (seconds) => void", "Final row label and elapsed seconds callback."],
+        ["exploration / run", "PlanExplorationData / PlanExplorationRun", "History and progress for one run ID. pausedMs counts completed pauses."],
+        ["maxHeight / onRetry", "number | string / (runId) => void", "Bound history height and handle retry after failure."],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "Controlled and initial expansion, and toggle callback."],
+      ],
+      code: `<PlanExploration exploration={history} run={run} onRetry={retry} />`,
+    },
+    "thread-transcript": {
+      subtitle: "Conversation history",
+      desc: "Follow a streamed reply, expand parallel tools and review tasks, approvals and receipts without losing your reading position.",
+      props: [
+        ["turns", "TranscriptTurn[]", "Each turn has an id, seq and parts. Send full snapshots. Higher revisions win for the same id."],
+        ["turns[].parts", "TranscriptPart[]", "Text, tools, reasoning, tasks, approvals, compaction, receipts, errors and custom content."],
+        ["threadId", "string", "Reset disclosures and scroll position on a conversation switch."],
+        ["maxHeight", "number | string", "Follow the latest reply in a bounded viewport. Focus it and press End to resume."],
+        ["markdown / locale", "object / en | zh", "Markdown rendering options and interface language."],
+      ],
+      code: `<ThreadTranscript threadId={thread.id}\n  turns={turns} maxHeight={520} />`,
+    },
     "agent-steering": {
       subtitle: "Steer a running agent",
       desc: "Queue instructions for the next step or interrupt immediately. Follow each note from submission to pickup.",
@@ -1190,16 +1238,18 @@ const en: ShowcaseMessages = {
       code: `<SettingsPanel\n  onChange={(id, v) => save(id, v)} />`,
     },
     "empty-state": {
-      subtitle: "Animated line-art placeholders",
-      desc: "Compare the actions offered for an empty list, no results and an error.",
+      subtitle: "Empty and loading states",
+      desc: "Offer a first step or keep a row in place while data loads.",
       props: [
-        ["variant", '"no-tasks"|"no-results"|"error"', "Visual preset"],
+        ["panel", "detail / action / icon / bare / tall", "Custom content, frame and height"],
+        ["LoadingState / Skeleton", "label / width / height / line", "Delayed loading with stable row height"],
+        ["variant", '"panel"|"no-tasks"|"no-results"|"error"', "Visual preset"],
         ["title / desc", "string", "Heading and supporting copy"],
         ["actionLabel", "string", "Button label (empty hides button)"],
         ["showSwitcher", "boolean", "Show built-in variant switcher"],
         ["onAction", "() => void", "Primary button callback"],
       ],
-      code: `<EmptyState variant="no-tasks"\n  onAction={() => newTask()} />`,
+      code: `<EmptyState variant="panel" title="No briefings yet"\n  action={<button onClick={add}>Add briefing</button>} />`,
     },
     "browser-preview": {
       subtitle: "Agent browser sandbox",
@@ -1427,7 +1477,7 @@ const en: ShowcaseMessages = {
       desc: "Track upload and parsing progress, remove files or retry a failed upload.",
       props: [
         ["variant", "\"compact\" | \"dropzone\"", "Draft attachments or dropzone"],
-        ["onUpload", "(file, progress, signal) => Promise<void>", "Report a fraction from 0 to 1. Simulated when omitted"],
+        ["onUpload", "(file, progress, signal) => Promise<void>", "Report a fraction from 0 to 1. Without it files stay \"ready\" and are never shown as uploaded"],
         ["onChange", "(items: UploadItem[]) => void", "Upload list change"],
         ["accept / maxSize", "string[] / number", "Extensions and maximum bytes per file"],
         ["attachments", "AttachmentItem[]", "id, name, kind ('image' | 'file' | 'code'), size?, status ('uploading' | 'parsing' | 'ready' | 'error'), progress?, truncated?"],
@@ -2735,6 +2785,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     dismissedEmptyAnnouncement: (cur) => `已关闭通知：${cur}。暂无新通知`,
   },
   approvalCard: {
+    awaitingConfirmation: "等待确认…",
     actionFailed: "操作失败，请重试。",
     riskLow: "低风险",
     riskMedium: "中风险",
@@ -3645,6 +3696,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     legendQueued: "排队中",
     legendShared: "交接换乘",
     empty: "暂无 Agent 线路",
+    approvalWaiting: "等待确认…",
     approvalFailed: "审批失败，请重试。",
     approvedAnnouncement: (lineName, stationLabel) =>
       `已批准「${lineName}」线路的「${stationLabel}」站`,
@@ -3689,7 +3741,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "60 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "63 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3725,6 +3777,9 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "plan-input-context", label: "规划依据" },
+        { id: "plan-exploration", label: "规划探索" },
+        { id: "thread-transcript", label: "对话记录" },
         { id: "agent-steering", label: "追加指令" },
         { id: "agent-queue", label: "任务队列" },
         { id: "agent-health-card", label: "健康卡" },
@@ -3784,7 +3839,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "60 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "63 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -3898,13 +3953,16 @@ const zh: ShowcaseMessages = {
     },
     "notification-stack": {
       subtitle: "通知堆叠",
-      desc: "展开通知堆叠，查看或关闭单条通知。",
+      desc: "逐条关闭通知，或在数据旁显示刷新失败提示与重试按钮。",
       props: [
+        ["variant", '"stack" | "cards"', "可展开堆叠或分层卡片"],
+        ["ErrorNotice", "message / stale / onRetry", "重试期间保持上次成功的数据"],
+        ["InlineNotice", "tone / title / children", "信息、成功或错误反馈"],
         ["items", "NotificationItem[]", "通知（badge/actionLabel）"],
         ["autoDismissMs", "number", "自动消失毫秒，0 关闭"],
         ["onAction", "(id) => void", "行动钮回调"],
       ],
-      code: `<NotificationStack items={[\n  { id: "1", badge: "额度到账",\n    title: "OpenHands $100 已到账",\n    actionLabel: "查看 LLM Key" },\n]} />`,
+      code: `<NotificationStack variant="cards" items={[\n  { id: "1", badge: "额度到账",\n    title: "OpenHands $100 已到账",\n    actionLabel: "查看 LLM Key" },\n]} />`,
     },
     "interrupted-panel": {
       subtitle: "核对与恢复",
@@ -3924,7 +3982,7 @@ const zh: ShowcaseMessages = {
       props: [
         ["grants", "SessionGrant[]", "当前会话的授权记录，空列表自动隐藏"],
         ["threadId", "string", "切换会话时重置确认和提交状态"],
-        ["onRevoke", "(grantKey) => unknown", "只撤销一条，失败时抛错或返回 false 可重试"],
+        ["onRevoke", "(grantKey) => unknown", "只撤销一条。返回 true 或 Promise 表示确认，返回 false 或抛错可重试。无返回值时授权仍留在清单中"],
         ["onChanged", "() => void", "成功后通知宿主刷新"],
         ["open / defaultOpen", "boolean", "受控或初始展开状态"],
       ],
@@ -3940,10 +3998,10 @@ const zh: ShowcaseMessages = {
         ["preview / details", "ReactNode / array", "自定义预览和明细行"],
         ["editableFields", "ApprovalField[]", "修改后只能批准本次，支持还原"],
         ["allowSessionGrant / allowAlways", "boolean", "配合 onDecision 明确开启会话或长期授权"],
-        ["onDecision", "(decision: ApprovalDecision) => unknown", "批准时携带授权范围和修改参数，优先于 onDecide"],
+        ["onDecision", "(decision: ApprovalDecision) => unknown", "批准时携带授权范围和修改参数。返回 true 或 Promise 表示确认，返回 false 可重试，无返回值时等待 status 更新。优先于 onDecide"],
         ["expired / expiresAt / onRecheck", "boolean / ISO 或毫秒时间戳 / 回调", "过期后禁止决定。服务端重检通过后更换 requestId"],
         ["timeoutSec", "number", "倒计时秒数，0 关闭"],
-        ["onDecide / onUndo", "回调", "仅传入 onUndo 时显示撤销按钮"],
+        ["onDecide / onUndo", "回调", "回执规则同 onDecision，仅传入 onUndo 时显示撤销按钮"],
       ],
       code: `<ApprovalCard requestId={requestId}\n  agent="Builder" risk="high"\n  title="执行 shell 命令"\n  preview="$ git push origin main"\n  timeoutSec={30}\n  onDecide={(ok) => decide(requestId, ok)} />`,
     },
@@ -4042,7 +4100,8 @@ const zh: ShowcaseMessages = {
         ["folders / folder / onFolderChange", "string[] / string / callback", "再次选择当前目录即可清除。"],
         ["apps / connectedApps / onAppsChange", "ComposerApp[] / string[] / callback", "应用列表、初始连接 ID 和选择变更"],
         ["onAttach / onPlanChange", "callbacks", "接收加号菜单操作与计划模式切换。"],
-        ["dictation / onVoiceInput", "string / callback", "模拟转写文本与录音状态。焦点在输入框内时，Esc 优先关闭菜单，再按可放弃录音。"],
+        ["onVoiceInput", "(recording) => void", "传入后显示麦克风，在此启动或停止语音服务。焦点在输入框内时，Esc 优先关闭菜单，再按可放弃录音。"],
+        ["dictation / voiceLevel", "string / number", "实时转写文本与 0 到 1 的麦克风音量，组件按原文显示和插入。开始新录音时请清空转写文本。"],
         ["onSubmitPrompt", "(text, model, context) => void", "包含审批模式、目录、应用和计划模式。Enter 发送，Shift+Enter 换行。"],
         ["onSend / generating / onStop", "callback / boolean / callback", "原发送回调 (text, modelId) 和停止生成控制"],
         ["tray / foot", "ReactNode", "附件与自定义底栏。tray 设为 false 时应用移入加号菜单。"],
@@ -4190,6 +4249,44 @@ const zh: ShowcaseMessages = {
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
+    "plan-input-context": {
+      subtitle: "规划依据",
+      desc: "展开原始目标、纳入的对话、附件摘要和精修记录。切换来源分组示例可试用文件移除。",
+      props: [
+        ["context", "PlanInputData", "传入 goal、threadContext、attachments、refinements。没有材料时隐藏。"],
+        ["contextId", "string", "使用计划 ID，在切换计划时重置各组开合状态。"],
+        ["title / locale", "string / en | zh", "标题和界面语言。"],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "受控或初始展开，默认折叠。"],
+        ["onOpenAttachment", "(file, index) => void", "由宿主打开原始附件。组件只显示文件名与摘要。"],
+        ["parts / onRemoveItem", "PlanInputPart[] / (partId, itemId) => void", "与 context 二选一。以宿主提供的词元数分组。传回调才可移除。"],
+      ],
+      code: `<PlanInputContext contextId={plan.id} context={plan.inputContext} locale="zh" />`,
+    },
+    "plan-exploration": {
+      subtitle: "规划探索与计时",
+      desc: "跟踪搜索、阅读与任务写入。展开来源或证据，等待用户回答时暂停计时。",
+      props: [
+        ["steps", "ExplorationStep[]", "按顺序演示搜索来源和步骤。与 exploration 二选一。"],
+        ["stepMs / loop / collapseOnDone", "number / boolean / boolean", "默认间隔 1300 毫秒。可循环或完成后收起。"],
+        ["doneLabel / onDone", "string / (seconds) => void", "完成文案和计时回调。"],
+        ["exploration / run", "PlanExplorationData / PlanExplorationRun", "同一运行 ID 的记录和进度。pausedMs 为已累计的暂停毫秒数。"],
+        ["maxHeight / onRetry", "number | string / (runId) => void", "限制记录高度，失败时由宿主重试。"],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "受控展开、默认展开和切换回调。"],
+      ],
+      code: `<PlanExploration exploration={history} run={run} locale="zh" onRetry={retry} />`,
+    },
+    "thread-transcript": {
+      subtitle: "完整对话记录",
+      desc: "展开并行工具，查看流式回复、任务、审批和追加指令的读取状态。向上翻阅时暂停跟随新消息。",
+      props: [
+        ["turns", "TranscriptTurn[]", "每轮提供 id、seq 和 parts。同 ID 传完整快照，revision 较高的优先。"],
+        ["turns[].parts", "TranscriptPart[]", "支持文本、工具、思考、任务、审批、压缩、回执、错误和自定义内容。"],
+        ["threadId", "string", "切换对话时重置展开状态和滚动位置。"],
+        ["maxHeight", "number | string", "限制高度并跟随最新回复。聚焦记录后按 End 回到底部。"],
+        ["markdown / locale", "object / en | zh", "Markdown 渲染选项和界面语言。"],
+      ],
+      code: `<ThreadTranscript threadId={thread.id} locale="zh"\n  turns={turns} maxHeight={520} />`,
+    },
     "agent-steering": {
       subtitle: "运行中追加指令",
       desc: "指令可以排到下一步，也可以立即打断。跟踪每条指令从提交到被读取的过程。",
@@ -4289,15 +4386,17 @@ const zh: ShowcaseMessages = {
     },
     "empty-state": {
       subtitle: "空状态",
-      desc: "切换无任务、无结果和出错场景，查看下一步操作。",
+      desc: "提供首次操作入口，用加载骨架保留列表行高。",
       props: [
-        ["variant", '"no-tasks"|"no-results"|"error"', "形态"],
+        ["panel", "detail / action / icon / bare / tall", "自定义说明、操作和图标，可去边框或填满面板"],
+        ["LoadingState / Skeleton", "label / width / height / line", "延迟显示的局部加载与行高占位"],
+        ["variant", '"panel"|"no-tasks"|"no-results"|"error"', "形态"],
         ["title / desc", "string", "标题与说明"],
         ["actionLabel", "string", "按钮文案，空隐藏"],
         ["showSwitcher", "boolean", "显示形态切换钮"],
         ["onAction", "() => void", "按钮回调"],
       ],
-      code: `<EmptyState variant="no-tasks"\n  onAction={() => newTask()} />`,
+      code: `<EmptyState variant="panel" title="还没有简报"\n  action={<button onClick={add}>添加简报</button>} />`,
     },
     "browser-preview": {
       subtitle: "Agent 浏览器预览",
@@ -4525,7 +4624,7 @@ const zh: ShowcaseMessages = {
       desc: "查看上传和解析进度，移除附件或重试失败的上传。",
       props: [
         ["variant", "\"compact\" | \"dropzone\"", "草稿附件或上传区"],
-        ["onUpload", "(file, progress, signal) => Promise<void>", "进度为 0 到 1，缺省时模拟上传"],
+        ["onUpload", "(file, progress, signal) => Promise<void>", "进度为 0 到 1。不传时文件只标记为 ready，不会显示已上传"],
         ["onChange", "(items: UploadItem[]) => void", "上传列表变更"],
         ["accept / maxSize", "string[] / number", "扩展名和文件字节上限"],
         ["attachments", "AttachmentItem[]", "id、name、kind（'image' | 'file' | 'code'）、size?、status（'uploading' | 'parsing' | 'ready' | 'error'）、progress?、truncated?"],

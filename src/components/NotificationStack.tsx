@@ -1,4 +1,7 @@
 // @dependency motion (motion/react)
+import { NoticeCards, type NoticePattern } from "./notice-cards.js";
+export type { NoticePattern } from "./notice-cards.js";
+export { InlineNotice, ErrorNotice, type InlineNoticeProps, type ErrorNoticeProps } from "./inline-notice.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
@@ -12,6 +15,10 @@ export interface NotificationItem {
   detail?: string;
   kind?: "info" | "success" | "warning" | "error";
   actionLabel?: string;
+  /** Link and artwork for the cards variant. */
+  href?: string;
+  external?: boolean;
+  pattern?: NoticePattern;
 }
 
 export interface NotificationStackLabels {
@@ -24,6 +31,7 @@ export interface NotificationStackLabels {
 }
 
 export interface NotificationStackProps {
+  variant?: "stack" | "cards";
   items: NotificationItem[];
   /** 自动消失毫秒；0 表示不自动消失（默认 0，与演示一致靠手动关闭） */
   autoDismissMs?: number;
@@ -51,7 +59,11 @@ const KIND_COLORS: Record<NonNullable<NotificationItem["kind"]>, string> = {
 const EASE_OUT = muiMotion.ease.out;
 const STACK_SPRING = muiMotion.spring.gentle;
 
-export function NotificationStack({ items: initial, autoDismissMs = 0, onDismiss, onAction, labels }: NotificationStackProps) {
+export function NotificationStack(props: NotificationStackProps) {
+  return props.variant === "cards" ? <NoticeCards {...props} /> : <LegacyStack {...props} />;
+}
+
+function LegacyStack({ items: initial, autoDismissMs = 0, onDismiss, onAction, labels }: NotificationStackProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const labelsRef = useRef(L);
   labelsRef.current = L;

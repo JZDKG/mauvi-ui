@@ -1,6 +1,6 @@
 # Mauvi UI
 
-> 60 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` on any ancestor. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
+> 63 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` on any ancestor. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
 
 ## Install
 
@@ -62,7 +62,7 @@ Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/m
 - [DiffAnnotation](https://jzdkg.github.io/mauvi-ui/r/diff-annotation.json): Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer
 - [DiffView](https://jzdkg.github.io/mauvi-ui/r/diff-view.json): Code diff: per-file add/remove counts, red/green lines, copy diff
 - [EffortSlider](https://jzdkg.github.io/mauvi-ui/r/effort-slider.json): Segmented reasoning effort with keyboard control and a draggable dot slider
-- [EmptyState](https://jzdkg.github.io/mauvi-ui/r/empty-state.json): Empty states: no tasks / no results / error, line-art illustrations
+- [EmptyState](https://jzdkg.github.io/mauvi-ui/r/empty-state.json): Actionable empty panels, bare placeholders and loading skeletons
 - [ExecutorCard](https://jzdkg.github.io/mauvi-ui/r/executor-card.json): CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row
 - [FileTree](https://jzdkg.github.io/mauvi-ui/r/file-tree.json): File tree: animated expand/collapse, extension colors, git status marks
 - [InterruptedPanel](https://jzdkg.github.io/mauvi-ui/r/interrupted-panel.json): Interrupted task recovery with tool result verification and companion RunControls for streaming, steering and queueing
@@ -70,7 +70,9 @@ Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/m
 - [McpServerCard](https://jzdkg.github.io/mauvi-ui/r/mcp-server-card.json): MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result
 - [MessageActions](https://jzdkg.github.io/mauvi-ui/r/message-actions.json): Bare icon action bar with tooltips, feedback chips, version switching
 - [ModelPicker](https://jzdkg.github.io/mauvi-ui/r/model-picker.json): Model comparison, thinking and web search, grouped catalog and per-model effort support
-- [NotificationStack](https://jzdkg.github.io/mauvi-ui/r/notification-stack.json): Paper-stack notifications; the next card springs in when one is dismissed
+- [NotificationStack](https://jzdkg.github.io/mauvi-ui/r/notification-stack.json): Layered cards, inline status and retry notices for stale data
+- [PlanExploration](https://jzdkg.github.io/mauvi-ui/r/plan-exploration.json): Inspect planning steps, sources, evidence, answers and active time.
+- [PlanInputContext](https://jzdkg.github.io/mauvi-ui/r/plan-input-context.json): Review the original goal, included turns, attachments, truncation and refinements.
 - [PlanWorkbench](https://jzdkg.github.io/mauvi-ui/r/plan-workbench.json): Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations
 - [PromptEditor](https://jzdkg.github.io/mauvi-ui/r/prompt-editor.json): Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count
 - [QuestionWizard](https://jzdkg.github.io/mauvi-ui/r/question-wizard.json): Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state
@@ -85,6 +87,7 @@ Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/m
 - [TableBlock](https://jzdkg.github.io/mauvi-ui/r/table-block.json): Sort columns or copy selected rows as Markdown or CSV. Double-click a cell in Design Stack to edit it.
 - [TerminalView](https://jzdkg.github.io/mauvi-ui/r/terminal-view.json): Terminal: typewriter output, ANSI colors, stop/replay/copy
 - [ThinkingLoader](https://jzdkg.github.io/mauvi-ui/r/thinking-loader.json): Small thinking pill with rolling phase labels
+- [ThreadTranscript](https://jzdkg.github.io/mauvi-ui/r/thread-transcript.json): Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts.
 - [ToolCallCard](https://jzdkg.github.io/mauvi-ui/r/tool-call-card.json): One-line tool call: icon, monospace name, status and duration; expands to ARGUMENTS / RESULT
 - [TraceWaterfall](https://jzdkg.github.io/mauvi-ui/r/trace-waterfall.json): Inspect parallel spans, token counts, errors and slow calls on a live timeline.
 - [UsageChart](https://jzdkg.github.io/mauvi-ui/r/usage-chart.json): Usage chart: 7/30-day bars, line overlay, peak label
