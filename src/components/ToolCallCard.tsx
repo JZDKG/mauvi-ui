@@ -14,6 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import { ComponentStyles, formatMs, resolveLabels, usePendingAction } from "./shared";
+import { useCopy } from "./copy.js";
+import { paintCode } from "./highlight.js";
 import {
   IconArcSpinner,
   IconCheck,
@@ -133,39 +135,10 @@ function inferIcon(name: string) {
   return <IconWrench size={16} />;
 }
 
+const JSON_TOKENS = { key: "mui-tcc-key", str: "mui-tcc-str", num: "mui-tcc-num", lit: "mui-tcc-kw" };
 const JsonView = memo(function JsonView({ text }: { text: string }) {
-  const parts = useMemo(
-    () => text.split(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g),
-    [text],
-  );
-  return (
-    <pre className="mui-tcc-json">
-      {parts.map((p, i) => {
-        if (p === undefined) return null;
-        if (p.startsWith('"')) {
-          const isKey = /^\s*:/.test(parts[i + 1] ?? "");
-          return (
-            <span key={i} className={isKey ? "mui-tcc-key" : "mui-tcc-str"}>
-              {p}
-            </span>
-          );
-        }
-        if (/^(true|false|null)$/.test(p))
-          return (
-            <span key={i} className="mui-tcc-kw">
-              {p}
-            </span>
-          );
-        if (/^-?\d/.test(p))
-          return (
-            <span key={i} className="mui-tcc-num">
-              {p}
-            </span>
-          );
-        return <span key={i}>{p}</span>;
-      })}
-    </pre>
-  );
+  const content = useMemo(() => paintCode(text, "json", JSON_TOKENS), [text]);
+  return <pre className="mui-tcc-json">{content}</pre>;
 });
 
 const DetailBlock = memo(function DetailBlock({
@@ -177,41 +150,14 @@ const DetailBlock = memo(function DetailBlock({
   value: unknown;
   labels: Required<ToolCallCardLabels>;
 }) {
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const { state: copyState, copy, message } = useCopy();
   const [showAll, setShowAll] = useState(false);
-  const mountedRef = useRef(true);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
   const text = useMemo(() => safeFormatValue(value), [value]);
   const long = useMemo(() => text.split("\n").length > 8, [text]);
-  const copy = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = false;
-    }
-    if (!mountedRef.current) return;
-    setCopyState(ok ? "ok" : "fail");
-    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => {
-      copyTimerRef.current = null;
-      if (mountedRef.current) setCopyState("idle");
-    }, 1500);
-  };
   const copyLabel =
-    copyState === "ok"
+    copyState === "copied"
       ? labels.copiedSection(label)
-      : copyState === "fail"
+      : copyState === "failed"
         ? labels.copySectionFailed(label)
         : labels.copySection(label);
   return (
@@ -220,18 +166,14 @@ const DetailBlock = memo(function DetailBlock({
         <span className="mui-tcc-label">{label}</span>
         <button
           type="button"
-          className={`mui-tcc-copy ${copyState !== "idle" ? copyState : ""}`}
-          onClick={copy}
+          className={`mui-tcc-copy ${copyState === "copied" ? "ok" : copyState === "failed" ? "fail" : ""}`}
+          onClick={() => void copy(text)}
           aria-label={copyLabel}
         >
-          {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
+          {copyState === "copied" ? <IconCheck size={13} /> : <IconCopy size={13} />}
         </button>
         <span className="mui-tcc-sr" role="status" aria-live="polite">
-          {copyState === "ok"
-            ? labels.copiedSection(label)
-            : copyState === "fail"
-              ? labels.copySectionFailed(label)
-              : ""}
+          {message(labels.copiedSection(label), labels.copySectionFailed(label))}
         </span>
       </div>
       <div className={`mui-tcc-codewrap ${long && !showAll ? "clamped" : ""}`}>
@@ -300,29 +242,7 @@ const failure = (
   </svg>
 );
 
-function highlight(text: string) {
-  const tokens = /"(?:[^"\\]|\\.)*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
-  const output: ReactNode[] = [];
-  let offset = 0;
-  for (const match of text.matchAll(tokens)) {
-    const value = match[0],
-      i = match.index!;
-    const between = text.slice(offset, i);
-    // Keep the JSON delimiter and following whitespace as separate text runs.
-    if (between.startsWith(":")) output.push(":", between.slice(1));
-    else output.push(between);
-    offset = i + value.length;
-    const kind =
-      value[0] === '"' ? (/^\s*:/.test(text.slice(offset)) ? "key" : "str") : /^[-\d]/.test(value) ? "num" : "lit";
-    output.push(
-      <span key={i} className={"mtc-t-" + kind}>
-        {value}
-      </span>,
-    );
-  }
-  output.push(text.slice(offset));
-  return output;
-}
+const TOKENS = { key: "mtc-t-key", str: "mtc-t-str", num: "mtc-t-num", lit: "mtc-t-lit" };
 
 function CompactBlock({
   label,
@@ -338,9 +258,9 @@ function CompactBlock({
   pending?: string;
 }) {
   const text = useMemo(() => safeFormatValue(value), [value]);
-  const content = useMemo(() => (typeof value === "string" ? text : highlight(text)), [text, value]);
+  const content = useMemo(() => (typeof value === "string" ? text : paintCode(text, "json", TOKENS)), [text, value]);
   const [expanded, expand] = useState(false);
-  const [copy, setCopy] = useState<"ok" | "failed">();
+  const { state: copyState, copy, message } = useCopy();
   const pre = useRef<HTMLPreElement>(null);
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
@@ -352,24 +272,12 @@ function CompactBlock({
     observer.observe(node.firstElementChild!);
     return () => observer.disconnect();
   }, [text, pending]);
-  const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timeout.current), []);
-  async function copyValue() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy("ok");
-    } catch {
-      setCopy("failed");
-    }
-    clearTimeout(timeout.current);
-    timeout.current = setTimeout(() => setCopy(undefined), 1400);
-  }
   const title =
-    copy === "ok"
+    copyState === "copied"
       ? zh
         ? "已复制"
         : "Copied"
-      : copy === "failed"
+      : copyState === "failed"
         ? L.copySectionFailed(label)
         : L.copySection(label.toLowerCase());
   return (
@@ -380,8 +288,8 @@ function CompactBlock({
           <button
             type="button"
             className="mtc-copy"
-            data-copied={copy === "ok" || undefined}
-            onClick={copyValue}
+            data-copied={copyState === "copied" || undefined}
+            onClick={() => void copy(text)}
             aria-label={title}
             title={title}
           >
@@ -392,13 +300,11 @@ function CompactBlock({
             <svg className="mtc-copy-done" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3.5 8.4 6.6 11.3 12.5 4.9" pathLength="1" />
             </svg>
-            {copy === "failed" && (
-              <span className="mtc-sr" role="status">
-                {title}
-              </span>
-            )}
           </button>
         )}
+        <span className="mtc-sr" role="status">
+          {message(L.copiedSection(label), L.copySectionFailed(label))}
+        </span>
       </div>
       {pending ? (
         <p className="mtc-pending">{pending}</p>

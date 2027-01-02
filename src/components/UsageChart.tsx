@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useDismiss } from "./popover.js";
 
 export interface UsagePoint { label: string; value: number }
 
@@ -125,18 +126,10 @@ export function UsageChart({
   useEffect(() => () => cancelHide(), []);
 
   // WCAG 1.4.13：按 Esc 关闭当前提示框且不移走焦点
-  useEffect(() => {
-    if (hover === null) return;
-    const onKeyDown = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cancelHide();
-        setHover(null);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [hover]);
+  useDismiss(hover !== null, () => {
+    cancelHide();
+    setHover(null);
+  });
 
   const total = points.reduce((s, p) => s + p.value, 0);
   const max = Math.max(...points.map((p) => p.value), 0);

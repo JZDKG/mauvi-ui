@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ComponentStyles, usePendingAction } from "./shared";
+import { moveFocus } from "./menu.js";
+import { useDismiss } from "./popover.js";
 
 export type RunStatus = "idle" | "running" | "stopped" | "error" | "done";
 export type RunMode = "chat" | "act";
@@ -152,21 +154,12 @@ function Turn(props: RunControlsProps) {
       return;
     }
     menu.current?.querySelector<HTMLButtonElement>("[aria-checked=true]")?.focus({ preventScroll: true });
-    function outside(e: Event) {
-      if (
-        e.target instanceof Node &&
-        !menu.current?.contains(e.target) &&
-        !trigger.current?.contains(e.target)
-      )
-        show(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
   }, [open, mode]);
+  useDismiss(open, () => show(false), {
+    inside: () => [menu.current],
+    trigger: () => trigger.current,
+    onFocusOut: true,
+  });
   function close() {
     show(false);
     trigger.current?.focus({ preventScroll: true });
@@ -195,18 +188,7 @@ function Turn(props: RunControlsProps) {
     } else if (e.key === "Enter" && e.target === field.current && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) submit(e.altKey);
-    } else if (open && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
-      e.preventDefault();
-      const items = Array.from(menu.current?.querySelectorAll("button") ?? []);
-      const i = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[
-        e.key === "Home"
-          ? 0
-          : e.key === "End"
-            ? items.length - 1
-            : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length
-      ]?.focus();
-    }
+    } else if (open) moveFocus(e, menu.current, "button");
   }
   function changeMode(m: RunMode) {
     if (mode !== m) {

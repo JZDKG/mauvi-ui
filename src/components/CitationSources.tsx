@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useDismiss } from "./popover.js";
 import { IconArrowUpRight, IconChevronDown, IconX } from "./icons";
 
 export interface CitationSourceItem {
@@ -212,30 +213,11 @@ export function CitationSources({
   }, [cancelHide, openPopover]);
 
   // Escape & outside pointer click dismissal
-  useEffect(() => {
-    if (!openPopover) return;
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) {
-        e.preventDefault();
-        const focusInsidePopover =
-          popoverRef.current?.contains(document.activeElement) ?? false;
-        dismissPopover(focusInsidePopover);
-      }
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (popoverRef.current?.contains(target)) return;
-      const activeTrigger = badgeRefs.current.get(openPopover.key);
-      if (activeTrigger?.contains(target)) return;
-      dismissPopover(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [openPopover, dismissPopover]);
+  useDismiss(
+    !!openPopover,
+    (reason) => dismissPopover(reason === "escape" && !!popoverRef.current?.contains(document.activeElement)),
+    { inside: () => [popoverRef.current, openPopover && badgeRefs.current.get(openPopover.key)] },
+  );
 
   const handleSourceAction = async (item: CitationSourceItem, num: number) => {
     if (!onSourceClick) return;

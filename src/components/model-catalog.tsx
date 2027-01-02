@@ -1,5 +1,7 @@
 import { useState, useLayoutEffect, useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { ComponentStyles } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
+import { useDismiss } from "./popover.js";
 import { ModelStyles } from "./effort-control.js";
 
 export interface CatalogModel {
@@ -147,14 +149,11 @@ export function ModelCatalogPicker({
     previous.current = "models";
     if (focus) trigger.current?.focus();
   }
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close(false);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [open]);
+  useDismiss(open, () => close(false), {
+    inside: () => [root.current],
+    trigger: () => trigger.current,
+    onFocusOut: true,
+  });
   useEffect(() => {
     if (disabled) close(false);
   }, [disabled]);
@@ -169,8 +168,9 @@ export function ModelCatalogPicker({
     panel.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }, [open, view]);
   useLayoutEffect(() => {
-    if (open && view !== "root" && cursor >= 0)
-      document.getElementById(id + "-opt-" + cursor)?.scrollIntoView({ block: "nearest" });
+    if (!open || view === "root" || cursor < 0) return;
+    const row = document.getElementById(id + "-opt-" + cursor);
+    revealRow(row?.closest<HTMLElement>('[role="listbox"]'), row);
   }, [open, view, cursor]);
   function enter(page: View) {
     previous.current = page;
@@ -212,13 +212,9 @@ export function ModelCatalogPicker({
       pick(choices[cursor]);
       return;
     }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const next = nextRow(e.key, cursor, choices.length, { disabled: (i) => choices[i].disabled });
+    if (next === undefined) return;
     e.preventDefault();
-    const step = ["ArrowDown", "Home"].includes(e.key) ? 1 : -1;
-    let next = e.key === "Home" ? -1 : e.key === "End" ? choices.length : cursor;
-    do {
-      next = (next + step + choices.length) % choices.length;
-    } while (choices[next].disabled);
     move(next);
   }
   const modelsLabel = text("Model", "模型"),
@@ -276,9 +272,6 @@ export function ModelCatalogPicker({
         data-side={side}
         data-align={align}
         onKeyDown={keys}
-        onBlur={(e) => {
-          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(false);
-        }}
       >
         <button
           type="button"

@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { trapTab, useDismiss } from "./popover.js";
 import { IconArcSpinner, IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export type SettingType = "switch" | "select" | "slider" | "text";
@@ -244,6 +245,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
     setConfirming(null);
   };
 
+  useDismiss(!!confirming, closeConfirmation);
+
   const runDanger = async () => {
     if (!onDanger || !confirming || armedAction.current !== confirming.action) return;
     closeConfirmation();
@@ -258,34 +261,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
       const raf = requestAnimationFrame(() => {
         cancelBtnRef.current?.focus({ preventScroll: true });
       });
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          closeConfirmation();
-          return;
-        }
-        if (e.key === "Tab" && modalRef.current) {
-          const focusables = modalRef.current.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-          );
-          if (focusables.length === 0) return;
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          if (e.shiftKey && (active === first || !modalRef.current.contains(active))) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && (active === last || !modalRef.current.contains(active))) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      };
-      window.addEventListener("keydown", onKey);
-      return () => {
-        cancelAnimationFrame(raf);
-        window.removeEventListener("keydown", onKey);
-      };
+      return () => cancelAnimationFrame(raf);
     }
     if (wasConfirmingRef.current) {
       wasConfirmingRef.current = false;
@@ -538,6 +514,7 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
             <motion.div
               ref={modalRef}
               className="mui-sp-modal"
+              onKeyDown={(e) => trapTab(e, modalRef.current)}
               role="dialog"
               aria-modal="true"
               aria-labelledby={modalTitleId}

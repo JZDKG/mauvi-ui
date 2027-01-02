@@ -23,6 +23,16 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -150,6 +160,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -236,6 +251,11 @@
           "path": "src/components/agent-ui.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/agent-ui.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },
@@ -259,11 +279,6 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
-          "path": "src/components/icons.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
           "path": "src/components/plan-steps.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/plan-steps.tsx"
@@ -272,6 +287,11 @@
           "path": "src/components/plan-snapshot.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/plan-snapshot.tsx"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
         },
         {
           "path": "src/components/plan-draft-style.ts",
@@ -308,6 +328,11 @@
           "path": "src/components/agent-ui.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/agent-ui.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },
@@ -357,6 +382,11 @@
           "path": "src/components/agent-ui.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/agent-ui.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },
@@ -375,6 +405,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
         }
       ]
     },
@@ -398,6 +433,26 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/highlight.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/highlight.ts"
+        },
+        {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -419,6 +474,11 @@
           "target": "components/mauvi-ui/AttachmentTray.tsx"
         },
         {
+          "path": "src/components/attachment-dropzone.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/attachment-dropzone.tsx"
+        },
+        {
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
@@ -427,11 +487,6 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
-          "path": "src/components/attachment-dropzone.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/attachment-dropzone.tsx"
         }
       ]
     },
@@ -540,6 +595,16 @@
           "target": "components/mauvi-ui/agent-ui.tsx"
         },
         {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/permission-host.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/permission-host.ts"
@@ -571,6 +636,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -594,6 +664,16 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/highlight.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/highlight.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -615,19 +695,29 @@
           "target": "components/mauvi-ui/CommandMenu.tsx"
         },
         {
+          "path": "src/components/command-panel.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/command-panel.tsx"
+        },
+        {
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
-          "path": "src/components/command-panel.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/command-panel.tsx"
         }
       ]
     },
@@ -646,6 +736,16 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },
@@ -768,6 +868,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -789,14 +894,14 @@
           "target": "components/mauvi-ui/EffortSlider.tsx"
         },
         {
-          "path": "src/components/shared.ts",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/shared.ts"
-        },
-        {
           "path": "src/components/effort-control.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/effort-control.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
         }
       ]
     },
@@ -812,11 +917,6 @@
           "target": "components/mauvi-ui/EmptyState.tsx"
         },
         {
-          "path": "src/components/shared.ts",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/shared.ts"
-        },
-        {
           "path": "src/components/empty-panel.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/empty-panel.tsx"
@@ -825,6 +925,11 @@
           "path": "src/components/loading-state.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/loading-state.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
         }
       ]
     },
@@ -892,6 +997,16 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },
@@ -916,14 +1031,29 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/TableBlock.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/TableBlock.tsx"
+        },
+        {
+          "path": "src/components/highlight.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/highlight.ts"
+        },
+        {
           "path": "src/components/message-copy.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/message-copy.tsx"
         },
         {
-          "path": "src/components/TableBlock.tsx",
+          "path": "src/components/popover.ts",
           "type": "registry:lib",
-          "target": "components/mauvi-ui/TableBlock.tsx"
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
         }
       ]
     },
@@ -970,6 +1100,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -991,16 +1126,6 @@
           "target": "components/mauvi-ui/ModelPicker.tsx"
         },
         {
-          "path": "src/components/shared.ts",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/shared.ts"
-        },
-        {
-          "path": "src/components/icons.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
           "path": "src/components/effort-control.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/effort-control.tsx"
@@ -1009,6 +1134,26 @@
           "path": "src/components/model-menu.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/model-menu.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
         },
         {
           "path": "src/components/model-catalog.tsx",
@@ -1032,16 +1177,6 @@
           "target": "components/mauvi-ui/NotificationStack.tsx"
         },
         {
-          "path": "src/components/shared.ts",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/shared.ts"
-        },
-        {
-          "path": "src/components/icons.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
           "path": "src/components/notice-cards.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/notice-cards.tsx"
@@ -1050,6 +1185,16 @@
           "path": "src/components/inline-notice.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/inline-notice.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
         }
       ]
     },
@@ -1106,9 +1251,9 @@
           "target": "components/mauvi-ui/PlanDraftEditor.tsx"
         },
         {
-          "path": "src/components/shared.ts",
+          "path": "src/components/plan-steps.tsx",
           "type": "registry:lib",
-          "target": "components/mauvi-ui/shared.ts"
+          "target": "components/mauvi-ui/plan-steps.tsx"
         },
         {
           "path": "src/components/plan-draft-fields.tsx",
@@ -1116,19 +1261,19 @@
           "target": "components/mauvi-ui/plan-draft-fields.tsx"
         },
         {
-          "path": "src/components/plan-steps.tsx",
+          "path": "src/components/shared.ts",
           "type": "registry:lib",
-          "target": "components/mauvi-ui/plan-steps.tsx"
-        },
-        {
-          "path": "src/components/PlanInputContext.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/PlanInputContext.tsx"
+          "target": "components/mauvi-ui/shared.ts"
         },
         {
           "path": "src/components/plan-draft-style.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/plan-draft-style.ts"
+        },
+        {
+          "path": "src/components/PlanInputContext.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/PlanInputContext.tsx"
         }
       ]
     },
@@ -1193,11 +1338,6 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
-          "path": "src/components/icons.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/icons.tsx"
-        },
-        {
           "path": "src/components/plan-steps.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/plan-steps.tsx"
@@ -1208,6 +1348,16 @@
           "target": "components/mauvi-ui/plan-live.tsx"
         },
         {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/plan-draft-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-draft-style.ts"
+        },
+        {
           "path": "src/components/PlanInputContext.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/PlanInputContext.tsx"
@@ -1216,11 +1366,6 @@
           "path": "src/components/plan-snapshot.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/plan-snapshot.tsx"
-        },
-        {
-          "path": "src/components/plan-draft-style.ts",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/plan-draft-style.ts"
         }
       ]
     },
@@ -1340,6 +1485,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -1431,6 +1581,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -1457,6 +1612,11 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -1480,9 +1640,19 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/message-copy.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/message-copy.tsx"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
         }
       ]
     },
@@ -1504,6 +1674,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
         },
         {
           "path": "src/components/icons.tsx",
@@ -1564,19 +1739,39 @@
           "target": "components/mauvi-ui/ContextCompaction.tsx"
         },
         {
-          "path": "src/components/ReasoningSummary.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/ReasoningSummary.tsx"
-        },
-        {
           "path": "src/components/MarkdownMessage.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/MarkdownMessage.tsx"
         },
         {
+          "path": "src/components/ReasoningSummary.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/ReasoningSummary.tsx"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/menu.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/menu.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/TableBlock.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/TableBlock.tsx"
+        },
+        {
+          "path": "src/components/highlight.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/highlight.ts"
         },
         {
           "path": "src/components/message-copy.tsx",
@@ -1600,6 +1795,16 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/highlight.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/highlight.ts"
         },
         {
           "path": "src/components/icons.tsx",
@@ -1633,6 +1838,11 @@
           "target": "components/mauvi-ui/icons.tsx"
         },
         {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
           "path": "src/components/agent-ui.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/agent-ui.tsx"
@@ -1657,6 +1867,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },

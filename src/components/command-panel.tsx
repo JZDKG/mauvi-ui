@@ -1,5 +1,6 @@
 import { useState, useId, useLayoutEffect, useRef, useEffect, type KeyboardEvent } from "react";
 import { ComponentStyles } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
 import type { CommandItem, CommandMenuProps } from "./CommandMenu.js";
 
 function highlight(text: string, q: string) {
@@ -141,12 +142,7 @@ export function CommandPanel({
       select(rows.indexOf(first[(pos + step + first.length) % first.length]));
       light(true);
     } else if (["ArrowUp", "ArrowDown"].includes(e.key) && rows.length) {
-      let i = index;
-      for (let n = 0; n < rows.length; n++) {
-        i = (i + step + rows.length) % rows.length;
-        if (!rows[i].item.disabled) break;
-      }
-      select(i);
+      select(nextRow(e.key, index, rows.length, { disabled: (i) => rows[i].item.disabled }) ?? index);
       light(true);
     } else return;
     e.preventDefault();
@@ -391,12 +387,7 @@ export function ComposerCommands({
   useLayoutEffect(() => {
     if (open && active >= 0) {
       const row = document.getElementById(id + "-" + active);
-      if (row && row.parentElement) {
-        const box = row.parentElement;
-        if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
-        else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight)
-          box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
-      }
+      revealRow(row?.parentElement, row);
     }
   }, [active, open, entries.length, id]);
   const restore = useRef<number | undefined>(undefined);
@@ -422,12 +413,7 @@ export function ComposerCommands({
     if (e.key === "Escape") move(-1);
     else if ((e.key === "Tab" || e.key === "Enter") && active >= 0 && !e.shiftKey) pick(entries[active]);
     else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && active >= 0) {
-      const step = e.key === "ArrowUp" ? -1 : 1;
-      let next = active;
-      do {
-        next = (next + step + entries.length) % entries.length;
-      } while (entries[next].disabled);
-      select(next);
+      select(nextRow(e.key, active, entries.length, { disabled: (i) => entries[i].disabled }) ?? active);
     } else return;
     e.stopPropagation();
     e.preventDefault();

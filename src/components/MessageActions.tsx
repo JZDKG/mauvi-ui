@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ComponentStyles, resolveLabels } from "./shared";
+import { useCopy } from "./copy.js";
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh,
   IconShare, IconThumbDown, IconThumbUp,
@@ -113,7 +114,7 @@ export function MessageActions({
   const feedbackOptions = feedbackOptionsProp ?? L.feedbackOptions;
   const safeVersions = versions === undefined ? undefined
     : Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const { state: copyState, copy, message } = useCopy();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
   const [showChips, setShowChips] = useState(false);
@@ -127,7 +128,6 @@ export function MessageActions({
   const [tipHidden, setTipHidden] = useState(false);
   const requestedAt = useRef<number | null>(null);
   const mountedRef = useRef(true);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const downBtnRef = useRef<HTMLButtonElement>(null);
@@ -138,7 +138,6 @@ export function MessageActions({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
       if (sentTimerRef.current) clearTimeout(sentTimerRef.current);
     };
@@ -165,26 +164,6 @@ export function MessageActions({
     setVer((v) => Math.min(v, total - 1));
   }, [total, safeVersions, L, onVersionChange, onRegeneratingChange]);
 
-  const copy = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = false;
-    }
-    if (!mountedRef.current) return;
-    setCopyState(ok ? "ok" : "fail");
-    setStatusMsg(ok ? L.copied : L.copyFailed);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => {
-      copyTimerRef.current = null;
-      if (mountedRef.current) {
-        setCopyState("idle");
-        setStatusMsg("");
-      }
-    }, 1500);
-  };
   const regen = () => {
     if (busy) return;
     if (safeVersions !== undefined) {
@@ -245,7 +224,7 @@ export function MessageActions({
     }, 1200);
   };
 
-  const copyTip = copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy;
+  const copyTip = copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailed : L.copy;
   const tipProps = {
     tipHidden,
     onTipReset: () => setTipHidden(false),
@@ -256,11 +235,11 @@ export function MessageActions({
     <div className="mui-anim mui-ma-wrap">
       <ComponentStyles name="MessageActions" css={css} />
       <div className="mui-ma" role="toolbar" aria-label={L.toolbarAria}>
-        <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "ok"} fail={copyState === "fail"} onClick={copy} {...tipProps}>
-          {copyState === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}
+        <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "copied"} fail={copyState === "failed"} onClick={() => { setStatusMsg(""); void copy(text); }} {...tipProps}>
+          {copyState === "copied" ? <IconCheck size={14} /> : <IconCopy size={14} />}
         </ActionBtn>
         <span className="mui-ma-sr" role="status" aria-live="polite">
-          {statusMsg}
+          {statusMsg || message(L.copied, L.copyFailed)}
         </span>
         <ActionBtn tip={L.regenerate} label={L.regenerate} busy={busy} onClick={regen} {...tipProps}>
           <IconRefresh size={14} className={busy ? "mui-ma-spin" : ""} />

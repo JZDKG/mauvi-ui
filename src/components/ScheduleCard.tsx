@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
 import { IconCheck, IconCopy } from "./icons";
 
 export type ScheduleRunStatus = "success" | "failed" | "running" | "skipped";
@@ -172,10 +173,8 @@ export function ScheduleCard({
   const [clock, setClock] = useState({ base: 0, now: 0 });
   const [manualRunning, setManualRunning] = useState(false);
   const [selectedRunIdx, setSelectedRunIdx] = useState<number | null>(null);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const { state: copyState, copy, message } = useCopy({ resetKey: cron });
   const [announce, setAnnounce] = useState("");
-  const copyTimer = useRef<number | undefined>(undefined);
-  const copyRequest = useRef(0);
   const runRequest = useRef(0);
   const pending = useRef(false);
   const lastRun = runs.at(-1);
@@ -215,34 +214,14 @@ export function ScheduleCard({
     return () => { runRequest.current++; };
   }, [name, cron, lastRun?.id, lastRun?.status, lastRun?.timeLabel, runs.length]);
 
-  useEffect(() => {
-    setCopyState("idle");
-    return () => {
-      copyRequest.current++;
-      window.clearTimeout(copyTimer.current);
-    };
-  }, [cron]);
-
   const toggleSwitch = () => {
     if (enabledProp === undefined) setIsEnabled(!isEnabled);
     onToggle?.(!isEnabled);
   };
 
-  const copyCron = async () => {
-    const request = ++copyRequest.current;
-    window.clearTimeout(copyTimer.current);
-    setCopyState("idle");
-    try {
-      await navigator.clipboard.writeText(cron);
-      if (request !== copyRequest.current) return;
-      setCopyState("copied");
-      setAnnounce(L.copiedCron);
-    } catch {
-      if (request !== copyRequest.current) return;
-      setCopyState("failed");
-      setAnnounce(L.copyFailed);
-    }
-    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 1400);
+  const copyCron = () => {
+    setAnnounce("");
+    void copy(cron);
   };
 
   const triggerManualRun = async () => {
@@ -288,7 +267,7 @@ export function ScheduleCard({
       >
         <ComponentStyles name="ScheduleCard" css={css} />
         <span className="mui-sc-sr" role="status" aria-live="polite">
-          {announce}
+          {announce || message(L.copiedCron, L.copyFailed)}
         </span>
 
         {/* Top header: task title, agent tag, status label & Motion sliding switch */}
