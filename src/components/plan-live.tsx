@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlanInputContext, type PlanInputData } from "./PlanInputContext.js";
 import { PlanSnapshot, type SnapshotStep } from "./plan-snapshot.js";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 
 const phases = {
   pending: ["Pending", "待派发"],
@@ -104,7 +104,7 @@ export interface LiveWorkbenchProps {
   defaultExpanded?: boolean;
   busy?: boolean;
   onSelectTicket?: (ticketId: string) => void;
-  onAction?: (request: PlanRequest, signal: AbortSignal) => void | Promise<void>;
+  onAction?: (request: PlanRequest, signal: AbortSignal) => unknown;
   locale?: "zh" | "en";
   className?: string;
 }
@@ -250,11 +250,11 @@ export function LiveWorkbench(p: LiveWorkbenchProps) {
     fail("");
     setPending(intent.request.action);
     try {
-      await onAction(intent.request, controller.signal);
+      await receipt(onAction(intent.request, controller.signal));
       if (!controller.signal.aborted) setPanel(undefined);
     } catch (e) {
       if (!controller.signal.aborted)
-        fail(e instanceof Error ? e.message : t("Action failed. Try again.", "操作失败，请重试。"));
+        fail((e instanceof Error && e.message) || t("Action failed. Try again.", "操作失败，请重试。"));
     } finally {
       if (request.current?.controller === controller) {
         request.current = null;

@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion, ActionNote, held, actionLabels, type ActionLabels, type PendingState } from "./shared.js";
 import { IconChevronDown, IconFile } from "./icons";
 
 export type AnnotationKind = "fix" | "question" | "nit";
@@ -29,8 +29,7 @@ export interface DiffAnnotationNote {
   text: string;
 }
 
-export interface DiffAnnotationLabels {
-  actionFailed?: string;
+export interface DiffAnnotationLabels extends ActionLabels {
   kindFix?: string;
   kindQuestion?: string;
   kindNit?: string;
@@ -64,6 +63,7 @@ export interface DiffAnnotationProps {
 }
 
 const DEFAULT_LABELS: Required<DiffAnnotationLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   kindFix: "Fix",
   kindQuestion: "Question",
@@ -100,13 +100,14 @@ function PlusIcon() {
 }
 
 interface ComposerProps {
+  state?: PendingState;
   L: Required<DiffAnnotationLabels>;
   kindLabel: (k: AnnotationKind) => string;
   onAdd: (kind: AnnotationKind, text: string) => unknown;
   onCancel: () => void;
 }
 
-function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
+function Composer({ L, kindLabel, onAdd, onCancel, state }: ComposerProps) {
   const [kind, setKind] = useState<AnnotationKind>("fix");
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement | null>(null);
@@ -117,6 +118,7 @@ function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
   }, []);
 
   const submit = () => {
+    if (held(state)) return;
     const trimmed = text.trim();
     if (trimmed) onAdd(kind, trimmed);
   };
@@ -167,6 +169,7 @@ function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
         ref={ref}
         id={`${groupId}-t`}
         className="mui-da-input"
+        readOnly={state === "busy"}
         rows={2}
         value={text}
         placeholder={L.placeholder}
@@ -178,7 +181,8 @@ function Composer({ L, kindLabel, onAdd, onCancel }: ComposerProps) {
         <button type="button" className="mui-da-btn" onClick={onCancel}>
           {L.cancel}
         </button>
-        <button type="button" className="mui-da-btn primary" disabled={!text.trim()} onClick={submit}>
+        <button type="button" className="mui-da-btn primary" disabled={!text.trim()} {...held(state)}
+ onClick={submit}>
           {L.add}
         </button>
       </div>
@@ -198,7 +202,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
   const [composer, setComposer] = useState<string | null>(null);
   const [localNotes, setLocalNotes] = useState<DiffAnnotationNote[]>([]);
   const [submittedNotes, setSubmittedNotes] = useState<string>();
-  const action = usePendingAction();
+  const action = usePendingAction({ until: JSON.stringify(annotations ?? localNotes) });
   const trigger = useRef<HTMLButtonElement | null>(null);
   const [announce, setAnnounce] = useState("");
   const seq = useRef(0);
@@ -210,6 +214,8 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
   }, [annotations, localNotes, files]);
   const revision = JSON.stringify(notes);
   const submitted = submittedNotes === revision;
+  // A submission covers one set of notes. Changing them makes its answer out of date.
+  const submission = usePendingAction({ until: revision, of: revision });
   const kindLabel = (k: AnnotationKind) => (k === "fix" ? L.kindFix : k === "question" ? L.kindQuestion : L.kindNit);
 
   const byLine = useMemo(() => {
@@ -251,7 +257,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
   };
 
   const addNote = (file: string, lineIndex: number, kind: AnnotationKind, text: string) => {
-    void action.run(() => onAddAnnotation?.(file, lineIndex, kind, text), () => {
+    action.run(() => onAddAnnotation ? onAddAnnotation(file, lineIndex, kind, text) : true, () => {
       if (annotations === undefined) {
         const id = `local-${++seq.current}`;
         setLocalNotes((prev) => [...prev, { id, file, lineIndex, kind, text }]);
@@ -263,7 +269,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
 
   const handleSubmit = () => {
     if (!onSubmitRework || !notes.length || submitted || composer) return;
-    void action.run(onSubmitRework, () => {
+    submission.run(onSubmitRework, () => {
       setSubmittedNotes(revision);
       setAnnounce(L.announceSubmitted(counts.total));
     });
@@ -379,7 +385,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
                               {composing && (
                                 <motion.div
                                   key="composer"
-                                  className="mui-da-composer-wrap" inert={action.busy}
+                                  className="mui-da-composer-wrap"
                                   initial={{ height: 0, opacity: 0 }}
                                   animate={{ height: "auto", opacity: 1 }}
                                   exit={{ height: 0, opacity: 0 }}
@@ -390,6 +396,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
                                     kindLabel={kindLabel}
                                     onAdd={(k, t) => addNote(file.path, i, k, t)}
                                     onCancel={closeComposer}
+                                    state={action.state}
                                   />
                                 </motion.div>
                               )}
@@ -405,7 +412,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
           );
         })}
 
-        {action.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
+        <ActionNote state={submission.state ?? action.state} labels={L} />
         <div className="mui-da-foot">
           <span className="mui-da-summary">
             {counts.total === 0 ? L.summaryEmpty : L.summary(counts.total, counts.fix, counts.question, counts.nit)}
@@ -414,6 +421,7 @@ function Review({ files, annotations, onAddAnnotation, onSubmitRework, labels }:
             type="button"
             className="mui-da-btn primary"
             disabled={!onSubmitRework || counts.total === 0 || submitted || !!composer || action.busy}
+            {...held(submission.state)}
             onClick={handleSubmit}
           >
             {submitted ? L.submitted : L.submit}

@@ -207,6 +207,7 @@ export default function GrantsDemo({ zh, detail, list }: { zh: boolean; detail?:
       <PermissionRequest
         key={mode + run}
         {...examples(zh)[mode === "sales" ? 1 : 2]}
+        onDecisionChange={() => true}
         locale={zh ? "zh" : "en"}
       />
     ) : (

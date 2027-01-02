@@ -124,7 +124,7 @@ function Example({ zh, scene, detail }: { zh: boolean; scene: string; detail: bo
         locale={zh && !reference ? "zh" : "en"}
         snapshot={snapshot}
         onSubmit={reference ? undefined : submit}
-        onDecision={reference ? () => {} : undefined}
+        onDecision={reference ? () => true : undefined}
         onRefresh={() => bump((v) => v + 1)}
       />
       {receipt && (

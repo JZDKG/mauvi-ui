@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 import {
   choices,
   formatFeedback,
@@ -30,9 +30,9 @@ export interface EvidenceFeedbackProps {
   description?: string;
   snapshot: EvidenceSnapshot;
   locale?: "zh" | "en";
-  onSubmit?: (request: EvidenceRequest, signal: AbortSignal) => void | Promise<void>;
+  onSubmit?: (request: EvidenceRequest, signal: AbortSignal) => boolean | void | Promise<boolean | void>;
   /** Optional proposal actions. A decision never sends a rework request. */
-  onDecision?: (decision: ReviewDecision, signal: AbortSignal) => void | Promise<void>;
+  onDecision?: (decision: ReviewDecision, signal: AbortSignal) => boolean | void | Promise<boolean | void>;
   /** Called on a conflict. Publish refreshed receipts via snapshot. */
   onRefresh?: () => void;
 }
@@ -55,7 +55,8 @@ function Session({
   const t = (en: string, cn: string) => (zh ? cn : en);
   const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<EvidenceSnapshot>();
+  const [waiting, setWaiting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState(false);
   const [sent, setSent] = useState<string>();
@@ -86,7 +87,7 @@ function Session({
   const matching = current.find((o) => targetKey(o.target) === draft?.target);
   const stale =
     !!draft &&
-    (conflict ||
+    (!!conflict ||
       snapshotKey(source) !== snapshotKey(snapshot) ||
       !matching ||
       draft.notes.some((n) => !hasLocation(snapshot, n)));
@@ -116,6 +117,7 @@ function Session({
   function update(change: Partial<Draft>) {
     if (active.current || !draft) return;
     setDraft({ ...draft, ...change });
+    setWaiting(false);
     setError(false);
   }
   function add(file?: string, line?: number) {
@@ -147,8 +149,9 @@ function Session({
   function close() {
     if (active.current) return;
     setDraft(undefined);
+    setWaiting(false);
     setChecking(false);
-    setConflict(false);
+    setConflict(undefined);
     setError(false);
     previous.current = undefined;
     ranges.current.clear();
@@ -159,7 +162,7 @@ function Session({
     });
   }
   function beginCheck() {
-    if (!draft) return;
+    if (!draft || snapshot === conflict) return;
     setChecking(true);
     setError(false);
     update({ target: matching ? draft.target : current.length ? targetKey(current[0].target) : "" });
@@ -173,7 +176,7 @@ function Session({
       notes: notes.map((n) => ({ ...n, versionContentId: snapshot.version.contentId })),
     });
     setChecking(false);
-    setConflict(false);
+    setConflict(undefined);
   }
   async function send(decision?: ReviewDecision) {
     if (active.current || sent || (decision && !onDecision) || (!decision && !canSend)) return;
@@ -183,7 +186,9 @@ function Session({
     setError(false);
     const key = snapshotKey(snapshot);
     try {
-      if (decision) await onDecision!(decision, controller.signal);
+      let confirmed = false;
+      setWaiting(false);
+      if (decision) confirmed = await receipt(onDecision!(decision, controller.signal));
       else if (draft && matching && onSubmit) {
         const payload = {
           route: snapshot.route,
@@ -201,9 +206,13 @@ function Session({
             signature,
             request: structuredClone({ ...payload, body: { ...payload.body, requestId: crypto.randomUUID() } }),
           };
-        await onSubmit(structuredClone(previous.current.request), controller.signal);
+        confirmed = await receipt(onSubmit(structuredClone(previous.current.request), controller.signal));
       }
       if (controller.signal.aborted) return;
+      if (!confirmed) {
+        setWaiting(true);
+        return;
+      }
       setSent(key);
       setDraft(undefined);
       previous.current = undefined;
@@ -212,8 +221,12 @@ function Session({
       if (controller.signal.aborted) return;
       if (!decision && (e as { status?: number } | null)?.status === 409) {
         previous.current = undefined;
-        setConflict(true);
-        onRefresh?.();
+        setConflict(snapshot);
+        try {
+          await onRefresh?.();
+        } catch {
+          if (!controller.signal.aborted) setError(true);
+        }
       } else setError(true);
     } finally {
       if (!controller.signal.aborted) {
@@ -229,7 +242,7 @@ function Session({
   }, [sent, sameReceipt]);
   const problem = notes.some((n) => !hasLocation(snapshot, n));
   return (
-    <section ref={root} className="mef mui-anim" aria-label={title} tabIndex={-1}>
+    <section ref={root} className="mef mui-anim" aria-busy={busy} aria-label={title} tabIndex={-1}>
       <ComponentStyles name="EvidenceFeedback" css={evidenceStyle} />
       <div className="mef-detail">
         <h3>{title}</h3>
@@ -283,7 +296,12 @@ function Session({
                   {t("Confirm target", "已核对，沿用批注")}
                 </button>
               ) : (
-                <button type="button" className="mef-btn" disabled={busy} onClick={beginCheck}>
+                <button
+                  type="button"
+                  className="mef-btn"
+                  disabled={busy || snapshot === conflict}
+                  onClick={beginCheck}
+                >
                   {t("Review latest", "重新核对")}
                 </button>
               )}
@@ -448,6 +466,7 @@ function Session({
           )}
         </>
       )}
+      {waiting && <p role="status">{t("Waiting for confirmation", "等待确认")}</p>}
       {error && (
         <p role="alert">
           {t("Submission failed. Retry without changing your notes.", "提交失败，意见已保留，可重试。")}

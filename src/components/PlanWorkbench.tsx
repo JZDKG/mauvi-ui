@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion, ActionNote, actionLabels, held, usePendingAction, usePendingRows, type ActionLabels } from "./shared.js";
 import { StepCard, type DraftStepsProps } from "./plan-steps.js";
 import { LiveWorkbench, type LiveWorkbenchProps } from "./plan-live.js";
 export type { LiveWorkbenchProps, LiveWorkItem, PlanAction, PlanRequest } from "./plan-live.js";
@@ -28,7 +28,7 @@ export interface WorkItem {
   verifyCommand?: string;
 }
 
-export interface PlanWorkbenchLabels {
+export interface PlanWorkbenchLabels extends ActionLabels {
   title?: string;
   progress?: (merged: number, total: number) => string;
   progressAria?: (merged: number, total: number) => string;
@@ -59,18 +59,20 @@ export interface PlanWorkbenchLabels {
 interface ClassicWorkbenchProps {
   mode?: "classic";
   items: WorkItem[];
-  onVerify?: (id: string) => void;
-  onReview?: (id: string) => void;
-  onMerge?: (id: string) => void;
-  onDiscard?: (id: string) => void;
-  onRetry?: (id: string) => void;
+  /** Every action waits for a receipt: return true or a promise, or change the item's status. */
+  onVerify?: (id: string) => unknown;
+  onReview?: (id: string) => unknown;
+  onMerge?: (id: string) => unknown;
+  onDiscard?: (id: string) => unknown;
+  onRetry?: (id: string) => unknown;
   /** When true, queued items are not dispatched */
   dispatchPaused?: boolean;
-  onToggleDispatch?: (paused: boolean) => void;
+  onToggleDispatch?: (paused: boolean) => unknown;
   labels?: PlanWorkbenchLabels;
 }
 
 const DEFAULT_LABELS: Required<PlanWorkbenchLabels> = {
+  ...actionLabels,
   title: "Plan workbench",
   progress: (m, t) => `${m} / ${t} merged`,
   progressAria: (m, t) => `${m} of ${t} items merged`,
@@ -450,15 +452,18 @@ function ClassicWorkbench({
   const unmetDeps = (it: WorkItem) =>
     (it.dependsOn ?? []).filter((id) => byId.get(id)?.status !== "merged");
 
-  const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => void) | undefined, disabled = false) =>
+  const rows = usePendingRows(items, (it) => it.status);
+  const dispatch = usePendingAction({ until: dispatchPaused });
+  const act = (label: string, it: WorkItem, kind: string, handler: ((id: string) => unknown) | undefined, disabled = false) =>
     handler ? (
       <button
         key={kind}
         type="button"
         className={`mui-pw-btn${kind === "merge" || kind === "retry" ? " primary" : ""}${kind === "discard" ? " danger" : ""}`}
         disabled={disabled}
+        {...held(rows.of(it))}
         aria-label={L.actionAria(label, it.title)}
-        onClick={() => handler(it.id)}
+        onClick={() => rows.run(it, () => handler(it.id))}
       >
         {label}
       </button>
@@ -505,7 +510,8 @@ function ClassicWorkbench({
                 role="switch"
                 aria-checked={dispatchPaused}
                 className={`mui-pw-switch${dispatchPaused ? " on" : ""}`}
-                onClick={() => onToggleDispatch(!dispatchPaused)}
+                {...held(dispatch.state)}
+                onClick={() => dispatch.run(() => onToggleDispatch(!dispatchPaused))}
               >
                 <span className="mui-pw-track" aria-hidden="true">
                   <span className="mui-pw-thumb" />
@@ -541,6 +547,7 @@ function ClassicWorkbench({
                 ),
             )}
           </div>
+          <ActionNote state={dispatch.state} labels={L} />
           <AnimatePresence initial={false}>
             {dispatchPaused && (
               <motion.p
@@ -653,6 +660,7 @@ function ClassicWorkbench({
                     )}
 
                     {actions.length > 0 && <div className="mui-pw-actions">{actions}</div>}
+                    <ActionNote state={rows.of(it)} labels={L} />
                   </motion.li>
                 );
               })}
@@ -665,6 +673,7 @@ function ClassicWorkbench({
 }
 
 const css = `
+.mui-anim.mui-pw .mui-action-error{margin:6px 0 0;font-size:12.5px}
 .mui-pw,.mui-pw *{box-sizing:border-box}
 .mui-pw{
   container:mui-pw / inline-size;

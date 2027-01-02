@@ -1,14 +1,14 @@
 // @dependency motion (motion/react)
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { useCopy } from "./copy.js";
 import { useDismiss } from "./popover.js";
 import { IconCheck, IconChevronRight, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
 export interface AnswerSource { title: string; domain: string; snippet?: string }
 
-export interface AIAnswerLabels {
+export interface AIAnswerLabels extends ActionLabels {
   missingSource?: string;
   missingCitationAria?: (index: number) => string;
   citationAria?: (index: number, title: string, domain: string) => string;
@@ -36,14 +36,18 @@ export interface AIAnswerProps {
   question?: string;
   followUps?: string[];
   onFollowUp?: (question: string) => void;
-  onStop?: () => void;
-  onFeedback?: (value: "up" | "down", reason?: string) => void;
-  onRegenerate?: () => void;
+  /** The answer stops growing at once. Return false or reject to let it continue. */
+  onStop?: () => unknown;
+  /** The vote shows at once. Return false or reject to take it back. */
+  onFeedback?: (value: "up" | "down", reason?: string) => unknown;
+  /** A promise keeps the button busy. Return false or reject to report a failure. */
+  onRegenerate?: () => unknown;
   modelLabel?: string;
   labels?: AIAnswerLabels;
 }
 
 const DEFAULT_LABELS: Required<AIAnswerLabels> = {
+  ...actionLabels,
   missingSource: "Source unavailable",
   missingCitationAria: (n) => `Citation ${n} (source unavailable)`,
   citationAria: (n, title, domain) => `Citation ${n}: ${title} (${domain})`,
@@ -84,6 +88,9 @@ export function AIAnswer({
   const [reason, setReason] = useState("");
   const lastText = useRef("");
   const [spinning, setSpinning] = useState(false);
+  const regeneration = usePendingAction();
+  const rating = usePendingAction();
+  const stopping = usePendingAction();
   const [vote, setVote] = useState<"up" | "down" | null>(null);
   const [activeCite, setActiveCite] = useState<number | null>(null);
   const [citeShiftX, setCiteShiftX] = useState(0);
@@ -198,13 +205,25 @@ export function AIAnswer({
     setSelectedSource((cur) => (cur === idx ? null : idx));
   }, []);
 
+  const rate = (next: "up" | "down" | null, why = "") => {
+    if (rating.busy) return;
+    setVote(next);
+    setReason(why);
+    // A bad rating is sent with its reason, unless there are no reasons to pick from.
+    if (next === "up" || (next && (why || !L.reasons.length)))
+      rating.run(() => why ? onFeedback?.(next, why) : onFeedback?.(next), undefined, () => {
+        setVote(vote);
+        setReason(reason);
+      });
+  };
+
   const regen = () => {
-    if (spinning) return;
+    if (spinning || regeneration.busy) return;
     setSpinning(true);
     lastText.current = "";
     setStoppedText(null);
     setReplay(n => n + 1);
-    onRegenerate?.();
+    regeneration.run(() => onRegenerate?.());
     if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
     regenTimerRef.current = setTimeout(() => {
       regenTimerRef.current = null;
@@ -374,7 +393,7 @@ export function AIAnswer({
       {isStreamingActive && (
         <button type="button" className="mui-aa-stop" onClick={() => {
           setStoppedText(settledText + freshText);
-          onStop?.();
+          stopping.run(() => onStop?.(), undefined, () => setStoppedText(null));
         }}>{L.stop}</button>
       )}
       {done && !stopped && onFollowUp && !!followUps?.length && (
@@ -446,8 +465,9 @@ export function AIAnswer({
           type="button"
           className="mui-aa-btn"
           aria-label={L.regenerate}
-          aria-busy={spinning || undefined}
-          aria-disabled={spinning || undefined}
+          disabled={!onRegenerate}
+          aria-busy={spinning || regeneration.busy || undefined}
+          aria-disabled={spinning || regeneration.busy || undefined}
           title={L.regenerate}
           onClick={regen}
         >
@@ -469,12 +489,9 @@ export function AIAnswer({
           className={`mui-aa-btn${vote === "up" ? " active" : ""}`}
           aria-label={L.helpful}
           aria-pressed={vote === "up"}
+          {...held(rating.state)}
           title={L.helpful}
-          onClick={() => {
-            setVote(vote === "up" ? null : "up");
-            setReason("");
-            if (vote !== "up") onFeedback?.("up");
-          }}
+          onClick={() => rate(vote === "up" ? null : "up")}
         >
           <IconThumbUp size={14} />
         </button>
@@ -483,26 +500,21 @@ export function AIAnswer({
           className={`mui-aa-btn${vote === "down" ? " active" : ""}`}
           aria-label={L.notHelpful}
           aria-pressed={vote === "down"}
+          {...held(rating.state)}
           title={L.notHelpful}
-          onClick={() => {
-            setVote(vote === "down" ? null : "down");
-            setReason("");
-            if (vote !== "down" && !L.reasons.length) onFeedback?.("down");
-          }}
+          onClick={() => rate(vote === "down" ? null : "down")}
         >
           <IconThumbDown size={14} />
         </button>
       </motion.div>
       {done && vote === "down" && onFeedback && (
         <div className="mui-aa-reasons">
-          {reason || !L.reasons.length ? <span role="status">{L.thanks}</span> : L.reasons.map((option, i) => (
-            <button type="button" key={i} onClick={() => {
-              setReason(option);
-              onFeedback("down", option);
-            }}>{option}</button>
+          {reason || !L.reasons.length ? !rating.busy && <span role="status">{L.thanks}</span> : L.reasons.map((option, i) => (
+            <button type="button" key={i} onClick={() => rate("down", option)}>{option}</button>
           ))}
         </div>
       )}
+      <ActionNote flush state={regeneration.state ?? rating.state ?? stopping.state} labels={L} />
     </motion.div>
   );
 }
@@ -770,6 +782,7 @@ const css = `
   cursor:pointer;
   transition:color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
+.mui-aa-btn:disabled{opacity:.5;cursor:default}
 .mui-aa-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-aa-btn:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-aa-btn:active{transform:scale(.97)}

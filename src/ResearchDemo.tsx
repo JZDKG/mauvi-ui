@@ -75,7 +75,10 @@ function Example({ zh, external }: { zh: boolean; external: boolean }) {
         ]}
         defaultEfforts={["low", "medium", "high"]}
         onChange={() => setResult(undefined)}
-        onSubmit={(body) => setResult(body)}
+        onSubmit={(body) => {
+          setResult(body);
+          return true;
+        }}
       />
       {result && (
         <div

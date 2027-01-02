@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 import { Select, type SelectOption } from "./research-select.js";
 import { Switch } from "./research-switch.js";
 import { Field } from "./research-field.js";
@@ -70,7 +70,8 @@ export interface ResearchTaskSettingsProps {
   models?: readonly { id: string; label: string; disabled?: boolean; efforts?: readonly Effort[] }[];
   /** Supported levels for the host's default model. */
   defaultEfforts?: readonly Effort[];
-  onSubmit?: (request: ResearchRequest, signal: AbortSignal) => void | Promise<void>;
+  /** Return true or a promise to confirm. Without an answer the draft stays and nothing is reported as submitted. */
+  onSubmit?: (request: ResearchRequest, signal: AbortSignal) => unknown;
   busy?: boolean;
   locale?: "en" | "zh";
 }
@@ -116,7 +117,7 @@ export function ResearchTaskSettings({
     d = value ?? own;
   const [expanded, expand] = useState(false);
   const [attempted, attempt] = useState(false);
-  const [status, setStatus] = useState<"idle" | "sending" | "failed" | "sent">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "waiting" | "failed" | "sent">("idle");
   const form = useRef<HTMLFormElement>(null),
     detailsId = useId();
   const pending = useRef<AbortController | null>(null);
@@ -197,8 +198,13 @@ export function ResearchTaskSettings({
     pending.current = task;
     setStatus("sending");
     try {
-      await onSubmit({ ...body, idempotencyKey: key }, task.signal);
+      const confirmed = await receipt(onSubmit({ ...body, idempotencyKey: key }, task.signal));
       if (task.signal.aborted) return;
+      if (!confirmed) {
+        // Sending again is safe: the draft keeps its idempotency key.
+        setStatus("waiting");
+        return;
+      }
       retry.current = null;
       setStatus("sent");
       attempt(false);
@@ -433,7 +439,11 @@ export function ResearchTaskSettings({
               ? zh
                 ? "已提交"
                 : "Submitted"
-              : null}
+              : status === "waiting"
+                ? zh
+                  ? "等待确认…"
+                  : "Awaiting confirmation…"
+                : null}
         </span>
         <button className="mrs-submit" disabled={disabled || !onSubmit} type="submit">
           {status === "sending"

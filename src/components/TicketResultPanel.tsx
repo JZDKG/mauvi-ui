@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt as settled } from "./shared";
 import { ResultSurface, ReviewHeading, ApproveAction, AcceptanceReceipt } from "./result-review.js";
 
 export type TicketAcceptanceTarget = { verificationId: string | null; commit?: string };
@@ -30,7 +30,8 @@ export type TicketResultPanelProps = {
   waitStatus?: { label: string };
   disabled?: boolean;
   locale?: "zh" | "en";
-  onAccept?: (ticketId: string, target: TicketAcceptanceTarget, signal: AbortSignal) => void | Promise<void>;
+  /** Return true or a promise to confirm. Without an answer the panel waits for the ticket to change. */
+  onAccept?: (ticketId: string, target: TicketAcceptanceTarget, signal: AbortSignal) => unknown;
   onChanged?: () => void;
 };
 
@@ -87,7 +88,7 @@ function Result({
 }: TicketResultPanelProps & { ticket: NonNullable<TicketResultPanelProps["ticket"]> }) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
-  const [state, setState] = useState<"idle" | "sending" | "confirmed" | "conflict" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "waiting" | "confirmed" | "conflict" | "failed">("idle");
   const active = useRef<AbortController | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
   const dropped = ticket.lifecycle?.endedOutcome === "dropped";
@@ -120,25 +121,25 @@ function Result({
   }, [state]);
 
   async function accept() {
-    if (!canAccept || !target || !onAccept || disabled || active.current || state === "conflict") return;
+    if (!canAccept || !target || !onAccept || disabled || active.current || state === "waiting" || state === "conflict") return;
     const controller = new AbortController();
     active.current = controller;
     setState("sending");
-    let outcome: "failed" | "confirmed" | "conflict";
+    let outcome: "failed" | "waiting" | "confirmed" | "conflict";
     try {
-      await onAccept(
+      const answer = onAccept(
         ticket.id,
         version === null ? { verificationId: null } : { ...target },
         controller.signal,
       );
-      outcome = "confirmed";
+      outcome = (await settled(answer)) ? "confirmed" : "waiting";
     } catch (error) {
       outcome = (error as { status?: number } | null)?.status === 409 ? "conflict" : "failed";
     }
     if (controller.signal.aborted) return;
     active.current = null;
     setState(outcome);
-    if (outcome !== "failed") onChanged?.();
+    if (outcome === "confirmed" || outcome === "conflict") onChanged?.();
   }
   const status = dropped
     ? t("Dropped", "已丢弃")
@@ -241,8 +242,8 @@ function Result({
             <ApproveAction
               onApprove={() => void accept()}
               busy={pending}
-              disabled={disabled || !onAccept || state === "conflict"}
-              label={pending ? t("Submitting…", "正在提交…") : t("Accept result", "验收成果")}
+              disabled={disabled || !onAccept || state === "waiting" || state === "conflict"}
+              label={pending ? t("Submitting…", "正在提交…") : state === "waiting" ? t("Awaiting confirmation…", "等待确认…") : t("Accept result", "验收成果")}
             />
           )}
           {accepted && (

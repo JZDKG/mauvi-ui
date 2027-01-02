@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, held, type PendingState } from "./shared.js";
 import { toolbarBase } from "./collection-styles.js";
 
 export function QueueHeader({
@@ -14,6 +14,8 @@ export function QueueHeader({
   max = 8,
   onPause,
   onWorkers,
+  state,
+  run,
 }: {
   title: string;
   name?: string;
@@ -23,8 +25,10 @@ export function QueueHeader({
   zh: boolean;
   min?: number;
   max?: number;
-  onPause?: (paused: boolean) => void;
-  onWorkers?: (count: number) => void;
+  onPause?: (paused: boolean) => unknown;
+  onWorkers?: (count: number) => unknown;
+  state?: PendingState;
+  run: (task: () => unknown) => void;
 }) {
   const text = paused ? (zh ? "继续" : "Resume") : zh ? "暂停" : "Pause";
   return (
@@ -71,7 +75,8 @@ export function QueueHeader({
               className="mqh-toggle"
               aria-pressed={paused}
               aria-label={zh ? text + "队列" : text + " the queue"}
-              onClick={() => onPause(!paused)}
+              {...held(state)}
+              onClick={() => run(() => onPause(!paused))}
             >
               {paused ? (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -105,7 +110,8 @@ export function QueueHeader({
                 type="button"
                 aria-label={zh ? "减少并发" : "One worker less"}
                 disabled={workers <= min}
-                onClick={() => onWorkers(workers - 1)}
+                {...held(state)}
+                onClick={() => run(() => onWorkers(workers - 1))}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path
@@ -127,7 +133,8 @@ export function QueueHeader({
                 type="button"
                 aria-label={zh ? "增加并发" : "One worker more"}
                 disabled={workers >= max}
-                onClick={() => onWorkers(workers + 1)}
+                {...held(state)}
+                onClick={() => run(() => onWorkers(workers + 1))}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useId, type ReactNode } from "react";
-import { ComponentStyles, cssEase, useHydratedReducedMotion } from "./shared";
+import { ComponentStyles, cssEase, useHydratedReducedMotion, usePendingAction, held } from "./shared";
 import { permissionModes, usePermissionHost, type PermissionHost } from "./permission-host.js";
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -38,17 +38,19 @@ export interface AutonomyDialLabels {
 
 export interface AutonomyDialProps {
   value?: AutonomyLevel;
-  onChange?: (level: AutonomyLevel) => void;
+  onChange?: (level: AutonomyLevel) => unknown;
   actions?: AutonomyAction[];
   title?: string;
   labels?: AutonomyDialLabels;
   /** 0 Always ask, 1 If risky, 2 Full auto. Legacy value/onChange use the opposite order. */
   level?: AutonomyLevel;
   defaultLevel?: AutonomyLevel;
-  onLevelChange?: (level: AutonomyLevel) => void;
+  /** The level moves at once. Return false or reject to move it back. */
+  onLevelChange?: (level: AutonomyLevel) => unknown;
   pinned?: readonly string[];
   defaultPinned?: readonly string[];
-  onPinnedChange?: (ids: string[]) => void;
+  /** Same receipt as onLevelChange. */
+  onPinnedChange?: (ids: string[]) => unknown;
   subtitle?: string;
   className?: string;
   locale?: "zh" | "en";
@@ -325,6 +327,7 @@ export function AutonomyDial(p: AutonomyDialProps) {
   const [choice, setChoice] = useState<AutonomyLevel>(p.defaultLevel ?? 1);
   const [locks, setLocks] = useState<readonly string[]>(p.defaultPinned ?? (p.actions ? [] : ["spend"]));
   const [notice, notify] = useState("");
+  const change = usePendingAction();
   const level = p.permissionHost
     ? (host.effective ?? 0)
     : (p.level ?? (p.value === undefined ? choice : reverse(p.value)));
@@ -347,17 +350,21 @@ export function AutonomyDial(p: AutonomyDialProps) {
   for (const action of actions) groups[host.loading || asksFirst(action, level, pinned) ? 1 : 0].push(action);
   const card = useRowMotion(JSON.stringify(groups.map((g) => g.map((a) => [a.id, !!a.detail]))));
   function select(next: AutonomyLevel) {
-    if (host.pending || host.loading || next === level) return;
+    if (host.pending || host.loading || change.busy || next === level) return;
     notify("");
     if (p.permissionHost) {
       void host.select(permissionModes[next]);
       return;
     }
     if (p.level === undefined && p.value === undefined) setChoice(next);
-    p.onChange?.(reverse(next));
-    p.onLevelChange?.(next);
+    change.run(
+      () => p.onLevelChange ? (p.onChange?.(reverse(next)), p.onLevelChange(next)) : p.onChange?.(reverse(next)),
+      undefined,
+      () => setChoice(level),
+    );
   }
   function toggle(a: AutonomyAction) {
+    if (change.busy) return;
     if (a.locked) {
       notify(
         l.lockedNudgeAnnouncement?.(a.label) ??
@@ -368,9 +375,10 @@ export function AutonomyDial(p: AutonomyDialProps) {
     const next = pinned.includes(a.id) ? pinned.filter((k) => k !== a.id) : [...pinned, a.id];
     notify("");
     if (!p.pinned) setLocks(next);
-    p.onPinnedChange?.(next);
+    change.run(() => p.onPinnedChange?.(next), undefined, () => setLocks(pinned));
   }
-  const info = host.status || host.block || notice;
+  const info = host.status || host.block || notice ||
+    (change.failed && (zh ? "操作失败，请重试。" : "Action failed. Please try again."));
   return (
     <div
       className={"mad mui-anim " + (p.className ?? "")}
@@ -410,8 +418,8 @@ export function AutonomyDial(p: AutonomyDialProps) {
                 data-level={i}
                 role="radio"
                 aria-checked={!host.loading && level === i}
-                aria-disabled={host.loading || !!host.pending || (i === 2 && !!host.block) || undefined}
-                aria-busy={host.pending === permissionModes[i] || undefined}
+                aria-disabled={host.loading || !!host.pending || change.busy || (i === 2 && !!host.block) || undefined}
+                aria-busy={host.pending === permissionModes[i] || (change.busy && level === i) || undefined}
                 tabIndex={i === level ? 0 : -1}
                 onClick={() => select(i)}
                 onKeyDown={(e) => {
@@ -519,6 +527,7 @@ export function AutonomyDial(p: AutonomyDialProps) {
                               ? a.label + (zh ? "，始终询问，解锁" : ": always asks – unlock")
                               : (zh ? "始终询问：" : "Always ask before: ") + a.label
                         }
+                        {...held(change.state)}
                         onClick={() => toggle(a)}
                       >
                         {locked ? icons.closed : icons.open}

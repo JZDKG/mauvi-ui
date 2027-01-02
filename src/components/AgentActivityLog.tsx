@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { IconCheck } from "./icons";
 
 export type ActivityKind = "read" | "edit" | "tool" | "message" | "ask" | "done" | "error";
@@ -22,7 +22,7 @@ export interface ActivityEntry {
   status?: "running" | "done" | "failed";
 }
 
-export interface AgentActivityLogLabels {
+export interface AgentActivityLogLabels extends ActionLabels {
   title?: string;
   working?: string;
   stepsCount?: (count: number) => string;
@@ -44,11 +44,13 @@ export interface AgentActivityLogProps {
   stagger?: boolean;
   /** 入场节奏 ms/条，默认 1100（直播感） */
   intervalMs?: number;
-  onAnswer?: (entry: ActivityEntry, answer: "approved" | "denied") => void;
+  /** The answer is shown only after a receipt: return true or a promise, or update the entry. */
+  onAnswer?: (entry: ActivityEntry, answer: "approved" | "denied") => unknown;
   labels?: AgentActivityLogLabels;
 }
 
 const DEFAULT_LABELS: Required<AgentActivityLogLabels> = {
+  ...actionLabels,
   title: "Activity",
   working: "Working",
   stepsCount: (count) => `${count} ${count === 1 ? "step" : "steps"}`,
@@ -110,22 +112,21 @@ function ActivityQuestion({ entry, onAnswer, labels }: {
 }) {
   // 生命周期由运行、条目和问题内容共同决定。条目移除即销毁，避免历史回答污染新问题。
   const [answer, setAnswer] = useState<"approved" | "denied" | null>(null);
-  const submitted = useRef(false);
-  const respond = (choice: "approved" | "denied") => {
-    if (submitted.current) return;
-    submitted.current = true;
-    setAnswer(choice);
-    onAnswer?.(entry, choice);
-  };
+  const { state, run } = usePendingAction({ until: entry.status });
+  const respond = (choice: "approved" | "denied") =>
+    run(() => onAnswer?.(entry, choice), () => setAnswer(choice));
   return answer ? (
     <span className={`mui-log-answered ${answer}`} role="status">
       {answer === "approved" ? <><IconCheck size={12} /> {labels.approved}</> : labels.deferred}
     </span>
   ) : (
-    <span className="mui-log-ask-btns">
-      <button type="button" className="primary" onClick={() => respond("approved")}>{labels.approve}</button>
-      <button type="button" onClick={() => respond("denied")}>{labels.deny}</button>
-    </span>
+    <>
+      <span className="mui-log-ask-btns">
+        <button type="button" className="primary" disabled={!onAnswer} {...held(state)} onClick={() => respond("approved")}>{labels.approve}</button>
+        <button type="button" disabled={!onAnswer} {...held(state)} onClick={() => respond("denied")}>{labels.deny}</button>
+      </span>
+      <ActionNote flush state={state} labels={labels} />
+    </>
   );
 }
 

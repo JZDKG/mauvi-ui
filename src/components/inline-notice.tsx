@@ -28,7 +28,8 @@ export interface ErrorNoticeProps {
   message: ReactNode;
   stale?: boolean;
   /** The host replaces this notice once its data is ready. Reject to signal a failed attempt. */
-  onRetry?: () => void | Promise<void>;
+  /** Return false or reject to report a failed retry. */
+  onRetry?: () => unknown;
   busy?: boolean;
   locale?: "en" | "zh";
   retryError?: ReactNode;
@@ -62,8 +63,8 @@ function RetryNotice({
     lock.current = true;
     setPhase("busy");
     try {
-      await onRetry();
-      if (mounted.current) setPhase("idle");
+      const result = await onRetry();
+      if (mounted.current) setPhase(result === false ? "failed" : "idle");
     } catch {
       if (mounted.current) setPhase("failed");
     } finally {

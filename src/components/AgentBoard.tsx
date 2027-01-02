@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingRows, type ActionLabels } from "./shared.js";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 
 export interface AgentBoardColumn {
@@ -22,7 +22,7 @@ export interface AgentBoardCard {
   priority?: AgentBoardPriority;
 }
 
-export interface AgentBoardLabels {
+export interface AgentBoardLabels extends ActionLabels {
   columnCountAria?: (count: number) => string;
   highPriority?: string;
   cardAria?: (info: {
@@ -44,11 +44,13 @@ export interface AgentBoardLabels {
 export interface AgentBoardProps {
   columns?: AgentBoardColumn[];
   cards?: AgentBoardCard[];
-  onMove?: (cardId: string, fromColumnId: string, toColumnId: string) => void;
+  /** The card moves at once. Return false or reject to put it back. */
+  onMove?: (cardId: string, fromColumnId: string, toColumnId: string) => unknown;
   labels?: AgentBoardLabels;
 }
 
 const DEFAULT_LABELS: Required<AgentBoardLabels> = {
+  ...actionLabels,
   columnCountAria: (count) => `${count} ${count === 1 ? "task" : "tasks"}`,
   highPriority: "High priority",
   cardAria: ({ title, agent, highPriority, column, movable }) =>
@@ -164,6 +166,10 @@ export function AgentBoard({
     return map;
   }, [cards, columns]);
 
+  // The host answers by changing the card's column in `cards`.
+  const hostColumns = new Map(cardsProp.map((c) => [c.id, c.columnId]));
+  const moves = usePendingRows(cardsProp, (c) => hostColumns.get(c.id));
+
   const pushAnnouncement = (message: string) => {
     let msg = message;
     if (msg === lastAnnounceRef.current) msg += "\u00A0";
@@ -180,15 +186,31 @@ export function AgentBoard({
   ) => {
     const card = cards.find((c) => c.id === cardId);
     if (!card || card.columnId === toColumnId) return;
+    if (held(moves.of(card))) return;
     const fromColumnId = card.columnId;
+    const follower = cards[cards.indexOf(card) + 1]?.id;
     if (focusTarget) {
       pendingFocusRef.current = { cardId, target: focusTarget };
     }
     const targetCol = columns.find((c) => c.id === toColumnId);
-    pushAnnouncement(L.movedAnnouncement(card.title, targetCol?.label ?? toColumnId));
     // 移到数组末尾，使其落在目标列底部
     setCards((prev) => [...prev.filter((c) => c.id !== cardId), { ...card, columnId: toColumnId }]);
-    onMove?.(cardId, fromColumnId, toColumnId);
+    // Moving is easy to undo, so the card moves at once and goes back if the host refuses.
+    moves.run(
+      card,
+      () => onMove?.(cardId, fromColumnId, toColumnId) ?? true,
+      () => pushAnnouncement(L.movedAnnouncement(card.title, targetCol?.label ?? toColumnId)),
+      (here) => {
+        if (!here) return;
+        if (cardRefs.current.get(cardId)?.contains(document.activeElement))
+          pendingFocusRef.current = { cardId, target: focusTarget ?? "card" };
+        setCards((prev) => {
+          const rest = prev.filter((c) => c.id !== cardId);
+          const at = rest.findIndex((c) => c.id === follower);
+          return at < 0 ? [...rest, card] : [...rest.slice(0, at), card, ...rest.slice(at)];
+        });
+      },
+    );
   };
 
   const onDragStart = (e: DragEvent<HTMLElement>, cardId: string) => {
@@ -320,6 +342,7 @@ export function AgentBoard({
                               type="button"
                               className="mui-ab-move-btn"
                               disabled={!prevCol}
+                              {...held(moves.of(card))}
                               draggable={false}
                               aria-label={prevCol ? L.moveToAria(card.title, prevCol.label) : L.atFirstColumnAria(col.label)}
                               title={prevCol ? L.moveToTitle(prevCol.label) : undefined}
@@ -339,6 +362,7 @@ export function AgentBoard({
                               type="button"
                               className="mui-ab-move-btn"
                               disabled={!nextCol}
+                              {...held(moves.of(card))}
                               draggable={false}
                               aria-label={nextCol ? L.moveToAria(card.title, nextCol.label) : L.atLastColumnAria(col.label)}
                               title={nextCol ? L.moveToTitle(nextCol.label) : undefined}
@@ -359,6 +383,7 @@ export function AgentBoard({
                           {card.cost !== undefined && <span className="mui-ab-cost">{formatCost(card.cost)}</span>}
                         </div>
                       )}
+                      <ActionNote flush state={moves.of(card)} labels={L} />
                     </article>
                   </motion.div>
                 ))}

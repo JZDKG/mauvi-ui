@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 
 export interface DeliveryFile {
   id: string;
@@ -19,7 +19,7 @@ export interface ArtifactCardProps {
   downloadUrl?: string;
   inlineUrl?: string;
   /** Overrides the native link. Reject with { status: 404 | 410 } for an expired file. */
-  onDownload?: (id: string, signal: AbortSignal) => void | Promise<void>;
+  onDownload?: (id: string, signal: AbortSignal) => boolean | void | Promise<boolean | void>;
   onPreview?: (id: string) => void;
   /** Hides this item in the host, without deleting the file. */
   onDismiss?: (id: string) => void;
@@ -129,7 +129,7 @@ function FileCard({
     active.current = task;
     setPhase("pending");
     try {
-      await onDownload(id, task.signal);
+      await receipt(onDownload(id, task.signal));
       if (!task.signal.aborted) setPhase("idle");
     } catch (error) {
       const code = (error as { status?: number } | null)?.status;

@@ -201,6 +201,7 @@ test("a failed proposal remains actionable and a reused ID can show new text", a
   await expect(page.locator(".mui-bd-btn").last()).toBeDisabled();
   await finish(page, false);
   await expect(page.getByRole("alert")).toBeVisible();
+  await page.evaluate(() => window.setResult("onDismissProposal", true));
   await page.locator(".mui-bd-btn").last().click();
   await expect(page.locator(".mui-bd-prop")).toHaveCount(0);
   await update(page, { proposals: [{ ...proposals[0], text: "New proposal" }] });
@@ -208,7 +209,7 @@ test("a failed proposal remains actionable and a reused ID can show new text", a
 });
 
 test("session edits handle composition, rejected deletes and recurring unread flags", async ({ page }) => {
-  await show(page, "SessionSidebar", { sessions }, ["onDelete"]);
+  await show(page, "SessionSidebar", { sessions }, ["onRename", "onDelete"]);
   const row = page.locator(".mui-ss-select");
   await expect(page.locator(".mui-ss-foot")).toHaveCount(0);
   await row.click();

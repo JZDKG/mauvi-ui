@@ -65,7 +65,7 @@ export interface ToolCallCardProps extends ToolLayout {
   args?: unknown;
   result?: unknown;
   error?: string;
-  onRetry?: () => void;
+  onRetry?: () => unknown;
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

@@ -1,14 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
-type Props = Record<string, unknown>;
+export type Props = Record<string, unknown>;
+export type Answer = "nothing" | "yes" | "no" | "throws" | "rejects" | "waits";
 declare global {
   interface Window {
     mount(name: string, props: Props, callbacks: string[]): void;
     update(props: Props): void;
     setResult(name: string, result: unknown): void;
+    respond(name: string, answer: Answer): void;
+    settle(ok: boolean): void;
+    unmount(): void;
     calls: unknown[][];
     also(name: string, props: Props, tag?: string): void;
-    hydrate(name: string, html: string, props: Props): void;
+    hydrate(name: string, html: string, props: Props, accept?: string[]): void;
   }
 }
 

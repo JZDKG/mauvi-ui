@@ -80,7 +80,8 @@ export interface ApprovalCardProps {
   /**
    * Takes precedence over onDecide. Return true, "accepted" or a promise that resolves to confirm.
    * Return false, "rejected" or throw to allow a retry. After "unknown", or a synchronous callback
-   * that returns nothing, the card waits for a new `status` or `requestId`.
+   * that returns nothing, the card waits for a new `status` or `requestId`. Without this or
+   * onDecide the buttons are disabled.
    */
   onDecision?: (decision: ApprovalDecision) => unknown;
   /** Follows the same receipt rules as onDecision. */
@@ -225,7 +226,7 @@ function Request(props: ApprovalCardProps) {
   const [rejected, setRejected] = useState(false);
   const [reason, setReason] = useState("");
   const [operation, setOperation] = useState<"approve" | "deny" | "undo" | "recheck">();
-  const action = usePendingAction({ until: status });
+  const action = usePendingAction({ until: status, again: true });
   const { busy, failed, waiting } = action;
   const held = busy || waiting;
   const reduce = useHydratedReducedMotion();
@@ -247,7 +248,9 @@ function Request(props: ApprovalCardProps) {
   const elapsed = period > 0 && remaining === 0;
   const timedOut = elapsed && expiresIn !== undefined && !onRecheck;
   const expired = stale || (elapsed && (!!onRecheck || (!!onDecision && !timedOut)));
-  const locked = held || !pending;
+  // Nobody would receive the decision, so the card must not offer to make one.
+  const unattended = !onDecision && !onDecide;
+  const locked = held || !pending || unattended;
   const paused = hover || focus || held;
   const transfer = useRef(false);
   const [announce, setAnnounce] = useState("");
@@ -372,7 +375,7 @@ function Request(props: ApprovalCardProps) {
     void action.run(
       async () => {
         try {
-          const answer = onDecision ? onDecision(decision) : onDecide ? onDecide(approve) : true;
+          const answer = onDecision ? onDecision(decision) : onDecide?.(approve);
           if (answer === undefined) return "unknown";
           const result = await answer;
           if (
@@ -541,6 +544,7 @@ function Request(props: ApprovalCardProps) {
             <button
               type="button"
               className="mui-ac-btn quiet mui-ac-deny"
+              disabled={unattended}
               aria-keyshortcuts="Escape"
               aria-disabled={held || undefined}
               onClick={() => decide(false)}
@@ -560,6 +564,7 @@ function Request(props: ApprovalCardProps) {
               type="button"
               ref={primary}
               className="mui-ac-btn primary mui-ac-approve"
+              disabled={unattended}
               aria-keyshortcuts="Meta+Enter Control+Enter"
               aria-disabled={held || undefined}
               onClick={() => decide(true)}

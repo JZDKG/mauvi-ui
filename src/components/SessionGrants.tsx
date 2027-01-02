@@ -33,7 +33,7 @@ export interface PermissionRequestProps {
   /**
    * Return true, "accepted" or a promise that resolves to confirm. Return false, "rejected" or throw
    * to allow a retry. After "unknown", or a synchronous callback that returns nothing, the request
-   * waits for a new `decision`.
+   * waits for a new `decision`. Without this callback the buttons are disabled.
    */
   onDecisionChange?: (decision: PermissionDecision | null) => unknown;
   /** Epoch milliseconds. Omit to follow the system clock. */
@@ -86,7 +86,7 @@ function Request(props: PermissionRequestProps) {
   const pending = decision == null;
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<number>();
-  const { run, busy, failed, waiting } = usePendingAction({ until: pending });
+  const { run, busy, failed, waiting } = usePendingAction({ until: pending, again: true });
   const held = busy || waiting;
   const duration =
     props.duration && Number.isFinite(props.duration) && props.duration > 0 ? props.duration : 60;
@@ -200,14 +200,14 @@ function Request(props: PermissionRequestProps) {
     props.onScopeChange?.(value);
   }
   function submit(allow: boolean | null) {
-    if (held) return;
+    if (held || !onDecisionChange) return;
     const at = now ?? Date.now();
     const result =
       allow === null
         ? null
         : { allow, scope, at, ...(allow && scope === "timed" ? { until: at + period } : {}) };
     void run(
-      () => (onDecisionChange ? onDecisionChange(result) : true),
+      () => onDecisionChange(result),
       () => {
         setSaved(result);
         setOpen(false);
@@ -376,6 +376,7 @@ function Request(props: PermissionRequestProps) {
                   type="button"
                   className="msc-btn"
                   onClick={() => submit(false)}
+                  disabled={!onDecisionChange}
                   aria-disabled={held || undefined}
                   aria-keyshortcuts="Escape"
                 >
@@ -388,6 +389,7 @@ function Request(props: PermissionRequestProps) {
                   type="button"
                   className="msc-btn msc-btn--primary"
                   onClick={() => submit(true)}
+                  disabled={!onDecisionChange}
                   aria-disabled={held || undefined}
                 >
                   <span key={scope} className="msc-btn-label">
@@ -419,6 +421,7 @@ function Request(props: PermissionRequestProps) {
               type="button"
               className="msc-ghost"
               onClick={() => submit(null)}
+              disabled={!onDecisionChange}
               aria-disabled={held || undefined}
             >
               {expired
@@ -508,7 +511,7 @@ function GrantList({
   const expanded = open ?? visible;
   const [target, select] = useState<string>();
   const [removed, hide] = useState<string[]>([]);
-  const { run, busy, failed, waiting } = usePendingAction({ until: target });
+  const { run, busy, failed, waiting } = usePendingAction({ until: target, again: true });
   const rows = grants.filter(
     (g) => (!threadId || !g.threadId || g.threadId === threadId) && !removed.includes(identity(g)),
   );

@@ -29,6 +29,7 @@ const send = (page: Page) => button(page).click();
 
 test("trim optional fields and preserve zero, reviewer does not override model", async ({ page }) => {
   await mount(page, "ResearchTaskSettings", props, ["onSubmit"]);
+  await page.evaluate(() => window.setResult("onSubmit", true));
   await combo(page, "Reviewer").click();
   await expect(page.getByRole("option", { name: "Offline" })).toBeDisabled();
   await page.keyboard.press("End");
