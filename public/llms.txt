@@ -59,7 +59,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [DecisionInbox](https://jzdkg.github.io/mauvi-ui/r/decision-inbox.json): Approval inbox: accordion items that collapse into a confirmation pill once answered
 - [DiffAnnotation](https://jzdkg.github.io/mauvi-ui/r/diff-annotation.json): Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer
 - [DiffView](https://jzdkg.github.io/mauvi-ui/r/diff-view.json): Code diff: per-file add/remove counts, red/green lines, copy diff
-- [EffortSlider](https://jzdkg.github.io/mauvi-ui/r/effort-slider.json): Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes
+- [EffortSlider](https://jzdkg.github.io/mauvi-ui/r/effort-slider.json): Segmented reasoning effort with keyboard control and a draggable dot slider
 - [EmptyState](https://jzdkg.github.io/mauvi-ui/r/empty-state.json): Empty states: no tasks / no results / error, line-art illustrations
 - [ExecutorCard](https://jzdkg.github.io/mauvi-ui/r/executor-card.json): CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row
 - [FileTree](https://jzdkg.github.io/mauvi-ui/r/file-tree.json): File tree: animated expand/collapse, extension colors, git status marks
@@ -67,7 +67,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [MarkdownMessage](https://jzdkg.github.io/mauvi-ui/r/markdown-message.json): Read a formatted reply, copy code or open a task. Try the report and streaming examples.
 - [McpServerCard](https://jzdkg.github.io/mauvi-ui/r/mcp-server-card.json): MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result
 - [MessageActions](https://jzdkg.github.io/mauvi-ui/r/message-actions.json): Bare icon action bar with tooltips, feedback chips, version switching
-- [ModelPicker](https://jzdkg.github.io/mauvi-ui/r/model-picker.json): Model picker: search, recommended group, speed/price tags, keyboard nav
+- [ModelPicker](https://jzdkg.github.io/mauvi-ui/r/model-picker.json): Model comparison, thinking and web search, grouped catalog and per-model effort support
 - [NotificationStack](https://jzdkg.github.io/mauvi-ui/r/notification-stack.json): Paper-stack notifications; the next card springs in when one is dismissed
 - [PlanWorkbench](https://jzdkg.github.io/mauvi-ui/r/plan-workbench.json): Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations
 - [PromptEditor](https://jzdkg.github.io/mauvi-ui/r/prompt-editor.json): Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count

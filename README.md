@@ -81,7 +81,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentCheckpoints` | Run checkpoints: roll back and the abandoned path becomes a branch |
 | `AgentHandoff` | Task handoff card: target, context checklist, file chips, confirm receipt |
 | `CostCard` | Cost card: rolling big number, budget bar, per-model breakdown |
-| `ModelPicker` | Model picker: search, recommended group, speed/price tags, keyboard nav |
+| `ModelPicker` | Model comparison, thinking and web search, grouped catalog and per-model effort support |
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
@@ -113,7 +113,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentMetroMap` | Follow trains across shared stations and approve or reject a handoff on the map. |
 | `WebSearchTrail` | Search history with independently collapsible source lists and a one-line summary |
 | `AttachmentTray` | Dropzone and compact draft attachments with previews, progress, validation and retry |
-| `EffortSlider` | Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes |
+| `EffortSlider` | Segmented reasoning effort with keyboard control and a draggable dot slider |
 
 ## Usage
 

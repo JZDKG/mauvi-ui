@@ -50,6 +50,7 @@ const DiffView = lazy(() => import("./components/DiffView").then((m) => ({ defau
 const EmptyState = lazy(() => import("./components/EmptyState").then((m) => ({ default: m.EmptyState })));
 const FileTree = lazy(() => import("./components/FileTree").then((m) => ({ default: m.FileTree })));
 const MessageActions = lazy(() => import("./components/MessageActions").then((m) => ({ default: m.MessageActions })));
+const ModelControlsDemo = lazy(() => import("./ModelDemo"));
 const ModelPicker = lazy(() => import("./components/ModelPicker").then((m) => ({ default: m.ModelPicker })));
 const NotificationStack = lazy(() => import("./components/NotificationStack").then((m) => ({ default: m.NotificationStack })));
 const PromptEditor = lazy(() => import("./components/PromptEditor").then((m) => ({ default: m.PromptEditor })));
@@ -748,7 +749,7 @@ function Demos() {
         </Section>
 
         <Section id="model-picker" name="ModelPicker" width={420}>
-          <ModelDemo />
+          {library ? <ModelControlsDemo key={locale} zh={locale==="zh"} detail={!!library.selected}/> : <ModelDemo />}
         </Section>
 
         <Section id="diff-view" name="DiffView" width={620}>
@@ -1047,12 +1048,12 @@ function Demos() {
           width={520}
           onReset={() => setEffortKey((k) => k + 1)}
         >
-          <EffortSlider
+          {library ? <ModelControlsDemo key={effortKey+locale} zh={locale==="zh"} detail={!!library.selected} effort/> : <EffortSlider
             key={`${effortKey}-${locale}`}
             levels={t.demos.effortSlider.levels}
             defaultValue="medium"
             labels={t.componentLabels.effortSlider}
-          />
+          />}
         </Section>
 
     </>

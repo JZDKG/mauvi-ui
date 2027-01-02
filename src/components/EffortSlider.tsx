@@ -1,28 +1,11 @@
 // @dependency motion (motion/react)
+import { StandaloneEffort } from "./effort-control.js";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 
-export interface EffortLevel {
-  id: string;
-  label: string;
-  detail?: string;
-}
-
-export interface EffortSliderLabels {
-  title?: string;
-  ariaLabel?: string;
-}
-
-export interface EffortSliderProps {
-  /** 受控：当前档位 id */
-  value?: string;
-  defaultValue?: string;
-  levels?: EffortLevel[];
-  onChange?: (id: string, level: EffortLevel) => void;
-  labels?: EffortSliderLabels;
-}
-
+import type { EffortLevel, EffortSliderProps, EffortSliderLabels } from "./effort-control.js";
+export type { EffortLevel, EffortSliderProps, EffortSliderLabels } from "./effort-control.js";
 const DEFAULT_LABELS: Required<EffortSliderLabels> = {
   title: "Effort",
   ariaLabel: "Model effort",
@@ -38,7 +21,11 @@ const DEFAULT_LEVELS: EffortLevel[] = [
 const DOTS_PER_SEG = 7;
 const THUMB = 20;
 
-export function EffortSlider({
+export function EffortSlider(props: EffortSliderProps) {
+  return props.variant === "segmented" ? <StandaloneEffort {...props} /> : <LegacyEffortSlider {...props} />;
+}
+
+function LegacyEffortSlider({
   value,
   defaultValue,
   levels: levelsProp = DEFAULT_LEVELS,

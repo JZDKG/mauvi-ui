@@ -22,7 +22,7 @@ export { AgentBoard, type AgentBoardProps, type AgentBoardLabels, type AgentBoar
 export { AgentCheckpoints, type AgentCheckpointsProps, type AgentCheckpointsLabels, type AgentCheckpoint } from "./components/AgentCheckpoints.js";
 export { AgentHandoff, type AgentHandoffProps, type AgentHandoffLabels, type HandoffAgent, type HandoffStatus } from "./components/AgentHandoff.js";
 export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownItem } from "./components/CostCard.js";
-export { ModelPicker, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
+export { ModelPicker, ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
 export { AgentSteering, type AgentSteeringProps, type SteeringStep, type SteeringRequest, type SteeringNote, type SteeringReceipt } from "./components/AgentSteering.js";

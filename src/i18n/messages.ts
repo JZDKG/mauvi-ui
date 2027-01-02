@@ -1045,9 +1045,12 @@ const en: ShowcaseMessages = {
       code: `<CostCard monthCost={86.4}\n  todayCost={4.72} budget={100}\n  yesterdayCost={3.91} />`,
     },
     "model-picker": {
-      subtitle: "Searchable model selector",
-      desc: "Search for a model, browse with arrow keys and press Enter to select.",
+      subtitle: "Model and reasoning settings",
+      desc: "Preview speed, quality, cost and latency. Enable extended thinking to set the effort.",
       props: [
+        ["variant", "\"search\" | \"metrics\"", "Search or compare model ratings"],
+        ["open / onOpenChange", "boolean / callback", "Control the menu"],
+        ["ModelCatalogPicker", "loadCatalog / onModelChange / onEffortChange", "Catalog, model capabilities and step limit"],
         ["models", "ModelOption[]", "Available model catalog"],
         ["value", "string", "Selected model ID"],
         ["onChange", "(id) => void", "Model selection callback"],
@@ -1055,7 +1058,7 @@ const en: ShowcaseMessages = {
         ["effort / onEffortChange", "low, medium, high / callback", "Choose effort while thinking is enabled"],
         ["webSearch / onWebSearchChange", "boolean / callback", "Controlled web search switch"],
       ],
-      code: `<ModelPicker\n  onChange={(id) => setModel(id)} />`,
+      code: `<ModelPicker variant="metrics" defaultValue="sonnet" onChange={setModel} />`,
     },
     "diff-view": {
       subtitle: "Unified file diff viewer",
@@ -1436,16 +1439,17 @@ const en: ShowcaseMessages = {
       code: `<AttachmentTray variant="dropzone" accept={[".pdf", ".png"]} onUpload={upload} onChange={setFiles} />`,
     },
     "effort-slider": {
-      subtitle: "Dot-matrix effort slider",
-      desc: "Drag the slider or use the arrow keys to adjust reasoning effort.",
+      subtitle: "Reasoning effort",
+      desc: "Use the arrow keys to change levels or drag the dot slider.",
       props: [
+        ["variant", "\"slider\" | \"segmented\"", "Dot slider or segmented buttons"],
         ["value", "string", "Controlled level id"],
         ["defaultValue", "string", "Initial level id when uncontrolled"],
         ["levels", "EffortLevel[]", "id, label, detail? (default Low / Medium / High / XHigh)"],
         ["onChange", "(id: string, level: EffortLevel) => void", "Fired when the level changes"],
         ["labels", "EffortSliderLabels", "Optional text overrides (English default)"],
       ],
-      code: `<EffortSlider\n  defaultValue="medium"\n  onChange={(id) => setEffort(id)} />`,
+      code: `<EffortSlider variant="segmented" defaultValue="medium" onChange={setEffort} />`,
     },
   },
   demos: {
@@ -4139,9 +4143,12 @@ const zh: ShowcaseMessages = {
       code: `<CostCard monthCost={86.4}\n  todayCost={4.72} budget={100}\n  yesterdayCost={3.91} />`,
     },
     "model-picker": {
-      subtitle: "模型选择器",
-      desc: "搜索模型，用方向键浏览并按 Enter 确认选择。",
+      subtitle: "模型选择与推理",
+      desc: "悬停查看速度、质量、费用与首字延迟，开启扩展思考后调整强度。",
       props: [
+        ["variant", "\"search\" | \"metrics\"", "搜索模式或指标对比"],
+        ["open / onOpenChange", "boolean / callback", "控制面板展开"],
+        ["ModelCatalogPicker", "loadCatalog / onModelChange / onEffortChange", "目录搜索、模型能力、步数上限"],
         ["models", "ModelOption[]", "模型列表"],
         ["value", "string", "当前模型 id"],
         ["onChange", "(id) => void", "切换回调"],
@@ -4149,7 +4156,7 @@ const zh: ShowcaseMessages = {
         ["effort / onEffortChange", "low, medium, high / callback", "思考模式下选择推理强度"],
         ["webSearch / onWebSearchChange", "boolean / callback", "受控联网搜索开关"],
       ],
-      code: `<ModelPicker\n  onChange={(id) => setModel(id)} />`,
+      code: `<ModelPicker variant="metrics" defaultValue="sonnet" onChange={setModel} />`,
     },
     "diff-view": {
       subtitle: "代码差异",
@@ -4530,16 +4537,17 @@ const zh: ShowcaseMessages = {
       code: `<AttachmentTray variant="dropzone" accept={[".pdf", ".png"]} onUpload={upload} onChange={setFiles} />`,
     },
     "effort-slider": {
-      subtitle: "点阵思考强度滑杆",
-      desc: "拖动滑块或按方向键，调整模型的思考强度。",
+      subtitle: "推理强度",
+      desc: "在分段选择器上用方向键切换档位，或在点阵模式下拖动。",
       props: [
+        ["variant", "\"slider\" | \"segmented\"", "点阵滑杆或分段选择"],
         ["value", "string", "受控档位 id"],
         ["defaultValue", "string", "非受控初始档位 id"],
         ["levels", "EffortLevel[]", "id、label、detail?（默认 Low / Medium / High / XHigh）"],
         ["onChange", "(id: string, level: EffortLevel) => void", "档位变化回调"],
         ["labels", "EffortSliderLabels", "可选文案覆盖（默认英文）"],
       ],
-      code: `<EffortSlider\n  defaultValue="medium"\n  onChange={(id) => setEffort(id)} />`,
+      code: `<EffortSlider variant="segmented" defaultValue="medium" onChange={setEffort} />`,
     },
   },
   demos: {

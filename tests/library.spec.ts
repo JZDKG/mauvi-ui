@@ -28,8 +28,8 @@ test("library filters, saves and restores the selection after browsing source", 
   await cards.getByRole("button", { name: "Remove from saved AIAnswer" }).click();
   await expect(page.locator(".lib-empty")).toBeVisible();
   await page.locator(".lib-empty button").click();
-  await page.getByRole("button", { name: "New 16" }).click();
-  await expect(cards).toHaveCount(16);
+  await page.getByRole("button", { name: "New 17" }).click();
+  await expect(cards).toHaveCount(17);
   await expect(cards.locator('a[href="#components/approval-card"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/question-wizard"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/tool-call-card"]')).toHaveCount(1);
@@ -109,6 +109,7 @@ test("AIAnswer stops at the visible text, replays, handles feedback and follow-u
 
 test("model settings remain selected when reopening and respect keyboard dismissal", async ({ page }) => {
   await page.goto(url + "#components/model-picker");
+  await page.locator(".b5-controls select").selectOption("legacy");
   const trigger = page.locator(".mui-mp-trigger");
   await trigger.click();
   await page.getByRole("switch", { name: "Extended thinking" }).click();

@@ -77,7 +77,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `AgentCheckpoints` | 运行检查点：点选回退，后续节点变已放弃分支并长出新分支 |
 | `AgentHandoff` | 任务交接卡：交接目标、上下文清单、文件 chips、未传递提示、接收确认 |
 | `CostCard` | 成本卡：大数字滚动、预算进度条、按模型拆分、与昨日对比 |
-| `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
+| `ModelPicker` | 模型对比、思考与联网开关、目录搜索和能力限制 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
@@ -109,7 +109,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `AgentMetroMap` | 跟踪列车和换乘站，直接在站点中批准或拒绝交接。 |
 | `WebSearchTrail` | 每次查询的来源可单独展开和收起，也可将整组搜索记录折叠为一行摘要 |
 | `AttachmentTray` | 拖放上传、进度、校验和重试，支持草稿预览及文档摘要 |
-| `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
+| `EffortSlider` | 分段推理强度选择、键盘切换和可拖动点阵滑杆 |
 
 ## 用法示例
 

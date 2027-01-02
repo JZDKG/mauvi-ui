@@ -1,4 +1,6 @@
 // @dependency motion (motion/react)
+import { ModelStyles } from "./effort-control.js";
+import { ModelMenu } from "./model-menu.js";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
@@ -13,6 +15,11 @@ export interface ModelOption {
   /** 价格文案，如「$3 / 1M」 */
   price?: string;
   recommended?: boolean;
+  icon?: React.ReactNode;
+  latencyMs?: number;
+  pricePerM?: number;
+  ratings?: { speed: number; quality: number; cost: number };
+  disabled?: boolean;
 }
 
 export interface ModelPickerLabels {
@@ -37,6 +44,16 @@ export interface ModelPickerLabels {
 }
 
 export interface ModelPickerProps {
+  variant?: "search" | "metrics";
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  align?: "start" | "end";
+  side?: "top" | "bottom";
+  defaultThinking?: boolean;
+  defaultWebSearch?: boolean;
+  defaultEffort?: "low" | "medium" | "high";
+  disabled?: boolean;
   models?: ModelOption[];
   /** 受控选中模型 id */
   value?: string;
@@ -97,7 +114,17 @@ interface Row {
   group: string;
 }
 
-export function ModelPicker({
+export function ModelPicker(props: ModelPickerProps) {
+  if (props.variant !== "metrics") return <LegacyModelPicker {...props} />;
+  return (
+    <>
+      <ModelStyles />
+      <ModelMenu {...props} />
+    </>
+  );
+}
+
+function LegacyModelPicker({
   models = DEFAULT_MODELS, value, defaultValue, onChange, labels,
   thinking, onThinkingChange, effort, onEffortChange, webSearch, onWebSearchChange,
 }: ModelPickerProps) {
@@ -660,3 +687,5 @@ const css = `
   .mui-mp-trigger:active,.mui-mp-clear:active,.mui-mp-row:active,.mui-mp-empty-reset:active{transform:none}
 }
 `;
+
+export { ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps } from "./model-catalog.js";
