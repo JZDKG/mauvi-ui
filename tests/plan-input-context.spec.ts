@@ -37,7 +37,7 @@ test("absent or empty context stays hidden until there is a source", async ({ pa
 });
 test("show selected turns and truncation without exposing file contents", async ({ page }) => {
   await mount(page, "PlanInputContext", { context, locale: "zh" }, ["onOpenAttachment"]);
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".mpic").getByRole("button")).toHaveCount(1);
   await page.getByRole("button", { name: "规划依据" }).press("Enter");
   await expect(page.locator(".mpic-label")).toHaveText(["原始目标", "纳入的对话轮次", "附件", "精修记录"]);
   await expect(page.locator(".mpic-value")).toHaveText(["2 · 已截断", "1", "2"]);
@@ -59,7 +59,7 @@ test("remember disclosure state for updates but never transfer it between plans"
   await expect(page.getByText("Updated")).toBeVisible();
   await update(page, { contextId: "two" });
   await expect(page.locator(".mpic-toggle")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".mpic").getByRole("button")).toHaveCount(1);
 });
 test("controlled open, long filenames and turn preview at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
@@ -92,7 +92,7 @@ test("token group removes only with a handler, folded descendants leave tab orde
   await mount(page, "PlanInputContext", { parts }, ["onRemoveItem"]);
   const files = page.getByRole("button", { name: /Files/ });
   await expect(files).toContainText("30.7K");
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".mpic").getByRole("button")).toHaveCount(1);
   await files.press("Enter");
   await page.keyboard.press("Tab");
   const remove = page.getByRole("button", { name: "Remove spec.md" });
@@ -103,7 +103,7 @@ test("token group removes only with a handler, folded descendants leave tab orde
   await update(page, { parts: [{ ...parts[0], items: parts[0].items.slice(1) }] });
   await expect(files).toContainText("21.3K");
   await files.press("Space");
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".mpic").getByRole("button")).toHaveCount(1);
 });
 test("missing callback keeps source groups read-only", async ({ page }) => {
   await mount(page, "PlanInputContext", { parts });
