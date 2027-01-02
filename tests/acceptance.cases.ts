@@ -22,6 +22,8 @@ export interface Action {
   optimistic?: true;
   /** Each change replaces the one before, so the control never locks and only the last answer counts. */
   latest?: true;
+  /** Shows the message of the host's error, by its own design. The host must write it for users. */
+  hostMessage?: true;
   /** Usable without a host: it also edits something local, or its callback is a required prop. */
   alone?: true;
   /** What the user typed or picked. It has to survive a failure. */
@@ -41,6 +43,38 @@ const metro = {
   stations: [{ id: "s", col: 0, row: 0, label: "Start" }, { id: "r", col: 1, row: 1, label: "Ship", status: "waiting" }],
   lines: [{ id: "p", name: "Planner", stations: ["s", "r"], at: "r" }],
 };
+const ticket = { id: "t", title: "Checkout", status: "ready" };
+const result = {
+  ticket,
+  report: { assignmentId: "a", outcome: "ready", resultKind: "final", stepsUsed: 1, toolCalls: 1, activeMs: 1000 },
+  requiresAcceptance: true,
+  acceptanceTarget: { verificationId: "check-12345678", commit: "abcdef012345" },
+};
+const change = {
+  id: "c",
+  title: "Check layout",
+  changeKind: "supplement",
+  status: "pending_confirmation",
+  targetItemId: "a",
+  updatedAt: "v2",
+  proposedItem: { verifyCommand: "npm run lint" },
+};
+const draft = {
+  planId: "p",
+  baseUpdatedAt: "v1",
+  title: "Billing",
+  items: [{ keyId: "a", title: "Read", prompt: "test", dependsOn: [], executorId: "dev", scopeFiles: ["a.ts"] }],
+};
+const dock = { id: "csv", title: "Export", status: "running", items: [{ id: "a", ticketId: "t" }] };
+const live = {
+  mode: "live",
+  planId: "p",
+  title: "Rollout",
+  revision: "r1",
+  status: "running",
+  items: [{ id: "b", title: "Publish", ticketId: "t", overallPhase: "verify_pending", availableActions: { verify: { allowed: true } } }],
+};
+const steps = [{ id: "a", title: "Read" }, { id: "b", title: "Verify" }];
 const checkpoints = ["a", "b", "c"].map((id) => ({ id, label: "Step " + id, timeLabel: "now" }));
 const memory = { id: "m", category: "preference", content: "Likes tea", confidence: 0.9 };
 const proposals = [{ id: "p", text: "Mute the bot" }];
@@ -401,8 +435,8 @@ export const actions: Action[] = [
     claim: button(/Reorder "Task b" \(position 1\)/),
     optimistic: true,
   },
-  { on: "AgentQueue.onPausedChange", props: { jobs: [], workers: [], now: 9000 }, send: button("Pause") },
-  { on: "AgentQueue.onConcurrencyChange", props: { jobs: [], workers: [], now: 9000 }, send: button("Add worker") },
+  { on: "AgentQueue.onPausedChange", props: { jobs: [], workers: [], now: 9000 }, send: button("Pause the queue") },
+  { on: "AgentQueue.onConcurrencyChange", props: { jobs: [], workers: [], now: 9000 }, send: button("One worker more") },
   {
     on: "AutonomyDial.onLevelChange",
     props: {},
@@ -451,6 +485,68 @@ export const actions: Action[] = [
     claim: button(/Send mail: always asks/),
     optimistic: true,
   },
+  { on: "AgentPlan.onRun", props: { mode: "plan", steps }, send: button("Run plan") },
+  {
+    on: "AgentPlan.onRetry",
+    props: { mode: "plan", status: "done", steps: [{ ...steps[0], status: "failed" }] },
+    send: button(/Retry/),
+  },
+  {
+    on: "PlanChanges.onAction",
+    props: { plan: { id: "p", items: [{ id: "a", title: "Page", dependsOn: [] }], changes: [change] } },
+    send: (page) => page.locator("article button").last(),
+  },
+  { on: "PlanDockTray.onPause", props: { plan: dock }, send: button(/Pause/), hostMessage: true },
+  { on: "PlanDockTray.onResume", props: { plan: { ...dock, status: "paused" } }, send: button(/Resume/), hostMessage: true },
+  { on: "PlanDraftEditor.onRun", props: { steps }, send: button("Run plan") },
+  {
+    on: "PlanDraftEditor.onRetry",
+    props: { status: "done", steps: [{ ...steps[0], status: "failed" }] },
+    send: button(/Retry/),
+  },
+  { on: "PlanWorkbench.onRun", props: { mode: "plan", steps }, send: button("Run plan") },
+  { on: "PlanDraftEditor.onConfirm", props: { draft }, send: button(/Confirm and run/), hostMessage: true },
+  {
+    on: "PlanWorkbench.onAction",
+    props: live,
+    open: async (page) => {
+      await click("Verify")(page);
+      await page.getByLabel("Verification command").fill("npm test");
+    },
+    send: button("Confirm Verify"),
+    hostMessage: true,
+  },
+  {
+    on: "ResearchTaskSettings.onSubmit",
+    props: {
+      workspace: "demo",
+      executors: [{ id: "builtin", label: "Internal" }],
+      models: [{ id: "one", label: "First", efforts: ["low"] }],
+      defaultValue: { enabled: true, text: "Test", verifyCommand: "npm test", brief: {} },
+    },
+    send: (page) => page.locator("button[type=submit]"),
+    claim: text("Submitted"),
+  },
+  {
+    on: "RetryTaskForm.onSubmit",
+    props: {
+      title: "Verify checkout",
+      route: { kind: "plan_item", planId: "p", itemId: "i", threadId: "t", ticketId: "k" },
+      initialExecutorId: "codex",
+      executors: [{ id: "codex", label: "Codex", available: true, enabled: true }],
+    },
+    open: click("Retry"),
+    send: button("Confirm retry"),
+    claim: text("Submitted"),
+    hostMessage: true,
+  },
+  {
+    on: "TicketResultPanel.onAccept",
+    props: result,
+    send: button(/Accept result/),
+    claim: text("Result accepted"),
+    next: { ticket: { ...ticket, id: "other" } },
+  },
 ];
 
 /** Requests whose receipt has its own shape or timing. Their tests live in these files. */
@@ -463,6 +559,8 @@ export const elsewhere: Record<string, string> = {
   "AutonomyDial.onChange": "permissions.spec.ts",
   "ChatComposer.onSend": "acceptance.spec.ts",
   "ChatComposer.onSubmitPrompt": "acceptance.spec.ts",
+  "PlanDraftEditor.onRefine": "plan-draft-editor.spec.ts",
+  "PlanDraftEditor.onSave": "plan-draft-editor.spec.ts",
   "WorkspacePicker.onChange": "workspace.spec.ts",
 };
 
@@ -472,12 +570,13 @@ export const elsewhere: Record<string, string> = {
  */
 export const notices: Record<string, string[]> = {
   "Opening, folding, selecting or switching a view. Only the display changes.": [
-    "AgentInbox.onViewChange", "AgentMetroMap.onSelect", "AgentQueue.onOpenChange", "AgentTree.onCollapsedChange",
-    "AgentTree.onSelect", "AgentTree.onToggle", "ArtifactPreview.onExpandChange", "ArtifactPreview.onTabChange",
-    "ArtifactPreview.onVersionChange", "BrowserPreview.onReplay", "BrowserPreview.onStepChange",
-    "CommandMenu.onClose", "CommandMenu.onOpenChange", "FileTree.onSelect", "MessageActions.onVersionChange",
-    "ModelPicker.onOpenChange", "NotificationStack.onDismiss", "PlanExploration.onOpenChange",
-    "PlanInputContext.onOpenChange", "QuestionStepper.onAdvance", "QuestionStepper.onMove",
+    "AgentInbox.onViewChange", "AgentMetroMap.onSelect", "AgentQueue.onOpenChange", "AgentQueue.onSelect",
+    "AgentTree.onCollapsedChange", "AgentTree.onSelect", "AgentTree.onToggle", "ArtifactPreview.onExpandChange",
+    "ArtifactPreview.onTabChange", "ArtifactPreview.onVersionChange", "BrowserPreview.onReplay",
+    "BrowserPreview.onStepChange", "CommandMenu.onClose", "CommandMenu.onOpenChange", "FileTree.onSelect",
+    "MessageActions.onVersionChange", "ModelPicker.onOpenChange", "NotificationStack.onDismiss",
+    "PlanDockTray.onOpenChange", "PlanExploration.onOpenChange", "PlanInputContext.onOpenChange",
+    "PlanWorkbench.onSelectTicket", "QuestionStepper.onAdvance", "QuestionStepper.onMove",
     "SegmentedControl.onChange", "SessionGrants.onOpenChange", "SessionSidebar.onQueryChange",
     "SessionSidebar.onSelect", "TableBlock.onSelectionChange", "ToolCallCard.onOpenChange",
     "ToolCallGroup.onOpenChange", "TraceWaterfall.onCollapsedChange", "TraceWaterfall.onOpenChange",
@@ -485,27 +584,34 @@ export const notices: Record<string, string[]> = {
     "WorkspacePicker.onSelect",
   ],
   "A draft or a choice the user can still change. It takes effect with a later send or submit.": [
-    "AgentPlan.onChange", "ApprovalCard.onEdit", "AttachmentTray.onChange", "ChatComposer.onApprovalChange",
-    "ChatComposer.onAppsChange", "ChatComposer.onAttach", "ChatComposer.onFolderChange", "ChatComposer.onModelChange",
-    "ChatComposer.onPlanChange", "ChatComposer.onVoiceInput", "ComposerCommands.onChange", "EffortSlider.onChange",
+    "AgentPlan.onCancel", "AgentPlan.onChange", "ApprovalCard.onEdit", "AttachmentTray.onChange",
+    "ChatComposer.onApprovalChange", "ChatComposer.onAppsChange", "ChatComposer.onAttach",
+    "ChatComposer.onFolderChange", "ChatComposer.onModelChange", "ChatComposer.onPlanChange",
+    "ChatComposer.onVoiceInput", "ComposerCommands.onChange", "EffortSlider.onChange",
     "ModelCatalogPicker.onEffortChange", "ModelCatalogPicker.onMaxStepsChange", "ModelCatalogPicker.onModelChange",
     "ModelPicker.onChange", "ModelPicker.onEffortChange", "ModelPicker.onThinkingChange",
-    "ModelPicker.onWebSearchChange", "PermissionRequest.onScopeChange", "PlanInputContext.onRemoveItem",
-    "PromptEditor.onChange", "PromptEditor.onVariablesChange", "QuestionWizard.onCancel", "QuestionWizard.onSkip",
-    "RunControls.onModeChange", "RunControls.onPermissionChange", "TableBlock.onRowsChange", "VoiceWaveform.onClear",
-    "VoiceWaveform.onReplay", "VoiceWaveform.onToggle", "VoiceWaveform.onTranscriptChange", "WizardOptions.onSelect",
-    "WorkspacePicker.onCancel",
+    "ModelPicker.onWebSearchChange", "PermissionRequest.onScopeChange", "PlanDraftEditor.onCancel",
+    "PlanDraftEditor.onChange", "PlanDraftEditor.onDraftChange", "PlanInputContext.onRemoveItem",
+    "PlanWorkbench.onCancel", "PlanWorkbench.onChange", "PromptEditor.onChange", "PromptEditor.onVariablesChange",
+    "QuestionWizard.onCancel", "QuestionWizard.onSkip", "ResearchTaskSettings.onChange", "RetryTaskForm.onCancel",
+    "RetryTaskForm.onDraftChange", "RunControls.onModeChange", "RunControls.onPermissionChange",
+    "TableBlock.onRowsChange", "VoiceWaveform.onClear", "VoiceWaveform.onReplay", "VoiceWaveform.onToggle",
+    "VoiceWaveform.onTranscriptChange", "WizardOptions.onSelect", "WorkspacePicker.onCancel",
   ],
   "Hands over to another part of the app, which shows the outcome. Nothing is claimed here.": [
     "AIAnswer.onFollowUp", "ArtifactPreview.onDownload", "BriefingDigest.onOpenItem", "ChatComposer.onLearnMore",
     "CitationSources.onSourceClick", "CommandMenu.onRun", "ComposerCommands.onPlan", "EmptyState.onAction",
-    "MessageActions.onShare", "ModelCatalogPicker.onSetup", "NotificationStack.onAction",
-    "PlanInputContext.onOpenAttachment",
+    "MessageActions.onShare", "ModelCatalogPicker.onSetup", "NotificationStack.onAction", "PlanDockTray.onOpen",
+    "PlanDockTray.onOpenAll", "PlanDockTray.onOpenPlanPanel", "PlanInputContext.onOpenAttachment",
+    "ResearchTaskSettings.onChooseWorkspace",
   ],
   "Reports something the component has already finished by itself.": [
     "AgentSteering.onInteract", "AgentSteering.onPresenceChange", "ApprovalCard.onExpire", "ArtifactPreview.onCopy",
     "CodeBlock.onCopy", "DiffView.onCopy", "InterruptedPanel.onChanged", "MessageActions.onRegeneratingChange",
     "PlanExploration.onDone", "ReasoningSummary.onInteract", "SessionGrants.onChanged", "StreamingText.onDone",
-    "TableBlock.onCopy",
+    "TableBlock.onCopy", "TicketResultPanel.onChanged",
+  ],
+  "Asks the host for fresh data. The component shows the `loading` and `error` it is given.": [
+    "RetryTaskForm.onRefresh", "SessionSidebar.onLoadMore", "SessionSidebar.onRetry", "SessionSidebar.onSearch",
   ],
 };

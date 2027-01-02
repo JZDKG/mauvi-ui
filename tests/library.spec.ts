@@ -28,8 +28,8 @@ test("library filters, saves and restores the selection after browsing source", 
   await cards.getByRole("button", { name: "Remove from saved AIAnswer" }).click();
   await expect(page.locator(".lib-empty")).toBeVisible();
   await page.locator(".lib-empty button").click();
-  await page.getByRole("button", { name: "New 22" }).click();
-  await expect(cards).toHaveCount(22);
+  await page.getByRole("button", { name: "New 28" }).click();
+  await expect(cards).toHaveCount(28);
   await expect(cards.locator('a[href="#components/approval-card"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/question-wizard"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/tool-call-card"]')).toHaveCount(1);
@@ -44,7 +44,10 @@ test("mobile drawer, keyboard search, source copy, preview settings and full res
   await page.locator(".lib-expand").click();
   await page.getByRole("dialog").getByText("AgentInbox", { exact: true }).click();
   await expect(page.locator(".mui-ai-board")).toBeVisible();
-  await page.getByRole("button", { name: "List", exact: true }).click();
+  const list = page.getByRole("radio", { name: "List", exact: true });
+  await list.click();
+  await expect(list).toBeChecked();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(page.locator(".mui-ai-list-inner")).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("searchbox").fill("thinking-loader");

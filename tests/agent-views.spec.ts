@@ -155,8 +155,8 @@ test("queue roving focus, actions, rate limits and worker count", async ({ page 
   await expect(page.locator(".jq-job>i")).toHaveAttribute("style", /20%/);
   await update(page, { now: 6000 });
   await expect(page.locator(".jq-job>i")).toHaveAttribute("style", /20%/);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.getByRole("button", { name: "Add worker" }).click();
+  await page.getByRole("button", { name: "Pause the queue", exact: true }).click();
+  await page.getByRole("button", { name: "One worker more" }).click();
   await job.press("End");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Move to front" }).click();

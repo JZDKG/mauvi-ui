@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mount, update } from "./helpers";
+import { fixture, mount, scrollGap, scrollThenChange, update } from "./helpers";
 
 const tools = {
   id: "group",
@@ -91,6 +91,63 @@ test("reading history pauses auto-follow, End resumes, missing handlers never au
   await expect(page.getByRole("button", { name: /Approve/ })).toHaveCount(0);
   await scroll.press("End");
   await expect(page.getByText("Approval pending · Publish?")).toBeInViewport();
+  await expect(page.locator(".mtt-jump")).toHaveCount(0);
+});
+
+test("content that renders before the scroll event respects where the user scrolled", async ({ page }) => {
+  const turns = Array.from({ length: 9 }, (_, seq) => ({ ...turn, id: String(seq), seq }));
+  const last = (id: string, seq: number) => ({ ...turn, id, seq });
+  await mount(page, "ThreadTranscript", { turns, maxHeight: 210 });
+  const scroll = page.locator(".mtt-scroll");
+  const top = () => scroll.evaluate((n) => n.scrollTop);
+  const jump = page.getByRole("button", { name: /Jump/ });
+  await expect.poll(top).toBeGreaterThan(300);
+  await expect.poll(() => scrollGap(scroll)).toBeLessThanOrEqual(1);
+
+  await scrollThenChange(scroll, 5, { turns: [...turns, last("a", 9)] });
+  expect(await top()).toBe(5);
+  await expect(jump).toBeVisible();
+  await scrollThenChange(scroll, 1e6, { turns: [...turns, last("a", 9), last("b", 10)] });
+  expect(await scrollGap(scroll)).toBeLessThanOrEqual(1);
+  await expect(jump).toHaveCount(0);
+
+  // A disclosure changes the height without new turns, which only the resize observer sees.
+  await scrollThenChange(scroll, 5, ".mtt-head");
+  await expect(page.locator(".mtt-head").first()).toHaveAttribute("aria-expanded", "true");
+  expect(await top()).toBe(5);
+  await expect(jump).toBeVisible();
+});
+
+test("an approval that folds while its reply streams in keeps following", async ({ page }) => {
+  await fixture(page);
+  await page.evaluate((turn) => {
+    const view = (status: string, ...rest: object[]) => [
+      ...Array.from({ length: 6 }, (_, seq) => ({ ...turn, id: String(seq), seq })),
+      {
+        id: "last",
+        seq: 9,
+        parts: [
+          { kind: "approval", id: "q", seq: 1, request: { title: "Publish?", status, onDecision() {} } },
+          ...rest,
+        ],
+      },
+    ];
+    window.mount("ThreadTranscript", { turns: view("pending"), maxHeight: 210 }, []);
+    const reply = (text: string) => view("approved", { kind: "text", id: "reply", seq: 2, text });
+    const approve = async () => {
+      // The card measures its folded height in this commit, which clamps scrollTop for a moment.
+      window.update({ turns: reply("Done.") });
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      window.update({ turns: reply("Done. ".repeat(200)) });
+    };
+    window.addEventListener("finish", approve, { once: true });
+  }, turn);
+  const scroll = page.locator(".mtt-scroll");
+  await expect(page.getByRole("button", { name: /Approve/ })).toBeVisible();
+  await expect.poll(() => scrollGap(scroll)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish")));
+  await expect(scroll).toContainText("Done. Done.");
+  await expect.poll(() => scrollGap(scroll)).toBeLessThanOrEqual(1);
   await expect(page.locator(".mtt-jump")).toHaveCount(0);
 });
 

@@ -62,3 +62,37 @@ final result: passed
 ## D2 · PlanInputContext
 
 规划依据默认折叠，按需显示原始目标、对话、附件和精修记录。以 Context Window 的前三组来源为对照，三种显示条件共 678 对采样帧零像素差异。数字滚动只核对更新前后，业务扩展另测。见 [核验说明](PLAN-INPUT-CONTEXT-QA.zh-CN.md) 和 [逐帧记录](PLAN-INPUT-CONTEXT-FRAMES.csv)。
+
+## D3 · PlanDraftEditor
+
+Agent Plan Clean 的五步计划覆盖拖动、键盘编辑、增删、运行、失败重试和完成。三种条件共 1,986 对采样帧，逐通道和所采集的 DOM、SVG、动效参数均无差异。Mauvi 草稿的依赖、版本冲突和精修建议单独验收。见 [核验说明](PLAN-DRAFT-EDITOR-QA.zh-CN.md) 和 [逐帧记录](PLAN-DRAFT-EDITOR-FRAMES.csv)。
+
+## D4 · AgentPlan / PlanWorkbench
+
+两个入口各自挂载对照 Agent Plan Clean 的 31 种状态，明暗桌面和浅色窄屏合计 3,972 对帧。单任务只读清单和执行看板另测 678 对状态图标。所有采样的逐通道差值均为零。业务界面由宿主控制，单独验收授权、版本、执行器、依赖、冲突与验收目标。[方法与范围](PLAN-VIEWS-QA.zh-CN.md)。
+
+## D5 · PlanDockTray
+
+任务弹层在浅色、深色和窄屏的 29 个交互段共对照 1,671 对帧，像素及采集字段一致。输入框上方的单计划托盘单独验证 Run Controls 的入场动效和外框，69 个取样点的位移、透明度与模糊一致。业务验收覆盖任务定位、审批优先、等待验收、工单回退和只暂停后续派发。[采样方法与边界](PLAN-DOCK-TRAY-QA.zh-CN.md)。
+
+## D6 · PlanChanges
+
+英文时间轴在桌面明暗和窄屏浅色的 14 个片段共对照 1,122 对采样帧。像素、采集字段、SVG 和动画参数一致。变更与交接另按 Mauvi 的规则验证版本、依赖、回执与过期请求。[验收步骤与测量范围](PLAN-CHANGES-QA.zh-CN.md) · [逐帧结果](PLAN-CHANGES-FRAMES.csv)
+
+## D7 · ResearchTaskSettings
+
+- 用 Affect UI 的 Select、Switch、Text Field 分别对照浅色、深色和窄屏。修正表单控件字体继承与开关键盘焦点轮廓。828 对帧的像素、采集的 DOM 字段、SVG 和动效参数无差异。
+- 组合表单根据 Mauvi 新建任务规则验收。外部开发执行器省略内置模型参数，显式零次返工和继承默认值分别处理。详见[验收说明](RESEARCH-TASK-SETTINGS-QA.zh-CN.md)和[逐帧记录](RESEARCH-TASK-SETTINGS-FRAMES.csv)。
+
+## E1 · AgentQueue / AgentInbox / SessionSidebar
+
+- 按 Affect UI 演示修正队列状态脉冲、深色图标、收件箱布局切换和分页。上述三处的 722 对采样帧中，像素、采集字段、SVG 和动画参数均无差异。
+- 七种任务状态、跨页定位、游标重试、会话全文搜索及加载更多按 Mauvi 规则另验。详见[验收说明](COLLECTIONS-QA.zh-CN.md)及[逐帧记录](COLLECTIONS-FRAMES.csv)。
+
+## E2 · RetryTaskForm
+
+See [the interaction audit](RETRY-TASK-FORM-QA.zh-CN.md) and [frame data](RETRY-TASK-FORM-FRAMES.csv). Compare Select, Text Area and Button in isolation, including a full redraw of button SVGs on both sides. Test the inline workflow separately for draft recovery, unavailable executors, version conflicts and replay of an unacknowledged submission. The local demo has no connection to Mauvi Agent.
+
+## E3 · TicketResultPanel
+
+The [result panel audit](TICKET-RESULT-PANEL-QA.zh-CN.md) records 333 frame pairs for the Review Center heading, approval action and receipt. [Frame data](TICKET-RESULT-PANEL-FRAMES.csv) covers geometry, computed styles, SVG attributes, keyframes and color differences. Separate workflow tests exercise version changes, duplicate submission, cancellation and stale responses.

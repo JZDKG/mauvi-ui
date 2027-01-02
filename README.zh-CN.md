@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**63 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**69 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -75,7 +75,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
 | `AgentTree` | 跟踪并行分支和累计费用，在卡片上审批、拒绝或重试。 |
 | `TraceWaterfall` | 在实时时间轴中查看并行调用、词元用量、错误和最慢步骤。 |
-| `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
+| `AgentPlan` | 用键盘或拖柄编辑计划、跟踪执行与重试，或通过只读清单展示单任务进度。 |
 | `ChatComposer` | 输入任务，选择审批权限和模型，关联应用或工作目录。 |
 | `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
 | `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
@@ -89,6 +89,12 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `TicketResultPanel` | 分别展示执行结果与人工验收，绑定核验版本和提交记录。 |
+| `RetryTaskForm` | 行内重试计划项或独立任务，保留失败草稿，核对证据版本。 |
+| `ResearchTaskSettings` | 设置研发任务、验证命令、执行器、模型和返工上限。 |
+| `PlanChanges` | 对照计划与实际工期、费用和依赖，审阅变更和交接。 |
+| `PlanDockTray` | 输入框上方的计划进度、任务定位、暂停与恢复派发、后台任务弹层。 |
+| `PlanDraftEditor` | 编辑、排序和重试计划步骤，在草稿中处理依赖、外部更新和精修建议。 |
 | `PlanInputContext` | 按需查看原始目标、对话、附件和精修记录，标出截断内容。 |
 | `PlanExploration` | 展开规划记录与来源，查看任务、证据、问答及暂停后的实际用时。 |
 | `ThreadTranscript` | 完整对话记录，支持并行工具、流式回答、审批、上下文压缩与追加回执。 |
@@ -110,7 +116,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `SandboxCard` | 沙箱执行环境：容器状态点、CPU/内存动态进度条与运行时长、文件 `+/-` 变更徽标、流式终端片段、停止/重启 |
 | `PromptEditor` | 提示词编辑：`{{variable}}` 多色胶囊高亮、变量示例值侧栏与预览实时替换、行级红绿版本对比、字数/token 估算 |
 | `QuestionWizard` | 多问题提问向导：进度点、分步滑动、编号选项与键盘 1–9、自由回答行、确认汇总页、提交后折叠摘要 |
-| `PlanWorkbench` | 带依赖的计划工作台：整像素对齐的依赖连线、状态胶囊、琥珀色冲突文件标签、分状态操作按钮、暂停派发开关、布局动画 |
+| `PlanWorkbench` | 按宿主状态展示任务依赖、执行器、验证证据、验收与合并，保留经典依赖图。 |
 | `VerificationReport` | 验收检查报告：动画通过/失败环、依次入场的可展开检查项（输出详情）、失败分类标签、截图证据、带运行中状态的重新运行、归档证据 |
 | `DiffAnnotation` | 行内 diff 评审：绿/红行高亮、悬停 + 添加批注、修复/疑问/细节输入框、行下批注线程、可折叠文件、「提交返工」底栏 |
 | `BriefingDigest` | 待处理简报摘要：决策/审批顶栏计数、每日打扰配额进度条、免打扰时段标签、P1 置顶事项行与可回滚标记、带 Motion 退出的策略调优建议卡 |
@@ -183,27 +189,38 @@ export function Example({ runId }: { runId: string }) {
 | --- | --- |
 | 返回 Promise | 忙碌，结束前忽略重复点击 |
 | 返回 `true`，或 Promise 成功完成 | 完成 |
-| 返回 `false` 或 `"rejected"`、抛错、Promise 被拒绝 | 失败。输入保留，可以重试，不显示你的错误原文 |
+| 返回 `false` 或 `"rejected"`、抛错、Promise 被拒绝 | 失败。输入保留，可以重试 |
 | 同步执行且没有返回值，或返回 `"unknown"` | “等待确认…”，直到你更新对应的属性 |
 | 没有传 | 控件不可用 |
 
 - 适用于审批、授权、删除、提交、交接、回滚和密钥。多数情况下把请求的 Promise 返回即可：`onDecide={(id, action) => api.decide(id, action)}`。
 - 移动卡片、评分、排序、开关这类容易撤回的操作会立即显示结果，返回 `false` 或拒绝时退回原状。没传回调时只在本地生效。
+- 后端的错误原文可能含有敏感信息，所以不显示。例外是 `RetryTaskForm`、`PlanDockTray`、`PlanDraftEditor`、实时模式的 `PlanWorkbench` 和 `SessionSidebar` 的搜索：它们会显示你抛出或传入的错误信息，请写成给用户看的话。
+- `ResearchTaskSettings` 和 `RetryTaskForm` 没有能结束等待的属性，所以会保留草稿并允许再次提交。
 - 展开、选择、编辑草稿只是通知，返回值会被忽略。
 - 支持 `labels` 的组件用 `actionFailed` 和 `awaitingConfirmation` 设置这两条提示。
 
-**与 0.1.1 的不同：** 过去在 `DecisionInbox`、`AgentActivityLog`、`AgentHandoff`、`AgentCheckpoints`、`AgentMemory`、`AgentQueue`、`QuestionWizard`、`InterruptedPanel`、`VerificationReport`、`DiffAnnotation`、`McpServerCard`、`BriefingDigest` 和 `SessionSidebar` 中，没有返回值会被当作成功。现在请返回 Promise 或 `true`，或者更新属性。`ApprovalCard` 和 `PermissionRequest` 没有回调时不再自行作出决定。`ContextUsage` 不再编造压缩后的数字，请传入新的 `segments`；标签 `compressedTargetsDone`、`compressedFallbackDone`、`summaryLabel` 换成了 `compressed`。
+**与 0.1.1 的不同：** 过去在 `DecisionInbox`、`AgentActivityLog`、`AgentHandoff`、`AgentCheckpoints`、`AgentMemory`、`AgentQueue`、`QuestionWizard`、`InterruptedPanel`、`VerificationReport`、`DiffAnnotation`、`McpServerCard`、`BriefingDigest`、`SessionSidebar`、`TicketResultPanel`、`RetryTaskForm` 和 `ResearchTaskSettings` 中，没有返回值会被当作成功。现在请返回 Promise 或 `true`，或者更新属性。`ApprovalCard` 和 `PermissionRequest` 没有回调时不再自行作出决定。`ContextUsage` 不再编造压缩后的数字，请传入新的 `segments`；标签 `compressedTargetsDone`、`compressedFallbackDone`、`summaryLabel` 换成了 `compressed`。
 
 ### 各组件说明
 
 - 给 SessionGrants 传入稳定的 `threadId` 和当前授权清单。宿主负责获取记录、按 `grantKey` 撤销，失败时返回 false 或抛错，成功后通过 `onChanged` 刷新。省略 `onRevoke` 时只读。
 - 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
 - ApprovalCard、PermissionRequest、SessionGrants 和 AgentMetroMap 的审批站点，在宿主更新 `status`、`decision`、`grants` 或 `lines` 后结束等待。
+- AgentQueue 的 `mode="history"` 支持七种任务状态、详情、条数切换与跨页定位。可传本地 `items` 或支持取消的 `loadPage(query, signal)` 获取游标分页。
+- AgentInbox 的 `allStates` 和 `pageSize` 启用七种状态和分页。SessionSidebar 的 `browse` 开启需要处理和全文筛选，本地读取 `searchText`，远程可传 `onSearch` 和 `onLoadMore`。
 - AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
 - AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
+- AgentPlan 与 PlanWorkbench 的 `mode="plan"` 使用同一计划卡。AgentPlan 的 `mode="progress"` 接收 `steps={progress.steps}`，只读模式不会触发编辑操作。PlanWorkbench 的 `mode="live"` 传入宿主快照和 `onAction`，每一项通过 `availableActions` 明确授权。未指定模式时保留原调用方式。
+- TicketResultPanel 传 `requiresAcceptance` 和 `acceptanceTarget` 开启验收。宿主在 `onAccept(ticketId, target, signal)` 中校验完整目标，409 时通过 `onChanged` 刷新。
+- RetryTaskForm 通过 `onSubmit(request, signal)` 提交执行器与反馈。传入 `evidence` 后反馈必填，409 冲突需刷新后手动确认新版本。
+- ResearchTaskSettings 传 `workspace`、`executors`、`models` 和 `onSubmit`。外部开发执行器接管模型、推理强度和步数。自动返工上限留空跟随默认，0 表示禁止返工。
+- PlanChanges 传 `mode="actual"`、`steps` 和毫秒时间 `now` 展示进度。传 `plan` 和 `onAction` 审阅变更与交接。宿主校验变更版本并返回最新快照。
+- PlanDockTray 传 `plan` 和可选的 `tickets`，用 `onOpenPlanPanel` 定位对应任务。暂停仅影响后续派发。传 `mode="tasks"` 和 `tasks` 可显示后台任务弹层。
+- PlanDraftEditor 传 `steps` 与 `onChange`，也可用 `defaultSteps`。业务模式传 `draft` 最新快照，`onSave` 返回新版本，`onConfirm` 使用该版本。宿主负责版本校验与存储，精修建议需显式应用。
 - PlanInputContext 传 `context={plan.inputContext}`，以 `contextId={plan.id}` 隔离计划。默认折叠，空记录隐藏。独立使用 `parts` 可展示词元数，提供 `onRemoveItem` 后由宿主更新文件列表。
 - PlanExploration 传 `steps` 播放搜索与阅读过程，或传 `exploration` 和同 ID 的 `run` 显示真实进度。等待回答时计时冻结，恢复由宿主更新 `progress.pausedMs`。单独显示状态可使用 `PlanRunStatusBar`。
 - ThreadTranscript 接收完整轮次快照，每轮及轮内事件按 `seq`、`id` 排序。同 ID 采用最高 `revision`，同版本取最后一条。传 `threadId` 隔离会话。审批由宿主传 `request.onDecision` 和受控 `status`。

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { events, mount, update } from "./helpers";
+import { events, mount, scrollGap, scrollThenChange, update } from "./helpers";
 const at = (n: number) => new Date(1700000000000 + 1000 * n).toISOString();
 const progress = { phase: "writing", written: 1, total: 3, pausedMs: 4000 };
 const run = { id: "r", threadId: "a", status: "running", progress, createdAt: at(0), updatedAt: at(12) };
@@ -171,4 +171,29 @@ test("retains the scroll position while the user reads an earlier file", async (
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(20);
   await update(page, { exploration: { ...exploration, steps: [...steps, step] } });
   expect(await list.evaluate((el) => el.scrollTop)).toBe(20);
+});
+test("a step that renders before the scroll event respects where the user scrolled", async ({ page }) => {
+  const steps = Array.from({ length: 18 }, (_, i) => ({ ...step, id: String(i), path: i + ".ts" }));
+  await mount(page, "PlanExploration", { run, exploration: { ...exploration, steps }, maxHeight: 110 });
+  const list = page.locator(".mpe-list");
+  await expect.poll(() => scrollGap(list)).toBeLessThanOrEqual(1);
+  const scrollThenAdd = (top: number, count: number) => {
+    const added = Array.from({ length: count }, (_, i) => ({ ...step, id: "new" + i }));
+    return scrollThenChange(list, top, { exploration: { ...exploration, steps: [...steps, ...added] } });
+  };
+  await scrollThenAdd(20, 1);
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(20);
+  // Still short of the end, although past where it was before these steps arrived.
+  const more = steps.map((s) => ({ ...s, id: "more" + s.id }));
+  await update(page, { exploration: { ...exploration, steps: [...steps, ...more] } });
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(20);
+  await scrollThenAdd(1600, 20);
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(1600);
+  await scrollThenAdd(1e6, 21);
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
+  // Dropping steps clamps scrollTop, which is not the user scrolling away.
+  await update(page, { exploration: { ...exploration, steps: steps.slice(0, 9) } });
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
+  await update(page, { exploration: { ...exploration, steps } });
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
 });

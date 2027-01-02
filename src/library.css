@@ -322,3 +322,18 @@ html:has(.lib-drawer[open]) { overflow: hidden; }
 .mpic-controls{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
 .mpic-controls :is(button,select){max-width:100%;cursor:pointer;border:1px solid var(--mui-border);border-radius:8px;font:13px/20px var(--mui-font);padding:5px 10px;color:var(--mui-text);background:var(--mui-bg)}
 .mpic-controls :is(button,select):hover{background:var(--mui-surface-2)}
+.lib-detail #plan-draft-editor .panel[data-agent-tones=reference]{background:#fafafa}
+[data-theme=dark] .lib-detail #plan-draft-editor .panel[data-agent-tones=reference]{background:#1f1f21}
+.lib-detail #plan-draft-editor .panel:not([hidden]){padding-inline:15px}
+.mpde-demo{display:grid;align-content:start;grid-template-columns:minmax(0,1fr);gap:18px;width:100%;max-width:440px;margin:auto}
+.lib-detail :is(#agent-plan,#plan-workbench,#plan-dock-tray) .panel[data-agent-tones=reference]{background:#fafafa}
+[data-theme=dark] .lib-detail :is(#agent-plan,#plan-workbench,#plan-dock-tray) .panel[data-agent-tones=reference]{background:#1f1f21}
+.lib-detail :is(#agent-plan,#plan-workbench,#plan-dock-tray) .panel:not([hidden]){padding-inline:15px}
+.mpde-demo-content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.mpdt-demo{width:100%;min-width:0;overflow-wrap:anywhere}
+.mpdt-example{min-width:0;min-height:440px}
+.mpdt-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:48px;padding:0 10px 0 14px;background:var(--mui-panel);border-radius:10px;box-shadow:0 0 0 .5px var(--mui-border),0 1px 2px #0001}
+.mpdt-bar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--mui-muted)}
+.mpdt-example>[role=status]{display:block;margin-top:366px;font-size:12px;color:var(--mui-muted);text-align:center}
+.mpdt-demo .mpdt__panel{max-width:calc(100cqw - 20px)}
+.mpdt-example{container-type:inline-size}

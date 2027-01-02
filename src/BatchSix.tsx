@@ -23,6 +23,7 @@ import "./batch-six.css";
 
 const QuestionDemo = lazy(() => import("./QuestionDemo"));
 const QuestionWizard = lazy(() => import("./components/QuestionWizard").then((m) => ({ default: m.QuestionWizard })));
+const PlanDemo = lazy(() => import("./PlanDemo"));
 const PlanWorkbench = lazy(() => import("./components/PlanWorkbench").then((m) => ({ default: m.PlanWorkbench })));
 const VerificationReport = lazy(() => import("./components/VerificationReport").then((m) => ({ default: m.VerificationReport })));
 const DiffAnnotation = lazy(() => import("./components/DiffAnnotation").then((m) => ({ default: m.DiffAnnotation })));
@@ -73,7 +74,7 @@ function VerificationReportDemo() {
       <VerificationReport
         checks={checks}
         onRerun={rerun}
-        onArchiveEvidence={() => undefined}
+        onArchiveEvidence={() => true}
         labels={t.componentLabels.verificationReport}
       />
       <p className="demo-hint">{d.rerunNote}</p>
@@ -92,6 +93,7 @@ function DiffAnnotationDemo() {
     seq.current += 1;
     setSent(false);
     setNotes((list) => [...list, { id: `demo-${seq.current}`, file, lineIndex, kind, text }]);
+    return true;
   };
 
   return (
@@ -100,7 +102,10 @@ function DiffAnnotationDemo() {
         files={d.files}
         annotations={notes}
         onAddAnnotation={add}
-        onSubmitRework={() => setSent(true)}
+        onSubmitRework={() => {
+          setSent(true);
+          return true;
+        }}
         labels={t.componentLabels.diffAnnotation}
       />
       <p className="demo-hint" role="status">{sent ? d.submittedNote : d.hint}</p>
@@ -170,9 +175,11 @@ function BriefingDigestDemo() {
 }
 
 function SessionSidebarDemo() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const d = t.demos.sessionSidebar;
-  const [sessions, setSessions] = useState<SessionItem[]>(d.sessions);
+  const [sessions, setSessions] = useState<SessionItem[]>(() => d.sessions.map((item,i) => ({
+    ...item, searchText: i===0 ? (locale==="zh"?"验证登录表单的键盘导航":"Verify keyboard navigation for sign in") : item.project,
+  })));
   const [activeId, setActiveId] = useState<string>(d.sessions[0]?.id ?? "");
   const [groupBy, setGroupBy] = useState<SessionGroupBy>("project");
   const [query, setQuery] = useState("");
@@ -207,6 +214,7 @@ function SessionSidebarDemo() {
       <div className="ss-frame">
         <div className="ss-frame-rail">
           <SessionSidebar
+            browse locale={locale} pageSize={4}
             sessions={sessions}
             groupBy={groupBy}
             activeId={activeSession?.id}
@@ -399,6 +407,7 @@ function McpServerCardDemo() {
     );
     const found = servers.find((s) => s.id === id);
     if (found) setNote(d.noteSecret(found.name, secretName));
+    return true;
   };
 
   const handleTest = (id: string) =>
@@ -535,7 +544,7 @@ export function BatchSix({ Section, wizardView }: {
               variant="decision"
               title={t.demos.questionWizard.title}
               questions={t.demos.questionWizard.questions}
-              onSubmit={() => undefined}
+              onSubmit={() => true}
               labels={t.componentLabels.questionWizard}
             />
           )}
@@ -545,11 +554,21 @@ export function BatchSix({ Section, wizardView }: {
       <Section
         id="plan-workbench"
         name="PlanWorkbench"
-        width={620}
+        width={wizardView === "docs" ? 620 : 440}
         onReset={() => setWorkbenchKey((k) => k + 1)}
       >
         <Suspense fallback={null}>
-          <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
+          {wizardView === "docs" ? (
+            <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
+          ) : (
+            <PlanDemo
+              key={workbenchKey + locale}
+              zh={locale === "zh"}
+              work
+              detail={wizardView === "detail"}
+              classic={<PlanWorkbenchDemo />}
+            />
+          )}
         </Suspense>
       </Section>
 

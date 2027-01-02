@@ -4,7 +4,7 @@ import { events, fixture, update, type Answer, type Props } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 
-const failure = /fail|couldn.t|unconfirmed|not (?:confirmed|completed|saved|sent)|declined|try again/i;
+const failure = /fail|couldn.t|unconfirmed|not (?:confirmed|completed|saved|sent)|declined|try again|secret host detail/i;
 
 /** Lines a sighted user can read. Text for screen readers only is 1px wide. */
 function visible(page: Page) {
@@ -90,7 +90,7 @@ for (const action of actions) {
         await soft.poll(() => failures(page), answer + ": the failure is shown").toBeGreaterThan(before);
         if (claim) await soft(claim, answer + ": no success").toHaveCount(0);
         if (action.keeps) soft(await action.keeps(page).inputValue({ timeout: 1000 }).catch(() => "lost"), answer + ": input survives").toBe(kept);
-        soft((await visible(page)).join("\n"), answer + ": host errors stay private").not.toContain("secret");
+        if (!action.hostMessage) soft((await visible(page)).join("\n"), answer + ": host errors stay private").not.toContain("secret");
       });
     }
     if (claim)

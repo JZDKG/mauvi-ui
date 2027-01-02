@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { events, mount, update } from "./helpers";
+import { events, mount, scrollGap, scrollThenChange, update } from "./helpers";
 
 const checkpoint = {
   phase: "executing",
@@ -164,4 +164,15 @@ test("production demo switches between run controls and isolated recovery scenar
   await page.getByRole("button", { name: "继续任务" }).click();
   await expect(page.locator(".mir-success")).toContainText("重新排队");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+test("text that renders before the scroll event respects where the user scrolled", async ({ page }) => {
+  const answer = "word ".repeat(1500);
+  await mount(page, "RunControls", { ...running, answer });
+  const log = page.getByRole("region", { name: "Conversation" });
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+  await expect.poll(() => scrollGap(log)).toBeLessThanOrEqual(1);
+  await scrollThenChange(log, 5, { answer: answer + "more ".repeat(200) });
+  expect(await log.evaluate((el) => el.scrollTop)).toBe(5);
+  await scrollThenChange(log, 1e6, { answer: answer + "more ".repeat(400) });
+  expect(await scrollGap(log)).toBeLessThanOrEqual(1);
 });

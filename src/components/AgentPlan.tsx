@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { StepCard, type DraftStepsProps } from "./plan-steps.js";
+import { PlanSnapshot, type SnapshotStep } from "./plan-snapshot.js";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -43,7 +45,10 @@ export interface AgentPlanLabels {
   movedToAnnouncement?: (stepTitle: string, position: number, total: number) => string;
 }
 
-export interface AgentPlanProps {
+interface LegacyPlanProps {
+  mode?: "classic";
+  readOnly?: boolean;
+  locale?: "zh" | "en";
   /** 初始步骤，内部 state 管理后续增删改与排序 */
   steps: PlanStep[];
   /** 执行中：当前 running 步高亮浅蓝底 */
@@ -284,7 +289,7 @@ function PlanRow({
   );
 }
 
-export function AgentPlan({ steps: initial, running, onChange, title: titleProp, labels }: AgentPlanProps) {
+function ClassicPlan({ steps: initial, running, onChange, title: titleProp, labels }: LegacyPlanProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
   const reduceMotion = useHydratedReducedMotion();
@@ -651,3 +656,51 @@ const css = `
   .mui-ap-row,.mui-ap-grip,.mui-ap-retry,.mui-ap-action,.mui-ap-add,.mui-ap-bar-fill{transition:none}
 }
 `;
+
+export interface TaskProgressStep {
+  id: string;
+  description: string;
+  status: "pending" | "in_progress" | "completed";
+}
+export interface ProgressPlanProps {
+  mode: "progress";
+  steps: readonly TaskProgressStep[];
+  title?: string;
+  locale?: "zh" | "en";
+  className?: string;
+}
+export type AgentPlanProps = LegacyPlanProps | ProgressPlanProps | (DraftStepsProps & { mode: "plan" });
+
+export function AgentPlan(props: AgentPlanProps) {
+  if (props.mode === "plan") return <StepCard {...props} />;
+  if (props.mode !== "progress" && !props.readOnly) return <ClassicPlan {...props} />;
+  const zh = props.locale === "zh";
+  const steps: SnapshotStep[] =
+    props.mode === "progress"
+      ? props.steps.map((step) => ({
+          id: step.id,
+          title: step.description,
+          status: step.status === "completed" ? "done" : step.status === "in_progress" ? "active" : "pending",
+        }))
+      : props.steps.map((s) => ({
+          id: s.id,
+          title: s.title,
+          detail: s.elapsedLabel,
+          status: s.status === "todo" ? "pending" : s.status === "running" ? "active" : s.status,
+        }));
+  return (
+    <PlanSnapshot
+      title={
+        props.title ??
+        (props.mode !== "progress" && props.labels?.title
+          ? props.labels.title
+          : zh
+            ? "任务进度"
+            : "Task progress")
+      }
+      locale={props.locale}
+      className={props.mode === "progress" ? props.className : undefined}
+      steps={steps}
+    />
+  );
+}

@@ -2,9 +2,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { InboxHeader } from "./inbox-header.js";
+import { Pagination } from "./collection-pages.js";
 import { IconArrowUpRight, IconCheck, IconChevronDown, IconRefresh } from "./icons";
 
-export type InboxStatus = "running" | "done" | "failed" | "waiting";
+export type InboxStatus = "queued" | "interrupted" | "cancelled" | "waiting_user" | "completed" | "running" | "done" | "failed" | "waiting";
 export type InboxAction = "approve" | "reject" | "retry" | "open";
 export interface InboxTask {
   id: string;
@@ -48,6 +50,10 @@ export interface AgentInboxLabels {
 
 export interface AgentInboxProps {
   tasks: InboxTask[];
+  pageSize?: number;
+  locale?: "en" | "zh";
+  /** Keep all seven status filters visible even when a category is empty. */
+  allStates?: boolean;
   view?: "list" | "board";
   defaultView?: "list" | "board";
   onViewChange?: (view: "list" | "board") => void;
@@ -63,7 +69,10 @@ type ActionState = {
   feedback: Exclude<InboxAction, "open"> | "pending" | "failed";
 };
 
-type Filter = "all" | "running" | "waiting" | "failed";
+type Filter = "all" | Exclude<InboxStatus, "waiting_user" | "completed">;
+function group(status: InboxStatus): Filter {
+  return status === "waiting_user" ? "waiting" : status === "completed" ? "done" : status;
+}
 
 const DEFAULT_LABELS: Required<AgentInboxLabels> = {
   title: "Agent Inbox",
@@ -97,11 +106,14 @@ const DEFAULT_LABELS: Required<AgentInboxLabels> = {
 
 const EASE_OUT = muiMotion.ease.out;
 
-export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, defaultView = "list", onViewChange }: AgentInboxProps) {
+export function AgentInbox({ tasks, pageSize, locale, allStates, onAction, title: titleProp, labels, view, defaultView = "list", onViewChange }: AgentInboxProps) {
   const [localView, setLocalView] = useState(defaultView);
   const board = (view ?? localView) === "board";
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
+  const zh = locale === "zh";
+  const [page, go] = useState(1);
+  const size = pageSize && pageSize >= 1 ? Math.floor(pageSize) : Math.max(1, tasks.length);
   const tabs: { key: Filter; label: string }[] = [
     { key: "all", label: L.tabAll },
     { key: "running", label: L.tabRunning },
@@ -113,7 +125,18 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
     done: L.statusDone,
     failed: L.statusFailed,
     waiting: L.statusWaiting,
+    waiting_user: zh ? "等待处理" : "Needs input",
+    completed: L.statusDone,
+    queued: zh ? "排队中" : "Queued",
+    interrupted: zh ? "已中断" : "Interrupted",
+    cancelled: zh ? "已取消" : "Cancelled",
   };
+  if (allStates || tasks.some(t => t.status === "waiting_user")) {
+    tabs[2].label = statusLabels.waiting_user;
+  }
+  for (const key of ["interrupted", "queued", "done", "cancelled"] as const) {
+    if (allStates || tasks.some(t => group(t.status) === key)) tabs.push({key, label: statusLabels[key]});
+  }
   const actionFeedback: Record<ActionState["feedback"], string> = {
     pending: L.feedbackPending,
     failed: L.feedbackFailed,
@@ -122,7 +145,8 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
     retry: L.feedbackRetried,
   };
   const reduceMotion = useHydratedReducedMotion();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [requested, setFilter] = useState<Filter>("all");
+  const filter = tabs.some(t => t.key === requested) ? requested : "all";
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState(() => new Map<string, ActionState>());
@@ -169,13 +193,16 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
     setExpandedId((cur) => (cur && !ids.has(cur) ? null : cur));
   }, [tasks]);
 
-  const count = (f: Filter) => (f === "all" ? tasks.length : tasks.filter((t) => t.status === f).length);
-  const visible = filter === "all" ? tasks : tasks.filter((t) => t.status === filter);
+  const count = (f: Filter) => (f === "all" ? tasks.length : tasks.filter((t) => group(t.status) === f).length);
+  const matching = filter === "all" ? tasks : tasks.filter(t => group(t.status) === filter);
+  const current = Math.min(page, Math.max(1, Math.ceil(matching.length / size)));
+  const visible = matching.slice((current - 1) * size, current * size);
+  const pinned = tasks.find(t => t.id === expandedId);
 
   const columns = [
-    { id: "attention", label: L.needsYou, rows: visible.filter(t => t.status === "waiting" || t.status === "failed") },
-    { id: "running", label: L.statusRunning, rows: visible.filter(t => t.status === "running") },
-    { id: "done", label: L.statusDone, rows: visible.filter(t => t.status === "done") },
+    { id: "attention", label: L.needsYou, rows: visible.filter(t => group(t.status) === "waiting" || t.status === "failed" || t.status === "interrupted") },
+    { id: "running", label: visible.some(t=>t.status==="queued") ? (zh?"执行中与排队":"Active & queued") : L.statusRunning, rows: visible.filter(t => t.status === "running" || t.status === "queued") },
+    { id: "done", label: visible.some(t=>t.status==="cancelled") ? (zh?"已结束":"Closed") : L.statusDone, rows: visible.filter(t => group(t.status) === "done" || t.status === "cancelled") },
   ];
 
   const act = async (e: MouseEvent, task: InboxTask, action: InboxAction) => {
@@ -214,13 +241,7 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
 
   const selectTab = (nextKey: Filter, idx?: number) => {
     setFilter(nextKey);
-    setExpandedId((cur) => {
-      if (!cur) return null;
-      const stillVisible = nextKey === "all"
-        ? tasks.some((t) => t.id === cur)
-        : tasks.some((t) => t.id === cur && t.status === nextKey);
-      return stillVisible ? cur : null;
-    });
+    go(1);
     if (typeof idx === "number") {
       const btn = tabRefs.current[idx];
       btn?.focus();
@@ -378,21 +399,12 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
         transition={enterTransition}
       >
         <ComponentStyles name="AgentInbox" css={css} />
-        <div className="mui-ai-head">
-          <span className="mui-ai-title">{title}</span>
-          <span className="mui-ai-count" aria-label={L.totalCountAria(tasks.length)}>{tasks.length}</span>
-          <div className="mui-ai-views">
-            {(["list", "board"] as const).map(mode => (
-              <button key={mode} type="button" aria-pressed={(view ?? localView) === mode}
-                onClick={() => {
-                  if ((view ?? localView) === mode) return;
-                  if (view === undefined) setLocalView(mode);
-                  onViewChange?.(mode);
-                }}>{L[mode]}</button>
-            ))}
-          </div>
-        </div>
-
+        <InboxHeader title={title} zh={zh} board={board} labels={L} change={mode => {
+          if ((view ?? localView) === mode) return;
+          if (view === undefined) setLocalView(mode);
+          onViewChange?.(mode);
+        }} />
+        <span className="mui-ai-sr">{L.totalCountAria(tasks.length)}</span>
         <div className="mui-ai-tabs" role="tablist" aria-label={L.filterAria(title)}>
           {tabs.map((tab, idx) => {
             const active = filter === tab.key;
@@ -437,7 +449,7 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={filter + (board ? "-board" : "-list")}
+              key={filter + current + (board ? "-board" : "-list")}
               className={board && visible.length ? "mui-ai-board" : "mui-ai-list-inner"}
               initial={reduceMotion ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -469,6 +481,14 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
           </AnimatePresence>
         </div>
 
+        {pinned && !visible.includes(pinned) && (
+          <button className="mui-ai-locate" type="button" onClick={()=>{
+            setFilter("all");
+            go(1 + Math.floor(tasks.indexOf(pinned)/size));
+          }}>{zh ? "定位当前任务" : "Locate task"} · {pinned.title}</button>
+        )}
+        {matching.length > size && <Pagination className="mui-ai-pages" zh={zh} page={current}
+          total={matching.length} pageSize={size} onPageChange={go} />}
         <span className="mui-ai-sr" role="status" aria-live="polite" aria-atomic="true">{announce}</span>
       </motion.div>
     </MotionConfig>
@@ -476,12 +496,16 @@ export function AgentInbox({ tasks, onAction, title: titleProp, labels, view, de
 }
 
 const css = `
+.mui-ai>.mih{padding:14px 14px 0}
+.mui-ai .mui-ai-pages{border-top:1px solid var(--mui-line);padding:10px 14px}
+.mui-ai .mui-ai-locate{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 14px;color:var(--mui-blue);font:inherit;font-size:12px;cursor:pointer;background:none;border:0}
+.mui-ai .mui-ai-pill.status-completed{color:var(--mui-green-text);background:var(--mui-green-soft)}
+.mui-ai .mui-ai-pill:is(.status-waiting_user,.status-interrupted){color:var(--mui-amber);background:var(--mui-amber-soft)}
+.mui-ai .mui-ai-pill:is(.status-queued,.status-cancelled){color:var(--mui-muted);background:var(--mui-wash)}
+
 .mui-ai,.mui-ai *{box-sizing:border-box}
 .mui-ai{container:mui-ai / inline-size;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-ai-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mui-ai-head{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--mui-border)}
-.mui-ai-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--mui-weight-medium);font-size:14px}
-.mui-ai-count{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11.5px;font-weight:var(--mui-weight-medium);font-variant-numeric:tabular-nums}
 .mui-ai-tabs{display:flex;gap:2px;padding:8px 12px 6px;border-bottom:1px solid var(--mui-border);overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity;scroll-padding-inline:12px}
 .mui-ai-tabs::-webkit-scrollbar{display:none}
 .mui-ai-tab{position:relative;flex:none;scroll-snap-align:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:var(--mui-weight-medium);transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
@@ -544,10 +568,6 @@ const css = `
   .mui-ai-chevron{grid-row:1/3;grid-column:3}
   .mui-ai-pill{justify-self:start}
 }
-.mui-ai-views{display:flex;gap:2px;flex:none;margin-left:auto;background:var(--mui-surface-2);padding:2px;border-radius:8px}
-.mui-ai-views button{padding:0 8px;height:26px;font:var(--mui-weight-medium) 12px var(--mui-font);background:transparent;border:none;border-radius:6px;color:var(--mui-muted);cursor:pointer}
-.mui-ai-views button[aria-pressed=true]{background:var(--mui-panel);box-shadow:var(--mui-shadow-sm);color:var(--mui-text)}
-.mui-ai-views button:focus-visible{outline:2px solid var(--mui-focus)}
 .mui-ai-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:8px;padding:4px}
 @container mui-ai (max-width:570px){.mui-ai-board{grid-template-columns:minmax(0,1fr)}}
 .mui-ai-lane{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:11px;background:var(--mui-surface-2)}

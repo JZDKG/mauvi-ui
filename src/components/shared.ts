@@ -23,7 +23,7 @@ export function useHydratedReducedMotion() {
 
 // React 19 hoists and deduplicates styles by href, including during streaming SSR.
 // Change this whenever a token is added, so an older copy on the page cannot win the dedupe.
-const stylePrefix = "mauvi-ui/0.2.0/";
+const stylePrefix = "mauvi-ui/0.2.2/";
 export function ComponentStyles({ name, css }: { name: string; css: string }) {
   return [
     createElement(
@@ -62,6 +62,9 @@ export const muiTokens = `
   --mui-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.05);
   --mui-radius:14px;
+  /* Exact demo tones and metrics, opt-in via data-agent-tones. */
+  --mui-reference-font:"Inter","InterVariable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mui-reference-faint:rgba(0,0,0,.27);
   --mui-font:Inter,InterVariable,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mui-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   /* Weights: regular=body, medium=titles, labels and buttons, strong=key figures. */
@@ -193,6 +196,16 @@ export function ask(task: () => unknown, settle: (ok: boolean | undefined) => vo
   if (typeof (result as PromiseLike<unknown> | undefined)?.then === "function")
     void (result as PromiseLike<unknown>).then((value) => settle(read(value)), () => settle(false));
   else settle(read(result, result === undefined));
+}
+
+// The same reading for a component that runs its own cancellable request: throws when
+// refused, and resolves to false when the host has not said. A refusal carries no message,
+// so the component shows its own.
+export async function receipt(answer: unknown) {
+  const silent = answer === undefined;
+  const value = await answer;
+  if (value === false || value === "rejected") throw new Error();
+  return !silent && value !== "unknown";
 }
 
 // One host request at a time. A failed request leaves the current draft for retry.

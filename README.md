@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**63 open-source React components for AI agent interfaces.**
+**69 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -79,7 +79,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
 | `AgentTree` | Follow live branches, roll up cost and resolve requests or failures on a card. |
 | `TraceWaterfall` | Inspect parallel spans, token counts, errors and slow calls on a live timeline. |
-| `AgentPlan` | Execution plan: drag to reorder, double-click to rename, progress bar |
+| `AgentPlan` | Edit, reorder, run and retry a plan or display a read-only task checklist. |
 | `ChatComposer` | Write a prompt, choose permissions and a model, and connect apps or a folder. |
 | `AIAnswer` | Streaming answer with word-by-word reveal and citation chips |
 | `AutonomyDial` | Three-tier autonomy dial: actions move between "run automatically" and "ask me first" |
@@ -93,6 +93,12 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `TicketResultPanel` | Review execution facts and accept a specific verified result. |
+| `RetryTaskForm` | Retry a failed plan item or independent task with versioned feedback and draft recovery. |
+| `ResearchTaskSettings` | Configure a research task, verification, executors, model and auto-fix limit. |
+| `PlanChanges` | Compare planned and actual timing, costs and dependencies, then review changes and handoffs. |
+| `PlanDockTray` | Dock plan progress above a composer, pause dispatch or open a background task. |
+| `PlanDraftEditor` | Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes. |
 | `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
 | `PlanExploration` | Inspect planning steps, sources, evidence, answers and active time. |
 | `ThreadTranscript` | Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts. |
@@ -114,7 +120,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `SandboxCard` | Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart |
 | `PromptEditor` | Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count |
 | `QuestionWizard` | Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state |
-| `PlanWorkbench` | Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations |
+| `PlanWorkbench` | Monitor dependencies, executors, evidence, acceptance and merging with host-authorized actions. Includes the classic dependency graph. |
 | `VerificationReport` | Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence |
 | `DiffAnnotation` | Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer |
 | `BriefingDigest` | Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit |
@@ -175,27 +181,38 @@ A component cannot know whether your backend accepted a request, so it asks:
 | --- | --- |
 | returns a Promise | busy, and ignores further presses until it settles |
 | returns `true`, or the Promise resolves | done |
-| returns `false` or `"rejected"`, throws, or the Promise rejects | a failure. The input stays and the user can try again. Your error text is never shown |
+| returns `false` or `"rejected"`, throws, or the Promise rejects | a failure. The input stays and the user can try again |
 | returns nothing synchronously, or `"unknown"` | “Awaiting confirmation…” until you update the matching prop |
 | is not passed | a disabled control |
 
 - This covers approvals, permissions, deletions, submissions, handoffs, rollbacks and secrets. In most cases returning the Promise of your request is all you need: `onDecide={(id, action) => api.decide(id, action)}`.
 - Changes that are easy to undo, such as moving a card, voting, reordering or flipping a switch, show at once and go back if you return `false` or reject. Without a callback they only change locally.
+- Error text from your backend is not shown, because it may contain secrets. `RetryTaskForm`, `PlanDockTray`, `PlanDraftEditor`, live `PlanWorkbench` and `SessionSidebar` search are exceptions: they show the message you throw or pass, so write it for users.
+- `ResearchTaskSettings` and `RetryTaskForm` have no prop that ends the wait. They keep the draft and allow sending again.
 - Opening, selecting and editing a draft only notify you. Their return value is ignored.
 - Labels for both messages are `actionFailed` and `awaitingConfirmation` on components that accept `labels`.
 
-**Changed since 0.1.1:** a callback that returns nothing used to count as success in `DecisionInbox`, `AgentActivityLog`, `AgentHandoff`, `AgentCheckpoints`, `AgentMemory`, `AgentQueue`, `QuestionWizard`, `InterruptedPanel`, `VerificationReport`, `DiffAnnotation`, `McpServerCard`, `BriefingDigest` and `SessionSidebar`. Return the Promise, `true`, or update the props. `ApprovalCard` and `PermissionRequest` no longer decide without a callback. `ContextUsage` no longer makes up the numbers after compacting: pass the new `segments`. Its `compressedTargetsDone`, `compressedFallbackDone` and `summaryLabel` labels are replaced by `compressed`.
+**Changed since 0.1.1:** a callback that returns nothing used to count as success in `DecisionInbox`, `AgentActivityLog`, `AgentHandoff`, `AgentCheckpoints`, `AgentMemory`, `AgentQueue`, `QuestionWizard`, `InterruptedPanel`, `VerificationReport`, `DiffAnnotation`, `McpServerCard`, `BriefingDigest`, `SessionSidebar`, `TicketResultPanel`, `RetryTaskForm` and `ResearchTaskSettings`. Return the Promise, `true`, or update the props. `ApprovalCard` and `PermissionRequest` no longer decide without a callback. `ContextUsage` no longer makes up the numbers after compacting: pass the new `segments`. Its `compressedTargetsDone`, `compressedFallbackDone` and `summaryLabel` labels are replaced by `compressed`.
 
 ### Notes by component
 
 - Pass a stable `threadId` and the current grants to SessionGrants. The host fetches grants and revokes by `grantKey`. Return false or reject on failure. Use `onChanged` to refresh after success. Omit `onRevoke` for read-only display.
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
 - ApprovalCard, PermissionRequest, SessionGrants and the approval gates in AgentMetroMap stop waiting when the host updates `status`, `decision`, `grants` or `lines`.
+- AgentQueue accepts `mode="history"` with local `items` or cancelable `loadPage(query, signal)` for cursor pagination. Filter seven task states and return to a selected task across pages.
+- AgentInbox accepts `allStates` and `pageSize`. SessionSidebar supports `browse` for attention filters and full-text search via `searchText` or remote `onSearch` and `onLoadMore`.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
 - AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
+- AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- TicketResultPanel uses `requiresAcceptance` and `acceptanceTarget` for human approval. Validate the entire target in `onAccept(ticketId, target, signal)` and refresh via `onChanged` after success or a 409.
+- RetryTaskForm passes the executor and feedback to `onSubmit(request, signal)`. With `evidence`, feedback is required and a 409 needs an explicit version refresh and confirmation.
+- ResearchTaskSettings accepts `workspace`, `executors`, `models` and `onSubmit`. External developers manage model, effort and steps. Omit the auto-fix limit to inherit it or pass zero to prevent retries.
+- PlanChanges takes `mode="actual"`, `steps` and `now` in milliseconds for the timeline. Use `plan` and `onAction` for decisions. The host checks change versions and supplies updated snapshots.
+- PlanDockTray takes a plan snapshot and optional tickets. Use `onOpenPlanPanel` to select a task. Pause affects future dispatch only. Pass `mode="tasks"` and `tasks` for a background task popover.
+- PlanDraftEditor accepts `steps` with `onChange` or `defaultSteps`. For versioned editing pass the latest `draft` snapshot. The host validates versions and persists changes. `onSave` returns the version used by `onConfirm`. Refinements require explicit approval.
 - PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.
 - PlanExploration accepts `steps` for playback or `exploration` and a matching `run` for live progress. While waiting for answers the timer freezes. Update `progress.pausedMs` on resume. Use `PlanRunStatusBar` for status alone.
 - ThreadTranscript accepts complete turn snapshots. Turns and parts sort by `seq`, then `id`. Highest `revision` wins per ID, last snapshot wins ties. Use `threadId` to isolate conversations. Provide `request.onDecision` and controlled `status` for approvals.
