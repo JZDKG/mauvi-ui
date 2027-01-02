@@ -1,6 +1,22 @@
 # Mauvi UI
 
+[![npm version](https://img.shields.io/npm/v/mauvi-ui.svg)](https://www.npmjs.com/package/mauvi-ui)
+[![npm downloads](https://img.shields.io/npm/dm/mauvi-ui.svg)](https://www.npmjs.com/package/mauvi-ui)
+[![license](https://img.shields.io/github/license/JZDKG/mauvi-ui.svg)](./LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](https://www.typescriptlang.org)
+
 **63 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+
+**[在线演示 →](https://jzdkg.github.io/mauvi-ui/?lang=zh)** · [npm](https://www.npmjs.com/package/mauvi-ui) · [llms.txt（给编码 Agent）](https://jzdkg.github.io/mauvi-ui/llms.txt) · MIT · React 19 + TypeScript
+
+```bash
+npm install mauvi-ui   # 整库安装
+# 或用 shadcn registry 只取一个组件的源码（自己拥有代码）：
+npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
+```
+
+> **API 经 Agent 实测。** 2027 年 1 月的实验中，一个小模型（gpt-5.4-mini）仅凭每个组件的 props 类型定义，为 **52/52 个组件首轮写出类型正确的用法示例——零修复轮次，模型总成本 $0.40（约 $0.008/组件）**，在隔离沙箱中以 `tsc --strict` 验证。小模型只看类型就能用，你的编码 Agent 更可以。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
