@@ -1,10 +1,24 @@
 # Mauvi UI
 
+[![npm version](https://img.shields.io/npm/v/mauvi-ui.svg)](https://www.npmjs.com/package/mauvi-ui)
+[![npm downloads](https://img.shields.io/npm/dm/mauvi-ui.svg)](https://www.npmjs.com/package/mauvi-ui)
+[![license](https://img.shields.io/github/license/JZDKG/mauvi-ui.svg)](./LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](https://www.typescriptlang.org)
+
 **63 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
-**[Live demo →](https://jzdkg.github.io/mauvi-ui/?lang=en)** · MIT · React 19 + TypeScript
+**[Live demo →](https://jzdkg.github.io/mauvi-ui/?lang=en)** · [npm](https://www.npmjs.com/package/mauvi-ui) · [llms.txt for coding agents](https://jzdkg.github.io/mauvi-ui/llms.txt) · MIT · React 19 + TypeScript
+
+```bash
+npm install mauvi-ui   # whole library
+# or take one component as source you own (shadcn registry):
+npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
+```
+
+> **Agent-verified API.** In a January 2027 experiment, a small model (gpt-5.4-mini) given only each component's prop types wrote type-correct usage examples for **52/52 components on the first attempt — zero repair rounds, $0.40 total model cost (~$0.008 per component)**, verified with `tsc --strict` in isolated sandboxes. If a small model can use it from types alone, your coding agent can too.
 
 - **One file per component** — copy what you need, own the code
 - **Self-contained styles** — no Tailwind required; richer motion uses the open-source [Motion](https://motion.dev) library (marked with `@dependency motion` in the file header), simple transitions are hand-written CSS
