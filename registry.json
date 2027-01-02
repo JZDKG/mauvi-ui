@@ -454,6 +454,24 @@
       ]
     },
     {
+      "name": "artifact-card",
+      "type": "registry:ui",
+      "title": "ArtifactCard",
+      "description": "Download or open a delivered file. Missing files and size limits stay visible.",
+      "files": [
+        {
+          "path": "src/components/ArtifactCard.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ArtifactCard.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
       "name": "artifact-preview",
       "type": "registry:ui",
       "title": "ArtifactPreview",
@@ -859,6 +877,29 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
+    },
+    {
+      "name": "delivery-pdf-preview",
+      "type": "registry:ui",
+      "title": "DeliveryPdfPreview",
+      "description": "Resize the panel or page through a real PDF. The host supplies a lazy PDF.js loader.",
+      "files": [
+        {
+          "path": "src/components/DeliveryPdfPreview.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/DeliveryPdfPreview.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/collection-pages.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/collection-pages.tsx"
         }
       ]
     },
@@ -1567,6 +1608,49 @@
           "path": "src/components/retry-motion.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/retry-motion.ts"
+        }
+      ]
+    },
+    {
+      "name": "rework-comparison",
+      "type": "registry:ui",
+      "title": "ReworkComparison",
+      "description": "Explore edits on a timeline and compare original evidence from two runs.",
+      "files": [
+        {
+          "path": "src/components/ReworkComparison.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ReworkComparison.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/copy.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/copy.ts"
+        },
+        {
+          "path": "src/components/rework-chart.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/rework-chart.tsx"
+        },
+        {
+          "path": "src/components/rework-evidence.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/rework-evidence.ts"
+        },
+        {
+          "path": "src/components/rework-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/rework-style.ts"
         }
       ]
     },

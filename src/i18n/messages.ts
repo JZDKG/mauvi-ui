@@ -151,6 +151,9 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "rework-comparison"
+  | "artifact-card"
+  | "delivery-pdf-preview"
   | "ticket-result-panel"
   | "retry-task-form"
   | "research-task-settings"
@@ -600,7 +603,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "69 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "72 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -636,6 +639,9 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "rework-comparison", label: "Rework comparison" },
+        { id: "artifact-card", label: "Delivered File" },
+        { id: "delivery-pdf-preview", label: "PDF Reader" },
         { id: "ticket-result-panel", label: "Task Result" },
         { id: "retry-task-form", label: "Retry Task" },
         { id: "research-task-settings", label: "Research Task" },
@@ -704,7 +710,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "69 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "72 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -1115,6 +1121,43 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "rework-comparison": {
+      subtitle: "Rework comparison",
+      desc: "Explore edits on a timeline and compare original evidence from two runs.",
+      props: [
+        ["activity", "ReworkActivity", "Agent, edits, elapsed seconds and live state. Use the arrow keys to inspect edits."],
+        ["comparison / timeline", "ReworkComparisonData / ReworkRecord[]", "Match the two snapshots against original receipts by run, record and version."],
+        ["onOpenRecord", "(snapshot) => void", "Inspect a matched command or browser check."],
+        ["threadId / getArchiveUrl", "string / (archive) => string", "Resolve a trusted download for the exact archived file."],
+        ["loadArchive", "ReworkLoader", "Supply verified UTF-8 bytes and SHA-256 on demand. Limit each original to 64 KiB."],
+      ],
+      code: `<ReworkComparison activity={activity} comparison={comparison}
+  timeline={timeline} onOpenRecord={openRecord} />`,
+    },
+    "artifact-card": {
+      subtitle: "Delivery file actions",
+      desc: "Download or open a delivered file. Missing files and size limits stay visible.",
+      props: [
+        ["artifact", "DeliveryFile", "ID, name, status and optional display path and size in bytes."],
+        ["maxSizeBytes", "number", "Display the host’s size limit. Defaults to 5 MB."],
+        ["downloadUrl / inlineUrl", "string", "Provide trusted file URLs. Never build them from the display path."],
+        ["onDownload", "(id, signal) => Promise<void>", "Override native download to report errors. Reject with status 404 or 410 to expire the link."],
+        ["onPreview / onDismiss", "(id) => void", "Open a host preview or dismiss the card."],
+      ],
+      code: `<ArtifactCard artifact={file} downloadUrl={url} onPreview={openPreview} />`,
+    },
+    "delivery-pdf-preview": {
+      subtitle: "Read a delivered PDF",
+      desc: "Resize the panel or page through a real PDF. The host supplies a lazy PDF.js loader.",
+      props: [
+        ["documentKey / filename", "string", "Change the key when replacing the file."],
+        ["bytes", "Uint8Array", "Keep bytes stable. Omit during loading."],
+        ["loadPdf", "() => Promise<DeliveryPdfRenderer>", "Supply a PDF.js implementation. Install unpdf for this example."],
+        ["onPageChange", "(page) => void", "Receives the selected page, starting at one."],
+      ],
+      code: `<DeliveryPdfPreview filename={file.name} documentKey={file.id}
+  bytes={bytes} loadPdf={() => import("unpdf/pdfjs")} />`,
     },
     "ticket-result-panel": {
       subtitle: "Task results and acceptance",
@@ -3850,7 +3893,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "69 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "72 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3886,6 +3929,9 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "rework-comparison", label: "返工对照" },
+        { id: "artifact-card", label: "交付文件" },
+        { id: "delivery-pdf-preview", label: "PDF 阅读" },
         { id: "ticket-result-panel", label: "成果验收" },
         { id: "retry-task-form", label: "任务重试" },
         { id: "research-task-settings", label: "研发任务" },
@@ -3954,7 +4000,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "69 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "72 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4365,6 +4411,43 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "rework-comparison": {
+      subtitle: "返工对照",
+      desc: "沿时间轴逐次查看编辑，对照返工前后的原始证据。",
+      props: [
+        ["activity", "ReworkActivity", "传入智能体、编辑、已用秒数及运行状态。用方向键逐项查看。"],
+        ["comparison / timeline", "ReworkComparisonData / ReworkRecord[]", "按执行、回执与内容版本匹配两轮快照。"],
+        ["onOpenRecord", "(snapshot) => void", "打开匹配的命令或浏览器用例记录。"],
+        ["threadId / getArchiveUrl", "string / (archive) => string", "为指定会话中的归档文件提供可信下载地址。"],
+        ["loadArchive", "ReworkLoader", "按需读取宿主校验的 UTF-8 原件及 SHA-256，单份上限 64 KiB。"],
+      ],
+      code: `<ReworkComparison activity={activity} comparison={comparison}
+  timeline={timeline} onOpenRecord={openRecord} />`,
+    },
+    "artifact-card": {
+      subtitle: "交付文件操作",
+      desc: "下载文件或打开预览。文件缺失、超限和链接失效时保留原因。",
+      props: [
+        ["artifact", "DeliveryFile", "文件 ID、名称、状态及可选的展示路径和字节数。"],
+        ["maxSizeBytes", "number", "显示宿主的文件大小上限，默认为 5 MB。"],
+        ["downloadUrl / inlineUrl", "string", "传入可信文件地址，不用展示路径拼接下载链接。"],
+        ["onDownload", "(id, signal) => Promise<void>", "接管下载并上报错误，返回 404 或 410 时停用失效操作。"],
+        ["onPreview / onDismiss", "(id) => void", "交由宿主打开预览或移除卡片。"],
+      ],
+      code: `<ArtifactCard artifact={file} downloadUrl={url} onPreview={openPreview} />`,
+    },
+    "delivery-pdf-preview": {
+      subtitle: "阅读交付的 PDF",
+      desc: "按侧栏宽度缩放，逐页阅读真实 PDF。由宿主按需提供 PDF.js 渲染器。",
+      props: [
+        ["documentKey / filename", "string", "替换文档时更新标识。"],
+        ["bytes", "Uint8Array", "传入稳定的字节数组，加载时可省略。"],
+        ["loadPdf", "() => Promise<DeliveryPdfRenderer>", "由宿主提供 PDF.js 实现，使用此示例需安装 unpdf。"],
+        ["onPageChange", "(page) => void", "回传从 1 开始的页码。"],
+      ],
+      code: `<DeliveryPdfPreview filename={file.name} documentKey={file.id}
+  bytes={bytes} loadPdf={() => import("unpdf/pdfjs")} />`,
     },
     "ticket-result-panel": {
       subtitle: "成果验收",

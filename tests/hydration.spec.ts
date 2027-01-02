@@ -8,6 +8,9 @@ import { events, fixture } from "./helpers";
 const samples: Record<string, Record<string, unknown>> = {
   ContextCompaction: { event: { id: "event", trigger: "manual", beforeTokens: 1024, afterTokens: 120, summary: "Review" } },
   ReasoningSummary: { text: "Checking limits" },
+  ReworkComparison: { activity: { agent: { name: "Agent" }, edits: [{ at: 6, file: "main.ts", added: 5, removed: 1 }] } },
+  ArtifactCard: {artifact:{id:"file",name:"Result.pdf",status:"ready"}, downloadUrl:"/sample"},
+  DeliveryPdfPreview: {filename:"Result.pdf",documentKey:"sample"},
   TicketResultPanel: {ticket:{id:"verify",status:"ready"},requiresAcceptance:true,acceptanceTarget:{verificationId:"verification-42"}},
   RetryTaskForm: {title:"Retry",initialExecutorId:"codex",executors:[],route:{kind:"plan_item",threadId:"t",ticketId:"k",planId:"p",itemId:"i"}},
   ResearchTaskSettings: { workspace:"demo", defaultValue:{text:"Verify",enabled:true,verifyCommand:"npm test"} },
@@ -62,7 +65,7 @@ const samples: Record<string, Record<string, unknown>> = {
 };
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`all 69 components hydrate with ${reducedMotion}`, async ({ page }) => {
+  test(`all 72 components hydrate with ${reducedMotion}`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (message) => {
@@ -76,11 +79,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const props = samples[name] ?? {};
       return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
     });
-    expect(cases).toHaveLength(69);
+    expect(cases).toHaveLength(72);
     await page.evaluate((inputs) => {
       for (const { name, html, props } of inputs) window.hydrate(name, html, props);
     }, cases);
-    await expect(page.locator("main > div")).toHaveCount(69);
+    await expect(page.locator("main > div")).toHaveCount(72);
     await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);
     await page.getByRole("button", { name: "Approve", exact: true }).first().focus();
     await page.locator(".mui-ac-btn.primary").press("Enter");

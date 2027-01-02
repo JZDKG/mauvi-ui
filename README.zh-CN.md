@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**69 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**72 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -89,6 +89,9 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `ReworkComparison` | 沿时间轴逐次查看编辑，对照返工前后的原始证据。 |
+| `ArtifactCard` | 下载文件或打开预览。文件缺失、超限和链接失效时保留原因。 |
+| `DeliveryPdfPreview` | 按侧栏宽度缩放，逐页阅读真实 PDF。由宿主按需提供 PDF.js 渲染器。 |
 | `TicketResultPanel` | 分别展示执行结果与人工验收，绑定核验版本和提交记录。 |
 | `RetryTaskForm` | 行内重试计划项或独立任务，保留失败草稿，核对证据版本。 |
 | `ResearchTaskSettings` | 设置研发任务、验证命令、执行器、模型和返工上限。 |
@@ -191,6 +194,8 @@ export function Example({ runId }: { runId: string }) {
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
 - AgentPlan 与 PlanWorkbench 的 `mode="plan"` 使用同一计划卡。AgentPlan 的 `mode="progress"` 接收 `steps={progress.steps}`，只读模式不会触发编辑操作。PlanWorkbench 的 `mode="live"` 传入宿主快照和 `onAction`，每一项通过 `availableActions` 明确授权。未指定模式时保留原调用方式。
+- ReworkComparison 支持单独展示编辑时间轴（`activity`，时间单位为秒）、两轮证据（`comparison` 和 `timeline`），也可组合使用。归档文件由宿主传入 `threadId`、可信下载链接 `getArchiveUrl` 和校验内容后返回字节及 SHA-256 的 `loadArchive`，逐行对比限每份 64 KiB 的 UTF-8 文本和 200 行变更。
+- ArtifactCard 支持可信链接或按文件 ID 下载。用 `onDownload` 反馈链接失效。DeliveryPdfPreview 接收稳定的字节数组，在宿主安装 `unpdf` 后传入 `loadPdf={() => import("unpdf/pdfjs")}`，也可提供兼容渲染器。
 - TicketResultPanel 传 `requiresAcceptance` 和 `acceptanceTarget` 开启验收。宿主在 `onAccept(ticketId, target, signal)` 中校验完整目标，409 时通过 `onChanged` 刷新。
 - RetryTaskForm 通过 `onSubmit(request, signal)` 提交执行器与反馈。传入 `evidence` 后反馈必填，409 冲突需刷新后手动确认新版本。
 - ResearchTaskSettings 传 `workspace`、`executors`、`models` 和 `onSubmit`。外部开发执行器接管模型、推理强度和步数。自动返工上限留空跟随默认，0 表示禁止返工。

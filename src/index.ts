@@ -25,6 +25,9 @@ export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownIt
 export { ModelPicker, ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { ReworkComparison, type ReworkComparisonProps, type ReworkActivity, type ReworkLine, type ReworkEdit, type ReworkComparisonData, type ReworkRecord, type ReworkSnapshot, type ReworkArchive, type ReworkArtifact, type ReworkLoader } from "./components/ReworkComparison.js";
+export { ArtifactCard, type ArtifactCardProps, type DeliveryFile } from "./components/ArtifactCard.js";
+export { DeliveryPdfPreview, type DeliveryPdfPreviewProps, type DeliveryPdfRenderer } from "./components/DeliveryPdfPreview.js";
 export { TicketResultPanel, type TicketResultPanelProps, type TicketResultReport, type TicketAcceptanceTarget } from "./components/TicketResultPanel.js";
 export { RetryTaskForm, type RetryTaskFormProps, type RetryRequest, type RetryExecutor, type RetryTarget, type RetryRoute } from "./components/RetryTaskForm.js";
 export { ResearchTaskSettings, type ResearchTaskSettingsProps, type ResearchDraft, type ResearchRequest } from "./components/ResearchTaskSettings.js";
