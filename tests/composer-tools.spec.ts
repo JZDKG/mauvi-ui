@@ -72,7 +72,8 @@ test("workspace search cancels stale requests, retries, preserves trailing text"
         value: "",
         onChange: (value: string) => window.update({ value }),
         searchFiles: async (q: string, signal: AbortSignal) => {
-          if (q === "stale")
+          if (q === "stale") {
+            window.calls.push(["started"]);
             return new Promise(
               (resolve) =>
                 (signal.onabort = () => {
@@ -80,7 +81,8 @@ test("workspace search cancels stale requests, retries, preserves trailing text"
                   resolve([{ path: "old" }]);
                 }),
             );
-          if (error) {
+          }
+          if (q === "src/" && error) {
             error = false;
             throw new Error("unavailable");
           }
@@ -92,14 +94,14 @@ test("workspace search cancels stale requests, retries, preserves trailing text"
   });
   const input = page.getByRole("textbox");
   await input.fill("See @stale");
-  await page.waitForTimeout(260);
+  await expect.poll(() => events(page)).toEqual([["started"]]);
   await input.fill("See @src/next");
   await input.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(9, 9));
   await page.getByRole("button", { name: /Retry/ }).click();
   await expect(page.getByRole("option")).toHaveText(/src\/App/);
   await input.press("Tab");
   await expect(input).toHaveValue("See @src/App.tsx next");
-  expect(await events(page)).toEqual([["abort"]]);
+  expect(await events(page)).toEqual([["started"], ["abort"]]);
   await input.fill("Try @src");
   await input.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
