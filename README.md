@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**72 open-source React components for AI agent interfaces.**
+**73 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -93,6 +93,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `EvidenceFeedback` | Annotate a file or a changed line. Keep the draft and confirm the target again when evidence changes. |
 | `ReworkComparison` | Explore edits on a timeline and compare original evidence from two runs. |
 | `ArtifactCard` | Download or open a delivered file. Missing files and size limits stay visible. |
 | `DeliveryPdfPreview` | Resize the panel or page through a real PDF. The host supplies a lazy PDF.js loader. |
@@ -186,6 +187,7 @@ Dark mode:
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
 - AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- EvidenceFeedback combines RetryTaskForm targets with DiffAnnotation lines. Supply only verified receipts in `snapshot.options`. A new content ID or a 409 requires explicit review before sending. The host validates the target, enforces permissions, deduplicates `requestId` and resolves `onSubmit` only after acknowledgement. See [the E6 example](./src/EvidenceDemo.tsx).
 - ReworkComparison accepts an edit timeline (`activity` with times in seconds), a pair of evidence snapshots (`comparison` and `timeline`), or both. For archived files provide `threadId`, trusted `getArchiveUrl` links and a `loadArchive` handler that verifies bytes and returns their SHA-256. Line comparison is limited to 64 KiB per UTF-8 file and 200 changes.
 - ArtifactCard accepts trusted URLs or a download handler keyed by file ID. Use `onDownload` for expired-link feedback. For DeliveryPdfPreview pass stable bytes and `loadPdf={() => import("unpdf/pdfjs")}` after installing `unpdf` in the host, or provide a compatible renderer.
 - TicketResultPanel uses `requiresAcceptance` and `acceptanceTarget` for human approval. Validate the entire target in `onAccept(ticketId, target, signal)` and refresh via `onChanged` after success or a 409.

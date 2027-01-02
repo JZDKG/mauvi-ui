@@ -1015,6 +1015,87 @@
       ]
     },
     {
+      "name": "evidence-feedback",
+      "type": "registry:ui",
+      "title": "EvidenceFeedback",
+      "description": "Annotate a file or a changed line. Keep the draft and confirm the target again when evidence changes.",
+      "dependencies": [
+        "motion"
+      ],
+      "files": [
+        {
+          "path": "src/components/EvidenceFeedback.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/EvidenceFeedback.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/evidence-model.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/evidence-model.ts"
+        },
+        {
+          "path": "src/components/evidence-review.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/evidence-review.tsx"
+        },
+        {
+          "path": "src/components/evidence-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/evidence-style.ts"
+        },
+        {
+          "path": "src/components/DiffAnnotation.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/DiffAnnotation.tsx"
+        },
+        {
+          "path": "src/components/RetryTaskForm.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/RetryTaskForm.tsx"
+        },
+        {
+          "path": "src/components/evidence-icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/evidence-icons.tsx"
+        },
+        {
+          "path": "src/components/icons.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/research-select.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-select.tsx"
+        },
+        {
+          "path": "src/components/retry-button.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-button.tsx"
+        },
+        {
+          "path": "src/components/retry-area.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-area.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
+          "path": "src/components/retry-motion.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-motion.ts"
+        }
+      ]
+    },
+    {
       "name": "executor-card",
       "type": "registry:ui",
       "title": "ExecutorCard",

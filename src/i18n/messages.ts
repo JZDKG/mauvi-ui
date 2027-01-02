@@ -151,6 +151,7 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "evidence-feedback"
   | "rework-comparison"
   | "artifact-card"
   | "delivery-pdf-preview"
@@ -603,7 +604,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "72 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "73 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -639,6 +640,7 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "evidence-feedback", label: "Evidence feedback" },
         { id: "rework-comparison", label: "Rework comparison" },
         { id: "artifact-card", label: "Delivered File" },
         { id: "delivery-pdf-preview", label: "PDF Reader" },
@@ -710,7 +712,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "72 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "73 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -1121,6 +1123,19 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "evidence-feedback": {
+      subtitle: "Evidence feedback",
+      desc: "Annotate a file or a changed line. Keep the draft and confirm the target again when evidence changes.",
+      props: [
+        ["snapshot", "EvidenceSnapshot", "Task route, version, executors, receipts and optional diff lines."],
+        ["title / description", "string", "Proposal and context."],
+        ["onSubmit", "(request, signal) => Promise<void>", "Resolve on acknowledgement. Reject with status 409 to require another review."],
+        ["onRefresh", "() => void", "Refresh the snapshot after a conflict."],
+        ["onDecision", "(decision, signal) => void", "Optional code review actions, independent of rework."],
+      ],
+      code: `<EvidenceFeedback title="Review changes" snapshot={snapshot}
+  onSubmit={requestRework} onRefresh={refresh} />`,
     },
     "rework-comparison": {
       subtitle: "Rework comparison",
@@ -3893,7 +3908,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "72 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "73 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3929,6 +3944,7 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "evidence-feedback", label: "证据反馈" },
         { id: "rework-comparison", label: "返工对照" },
         { id: "artifact-card", label: "交付文件" },
         { id: "delivery-pdf-preview", label: "PDF 阅读" },
@@ -4000,7 +4016,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "72 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "73 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4411,6 +4427,19 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "evidence-feedback": {
+      subtitle: "证据反馈",
+      desc: "批注文件或变更行。证据更新后保留意见，重新核对目标才能提交。",
+      props: [
+        ["snapshot", "EvidenceSnapshot", "任务路由、版本、执行器、有效回执与可选的差异行。"],
+        ["title / description", "string", "待审变更及说明。"],
+        ["onSubmit", "(request, signal) => Promise<void>", "收到回执后完成。返回 409 时要求重新核对。"],
+        ["onRefresh", "() => void", "冲突时由宿主刷新证据。"],
+        ["onDecision", "(decision, signal) => void", "可选代码审阅操作，与返工分开处理。"],
+      ],
+      code: `<EvidenceFeedback title="Review changes" snapshot={snapshot}
+  onSubmit={requestRework} onRefresh={refresh} />`,
     },
     "rework-comparison": {
       subtitle: "返工对照",

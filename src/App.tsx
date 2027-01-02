@@ -17,6 +17,7 @@ import type { CommandIconKind, SectionId } from "./i18n/messages";
 import { VisitorCount } from "./VisitorCount";
 
 const CollectionDemo = lazy(() => import("./CollectionDemo"));
+const EvidenceDemo = lazy(() => import("./EvidenceDemo"));
 const ReworkDemo = lazy(() => import("./ReworkDemo"));
 const DeliveryDemo = lazy(() => import("./DeliveryDemo"));
 const ResultDemo = lazy(() => import("./ResultDemo"));
@@ -805,6 +806,9 @@ function Demos() {
         </Section>
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="evidence-feedback" name="EvidenceFeedback" width={488}>
+          <EvidenceDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
         <Section id="rework-comparison" name="ReworkComparison" width={580}>
           <ReworkDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />

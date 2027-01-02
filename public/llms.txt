@@ -1,6 +1,6 @@
 # Mauvi UI
 
-> 72 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` or a `dark` class on any ancestor. Restyle through the `--mui-*` variables in shared.ts. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
+> 73 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` or a `dark` class on any ancestor. Restyle through the `--mui-*` variables in shared.ts. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
 
 ## Install
 
@@ -65,6 +65,7 @@ Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/m
 - [DiffView](https://jzdkg.github.io/mauvi-ui/r/diff-view.json): Code diff: per-file add/remove counts, red/green lines, copy diff
 - [EffortSlider](https://jzdkg.github.io/mauvi-ui/r/effort-slider.json): Segmented reasoning effort with keyboard control and a draggable dot slider
 - [EmptyState](https://jzdkg.github.io/mauvi-ui/r/empty-state.json): Actionable empty panels, bare placeholders and loading skeletons
+- [EvidenceFeedback](https://jzdkg.github.io/mauvi-ui/r/evidence-feedback.json): Annotate a file or a changed line. Keep the draft and confirm the target again when evidence changes.
 - [ExecutorCard](https://jzdkg.github.io/mauvi-ui/r/executor-card.json): CLI executor lifecycle card: 5-state animated pill & icon, monospace path/version rows, model & sandbox chips, spring enable toggle, Probe & Self-test spinners with inline diagnostic row
 - [FileTree](https://jzdkg.github.io/mauvi-ui/r/file-tree.json): File tree: animated expand/collapse, extension colors, git status marks
 - [InterruptedPanel](https://jzdkg.github.io/mauvi-ui/r/interrupted-panel.json): Interrupted task recovery with tool result verification and companion RunControls for streaming, steering and queueing
