@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Reac
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, formatMs, resolveLabels, muiMotion } from "./shared";
 import { IconChevronDown } from "./icons";
+import { clampX, trackPosition, useDismiss } from "./popover.js";
 import { AgentStyles, Inspector, AgentMark as Mark, Stats, useAgentTime, useChoice } from "./agent-ui";
 
 export type TraceSpanType = "llm" | "tool" | "agent";
@@ -309,40 +310,17 @@ function FlatTrace({ spans, totalLabel, defaultCollapsedIds, onToggle, labels }:
   useEffect(() => () => cancelHide(), []);
 
   // WCAG 1.4.13：允许用户按 Esc 关闭悬停/聚焦提示而不移动指针或焦点
-  useEffect(() => {
-    if (!activeId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cancelHide();
-        setActiveId(null);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeId]);
+  useDismiss(!!activeId, () => {
+    cancelHide();
+    setActiveId(null);
+  });
 
   // 弹窗水平位置严格钳制在卡片边界内（同步重置后测量，避免跨行切换时累加偏移）
   useLayoutEffect(() => {
     const body = bodyRef.current;
     const tip = tipRef.current;
     if (!activeId || !body || !tip) return;
-    const clamp = () => {
-      tip.style.marginLeft = "0px";
-      const bodyRect = body.getBoundingClientRect();
-      const tipRect = tip.getBoundingClientRect();
-      const pad = 10;
-      let delta = 0;
-      if (tipRect.left < bodyRect.left + pad) {
-        delta = bodyRect.left + pad - tipRect.left;
-      } else if (tipRect.right > bodyRect.right - pad) {
-        delta = bodyRect.right - pad - tipRect.right;
-      }
-      if (delta !== 0) tip.style.marginLeft = `${Math.round(delta)}px`;
-    };
-    clamp();
-    window.addEventListener("resize", clamp);
-    return () => window.removeEventListener("resize", clamp);
+    return trackPosition(() => clampX(tip, body, 10), body);
   }, [activeId]);
 
   const enterTransition = reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.base, ease: EASE_OUT };

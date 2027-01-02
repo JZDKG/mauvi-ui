@@ -35,6 +35,12 @@ Object.assign(window, {
     );
     update(initial);
   },
+  /** Render a second component beside the mounted one. */
+  also(name: string, properties: Record<string, unknown>, tag = "div") {
+    const container = document.createElement(tag);
+    document.body.append(container);
+    createRoot(container).render(h(resolve(name), properties));
+  },
   hydrate(name: string, html: string, properties: Record<string, unknown>) {
     const container = document.createElement("div");
     host.append(container);

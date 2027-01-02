@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
+import { useDismiss } from "./popover.js";
 import { IconCheck, IconChevronRight, IconCopy, IconRefresh, IconThumbDown, IconThumbUp, IconX } from "./icons";
 
 export interface AnswerSource { title: string; domain: string; snippet?: string }
@@ -75,7 +77,7 @@ export function AIAnswer({
   );
   const [count, setCount] = useState(streaming && !reduceMotion ? 0 : tokens.length);
   const [prevCount, setPrevCount] = useState(streaming && !reduceMotion ? 0 : tokens.length);
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const { state: copyState, copy, message: copyMessage } = useCopy();
   const [replay, setReplay] = useState(0);
   const [stoppedText, setStoppedText] = useState<string | null>(null);
   const stopped = stoppedText !== null;
@@ -90,7 +92,6 @@ export function AIAnswer({
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeCiteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countRef = useRef(count);
@@ -100,7 +101,6 @@ export function AIAnswer({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
       if (closeCiteTimerRef.current) clearTimeout(closeCiteTimerRef.current);
     };
@@ -164,6 +164,11 @@ export function AIAnswer({
     }, 120);
   }, [cancelCloseCite]);
 
+  useDismiss(activeCite !== null, () => {
+    cancelCloseCite();
+    setActiveCite(null);
+  });
+
   const openCite = useCallback(
     (key: number, el: HTMLElement | null) => {
       cancelCloseCite();
@@ -192,23 +197,6 @@ export function AIAnswer({
   const highlightSource = useCallback((idx: number) => {
     setSelectedSource((cur) => (cur === idx ? null : idx));
   }, []);
-
-  const copy = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(stoppedText ?? text);
-      ok = true;
-    } catch {
-      ok = false;
-    }
-    if (!mountedRef.current) return;
-    setCopyState(ok ? "ok" : "fail");
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => {
-      copyTimerRef.current = null;
-      if (mountedRef.current) setCopyState("idle");
-    }, 1600);
-  };
 
   const regen = () => {
     if (spinning) return;
@@ -280,13 +268,6 @@ export function AIAnswer({
             onBlur={scheduleCloseCite}
             onClick={() => {
               if (done) highlightSource(srcIdx);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && isOpen) {
-                e.stopPropagation();
-                cancelCloseCite();
-                setActiveCite(null);
-              }
             }}
           >
             {n}
@@ -414,13 +395,13 @@ export function AIAnswer({
       >
         <button
           type="button"
-          className={`mui-aa-btn${copyState === "ok" ? " ok" : ""}${copyState === "fail" ? " fail" : ""}`}
-          aria-label={copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy}
-          title={copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy}
-          onClick={copy}
+          className={`mui-aa-btn${copyState === "copied" ? " ok" : ""}${copyState === "failed" ? " fail" : ""}`}
+          aria-label={copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailed : L.copy}
+          title={copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailed : L.copy}
+          onClick={() => void copy(stoppedText ?? text)}
         >
           <AnimatePresence mode="wait" initial={false}>
-            {copyState === "ok" ? (
+            {copyState === "copied" ? (
               <motion.span
                 key="ok"
                 className="mui-aa-icon-slot"
@@ -431,7 +412,7 @@ export function AIAnswer({
               >
                 <IconCheck size={14} />
               </motion.span>
-            ) : copyState === "fail" ? (
+            ) : copyState === "failed" ? (
               <motion.span
                 key="fail"
                 className="mui-aa-icon-slot"
@@ -458,7 +439,7 @@ export function AIAnswer({
         </button>
 
         <span className="mui-aa-sr" role="status" aria-live="polite">
-          {copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : ""}
+          {copyMessage(L.copied, L.copyFailed)}
         </span>
 
         <button

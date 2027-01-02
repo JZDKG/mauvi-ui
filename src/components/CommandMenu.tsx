@@ -11,6 +11,8 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
+import { trapTab, useDismiss } from "./popover.js";
 import {
   IconCheck,
   IconFile,
@@ -246,18 +248,7 @@ function LegacyCommandMenu({
   }, [open]);
 
   // 打开时按 Escape 始终关闭（即使焦点离开输入框）
-  useEffect(() => {
-    if (!open) return;
-    const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpenRef.current(false);
-      }
-    };
-    document.addEventListener("keydown", onDocKey);
-    return () => document.removeEventListener("keydown", onDocKey);
-  }, [open]);
+  useDismiss(open, () => setOpen(false));
 
   useEffect(() => { setHighlight(0); }, [query]);
 
@@ -295,9 +286,7 @@ function LegacyCommandMenu({
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
-    listRef.current
-      ?.querySelector(`[data-row="${activeIndex}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    revealRow(listRef.current, listRef.current?.querySelector<HTMLElement>(`[data-row="${activeIndex}"]`));
   }, [activeIndex, open]);
 
   const run = (cmd: CommandItem) => {
@@ -308,48 +297,12 @@ function LegacyCommandMenu({
     timerRef.current = setTimeout(() => setExecuted(null), 1600);
   };
 
-  const onDialogKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Tab" && panelRef.current) {
-      const focusables = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(
-          'input:not([disabled]),button:not([disabled]):not([tabindex="-1"]),a[href],[tabindex]:not([tabindex="-1"])',
-        ),
-      );
-      if (focusables.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (focusables.length === 1) {
-        e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  };
-
   const onKey = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "ArrowDown") {
+    const next = nextRow(e.key, activeIndex, flat.length);
+    if (next !== undefined) {
       e.preventDefault();
-      if (flat.length === 0) return;
-      setHighlight((h) => Math.min(flat.length - 1, Math.max(0, h) + 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (flat.length === 0) return;
-      setHighlight((h) => Math.max(0, Math.min(flat.length - 1, h) - 1));
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      if (flat.length > 0) setHighlight(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      if (flat.length > 0) setHighlight(flat.length - 1);
+      setHighlight(next);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const cmd = activeIndex >= 0 ? flat[activeIndex] : undefined;
@@ -428,7 +381,7 @@ function LegacyCommandMenu({
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.985 }}
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               onMouseDown={(e) => e.stopPropagation()}
-              onKeyDown={onDialogKeyDown}
+              onKeyDown={(e) => trapTab(e, panelRef.current)}
             >
               <div className="mui-cm-search">
                 <IconSearch size={16} className="mui-cm-search-icon" />

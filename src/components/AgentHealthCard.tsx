@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, animate, motion, useMotionValue } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useDismiss } from "./popover.js";
 import { IconChevronDown } from "./icons";
 
 export type HealthRunStatus = "success" | "failed" | "retry";
@@ -166,18 +167,10 @@ export function AgentHealthCard({
 
   useEffect(() => () => cancelHide(), []);
 
-  useEffect(() => {
-    if (activeBar === null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cancelHide();
-        setActiveBar(null);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeBar]);
+  useDismiss(activeBar !== null, () => {
+    cancelHide();
+    setActiveBar(null);
+  });
 
   useEffect(() => {
     setActiveBar((cur) => (cur !== null && cur >= runs.length ? null : cur));

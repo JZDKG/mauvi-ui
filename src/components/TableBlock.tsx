@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef, useId, type ReactNode, type KeyboardEvent } from "react";
 import { ComponentStyles } from "./shared";
+import { trackPosition, useDismiss } from "./popover.js";
 import { CopyAction, type CopyHandler } from "./message-copy.js";
 export interface MarkdownTable {
   header: string[];
@@ -133,19 +134,9 @@ function Picker({
         (Math.max(6, Math.min(b.left + 6, innerWidth - box.offsetWidth * scale - 6)) - zero.x) / scale + "px";
       box.style.top = (Math.max(6, top) - zero.y) / scale + "px";
     }
-    move();
-    const outside = (e: PointerEvent) => {
-      if (!cell.contains(e.target as Node)) cancel();
-    };
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", move);
-    window.addEventListener("scroll", move, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", move);
-      window.removeEventListener("scroll", move, true);
-    };
-  }, [cancel]);
+    return trackPosition(move, box, cell);
+  }, []);
+  useDismiss(true, cancel, { inside: () => [panel.current?.closest("td")] });
   return (
     <span className="mtb-picker-anchor">
       <span ref={origin} aria-hidden className="mtb-picker-origin" />

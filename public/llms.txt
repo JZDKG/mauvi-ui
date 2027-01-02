@@ -14,9 +14,9 @@ Three ways to install (React 19 required):
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 ```
 
-   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
+   This writes the component and the local files it imports into `components/mauvi-ui/` and installs `motion` if the component needs it.
 
-3. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
+3. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with the local files it imports, such as `shared.ts`, `icons.tsx` and `popover.ts`. Its registry entry lists them.
 
 Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
 

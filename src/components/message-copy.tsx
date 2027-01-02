@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { ComponentStyles } from "./shared";
+import { useCopy } from "./copy.js";
 
 export type CopyFormat = "code" | "markdown" | "csv";
 export type CopyHandler = (text: string, format: CopyFormat) => void | Promise<void>;
@@ -17,49 +17,13 @@ export function CopyAction({
   zh?: boolean;
   onCopy?: CopyHandler;
 }) {
-  const [status, set] = useState<"idle" | "copying" | "copied" | "failed">("idle");
-  const sequence = useRef(0);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    set("idle");
-    return () => {
-      ++sequence.current;
-      clearTimeout(timer.current);
-    };
-  }, [value, format]);
+  const { state: status, copy, message } = useCopy({ resetKey: format + value });
   const copied = status === "copied",
     failed = status === "failed";
   const label = format === "code" ? "" : format === "markdown" ? "Markdown" : "CSV";
-  const message = copied
-    ? zh
-      ? "已复制"
-      : "Copied"
-    : failed
-      ? zh
-        ? "复制失败，请手动选择"
-        : "Copy failed. Select text manually."
-      : "";
+  const announcement = message(zh ? "已复制" : "Copied", zh ? "复制失败，请手动选择" : "Copy failed. Select text manually.");
   const name =
-    message || (label ? (zh ? "复制表格为 " : "Copy table as ") + label : zh ? "复制代码" : "Copy code");
-  async function copy() {
-    const current = ++sequence.current;
-    clearTimeout(timer.current);
-    set("copying");
-    try {
-      if (onCopy) await onCopy(value, format);
-      else await navigator.clipboard.writeText(value);
-      if (current !== sequence.current) return;
-      set("copied");
-    } catch (error) {
-      if (current !== sequence.current) return;
-      if (error instanceof Error && error.name === "AbortError") {
-        set("idle");
-        return;
-      }
-      set("failed");
-    }
-    timer.current = window.setTimeout(() => set("idle"), 1400);
-  }
+    announcement.trim() || (label ? (zh ? "复制表格为 " : "Copy table as ") + label : zh ? "复制代码" : "Copy code");
   const button = (
     <button
       type="button"
@@ -69,7 +33,7 @@ export function CopyAction({
       title={name}
       aria-label={name}
       aria-busy={status === "copying" || undefined}
-      onClick={copy}
+      onClick={() => void copy(value, onCopy && ((text) => onCopy(text, format)))}
     >
       {copyIcons.copy}
       {copyIcons.done}
@@ -90,7 +54,7 @@ export function CopyAction({
         button
       )}
       <span role="status" className={failed ? "mmc-error" : "mmc-sr"}>
-        {message}
+        {announcement}
       </span>
     </>
   );

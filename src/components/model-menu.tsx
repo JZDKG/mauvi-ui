@@ -10,6 +10,8 @@ import {
 } from "react";
 import { EffortControl } from "./effort-control.js";
 import { useHydratedReducedMotion } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
+import { useDismiss } from "./popover.js";
 import type { ModelOption, ModelPickerProps } from "./ModelPicker.js";
 
 const bulb = (
@@ -297,31 +299,13 @@ export function ModelMenu(props: ModelPickerProps) {
       focusList.current = false;
       requestAnimationFrame(() => list.current?.focus({ preventScroll: true }));
     }
-    if (isOpen && focused) {
-      const box = list.current!,
-        node = box.children[models.indexOf(focused)] as HTMLElement;
-      if (node && node.offsetTop < box.scrollTop) box.scrollTop = node.offsetTop;
-      else if (node && node.offsetTop + node.offsetHeight > box.scrollTop + box.clientHeight)
-        box.scrollTop = node.offsetTop + node.offsetHeight - box.clientHeight;
-    }
+    if (isOpen && focused)
+      revealRow(list.current, list.current?.children[models.indexOf(focused)] as HTMLElement);
   }, [isOpen, focused, models]);
-  useEffect(() => {
-    if (!isOpen) return;
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close(false);
-    };
-    const escape = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
-        e.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
+  useDismiss(isOpen, () => close(false), {
+    inside: () => [root.current],
+    trigger: () => trigger.current,
+    onFocusOut: true,
   });
   function pick(model?: ModelOption) {
     if (!model || model.disabled) return;
@@ -336,17 +320,12 @@ export function ModelMenu(props: ModelPickerProps) {
       pick(focused);
       return;
     }
-    const enabled = models.filter((m) => !m.disabled);
-    if (!enabled.length || !["Home", "End", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    const next = nextRow(e.key, focused ? models.indexOf(focused) : -1, models.length, {
+      disabled: (i) => models[i].disabled,
+    });
+    if (next === undefined) return;
     e.preventDefault();
-    const i = focused ? enabled.indexOf(focused) : 0;
-    const next =
-      e.key === "Home"
-        ? 0
-        : e.key === "End"
-          ? enabled.length - 1
-          : (i + (e.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length;
-    move(enabled[next].id);
+    move(models[next].id);
     point(true);
   }
   const name = current?.name ?? labels?.placeholder ?? "Select model";

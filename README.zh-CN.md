@@ -42,7 +42,7 @@ npm install mauvi-ui
 
 已发布到 [npm](https://www.npmjs.com/package/mauvi-ui)。发布 GitHub Release 会触发 GitHub Actions 通过 npm 可信发布（trusted publishing）尝试发版（以该方式发布的版本附带 provenance）；发版前需先提升 `package.json` 中的 `version`，npm 不允许重复发布已有版本。
 
-**2. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+**2. shadcn registry**——把组件和它引用的本地文件写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -50,7 +50,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
 
-**3. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
+**3. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx` 和 `popover.ts`。带丰富动效的组件另行 `npm install motion`。
 
 **4. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
@@ -235,6 +235,17 @@ npm pack           # prepack 自动构建组件库
 变量名都以 `--mui-` 开头。在祖先元素上加 `data-agent-tones="reference"`，次要文字和状态色会更浅。这时文字对比度低于 4.5:1，所以默认不启用。
 
 以前复制的组件要配新版 `shared.ts`；执行 `shadcn add` 询问是否覆盖时请选择覆盖。
+
+### 公共行为
+
+各组件原先各写一份的行为，集中在四个小文件里，除 React 外没有其他依赖：
+
+| 文件 | 用途 |
+| --- | --- |
+| `copy.ts` | 复制按钮：剪贴板接口被拒绝时改用旧命令，只认最后一次结果，重复复制也会再次播报 |
+| `highlight.ts` | 按语言给代码分段着色，支持跨行的注释和字符串 |
+| `popover.ts` | 点外部或按 Esc 关闭（一次只关一层）、还回焦点、定位面板、把 Tab 留在对话框内 |
+| `menu.ts` | 菜单的方向键、Home 和 End；跳过禁用项，只滚动列表，不带动页面 |
 
 ### 动效
 

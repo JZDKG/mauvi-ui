@@ -4,6 +4,8 @@ import { ModelMenu } from "./model-menu.js";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
+import { useDismiss } from "./popover.js";
 import { IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export interface ModelOption {
@@ -204,34 +206,16 @@ function LegacyModelPicker({
   // 高亮行滚动进可视区
   useEffect(() => {
     if (!open || activeIndex < 0) return;
-    panelRef.current
-      ?.querySelector(`[data-row="${activeIndex}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    const row = panelRef.current?.querySelector<HTMLElement>(`[data-row="${activeIndex}"]`);
+    revealRow(row?.closest<HTMLElement>('[role="listbox"]'), row);
   }, [activeIndex, open]);
 
   // 外部点击 / 全局 Escape 关闭
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && rootRef.current && !rootRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-    const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onDocKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onDocKey);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), {
+    inside: () => [rootRef.current],
+    trigger: () => triggerRef.current,
+    onFocusOut: true,
+  });
 
   const closePanel = () => {
     setOpen(false);
@@ -263,32 +247,18 @@ function LegacyModelPicker({
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "ArrowDown") {
+    const next = nextRow(e.key, activeIndex, rows.length);
+    if (next !== undefined) {
       e.preventDefault();
-      if (rows.length === 0) return;
-      setHighlight((h) => Math.min(rows.length - 1, Math.max(0, h) + 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (rows.length === 0) return;
-      setHighlight((h) => Math.max(0, Math.min(rows.length - 1, h) - 1));
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      if (rows.length > 0) setHighlight(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      if (rows.length > 0) setHighlight(rows.length - 1);
+      setHighlight(next);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const row = activeIndex >= 0 ? rows[activeIndex] : undefined;
       if (row) pick(row.model.id);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      e.nativeEvent.stopPropagation();
-      if (query) {
-        clearSearch();
-      } else {
-        closePanel();
-      }
+      if (query) clearSearch();
+      else closePanel();
     }
   };
 
@@ -314,11 +284,6 @@ function LegacyModelPicker({
       initial={reduceMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-      onBlur={(e) => {
-        if (open && e.relatedTarget instanceof Node && !rootRef.current?.contains(e.relatedTarget)) {
-          setOpen(false);
-        }
-      }}
     >
       <ComponentStyles name="ModelPicker" css={css} />
       <span className="mui-mp-sr" role="status" aria-live="polite">{statusMsg}</span>

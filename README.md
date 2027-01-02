@@ -46,7 +46,7 @@ npm install mauvi-ui
 
 Published on [npm](https://www.npmjs.com/package/mauvi-ui). Publishing a GitHub release triggers a publish attempt from GitHub Actions via trusted publishing (versions published that way carry provenance); bump `version` in `package.json` first, since npm rejects re-publishing an existing version.
 
-**2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
+**2. shadcn registry** — writes the component and the local files it imports into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -54,7 +54,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
 
-**3. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
+**3. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx` and `popover.ts`. Components with richer motion need `npm install motion`.
 
 **4. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
@@ -226,6 +226,17 @@ Color, weight, elevation and motion live in one place, `muiTokens` in `shared.ts
 All names start with `--mui-`. `data-agent-tones="reference"` on an ancestor switches to lighter secondary text and softer tones. That text falls below 4.5:1, so it is off by default.
 
 A component copied from an earlier version needs the current `shared.ts`; accept the overwrite when `shadcn add` asks.
+
+### Shared behavior
+
+Four small files hold behavior that components used to repeat. Each has no dependency beyond React:
+
+| File | Used for |
+| --- | --- |
+| `copy.ts` | copy buttons: falls back to the older command where the clipboard API is refused, keeps only the latest result and announces repeats |
+| `highlight.ts` | splitting code into colored runs by language, including comments and strings that span lines |
+| `popover.ts` | closing on an outside press or Escape (one layer at a time), returning focus, placing a panel and keeping Tab inside a dialog |
+| `menu.ts` | arrow keys, Home and End in menus; skips disabled rows and scrolls the list without moving the page |
 
 ### Motion
 
