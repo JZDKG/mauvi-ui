@@ -31,6 +31,7 @@ export function InboxHeader({
             <button
               type="button"
               role="radio"
+              aria-label={labels[mode]}
               aria-checked={board === (mode === "board")}
               key={mode}
               onFocus={() => focus(mode)}
@@ -108,6 +109,10 @@ const css = `
 .mih-views button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:7px;font-size:12.5px;font-weight:var(--mui-weight-medium);color:var(--ih-muted);transition:background-color 180ms,color 180ms,box-shadow 180ms}
 .mih-views button:hover{color:var(--ih-ink)}
 .mih-views [aria-checked=true]{background:var(--ih-card);color:var(--ih-ink);box-shadow:0 1px 2px color-mix(in srgb,#a651f0 8%,transparent),0 0 0 1px color-mix(in srgb,#a651f0 4%,transparent)}
-@container(max-width:520px){.mih-views{display:none}}
+@container(max-width:520px){
+ .mih-views button{justify-content:center;width:32px;height:32px;padding:0;gap:0;font-size:0}
+ .mih-heading{gap:6px}
+}
+@container(max-width:260px){.mih-heading>span:not(:last-child){display:none}}
 @media(pointer:coarse){.mih-views button{height:32px}}
 `;

@@ -44,7 +44,10 @@ test("mobile drawer, keyboard search, source copy, preview settings and full res
   await page.locator(".lib-expand").click();
   await page.getByRole("dialog").getByText("AgentInbox", { exact: true }).click();
   await expect(page.locator(".mui-ai-board")).toBeVisible();
-  await page.getByRole("button", { name: "List", exact: true }).click();
+  const list = page.getByRole("radio", { name: "List", exact: true });
+  await list.click();
+  await expect(list).toBeChecked();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(page.locator(".mui-ai-list-inner")).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("searchbox").fill("thinking-loader");
