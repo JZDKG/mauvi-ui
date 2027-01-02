@@ -4,6 +4,8 @@ import { ModelMenu } from "./model-menu.js";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { nextRow, revealRow } from "./menu.js";
+import { useDismiss } from "./popover.js";
 import { IconCheck, IconChevronDown, IconSearch, IconX } from "./icons";
 
 export interface ModelOption {
@@ -204,34 +206,16 @@ function LegacyModelPicker({
   // 高亮行滚动进可视区
   useEffect(() => {
     if (!open || activeIndex < 0) return;
-    panelRef.current
-      ?.querySelector(`[data-row="${activeIndex}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    const row = panelRef.current?.querySelector<HTMLElement>(`[data-row="${activeIndex}"]`);
+    revealRow(row?.closest<HTMLElement>('[role="listbox"]'), row);
   }, [activeIndex, open]);
 
   // 外部点击 / 全局 Escape 关闭
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && rootRef.current && !rootRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-    const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onDocKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onDocKey);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), {
+    inside: () => [rootRef.current],
+    trigger: () => triggerRef.current,
+    onFocusOut: true,
+  });
 
   const closePanel = () => {
     setOpen(false);
@@ -263,32 +247,18 @@ function LegacyModelPicker({
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "ArrowDown") {
+    const next = nextRow(e.key, activeIndex, rows.length);
+    if (next !== undefined) {
       e.preventDefault();
-      if (rows.length === 0) return;
-      setHighlight((h) => Math.min(rows.length - 1, Math.max(0, h) + 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (rows.length === 0) return;
-      setHighlight((h) => Math.max(0, Math.min(rows.length - 1, h) - 1));
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      if (rows.length > 0) setHighlight(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      if (rows.length > 0) setHighlight(rows.length - 1);
+      setHighlight(next);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const row = activeIndex >= 0 ? rows[activeIndex] : undefined;
       if (row) pick(row.model.id);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      e.nativeEvent.stopPropagation();
-      if (query) {
-        clearSearch();
-      } else {
-        closePanel();
-      }
+      if (query) clearSearch();
+      else closePanel();
     }
   };
 
@@ -314,11 +284,6 @@ function LegacyModelPicker({
       initial={reduceMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-      onBlur={(e) => {
-        if (open && e.relatedTarget instanceof Node && !rootRef.current?.contains(e.relatedTarget)) {
-          setOpen(false);
-        }
-      }}
     >
       <ComponentStyles name="ModelPicker" css={css} />
       <span className="mui-mp-sr" role="status" aria-live="polite">{statusMsg}</span>
@@ -529,12 +494,12 @@ const css = `
 .mui-mp-trigger:hover{background:var(--mui-surface);border-color:var(--mui-border-strong)}
 .mui-mp-trigger.open{border-color:var(--mui-border-strong);background:var(--mui-surface)}
 .mui-mp-trigger:active{transform:scale(.97)}
-.mui-mp-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-mp-current{font-weight:600}
+.mui-mp-trigger:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
+.mui-mp-current{font-weight:var(--mui-weight-medium)}
 .mui-mp-trigger-price{font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-mp-chevron{color:var(--mui-muted);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-mp-chevron.open{transform:rotate(180deg)}
-.mui-mp-speed{flex:none;padding:0 6px;border-radius:99px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap}
+.mui-mp-speed{flex:none;padding:0 6px;border-radius:99px;font-size:11px;font-weight:var(--mui-weight-medium);line-height:18px;white-space:nowrap}
 .mui-mp-speed.fast{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-mp-speed.balanced{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-mp-speed.strong{background:var(--mui-purple-soft);color:var(--mui-purple)}
@@ -548,10 +513,9 @@ const css = `
   border:1px solid var(--mui-border);
   border-radius:14px;
   background:var(--mui-panel);
-  box-shadow:0 12px 32px rgba(0,0,0,.1),var(--mui-shadow);
+  box-shadow:var(--mui-shadow-pop);
   overflow:hidden;
 }
-[data-theme="dark"] .mui-mp-panel{box-shadow:0 14px 36px rgba(0,0,0,.45),var(--mui-shadow)}
 .mui-mp-search{
   display:flex;
   align-items:center;
@@ -582,10 +546,10 @@ const css = `
 }
 .mui-mp-clear:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-mp-clear:active{transform:scale(.97)}
-.mui-mp-clear:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-mp-clear:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-mp-settings{padding:6px 10px;border-top:1px solid var(--mui-border)}
 .mui-mp-settings button{border:none;border-radius:7px;background:transparent;cursor:pointer;color:inherit;font:inherit;min-height:32px}
-.mui-mp-settings button:focus-visible{outline:2px solid var(--mui-blue)}
+.mui-mp-settings button:focus-visible{outline:2px solid var(--mui-focus)}
 .mui-mp-settings [role=switch]{display:flex;justify-content:space-between;align-items:center;width:100%}
 .mui-mp-settings [role=switch] span{display:block;width:28px;height:16px;border-radius:99px;padding:2px;background:var(--mui-faint)}
 .mui-mp-settings [role=switch] span::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--mui-panel);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
@@ -607,7 +571,7 @@ const css = `
 .mui-mp-group{
   padding:7px 8px 4px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   color:var(--mui-muted);
 }
@@ -627,7 +591,7 @@ const css = `
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-row:active{transform:scale(.985)}
-.mui-mp-row:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-mp-row:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-mp-row.selected{background:var(--mui-blue-soft)}
 .mui-mp-row-hl{
   position:absolute;
@@ -649,7 +613,7 @@ const css = `
   gap:8px;
 }
 .mui-mp-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.mui-mp-row-name{font-weight:550;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-mp-row-name{font-weight:var(--mui-weight-medium);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-mp-row-desc{font-size:12px;color:var(--mui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-mp-row-price{flex:none;font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-mp-row-check{flex:none;width:16px;display:inline-flex;justify-content:center;color:var(--mui-blue)}
@@ -673,13 +637,13 @@ const css = `
   color:var(--mui-text);
   font:inherit;
   font-size:12px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-mp-empty-reset:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-mp-empty-reset:active{transform:scale(.97)}
-.mui-mp-empty-reset:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-mp-empty-reset:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){
   .mui-mp-row.highlight{background:var(--mui-surface-2)}
   .mui-mp-row.selected.highlight{background:var(--mui-blue-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-blue) 45%,transparent)}

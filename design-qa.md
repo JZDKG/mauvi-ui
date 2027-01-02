@@ -62,3 +62,19 @@ final result: passed
 ## D2 · PlanInputContext
 
 规划依据默认折叠，按需显示原始目标、对话、附件和精修记录。以 Context Window 的前三组来源为对照，三种显示条件共 678 对采样帧零像素差异。数字滚动只核对更新前后，业务扩展另测。见 [核验说明](PLAN-INPUT-CONTEXT-QA.zh-CN.md) 和 [逐帧记录](PLAN-INPUT-CONTEXT-FRAMES.csv)。
+
+## D3 · PlanDraftEditor
+
+Agent Plan Clean 的五步计划覆盖拖动、键盘编辑、增删、运行、失败重试和完成。三种条件共 1,986 对采样帧，逐通道和所采集的 DOM、SVG、动效参数均无差异。Mauvi 草稿的依赖、版本冲突和精修建议单独验收。见 [核验说明](PLAN-DRAFT-EDITOR-QA.zh-CN.md) 和 [逐帧记录](PLAN-DRAFT-EDITOR-FRAMES.csv)。
+
+## D4 · AgentPlan / PlanWorkbench
+
+两个入口各自挂载对照 Agent Plan Clean 的 31 种状态，明暗桌面和浅色窄屏合计 3,972 对帧。单任务只读清单和执行看板另测 678 对状态图标。所有采样的逐通道差值均为零。业务界面由宿主控制，单独验收授权、版本、执行器、依赖、冲突与验收目标。[方法与范围](PLAN-VIEWS-QA.zh-CN.md)。
+
+## D5 · PlanDockTray
+
+任务弹层在浅色、深色和窄屏的 29 个交互段共对照 1,671 对帧，像素及采集字段一致。输入框上方的单计划托盘单独验证 Run Controls 的入场动效和外框，69 个取样点的位移、透明度与模糊一致。业务验收覆盖任务定位、审批优先、等待验收、工单回退和只暂停后续派发。[采样方法与边界](PLAN-DOCK-TRAY-QA.zh-CN.md)。
+
+## D6 · PlanChanges
+
+英文时间轴在桌面明暗和窄屏浅色的 14 个片段共对照 1,122 对采样帧。像素、采集字段、SVG 和动画参数一致。变更与交接另按 Mauvi 的规则验证版本、依赖、回执与过期请求。[验收步骤与测量范围](PLAN-CHANGES-QA.zh-CN.md) · [逐帧结果](PLAN-CHANGES-FRAMES.csv)

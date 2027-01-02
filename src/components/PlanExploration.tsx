@@ -682,23 +682,15 @@ export function PlanExploration(props: PlanExplorationProps) {
 
 const css = `
 .mpe{
- --pe-base:#fff;--pe-tip:#fff;--pe-ink:rgba(0,0,0,.88);--pe-text:rgba(0,0,0,.61);--pe-muted:var(--mui-muted);--pe-faint:var(--mui-faint);--pe-icon:rgba(0,0,0,.447);
- --pe-rail:rgba(0,0,0,.08);--pe-line:rgba(0,0,0,.06);--pe-wash:rgba(0,0,0,.03);--pe-accent:rgba(0,96,226,.765);--pe-shine:rgba(255,255,255,.82);--pe-focus:rgba(0,96,226,.7);
- --pe-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
- --pe-popup:0 0 0 .5px rgba(0,0,0,.08),0 12px 28px -10px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.05);
- --pe-ring:0 0 0 .5px rgba(0,0,0,.1);--pe-ease:cubic-bezier(.22,1,.36,1);
+ --pe-base:var(--mui-panel);--pe-tip:#fff;--pe-ink:var(--mui-text);--pe-text:var(--mui-muted);--pe-muted:var(--mui-faint);--pe-faint:var(--mui-placeholder);--pe-icon:var(--mui-icon);
+ --pe-rail:var(--mui-line-strong);--pe-line:var(--mui-line);--pe-wash:var(--mui-wash);--pe-accent:var(--mui-accent);--pe-shine:rgba(255,255,255,.82);--pe-focus:var(--mui-focus);
+ --pe-shadow:var(--mui-shadow-card);
+ --pe-popup:var(--mui-shadow-pop);
+ --pe-ring:0 0 0 .5px var(--mui-line-strong);--pe-ease:var(--mui-ease-out);
  position:relative;container-type:inline-size;width:100%;max-width:440px;letter-spacing:normal;text-align:left;
- font:400 13px/20px Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--pe-ink);-webkit-font-smoothing:antialiased
+ font:var(--mui-weight-regular) 13px/20px var(--mui-font);color:var(--pe-ink);-webkit-font-smoothing:antialiased
 }
-[data-agent-tones=reference] .mpe{--pe-muted:rgba(0,0,0,.45);--pe-faint:rgba(0,0,0,.27)}
-:where(.dark,[data-theme=dark]) .mpe{
- --pe-base:#1c1c1e;--pe-tip:#232326;--pe-ink:rgba(255,255,255,.9);--pe-text:rgba(255,255,255,.62);--pe-icon:rgba(255,255,255,.5);
- --pe-rail:rgba(255,255,255,.1);--pe-line:rgba(255,255,255,.08);--pe-wash:rgba(255,255,255,.04);--pe-accent:#4fb0fe;--pe-shine:#fff;--pe-focus:rgba(77,141,255,.8);
- --pe-shadow:0 0 0 .5px rgba(255,255,255,.1),0 1px 2px rgba(0,0,0,.4);
- --pe-popup:0 0 0 .5px rgba(255,255,255,.12),0 12px 28px -10px rgba(0,0,0,.6);
- --pe-ring:0 0 0 .5px rgba(255,255,255,.14)
-}
-:where(.dark,[data-theme=dark]) [data-agent-tones=reference] .mpe,[data-theme=dark][data-agent-tones=reference] .mpe{--pe-muted:rgba(255,255,255,.46);--pe-faint:rgba(255,255,255,.3)}
+:where(.dark,[data-theme=dark]) .mpe{--pe-tip:#232326;--pe-shine:#fff;}
 .mpe :is(button.mpe-head,button.mpe-more){font:inherit;color:inherit;cursor:pointer;border:0;background:none;margin:0}
 .mpe :is(button,a,summary):focus-visible{outline:2px solid var(--pe-focus);outline-offset:2px}
 .mpe :is(.mpe-head,.mpe-node,.mpe-icon) svg{display:block;flex:none}
@@ -706,9 +698,9 @@ const css = `
 .mpe-mark{display:grid;place-content:center;width:16px;height:16px;grid-template-columns:repeat(3,3px);grid-auto-rows:3px;gap:1.5px}
 .mpe-mark i{border-radius:.75px;background:var(--pe-accent);animation:mpe-pixel 1.2s ease-in-out infinite both}
 .mpe[data-done] .mpe-mark i{animation:mpe-settle 420ms var(--pe-ease) both}
-.mpe-title{display:inline-flex;min-width:0;gap:8px;white-space:nowrap;font-weight:500;color:var(--pe-ink);transition:color 160ms;animation:mpe-in 420ms var(--pe-ease) both}
+.mpe-title{display:inline-flex;min-width:0;gap:8px;white-space:nowrap;font-weight:var(--mui-weight-medium);color:var(--pe-ink);transition:color 160ms;animation:mpe-in 420ms var(--pe-ease) both}
 .mpe-head:hover .mpe-title,.mpe-title .mpe-shine{color:var(--pe-muted)}
-.mpe-time{font-weight:400;font-variant-numeric:tabular-nums;color:var(--pe-faint)}
+.mpe-time{font-weight:var(--mui-weight-regular);font-variant-numeric:tabular-nums;color:var(--pe-faint)}
 .mpe-chevron{display:grid;place-items:center;width:16px;height:16px;margin-left:-4px;color:var(--pe-icon);opacity:0;transition:opacity 160ms}
 .mpe-head:is(:hover,:focus-visible) .mpe-chevron{opacity:.6}
 .mpe-chevron svg,.mpe-globe{width:16px;height:16px;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -725,18 +717,18 @@ const css = `
 .mpe-globe{stroke:var(--pe-icon);stroke-width:1.6}
 .mpe-dot{width:5px;height:5px;border-radius:50%;background:var(--pe-faint);transition:background-color 300ms,border-radius 300ms}
 .mpe-item[data-active] .mpe-dot{width:6px;height:6px;border-radius:1.5px;background:var(--pe-accent);animation:mpe-pulse 1s ease-in-out infinite}
-.mpe-check{width:16px;height:16px;animation:mpe-pop 460ms cubic-bezier(.34,1.56,.64,1) both}
+.mpe-check{width:16px;height:16px;animation:mpe-pop 460ms var(--mui-ease-spring) both}
 .mpe-check circle{fill:var(--pe-accent)}
 .mpe-check path{fill:none;stroke:white;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9;stroke-dashoffset:9;animation:mpe-draw 360ms var(--pe-ease) 180ms forwards}
 .mpe-content{min-width:0}
 .mpe-label{display:inline-block;position:relative;max-width:100%;overflow-wrap:anywhere;white-space:pre-line;text-align:start;color:var(--pe-text);transition:color 300ms}
 .mpe-item[data-active] .mpe-label{color:var(--pe-muted)}
-.mpe-item[data-kind=done] .mpe-label{font-weight:500;color:var(--pe-ink)}
+.mpe-item[data-kind=done] .mpe-label{font-weight:var(--mui-weight-medium);color:var(--pe-ink)}
 .mpe-sources{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:1px 0 2px}
 .mpe .mpe-source{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:26px;padding:0 8px 0 6px;border-radius:6px;background:var(--pe-base);box-shadow:var(--pe-shadow);color:var(--pe-ink);font-size:12px;line-height:16px;text-decoration:none;animation:mpe-chip 420ms var(--pe-ease) both}
 .mpe :is(a.mpe-source,.mpe-more){position:relative;transition:background-color 160ms,color 160ms}
 .mpe a.mpe-source:hover,.mpe button.mpe-more:hover{background:var(--pe-wash);color:var(--pe-ink)}
-.mpe button.mpe-more{padding:0 8px;background:none;box-shadow:inset 0 0 0 .5px var(--pe-line);font-size:12px;line-height:16px;font-weight:500;color:var(--pe-text)}
+.mpe button.mpe-more{padding:0 8px;background:none;box-shadow:inset 0 0 0 .5px var(--pe-line);font-size:12px;line-height:16px;font-weight:var(--mui-weight-medium);color:var(--pe-text)}
 .mpe button.mpe-more[aria-expanded=true]{background:var(--pe-line);color:var(--pe-ink)}
 .mpe-source-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpe-icon{flex:none;display:grid;place-items:center;width:14px;height:14px;border-radius:4px;overflow:hidden;box-shadow:var(--pe-ring)}

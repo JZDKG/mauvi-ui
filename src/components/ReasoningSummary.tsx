@@ -251,24 +251,16 @@ export function ReasoningSummary(props: ReasoningSummaryProps) {
 
 const css = `
 .mrs{
- --mrs-ink:var(--mui-text);--mrs-mid:var(--mui-muted);--mrs-sub:var(--mui-faint);--mrs-strong:var(--mui-text);
- --mrs-card:var(--mui-bg);--mrs-hair:var(--mui-border);--mrs-hover:var(--mui-surface-2);--mrs-rest:var(--mui-border);
- --mrs-blue:var(--mui-blue);--mrs-focus:var(--mui-blue);--mrs-shadow:0 0 0 .5px var(--mrs-hair),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
- --mrs-ease:cubic-bezier(.32,.72,.24,1);
+ --mrs-ink:var(--mui-strong);--mrs-mid:var(--mui-muted);--mrs-sub:var(--mui-faint);--mrs-strong:var(--mui-text);
+ --mrs-card:var(--mui-panel);--mrs-hair:var(--mui-line);--mrs-hover:var(--mui-wash);--mrs-rest:var(--mui-fill);
+ --mrs-blue:var(--mui-blue);--mrs-focus:var(--mui-focus);--mrs-shadow:var(--mui-shadow-card);
+ --mrs-ease:var(--mui-ease-glide);
  container:mrs / inline-size;display:grid;grid-template-columns:minmax(0,1fr);position:relative;width:100%;max-width:420px;margin-inline:auto;
  background:var(--mrs-card);border-radius:12px;box-shadow:var(--mrs-shadow);color:var(--mrs-mid);
- font:400 13px/20px var(--mui-font);letter-spacing:normal;font-variant-numeric:tabular-nums;text-align:left;
+ font:var(--mui-weight-regular) 13px/20px var(--mui-font);letter-spacing:normal;font-variant-numeric:tabular-nums;text-align:left;
 }
 [data-agent-tones=reference] .mrs{
- --mrs-ink:#000;--mrs-mid:rgba(0,0,0,.61);--mrs-sub:rgba(0,0,0,.45);--mrs-strong:rgba(0,0,0,.88);
- --mrs-card:#fff;--mrs-hair:rgba(0,0,0,.06);--mrs-hover:rgba(0,0,0,.04);--mrs-rest:rgba(0,0,0,.043);
- --mrs-blue:rgba(0,96,226,.78);--mrs-focus:rgba(0,96,226,.7);
- font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-size-adjust:100%;
-}
-[data-theme=dark] [data-agent-tones=reference] .mrs,[data-theme=dark][data-agent-tones=reference] .mrs{
- --mrs-ink:#fff;--mrs-mid:rgba(255,255,255,.62);--mrs-sub:rgba(255,255,255,.46);--mrs-strong:rgba(255,255,255,.9);
- --mrs-card:#1c1c1e;--mrs-hair:rgba(255,255,255,.08);--mrs-hover:rgba(255,255,255,.06);--mrs-rest:rgba(255,255,255,.06);
- --mrs-blue:rgba(77,141,255,.85);--mrs-focus:#4fb0fe;--mrs-shadow:0 0 0 .5px var(--mrs-hair),0 1px 2px rgba(0,0,0,.4);
+ -webkit-font-smoothing:antialiased;text-size-adjust:100%;
 }
 .mrs :is(p,ul,ol){margin:0;padding:0;list-style:none}
 .mrs button{border:0;background:transparent;color:inherit;padding:0;cursor:pointer;font:inherit;letter-spacing:inherit;border-radius:6px;-webkit-tap-highlight-color:transparent}
@@ -281,7 +273,7 @@ const css = `
 .mrs .mrs-title{gap:6px;min-width:0}
 .mrs :is(.mrs-label,.mrs-kind-name,.mrs-role,.mrs-model-name,.mrs-step-label,.mrs-src-detail,.mrs-preview){white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
 .mrs .mrs-total,.mrs-mtime,.mrs-kind-time{flex:none}
-.mrs b,.mrs-model-name{font-weight:500;color:var(--mrs-ink)}
+.mrs b,.mrs-model-name{font-weight:var(--mui-weight-medium);color:var(--mrs-ink)}
 .mrs-mark{width:16px;height:16px;display:grid;flex:none;place-content:center;grid-template-columns:repeat(3,3px);gap:1.5px}
 .mrs-mark i{height:3px;border-radius:.75px;background:var(--mrs-blue);opacity:0;transition:opacity .24s}
 .mrs-mark i[data-on]{opacity:1}

@@ -22,7 +22,8 @@ export function useHydratedReducedMotion() {
 }
 
 // React 19 hoists and deduplicates styles by href, including during streaming SSR.
-const stylePrefix = "mauvi-ui/0.1.0/";
+// Change this whenever a token is added, so an older copy on the page cannot win the dedupe.
+const stylePrefix = "mauvi-ui/0.2.1/";
 export function ComponentStyles({ name, css }: { name: string; css: string }) {
   return [
     createElement(
@@ -36,43 +37,85 @@ export function ComponentStyles({ name, css }: { name: string; css: string }) {
 
 export const muiTokens = `
 :root{
-  --mui-bg:#ffffff; --mui-panel:#ffffff; --mui-surface:#fafafa; --mui-surface-2:#f4f4f5;
-  --mui-bubble:#f1f1f2; --mui-text:#171717; --mui-muted:#555963; --mui-faint:#626670;
-  --mui-icon:#525252; --mui-border:#e5e5e5; --mui-border-strong:#d4d4d4;
+  /* Surfaces */
+  --mui-bg:#ffffff; --mui-panel:#ffffff; --mui-surface:#fafafa; --mui-surface-2:#f5f5f5; --mui-bubble:#f1f1f2;
+  /* Text, strongest first. Muted and faint keep 4.5:1 on every surface above. */
+  --mui-strong:#000000; --mui-text:rgba(0,0,0,.88); --mui-muted:rgba(0,0,0,.61);
+  --mui-faint:rgba(0,0,0,.55); --mui-placeholder:rgba(0,0,0,.55); --mui-icon:rgba(0,0,0,.447);
+  /* Lines and fills: translucent, so they sit on any surface. Border is the opaque 1px version. */
+  --mui-line:rgba(0,0,0,.06); --mui-line-strong:rgba(0,0,0,.1);
+  --mui-wash-soft:rgba(0,0,0,.015); --mui-wash:rgba(0,0,0,.03); --mui-fill:rgba(0,0,0,.06);
+  --mui-border:#e5e5e5; --mui-border-strong:#d4d4d4;
+  /* Tones. Plain names are safe for text; accent, danger and warning are for marks and fills. */
   --mui-blue:#205bc4; --mui-blue-soft:#eaf2fb; --mui-rail:#83c7fe;
   --mui-green:#14743a; --mui-green-soft:#e7f6ec; --mui-green-text:#116936;
   --mui-red:#b61e2a; --mui-red-soft:#fef2f2;
   --mui-amber:#925009; --mui-amber-soft:#fffbeb;
   --mui-purple:#6940bf; --mui-purple-soft:rgba(139,92,246,.12);
-  --mui-primary:#111111; --mui-primary-text:#ffffff;
+  --mui-accent:rgba(0,96,226,.765); --mui-danger:#f04438; --mui-warning:#e8b000;
+  --mui-focus:rgba(0,96,226,.7);
+  --mui-primary:#1c1c1e; --mui-primary-text:#ffffff;
+  /* Elevation: card and pop draw their own hairline, so they need no border. */
+  --mui-shadow-card:0 0 0 .5px rgba(0,0,0,.06),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
+  --mui-shadow-pop:0 0 0 .5px rgba(0,0,0,.08),0 12px 28px -10px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.05);
+  --mui-shadow-modal:0 18px 48px rgba(0,0,0,.16),0 4px 16px rgba(0,0,0,.04); --mui-scrim:rgba(0,0,0,.4);
   --mui-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.05);
   --mui-radius:14px;
-  --mui-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  /* Exact demo tones and metrics, opt-in via data-agent-tones. */
+  --mui-reference-font:"Inter","InterVariable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mui-reference-faint:rgba(0,0,0,.27);
+  --mui-font:Inter,InterVariable,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mui-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  /* Weights: regular=body, medium=titles, labels and buttons, strong=key figures. */
+  --mui-weight-regular:400; --mui-weight-medium:500; --mui-weight-strong:600;
   /* Motion tokens — single source for every component's timing.
      Durations: instant=press feedback, fast=hover/color, base=enter/exit,
-     slow=layout/expand, slower=emphasis. Easings: out=decelerate (default),
-     in-out=move, spring=overshoot settle. */
+     slow=layout/expand, slower=emphasis. Easings: out=enter/exit (default),
+     glide=expand, collapse and slide, in-out=move between two places,
+     spring=overshoot settle. */
   --mui-dur-instant:.1s; --mui-dur-fast:.15s; --mui-dur-base:.2s;
   --mui-dur-slow:.28s; --mui-dur-slower:.4s;
   --mui-ease-out:cubic-bezier(.22,1,.36,1);
-  --mui-ease-in-out:cubic-bezier(.65,0,.35,1);
-  --mui-ease-spring:cubic-bezier(.34,1.4,.64,1);
+  --mui-ease-glide:cubic-bezier(.32,.72,.24,1);
+  --mui-ease-in-out:cubic-bezier(.4,0,.2,1);
+  --mui-ease-spring:cubic-bezier(.34,1.56,.64,1);
   --mui-rise:6px; --mui-blur:4px; --mui-press:.97;
 }
-[data-theme="dark"]{
-  --mui-bg:#171717; --mui-panel:#1c1c1c; --mui-surface:#1f1f1f; --mui-surface-2:#262626;
-  --mui-bubble:#262626; --mui-text:#f5f5f5; --mui-muted:#c0c2cb; --mui-faint:#aaaeba;
-  --mui-icon:#d4d4d4; --mui-border:#2e2e2e; --mui-border-strong:#404040;
+.dark,[data-theme="dark"]{
+  --mui-bg:#171717; --mui-panel:#1c1c1e; --mui-surface:#1f1f1f; --mui-surface-2:#262626; --mui-bubble:#262626;
+  --mui-strong:#ffffff; --mui-text:rgba(255,255,255,.9); --mui-muted:rgba(255,255,255,.62);
+  --mui-faint:rgba(255,255,255,.55); --mui-placeholder:rgba(255,255,255,.55); --mui-icon:rgba(255,255,255,.5);
+  --mui-line:rgba(255,255,255,.08); --mui-line-strong:rgba(255,255,255,.12);
+  --mui-wash-soft:rgba(255,255,255,.025); --mui-wash:rgba(255,255,255,.04); --mui-fill:rgba(255,255,255,.08);
+  --mui-border:#2e2e2e; --mui-border-strong:#404040;
   --mui-blue:#91baff; --mui-blue-soft:rgba(47,124,246,.16); --mui-rail:#2f6fb8;
   --mui-green:#22c55e; --mui-green-soft:rgba(22,163,74,.16); --mui-green-text:#4ade80;
   --mui-red:#ff9696; --mui-red-soft:rgba(220,38,38,.14);
   --mui-amber:#fbbf24; --mui-amber-soft:rgba(245,158,11,.14);
   --mui-purple:#c0abff; --mui-purple-soft:rgba(139,92,246,.2);
-  --mui-primary:#f5f5f5; --mui-primary-text:#111111;
+  --mui-accent:#4fb0fe; --mui-danger:#ff6b5f; --mui-warning:#e6c24d;
+  --mui-focus:rgba(77,141,255,.8);
+  --mui-primary:#ededed; --mui-primary-text:#161618;
+  --mui-shadow-card:0 0 0 .5px rgba(255,255,255,.1),0 1px 2px rgba(0,0,0,.4);
+  --mui-shadow-pop:0 0 0 .5px rgba(255,255,255,.12),0 12px 28px -10px rgba(0,0,0,.6);
+  --mui-shadow-modal:0 20px 52px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3); --mui-scrim:rgba(0,0,0,.6);
   --mui-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 16px rgba(0,0,0,.3);
   --mui-shadow-sm:0 1px 2px rgba(0,0,0,.35);
+}
+/* Opt-in lighter tones: secondary text drops below 4.5:1, so they are not the default. */
+[data-agent-tones="reference"]{
+  --mui-faint:rgba(0,0,0,.45); --mui-placeholder:rgba(0,0,0,.27);
+  --mui-blue:rgba(0,96,226,.765); --mui-blue-soft:rgba(0,96,226,.08);
+  --mui-green-text:#1e8a4f; --mui-red:#d92d20; --mui-red-soft:rgba(240,68,56,.08);
+  --mui-amber:#b25e00; --mui-amber-soft:rgba(255,156,0,.16); --mui-purple:#a651f0;
+}
+:is(.dark,[data-theme="dark"]) [data-agent-tones="reference"],
+[data-agent-tones="reference"]:is(.dark,[data-theme="dark"]){
+  --mui-faint:rgba(255,255,255,.46); --mui-placeholder:rgba(255,255,255,.3);
+  --mui-blue:#4fb0fe; --mui-blue-soft:rgba(77,141,255,.14);
+  --mui-green-text:#5fc88a; --mui-red:#ff8a7a; --mui-red-soft:rgba(255,107,95,.14);
+  --mui-amber:#ffb35c; --mui-amber-soft:rgba(251,106,0,.15); --mui-purple:#b98af0;
 }
 .mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
 .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{box-sizing:border-box}
@@ -92,8 +135,9 @@ export const muiMotion = {
   duration: { instant: 0.1, fast: 0.15, base: 0.2, slow: 0.28, slower: 0.4 },
   ease: {
     out: [0.22, 1, 0.36, 1] as const,
-    inOut: [0.65, 0, 0.35, 1] as const,
-    spring: [0.34, 1.4, 0.64, 1] as const,
+    glide: [0.32, 0.72, 0.24, 1] as const,
+    inOut: [0.4, 0, 0.2, 1] as const,
+    spring: [0.34, 1.56, 0.64, 1] as const,
   },
   spring: {
     snappy: { type: "spring", stiffness: 500, damping: 36, mass: 0.8 },
@@ -105,6 +149,11 @@ export const muiMotion = {
   blur: 4,
   press: 0.97,
 } as const;
+
+/** An easing token for Element.animate(), which cannot read CSS variables. */
+export function cssEase(name: keyof typeof muiMotion.ease) {
+  return `cubic-bezier(${muiMotion.ease[name].join()})`;
+}
 
 export function formatMs(ms: number): string {
   const safe = !Number.isFinite(ms) || ms < 0 ? 0 : ms;

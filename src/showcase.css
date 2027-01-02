@@ -441,7 +441,7 @@ html:has(:is(.directory, .installation)[open]) {
 }
 .props code {
   font: 12px var(--mui-mono);
-  color: var(--mui-icon);
+  color: var(--mui-muted);
 }
 .col,
 .seg-card,

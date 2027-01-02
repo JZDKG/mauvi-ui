@@ -1,5 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ComponentStyles, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { moveFocus } from "./menu.js";
+import { useDismiss } from "./popover.js";
 
 export type CompactionKind = "system" | "tools" | "user" | "assistant" | "tool" | "file" | "summary";
 export interface CompactionEntry {
@@ -185,18 +187,10 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
     node.addEventListener("scroll",position);
     return ()=>node.removeEventListener("scroll",position);
   }, [card,segments]);
-  useEffect(()=>{
-    if (!pin) return;
-    const close = (e: Event) => {
-      if (!(e.target instanceof Element) || !list.current?.contains(e.target.closest(".mcx-row[data-card]"))) setPin(undefined);
-    };
-    function escape(e: globalThis.KeyboardEvent) {
-      if (e.key==="Escape") { dismiss(pin);setPin(undefined); }
-    }
-    document.addEventListener("pointerdown",close);
-    document.addEventListener("keydown",escape);
-    return ()=>{ document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape); };
-  },[pin]);
+  useDismiss(!!card, (reason)=>{
+    if (reason==="escape") dismiss(card?.id);
+    setPin(undefined);
+  }, {inside:()=>Array.from(list.current?.querySelectorAll(".mcx-row[data-card]") ?? [])});
   const toggle = (key:string) => {
     dismiss(pin===key ? key : undefined);
     setPin(pin===key ? undefined : key);
@@ -205,9 +199,7 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
   const previous = receipt?.entries ?? [];
   const result = receipt ? (zh ? "已将 " + previous.length + " 条记录压缩，" : "Compacted " + previous.length + " entries, ") +
     short(total(previous)) + (zh ? " → " : " to ") + short(receipt.tokens) + " tokens" : "";
-  return <section className="mui-anim mcx" lang={locale} aria-labelledby={id} onKeyDown={e=>{
-    if(e.key==="Escape"){ dismiss(card?.id);setPin(undefined); }
-  }}>
+  return <section className="mui-anim mcx" lang={locale} aria-labelledby={id}>
     <header className="mcx-bar">
       <span className="mcx-title" id={id} dir="auto">{heading}</span>
       {model && <span className="mcx-model" dir="auto">{model}</span>}
@@ -251,11 +243,8 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
           onClick={()=>{if(interactive)toggle(key);}}
           onFocus={e=>{if(e.target.matches(":focus-visible")){setFocus(key);dismiss(undefined);}}} onBlur={()=>setFocus(undefined)}
           onKeyDown={e=>{
-            const move: Record<string,number> = {Home:0,End:segments.length-1,ArrowUp:i-1,ArrowDown:i+1};
-            if(Object.hasOwn(move,e.key)){
-              e.preventDefault();setHover(undefined);
-              (list.current?.children[Math.max(0,Math.min(segments.length-1,move[e.key]))] as HTMLElement)?.focus();
-            } else if(interactive && (e.key==="Enter" || e.key===" ")){e.preventDefault();toggle(key);}
+            if(moveFocus(e,list.current,".mcx-row",{loop:false})) setHover(undefined);
+            else if(interactive && (e.key==="Enter" || e.key===" ")){e.preventDefault();toggle(key);}
           }}>
           <span className="mcx-line">
             <Icon item={item}/>
@@ -297,36 +286,18 @@ export function ContextCompaction(props: ContextCompactionProps) {
 
 const css = `
 .mcx{
- --mcx-card:var(--mui-bg);--mcx-strong:var(--mui-text);--mcx-ink:var(--mui-text);--mcx-text:var(--mui-muted);--mcx-muted:var(--mui-faint);
- --mcx-track:var(--mui-surface-2);--mcx-edge:var(--mui-border);--mcx-hover:var(--mui-surface-2);--mcx-faint:var(--mui-border-strong);
- --mcx-blue:var(--mui-blue);--mcx-amber:var(--mui-amber);--mcx-focus:var(--mui-blue);--mcx-sheen:#ffffff80;--mcx-system:var(--mui-faint);
- --mcx-tools:#e8b000;--mcx-user:#ee3e9e;--mcx-assistant:#0190fe;--mcx-tool:#13b3a0;--mcx-file:#a651f0;--mcx-summary:#5fc88a;
- --mcx-paper:var(--mui-bg);--mcx-outline:var(--mui-border-strong);--mcx-flap:var(--mui-surface-2);--mcx-app-edge:var(--mui-border);
- --mcx-shadow:var(--mui-shadow-sm);--mcx-pop:var(--mui-shadow);--mcx-ease:cubic-bezier(.32,.72,.24,1);
+ --mcx-card:var(--mui-panel);--mcx-strong:var(--mui-strong);--mcx-ink:var(--mui-text);--mcx-text:var(--mui-muted);--mcx-muted:var(--mui-faint);
+ --mcx-track:var(--mui-fill);--mcx-edge:var(--mui-line);--mcx-hover:var(--mui-wash);--mcx-faint:var(--mui-placeholder);
+ --mcx-blue:var(--mui-blue);--mcx-amber:var(--mui-amber);--mcx-focus:var(--mui-focus);--mcx-sheen:rgba(255,255,255,.7);--mcx-system:var(--mui-placeholder);
+ --mcx-tools:var(--mui-warning);--mcx-user:#ee3e9e;--mcx-assistant:#0190fe;--mcx-tool:#13b3a0;--mcx-file:#a651f0;--mcx-summary:#5fc88a;
+ --mcx-paper:var(--mui-bg);--mcx-outline:var(--mui-border-strong);--mcx-flap:#ececef;--mcx-app-edge:var(--mui-line-strong);
+ --mcx-shadow:var(--mui-shadow-card);--mcx-pop:var(--mui-shadow-pop);--mcx-ease:var(--mui-ease-glide);
  position:relative;display:grid;min-width:0;width:100%;max-width:460px;margin-inline:auto;padding:14px 16px 6px;
  border-radius:10px;box-shadow:var(--mcx-shadow);background:var(--mcx-card);container:mcx / inline-size;
- font:400 13px/20px var(--mui-font);text-align:left;color:var(--mcx-text);letter-spacing:normal;
+ font:var(--mui-weight-regular) 13px/20px var(--mui-font);text-align:left;color:var(--mcx-text);letter-spacing:normal;
 }
-[data-agent-tones=reference] .mcx{
- --mcx-card:#fff;--mcx-strong:#000;--mcx-ink:rgba(0,0,0,.88);--mcx-text:rgba(0,0,0,.61);--mcx-muted:rgba(0,0,0,.45);
- --mcx-faint:rgba(0,0,0,.27);--mcx-track:rgba(0,0,0,.04);--mcx-edge:rgba(0,0,0,.06);--mcx-hover:rgba(0,0,0,.03);
- --mcx-blue:rgba(0,96,226,.78);--mcx-amber:#e08a00;--mcx-focus:rgba(0,96,226,.7);--mcx-sheen:rgba(255,255,255,.7);
- --mcx-system:rgba(0,0,0,.3);--mcx-flap:#ececef;--mcx-outline:rgba(0,0,0,.2);--mcx-app-edge:rgba(0,0,0,.1);
- --mcx-shadow:0 0 0 .5px var(--mcx-edge),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
- --mcx-pop:0 0 0 .5px rgba(0,0,0,.08),0 8px 20px -8px rgba(0,0,0,.14),0 2px 6px -2px rgba(0,0,0,.06);
- font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased
-}
-[data-theme=dark] .mcx{
- --mcx-tools:#e6c24d;--mcx-user:#f06db5;--mcx-assistant:#4fb0fe;--mcx-tool:#4fc3b4;--mcx-file:#b98af0;--mcx-summary:#7dcf9f;
+:is(.dark,[data-theme="dark"]) .mcx{--mcx-user:#f06db5;--mcx-assistant:#4fb0fe;--mcx-tool:#4fc3b4;--mcx-file:#b98af0;--mcx-summary:#7dcf9f;
  --mcx-paper:#3a3a3e;--mcx-flap:#4a4a50;--mcx-outline:rgba(255,255,255,.16);--mcx-sheen:rgba(255,255,255,.14)
-}
-[data-theme=dark] [data-agent-tones=reference] .mcx,[data-theme=dark][data-agent-tones=reference] .mcx{
- --mcx-card:#1c1c1e;--mcx-strong:#fff;--mcx-ink:rgba(255,255,255,.9);--mcx-text:rgba(255,255,255,.62);--mcx-muted:rgba(255,255,255,.46);
- --mcx-faint:rgba(255,255,255,.3);--mcx-track:rgba(255,255,255,.06);--mcx-edge:rgba(255,255,255,.08);--mcx-hover:rgba(255,255,255,.05);
- --mcx-blue:rgba(77,141,255,.85);--mcx-amber:#ffb35c;--mcx-focus:rgba(77,141,255,.8);--mcx-system:rgba(255,255,255,.4);
- --mcx-flap:#4a4a50;--mcx-outline:rgba(255,255,255,.16);--mcx-app-edge:rgba(255,255,255,.14);--mcx-sheen:rgba(255,255,255,.14);
- --mcx-shadow:0 0 0 .5px var(--mcx-edge),0 1px 2px rgba(0,0,0,.4);
- --mcx-pop:0 0 0 .5px rgba(255,255,255,.1),0 8px 20px -8px rgba(0,0,0,.5),0 2px 6px -2px rgba(0,0,0,.3)
 }
 .mcx ul{margin:0;padding:0;list-style:none}
 .mcx :is(.mcx-bar,.mcx-state,.mcx-line,.mcx-ghost,.mcx-foot,.mcx-event,.mcx-divider){display:flex;align-items:center;gap:8px;min-width:0}
@@ -334,13 +305,13 @@ const css = `
 .mcx :is(.mcx-meta,.mcx-pct,.mcx-was,.mcx-tokens,.mcx-app-more,.mcx-card-num,.mcx-card-meta,.mcx-count){font-variant-numeric:tabular-nums}
 .mcx :is(.mcx-meta,.mcx-pct,.mcx-was,.mcx-tokens,.mcx-card-meta,.mcx-legend,.mcx-card-more){font-size:12px;line-height:16px;color:var(--mcx-muted)}
 .mcx-bar{min-height:20px;margin-bottom:12px}
-.mcx-title{font-weight:500;color:var(--mcx-strong)}
-.mcx-model,.mcx-badge{height:20px;border-radius:6px;font-size:12px;font-weight:500}
+.mcx-title{font-weight:var(--mui-weight-medium);color:var(--mcx-strong)}
+.mcx-model,.mcx-badge{height:20px;border-radius:6px;font-size:12px;font-weight:var(--mui-weight-medium)}
 .mcx-model{max-width:40%;padding-inline:6px;background:var(--mcx-track)}
 .mcx-state{flex:none;margin-left:auto}
 .mcx-badge{display:inline-flex;align-items:center;gap:5px;padding:0 7px 0 5px;white-space:nowrap;background:color-mix(in srgb,var(--mcx-blue) 11%,transparent);color:color-mix(in srgb,var(--mcx-blue) 85%,var(--mcx-strong));animation:mcx-fade .24s ease both}
 .mcx-badge[data-tone=warn]{padding-left:7px;background:color-mix(in srgb,var(--mcx-amber) 14%,transparent);color:var(--mcx-amber)}
-.mcx .mcx-pct,.mcx-meta b{font-weight:500;color:var(--mcx-ink)}
+.mcx .mcx-pct,.mcx-meta b{font-weight:var(--mui-weight-medium);color:var(--mcx-ink)}
 .mcx-pct{min-width:34px;text-align:right;transition:color .2s}
 .mcx .mcx-pct[data-over]{color:var(--mcx-amber)}
 .mcx-mark{display:grid;flex:none;width:16px;height:16px;place-content:center;grid-template-columns:repeat(3,3px);grid-auto-rows:3px;gap:1.5px}
@@ -369,16 +340,16 @@ const css = `
 .mcx-doc{display:block;width:16px;height:20px;overflow:visible;filter:drop-shadow(0 .5px .5px rgba(0,0,0,.1))}
 .mcx-doc-page,.mcx-doc-fold{stroke:var(--mcx-outline);stroke-width:.75;fill:var(--mcx-paper)}
 .mcx-doc-fold{fill:var(--mcx-flap);stroke-linejoin:round}
-.mcx-doc-ext{font-family:inherit;font-weight:700;letter-spacing:.02em;fill:#0070d6}
-[data-theme=dark] .mcx-doc-ext{fill:#4fb0fe}
+.mcx-doc-ext{font-family:inherit;font-weight:var(--mui-weight-strong);letter-spacing:.02em;fill:#0070d6}
+:is(.dark,[data-theme="dark"]) .mcx-doc-ext{fill:#4fb0fe}
 .mcx .mcx-label{min-width:min(64px,30%);color:var(--mcx-ink);transition:color .2s}
 .mcx-row:is([data-kind=system],[data-kind=tools]) .mcx-label{color:var(--mcx-text)}
-.mcx-row[data-kind=summary] .mcx-label{font-weight:500}
+.mcx-row[data-kind=summary] .mcx-label{font-weight:var(--mui-weight-medium)}
 .mcx-apps{display:inline-flex;flex:none;align-items:center;margin-left:-5px}
 .mcx-app{width:18px;height:18px;border-radius:5px;background:var(--mcx-card);margin-left:-4px;box-shadow:0 0 0 1.5px var(--mcx-card),inset 0 0 0 .5px var(--mcx-app-edge);color:var(--mcx-ink)}
 .mcx-app:first-child{margin-left:0}
 .mcx-app svg{width:11px;height:11px}
-.mcx-app-more{flex:none;margin-left:4px;height:18px;font-size:12px;line-height:18px;font-weight:500;color:var(--mcx-muted)}
+.mcx-app-more{flex:none;margin-left:4px;height:18px;font-size:12px;line-height:18px;font-weight:var(--mui-weight-medium);color:var(--mcx-muted)}
 .mcx-was{flex:none;white-space:nowrap}
 .mcx-was s{text-decoration-color:var(--mcx-faint)}
 .mcx-tokens{flex:none;min-width:40px;margin-left:auto;text-align:right}
@@ -395,14 +366,14 @@ const css = `
 .mcx-swatch{flex:none;width:10px;height:10px;margin-inline:3px;border-radius:3px;background:var(--mcx-color)}
 .mcx-key .mcx-swatch{width:8px;height:8px;border-radius:2px}
 .mcx button{cursor:pointer;font:inherit;border:0}
-.mcx button.mcx-btn{flex:none;height:28px;padding-inline:10px;border-radius:6px;background:var(--mcx-card);box-shadow:var(--mcx-shadow);font-weight:500;color:var(--mcx-strong);transition:background-color .16s,opacity .16s}
+.mcx button.mcx-btn{flex:none;height:28px;padding-inline:10px;border-radius:6px;background:var(--mcx-card);box-shadow:var(--mcx-shadow);font-weight:var(--mui-weight-medium);color:var(--mcx-strong);transition:background-color .16s,opacity .16s}
 .mcx button.mcx-btn:hover{background:#fafafa}
-[data-theme=dark] .mcx button.mcx-btn:hover{background:rgba(255,255,255,.06)}
+:is(.dark,[data-theme="dark"]) .mcx button.mcx-btn:hover{background:rgba(255,255,255,.06)}
 .mcx button.mcx-btn:disabled{opacity:.45;cursor:default}
 .mcx button.mcx-btn:focus-visible{outline-offset:2px}
 .mcx-card{position:absolute;left:8px;z-index:5;display:grid;gap:6px;width:min(300px,100% - 16px);padding:10px 12px 11px;border-radius:10px;background:var(--mcx-card);box-shadow:var(--mcx-pop);pointer-events:none;animation:mcx-card .16s var(--mcx-ease) both}
 .mcx-card-head{display:flex;align-items:baseline;gap:8px;min-width:0}
-.mcx-card-title{flex:auto;font-weight:500;color:var(--mcx-ink)}
+.mcx-card-title{flex:auto;font-weight:var(--mui-weight-medium);color:var(--mcx-ink)}
 .mcx-card-meta,.mcx-card-num{flex:none;color:var(--mcx-muted)}
 .mcx-card-list,.mcx-card-apps{display:grid;gap:2px}
 .mcx-card-apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}

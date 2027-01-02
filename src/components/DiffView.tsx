@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
 import { IconCheck, IconChevronDown, IconCopy, IconFile } from "./icons";
 
 export interface DiffLine {
@@ -149,26 +150,6 @@ function segmentLines(lines: DiffLine[]): Segment[] {
   return segs;
 }
 
-let lastDiffCopyMsg = "";
-
-function legacyCopy(text: string): boolean {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
-
 function DiffRow({ line }: { line: DiffLine }) {
   const sign = line.type === "add" ? "+" : line.type === "del" ? "−" : " ";
   return (
@@ -187,22 +168,13 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
   const reduceMotion = useHydratedReducedMotion();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [copyState, setCopyState] = useState<{ key: string; ok: boolean } | null>(null);
-  const [statusMsg, setStatusMsg] = useState("");
-  const mountedRef = useRef(true);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const [copiedFile, setCopiedFile] = useState({ key: "", path: "" });
+  const { state: copyState, copy, message } = useCopy();
   const focusRafRef = useRef<number | null>(null);
   const scrollRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-      if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
-    };
+  useEffect(() => () => {
+    if (focusRafRef.current != null) cancelAnimationFrame(focusRafRef.current);
   }, []);
 
   const prepared = useMemo(() => {
@@ -214,29 +186,11 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
     });
   }, [files]);
 
-  const copy = async (file: DiffFile, key: string) => {
+  const copyFile = async (file: DiffFile, key: string) => {
     const diff = toDiffText(file);
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(diff);
-      ok = true;
-    } catch {
-      ok = legacyCopy(diff);
-    }
+    setCopiedFile({ key, path: file.path });
+    await copy(diff);
     onCopy?.(file.path, diff);
-    if (!mountedRef.current) return;
-    setCopyState({ key, ok });
-    let msg = ok ? L.copiedDiffAria(file.path) : L.copyFailedTitle;
-    if (msg === lastDiffCopyMsg) msg += "\u00A0";
-    lastDiffCopyMsg = msg;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    setStatusMsg("");
-    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
-    timerRef.current = setTimeout(() => {
-      setCopyState(null);
-      setStatusMsg("");
-    }, 1600);
   };
 
   if (prepared.length === 0) {
@@ -260,12 +214,12 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
       transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
     >
       <ComponentStyles name="DiffView" css={css} />
-      <span className="mui-dv-sr" role="status" aria-live="polite">{statusMsg}</span>
+      <span className="mui-dv-sr" role="status" aria-live="polite">{message(L.copiedDiffAria(copiedFile.path), L.copyFailedTitle)}</span>
       {prepared.map(({ file, key, segments }, fi) => {
         const isCollapsed = !!collapsed[key];
         const bodyId = `${uid}-body-${fi}`;
-        const isCopied = copyState?.key === key && copyState.ok;
-        const isFailed = copyState?.key === key && !copyState.ok;
+        const isCopied = copiedFile.key === key && copyState === "copied";
+        const isFailed = copiedFile.key === key && copyState === "failed";
         const addCount = safeCount(file.additions);
         const delCount = safeCount(file.deletions);
         return (
@@ -297,7 +251,7 @@ export function DiffView({ files = DEFAULT_FILES, onCopy, labels }: DiffViewProp
                       : L.copyDiffAria(file.path)
                 }
                 title={isFailed ? L.copyFailedTitle : isCopied ? L.copiedTitle : L.copyDiffTitle}
-                onClick={() => void copy(file, key)}
+                onClick={() => void copyFile(file, key)}
               >
                 <AnimatePresence mode="wait" initial={false}>
                   {isCopied ? (
@@ -461,18 +415,18 @@ const css = `
 }
 .mui-dv-toggle:hover{background:var(--mui-surface-2)}
 .mui-dv-toggle:active{transform:scale(.97)}
-.mui-dv-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-dv-toggle:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-dv-chevron{color:var(--mui-muted);flex:none;transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-dv-chevron.closed{transform:rotate(-90deg)}
 .mui-dv-file-icon{color:var(--mui-icon);flex:none}
-.mui-dv-path{font-family:var(--mui-mono);font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-dv-path{font-family:var(--mui-mono);font-size:12.5px;font-weight:var(--mui-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-dv-counts{
   margin-left:auto;
   display:inline-flex;
   gap:8px;
   font-family:var(--mui-mono);
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   font-variant-numeric:tabular-nums;
   flex:none;
 }
@@ -495,7 +449,7 @@ const css = `
 }
 .mui-dv-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-dv-copy:active{transform:scale(.97)}
-.mui-dv-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-dv-copy:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-dv-copy.done{color:var(--mui-green-text);background:var(--mui-green-soft)}
 .mui-dv-copy.fail{color:var(--mui-red);background:var(--mui-red-soft)}
 .mui-dv-copy-icon{display:inline-flex}
@@ -505,7 +459,7 @@ const css = `
   scrollbar-width:thin;
   scrollbar-color:var(--mui-border-strong) transparent;
 }
-.mui-dv-scroll:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-dv-scroll:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-dv-scroll::-webkit-scrollbar{height:6px}
 .mui-dv-scroll::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
 .mui-dv-inner{min-width:100%;width:max-content}
@@ -540,8 +494,8 @@ const css = `
   color:var(--mui-faint);
   line-height:21px;
 }
-.mui-dv-row.add .mui-dv-sign{color:var(--mui-green-text);font-weight:600}
-.mui-dv-row.del .mui-dv-sign{color:var(--mui-red);font-weight:600}
+.mui-dv-row.add .mui-dv-sign{color:var(--mui-green-text);font-weight:var(--mui-weight-medium)}
+.mui-dv-row.del .mui-dv-sign{color:var(--mui-red);font-weight:var(--mui-weight-medium)}
 .mui-dv-code{
   font-family:var(--mui-mono);
   font-size:12.5px;
@@ -572,7 +526,7 @@ const css = `
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-dv-fold:hover{background:var(--mui-blue-soft);color:var(--mui-blue)}
-.mui-dv-fold:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-dv-fold:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-dv-fold-gutter{
   display:flex;
   align-items:center;

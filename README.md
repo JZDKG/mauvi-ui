@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**63 open-source React components for AI agent interfaces.**
+**66 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -8,7 +8,7 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 - **One file per component** — copy what you need, own the code
 - **Self-contained styles** — no Tailwind required; richer motion uses the open-source [Motion](https://motion.dev) library (marked with `@dependency motion` in the file header), simple transitions are hand-written CSS
-- **Dark mode** — add `data-theme="dark"` on any ancestor
+- **Dark mode** — add `data-theme="dark"` or a `dark` class on any ancestor
 - **Restrained motion** — mostly 150–250ms ease-out, respects `prefers-reduced-motion`
 - **MIT licensed** — free for personal and commercial projects
 
@@ -44,7 +44,9 @@ Four ways to get a component (React 19 required):
 npm install mauvi-ui
 ```
 
-**2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
+Published on [npm](https://www.npmjs.com/package/mauvi-ui). Publishing a GitHub release triggers a publish attempt from GitHub Actions via trusted publishing (versions published that way carry provenance); bump `version` in `package.json` first, since npm rejects re-publishing an existing version.
+
+**2. shadcn registry** — writes the component and the local files it imports into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -52,7 +54,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
 
-**3. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
+**3. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx` and `popover.ts`. Components with richer motion need `npm install motion`.
 
 **4. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
@@ -77,7 +79,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
 | `AgentTree` | Follow live branches, roll up cost and resolve requests or failures on a card. |
 | `TraceWaterfall` | Inspect parallel spans, token counts, errors and slow calls on a live timeline. |
-| `AgentPlan` | Execution plan: drag to reorder, double-click to rename, progress bar |
+| `AgentPlan` | Edit, reorder, run and retry a plan or display a read-only task checklist. |
 | `ChatComposer` | Write a prompt, choose permissions and a model, and connect apps or a folder. |
 | `AIAnswer` | Streaming answer with word-by-word reveal and citation chips |
 | `AutonomyDial` | Three-tier autonomy dial: actions move between "run automatically" and "ask me first" |
@@ -91,6 +93,9 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `PlanChanges` | Compare planned and actual timing, costs and dependencies, then review changes and handoffs. |
+| `PlanDockTray` | Dock plan progress above a composer, pause dispatch or open a background task. |
+| `PlanDraftEditor` | Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes. |
 | `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
 | `PlanExploration` | Inspect planning steps, sources, evidence, answers and active time. |
 | `ThreadTranscript` | Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts. |
@@ -112,7 +117,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `SandboxCard` | Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart |
 | `PromptEditor` | Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count |
 | `QuestionWizard` | Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state |
-| `PlanWorkbench` | Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations |
+| `PlanWorkbench` | Monitor dependencies, executors, evidence, acceptance and merging with host-authorized actions. Includes the classic dependency graph. |
 | `VerificationReport` | Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence |
 | `DiffAnnotation` | Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer |
 | `BriefingDigest` | Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit |
@@ -126,9 +131,10 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 
 ## Usage
 
+With the npm package, import from `mauvi-ui` (for copied or registry-installed files, import from the local path instead, e.g. `./components/ToolCallCard`):
+
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
+import { ToolCallCard, DecisionInbox } from "mauvi-ui";
 
 export function Example() {
   return (
@@ -171,6 +177,10 @@ Dark mode:
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
+- AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- PlanChanges takes `mode="actual"`, `steps` and `now` in milliseconds for the timeline. Use `plan` and `onAction` for decisions. The host checks change versions and supplies updated snapshots.
+- PlanDockTray takes a plan snapshot and optional tickets. Use `onOpenPlanPanel` to select a task. Pause affects future dispatch only. Pass `mode="tasks"` and `tasks` for a background task popover.
+- PlanDraftEditor accepts `steps` with `onChange` or `defaultSteps`. For versioned editing pass the latest `draft` snapshot. The host validates versions and persists changes. `onSave` returns the version used by `onConfirm`. Refinements require explicit approval.
 - PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.
 - PlanExploration accepts `steps` for playback or `exploration` and a matching `run` for live progress. While waiting for answers the timer freezes. Update `progress.pausedMs` on resume. Use `PlanRunStatusBar` for status alone.
 - ThreadTranscript accepts complete turn snapshots. Turns and parts sort by `seq`, then `id`. Highest `revision` wins per ID, last snapshot wins ties. Use `threadId` to isolate conversations. Provide `request.onDecision` and controlled `status` for approvals.
@@ -193,15 +203,51 @@ npm test           # builds, package consumers, SSR and Chromium regressions
 npm pack           # prepack builds the library from a clean checkout
 ```
 
-Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
+Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. The footer shows an anonymous visit count when available. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
 
 See the [component comparison with Affect UI](./AFFECTUI-COMPARISON.zh-CN.md) (Chinese) for the visual, motion and interaction findings.
 
 The packed library requires React 19, React DOM 19 and Motion 15. The single-file workflow only needs Motion when a copied component imports it. Tests use the installed Chromium or the executable selected by `CHROMIUM_PATH`.
 
-## Motion tokens
+## Design tokens
 
-Every component moves on one timing system, defined in `shared.ts` — CSS variables (`--mui-dur-*`, `--mui-ease-*`) for stylesheet transitions and a `muiMotion` object for Motion:
+Color, weight, elevation and motion live in one place, `muiTokens` in `shared.ts`. Every component reads them, so a host can restyle the library by overriding variables on any ancestor:
+
+```css
+.my-app {
+  --mui-blue: #0f766e;
+  --mui-weight-medium: 600; /* Microsoft YaHei has no 500, so Chinese titles look regular on Windows */
+}
+```
+
+| Group | Variables | Used for |
+| --- | --- | --- |
+| Text | `strong` `text` `muted` `faint` `placeholder` `icon` | strongest to weakest; text levels keep 4.5:1, icons 3:1 |
+| Surface | `bg` `panel` `surface` `surface-2` `bubble` | page, card, inset, track, message |
+| Line, fill | `line` `line-strong` `border` `border-strong` `wash-soft` `wash` `fill` | hairlines, 1px borders, hover, chips |
+| Tone | `blue` `green-text` `red` `amber` `purple`, each with `-soft` | status text and its background |
+| Mark | `accent` `danger` `warning` `focus` | dots, bars and focus rings, not text |
+| Elevation | `shadow-card` `shadow-pop` `shadow-modal` `scrim` | card, menu, dialog |
+| Weight | `weight-regular` 400, `weight-medium` 500, `weight-strong` 600 | body; titles, labels and buttons; key figures |
+
+All names start with `--mui-`. `data-agent-tones="reference"` on an ancestor switches to lighter secondary text and softer tones. That text falls below 4.5:1, so it is off by default.
+
+A component copied from an earlier version needs the current `shared.ts`; accept the overwrite when `shadcn add` asks.
+
+### Shared behavior
+
+Four small files hold behavior that components used to repeat. Each has no dependency beyond React:
+
+| File | Used for |
+| --- | --- |
+| `copy.ts` | copy buttons: falls back to the older command where the clipboard API is refused, keeps only the latest result and announces repeats |
+| `highlight.ts` | splitting code into colored runs by language, including comments and strings that span lines |
+| `popover.ts` | closing on an outside press or Escape (one layer at a time), returning focus, placing a panel and keeping Tab inside a dialog |
+| `menu.ts` | arrow keys, Home and End in menus; skips disabled rows and scrolls the list without moving the page |
+
+### Motion
+
+CSS variables (`--mui-dur-*`, `--mui-ease-*`) drive stylesheet transitions and a `muiMotion` object drives Motion:
 
 | Token | Value | Used for |
 | --- | --- | --- |
@@ -210,9 +256,10 @@ Every component moves on one timing system, defined in `shared.ts` — CSS varia
 | `duration.base` | 0.20s | enter / exit |
 | `duration.slow` | 0.28s | layout / expand |
 | `duration.slower` | 0.40s | emphasis |
-| `ease.out` | `cubic-bezier(.22,1,.36,1)` | default deceleration |
-| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | moves |
-| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | overshoot settle |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | enter / exit, the default |
+| `ease.glide` | `cubic-bezier(.32,.72,.24,1)` | expand, collapse, slide |
+| `ease.inOut` | `cubic-bezier(.4,0,.2,1)` | moves between two places |
+| `ease.spring` | `cubic-bezier(.34,1.56,.64,1)` | overshoot settle |
 | `spring.snappy` | stiffness 500, damping 36 | pills, toggles, thumbs |
 | `spring.gentle` | stiffness 320, damping 30 | cards, layout |
 | `spring.settle` | stiffness 260, damping 26 | stacked entrances |

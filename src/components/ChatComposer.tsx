@@ -11,9 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, cssEase, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
-import { AgentStyles, placePanel } from "./agent-ui";
+import { AgentStyles } from "./agent-ui";
+import { moveFocus, nextRow, revealRow } from "./menu.js";
+import { clampX, placePanel, trackPosition, useDismiss } from "./popover.js";
 import {
   permissionModes,
   usePermissionHost,
@@ -384,26 +386,13 @@ function ClassicComposer({
     const raf = requestAnimationFrame(() => {
       optionRefs.current[activeIdxRef.current]?.focus();
     });
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && !menuRef.current?.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMenuOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [menuOpen]);
+  useDismiss(menuOpen, () => setMenuOpen(false), {
+    inside: () => [menuRef.current],
+    trigger: () => triggerRef.current,
+    onFocusOut: true,
+  });
 
   // 点击外部 / Esc 关闭 MCP 弹出面板，打开时聚焦首个开关
   useEffect(() => {
@@ -411,62 +400,24 @@ function ClassicComposer({
     const raf = requestAnimationFrame(() => {
       mcpSwitchRefs.current[0]?.focus({ preventScroll: true });
     });
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && !mcpWrapRef.current?.contains(e.target)) {
-        setMcpOpen(false);
-      }
-    };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMcpOpen(false);
-        mcpTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [mcpOpen]);
+  useDismiss(mcpOpen, () => setMcpOpen(false), {
+    inside: () => [mcpWrapRef.current],
+    trigger: () => mcpTriggerRef.current,
+    onFocusOut: true,
+  });
 
   // 钳制 MCP 面板水平边界，防止窄屏溢出输入框右侧
   useLayoutEffect(() => {
     const root = rootRef.current;
     const panel = mcpPanelRef.current;
     if (!mcpOpen || !root || !panel) return;
-    const clamp = () => {
-      panel.style.marginLeft = "0px";
-      const rootRect = root.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      let delta = 0;
-      if (panelRect.right > rootRect.right - 4) {
-        delta = rootRect.right - 4 - panelRect.right;
-      }
-      if (panelRect.left + delta < rootRect.left + 4) {
-        delta = rootRect.left + 4 - panelRect.left;
-      }
-      if (delta !== 0) panel.style.marginLeft = `${Math.round(delta)}px`;
-    };
-    clamp();
-    window.addEventListener("resize", clamp);
-    return () => window.removeEventListener("resize", clamp);
+    return trackPosition(() => clampX(panel, root, 4), root);
   }, [mcpOpen]);
 
   // WCAG 1.4.13：允许按 Esc 关闭上下文用量 tooltip
-  useEffect(() => {
-    if (!ringTipOpen) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setRingTipOpen(false);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [ringTipOpen]);
+  useDismiss(ringTipOpen, () => setRingTipOpen(false));
 
   const send = () => {
     const t = text.trim();
@@ -536,19 +487,8 @@ function ClassicComposer({
 
   const onOptionKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (models.length === 0) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      optionRefs.current[(idx + 1) % models.length]?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      optionRefs.current[(idx - 1 + models.length) % models.length]?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      optionRefs.current[0]?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      optionRefs.current[models.length - 1]?.focus();
-    } else if (e.key === "Enter" || e.key === " ") {
+    if (moveFocus(e, menuRef.current, ".mui-cc-opt")) return;
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       const picked = models[idx];
       if (picked) {
@@ -605,15 +545,6 @@ function ClassicComposer({
           <div
             className="mui-cc-model-wrap"
             ref={menuRef}
-            onBlur={(e) => {
-              if (
-                menuOpen &&
-                e.relatedTarget instanceof Node &&
-                !menuRef.current?.contains(e.relatedTarget)
-              ) {
-                setMenuOpen(false);
-              }
-            }}
           >
             <button
               ref={triggerRef}
@@ -689,15 +620,6 @@ function ClassicComposer({
             <div
               className="mui-cc-mcp-wrap"
               ref={mcpWrapRef}
-              onBlur={(e) => {
-                if (
-                  mcpOpen &&
-                  e.relatedTarget instanceof Node &&
-                  !mcpWrapRef.current?.contains(e.relatedTarget)
-                ) {
-                  setMcpOpen(false);
-                }
-              }}
             >
               <button
                 ref={mcpTriggerRef}
@@ -945,8 +867,7 @@ function ClassicComposer({
 
 const css = `
 .mui-cc,.mui-cc *{box-sizing:border-box}
-.mui-cc{--mui-cc-amber-text:#b45309;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out)}
-[data-theme="dark"] .mui-cc{--mui-cc-amber-text:var(--mui-amber)}
+.mui-cc{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);padding:12px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);transition:border-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc.focused{border-color:var(--mui-blue);box-shadow:0 0 0 3px var(--mui-blue-soft),0 2px 6px rgba(0,0,0,.05)}
 @media (forced-colors: active){.mui-cc.focused{outline:2px solid Highlight;outline-offset:2px}}
 .mui-cc-area{display:block;width:100%;max-height:140px;padding:2px 4px;border:0;outline:none;resize:none;background:none;color:var(--mui-text);font:inherit;line-height:1.55;overflow-y:auto}
@@ -958,33 +879,33 @@ const css = `
 .mui-cc-icon{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--mui-icon);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-icon:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-icon:active{transform:scale(.97)}
-.mui-cc-icon:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cc-icon:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-cc-model-wrap,.mui-cc-mcp-wrap{position:relative;min-width:0}
-.mui-cc-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-cc-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;font-weight:var(--mui-weight-medium);transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mui-cc-model:hover:not(:disabled){background:var(--mui-surface-2)}
 .mui-cc-model:active:not(:disabled){transform:scale(.97)}
 .mui-cc-model:disabled{opacity:.5;cursor:default}
-.mui-cc-model:focus-visible,.mui-cc-mcp-btn:focus-visible,.mui-cc-mic:focus-visible,.mui-cc-switch:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap}
+.mui-cc-model:focus-visible,.mui-cc-mcp-btn:focus-visible,.mui-cc-mic:focus-visible,.mui-cc-switch:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
+.mui-cc-tag{flex:none;padding:1px 6px;border-radius:99px;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:11px;font-weight:var(--mui-weight-medium);line-height:1.5;white-space:nowrap}
 .mui-cc-chev{flex:none;color:var(--mui-faint);transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-chev.open{transform:rotate(180deg)}
 .mui-cc-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:20;min-width:200px;padding:5px;border:1px solid var(--mui-border);border-radius:12px;background:var(--mui-panel);box-shadow:var(--mui-shadow)}
 .mui-cc-opt{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:none;color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;text-align:left;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-opt:hover{background:var(--mui-surface-2)}
 .mui-cc-opt.on{background:var(--mui-surface)}
-.mui-cc-opt:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px;background:var(--mui-surface-2)}
-.mui-cc-opt-name{flex:1;font-weight:500}
+.mui-cc-opt:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px;background:var(--mui-surface-2)}
+.mui-cc-opt-name{flex:1;font-weight:var(--mui-weight-medium)}
 .mui-cc-opt-check{display:grid;place-items:center;width:16px;color:var(--mui-blue)}
-.mui-cc-mcp-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-cc-mcp-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;font-weight:var(--mui-weight-medium);transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-mcp-btn:hover,.mui-cc-mcp-btn.open{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cc-mcp-btn:active{transform:scale(.97)}
-.mui-cc-mcp-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-family:var(--mui-mono);font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.mui-cc-mcp-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-family:var(--mui-mono);font-size:11px;font-weight:var(--mui-weight-medium);line-height:1;font-variant-numeric:tabular-nums}
 .mui-cc-mcp-badge.is-on{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-cc-mcp-badge.is-error{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-cc-mcp-panel{position:absolute;bottom:calc(100% + 8px);left:0;z-index:25;width:min(288px,calc(100vw - 36px));padding:10px;border:1px solid var(--mui-border);border-radius:14px;background:var(--mui-panel);box-shadow:var(--mui-shadow)}
 .mui-cc-mcp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 8px;border-bottom:1px solid var(--mui-border)}
-.mui-cc-mcp-title{font-size:12.5px;font-weight:600;color:var(--mui-text)}
+.mui-cc-mcp-title{font-size:12.5px;font-weight:var(--mui-weight-medium);color:var(--mui-text)}
 .mui-cc-mcp-meta{font-family:var(--mui-mono);font-size:11px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-cc-mcp-empty{padding:14px 4px 6px;font-size:12.5px;color:var(--mui-muted);text-align:center}
 .mui-cc-mcp-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:248px;overflow-y:auto}
@@ -999,10 +920,10 @@ const css = `
   .mui-cc-mcp-dot.is-connecting{animation:mui-cc-pulse 1.4s ease-in-out infinite}
 }
 @keyframes mui-cc-pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.mui-cc-mcp-name{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--mui-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-cc-mcp-name{flex:1;min-width:0;font-size:13px;font-weight:var(--mui-weight-medium);color:var(--mui-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-cc-mcp-state{flex:none;font-size:11px;color:var(--mui-muted)}
 .mui-cc-mcp-state.is-connected{color:var(--mui-green-text)}
-.mui-cc-mcp-state.is-connecting{color:var(--mui-cc-amber-text)}
+.mui-cc-mcp-state.is-connecting{color:var(--mui-amber)}
 .mui-cc-mcp-state.is-error{color:var(--mui-red)}
 .mui-cc-switch{position:relative;flex:none;width:34px;height:20px;padding:0;border:0;border-radius:99px;background:var(--mui-surface-2);box-shadow:inset 0 0 0 1px var(--mui-border-strong);cursor:pointer;transition:background-color var(--mui-dur-base) var(--mui-ease-out),box-shadow var(--mui-dur-base) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-switch:active{transform:scale(.96)}
@@ -1014,14 +935,14 @@ const css = `
 .mui-cc-count{flex:none;font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
 .mui-cc-ring{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 6px;margin:0 1px;border-radius:8px;cursor:default;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-ring:hover{background:var(--mui-surface)}
-.mui-cc-ring:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-cc-ring:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-cc-ring-arc{transition:stroke var(--mui-dur-base) var(--mui-ease-out)}
 .mui-cc-pct{font-family:var(--mui-mono);font-size:11.5px;color:var(--mui-muted);font-variant-numeric:tabular-nums}
-.mui-cc-ring.is-warning .mui-cc-pct{color:var(--mui-cc-amber-text);font-weight:600}
-.mui-cc-ring.is-critical .mui-cc-pct{color:var(--mui-red);font-weight:600}
-.mui-cc-ring-tip{position:absolute;bottom:calc(100% + 7px);right:0;z-index:20;display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-primary);color:var(--mui-primary-text);box-shadow:var(--mui-shadow);font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
-[data-theme="dark"] .mui-cc-ring-tip{background:#262626;color:#f5f5f5;border-color:#404040}
-.mui-cc-ring-tip-state{padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:600;line-height:16px}
+.mui-cc-ring.is-warning .mui-cc-pct{color:var(--mui-amber);font-weight:var(--mui-weight-medium)}
+.mui-cc-ring.is-critical .mui-cc-pct{color:var(--mui-red);font-weight:var(--mui-weight-medium)}
+.mui-cc-ring-tip{position:absolute;bottom:calc(100% + 7px);right:0;z-index:20;display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-primary);color:var(--mui-primary-text);box-shadow:var(--mui-shadow);font-size:11.5px;font-weight:var(--mui-weight-medium);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+:is(.dark,[data-theme="dark"]) .mui-cc-ring-tip{background:#262626;color:#f5f5f5;border-color:#404040}
+.mui-cc-ring-tip-state{padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:var(--mui-weight-medium);line-height:16px}
 .mui-cc-ring-tip-state.is-normal{background:rgba(47,124,246,.22);color:#93c5fd}
 .mui-cc-ring-tip-state.is-warning{background:rgba(245,158,11,.22);color:#fcd34d}
 .mui-cc-ring-tip-state.is-critical{background:rgba(220,38,38,.25);color:#fca5a5}
@@ -1040,15 +961,15 @@ const css = `
   .mui-cc-wave i:nth-child(3){animation-delay:.32s}
 }
 @keyframes mui-cc-wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
-.mui-cc-rec-time{font-family:var(--mui-mono);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+.mui-cc-rec-time{font-family:var(--mui-mono);font-size:11.5px;font-weight:var(--mui-weight-medium);font-variant-numeric:tabular-nums;line-height:1}
 .mui-cc-send{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-cc-send:hover:not(:disabled){opacity:.88}
 .mui-cc-send:active:not(:disabled){transform:scale(.97)}
-.mui-cc-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cc-send:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-cc-send:disabled{background:var(--mui-surface-2);color:var(--mui-faint);cursor:default}
 .mui-cc-send.stop{background:var(--mui-primary)}
 .mui-cc-send.stop:hover{background:var(--mui-red);color:#fff;opacity:1}
-[data-theme="dark"] .mui-cc-send.stop:hover{background:#dc2626;color:#fff}
+:is(.dark,[data-theme="dark"]) .mui-cc-send.stop:hover{background:#dc2626;color:#fff}
 .mui-cc-send-icon{display:grid;place-items:center;width:16px;height:16px}
 .mui-cc-square{width:10px;height:10px;border-radius:2.5px;background:currentColor}
 @media (prefers-reduced-motion: reduce){
@@ -1142,6 +1063,10 @@ function ComposerPopup({
   const slide = useRef<HTMLSpanElement>(null);
   const previousHighlight = useRef(false);
   const dismiss = useRef(onDismiss);
+  useDismiss(open, onDismiss, {
+    inside: () => [panel.current],
+    trigger: () => triggers.current[name] ?? triggers.current.add,
+  });
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => {
     dismiss.current = onDismiss;
@@ -1188,14 +1113,11 @@ function ComposerPopup({
         `inset(${above ? crop : 0}px 0px ${above ? 0 : crop}px ${left}px round 6px)`,
       );
     };
-    const scroll = (e: Event) => {
-      if (e.target === box) updateFade();
-      else place();
-    };
-    const outside = (e: PointerEvent) => {
-      if (!box.contains(e.target as Node) && !anchor.contains(e.target as Node)) dismiss.current();
-    };
-    place();
+    const untrack = trackPosition(
+      (e) => (e?.target === box ? updateFade() : place()),
+      box,
+      box.parentElement!.parentElement,
+    );
     // A keyboard selection can reopen on its previous row. Restore the fill
     // without gliding from the first row of the newly mounted list.
     const bar = slide.current;
@@ -1223,18 +1145,7 @@ function ComposerPopup({
           selected.offsetTop + selected.offsetHeight - box.clientHeight + (name === "approval" ? 4 : 0),
         )
       : 0;
-    const observer = new ResizeObserver(place);
-    observer.observe(box);
-    observer.observe(box.parentElement!.parentElement!);
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", scroll, true);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", scroll, true);
-    };
+    return untrack;
   }, [open, name, count, triggers, reduced]);
   useLayoutEffect(() => {
     const box = panel.current,
@@ -1243,11 +1154,7 @@ function ComposerPopup({
     if (!open || !box || !option || !bar) return;
     const top = option.offsetTop,
       height = option.offsetHeight;
-    if (keyboard || (name === "approval" && highlight)) {
-      if (top < box.scrollTop) box.scrollTop = top;
-      else if (top + height > box.scrollTop + box.clientHeight)
-        box.scrollTop = top + height - box.clientHeight + (name === "approval" ? 4 : 0);
-    }
+    if (keyboard || (name === "approval" && highlight)) revealRow(box, option, name === "approval" ? 4 : 0);
     if (!highlight) {
       delete bar.dataset.visible;
       return;
@@ -1332,7 +1239,7 @@ function ComposerFace({
       if (model && last.current.width !== width) {
         button.animate([{ width: last.current.width + "px" }, { width: width + "px" }], {
           duration: 460,
-          easing: "cubic-bezier(.25,1,.5,1)",
+          easing: cssEase("out"),
         });
       }
       el.querySelector(".mc-name")?.animate(
@@ -1340,14 +1247,14 @@ function ComposerFace({
           { opacity: 0, transform: "translateY(30%)", filter: "blur(3px)" },
           { opacity: 1, transform: "none", filter: "none" },
         ],
-        { duration: 460, easing: "cubic-bezier(.25,1,.5,1)" },
+        { duration: 460, easing: cssEase("out") },
       );
       el.querySelector(".mc-symbol")?.animate(
         [
           { opacity: 0, transform: "scale(.6) rotate(-12deg)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 520, easing: "cubic-bezier(.25,1,.5,1)" },
+        { duration: 520, easing: cssEase("out") },
       );
     }
     last.current = { choice, width };
@@ -1628,10 +1535,8 @@ function AgentComposer(p: ChatComposerProps) {
       return;
     }
     if (!rows.length || e.target !== e.currentTarget) return;
-    if (e.key === "Home") highlight(0);
-    else if (e.key === "End") highlight(rows.length - 1);
-    else if (["ArrowUp", "ArrowDown"].includes(e.key))
-      highlight((hovered + (e.key === "ArrowUp" ? -1 : 1) + rows.length) % rows.length);
+    const next = nextRow(e.key, hovered, rows.length);
+    if (next !== undefined) highlight(next);
     else if (e.key === "Enter" || e.key === " ") choose(rows[hovered]);
     else return;
     setHighlight("key");
@@ -2038,7 +1943,7 @@ function AgentComposer(p: ChatComposerProps) {
 }
 
 const agentComposerCss = `
-.mc-agent.mu-live{font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:normal;letter-spacing:normal;font-feature-settings:normal;font-variation-settings:normal;max-width:560px;background:var(--mui-surface-2);border-radius:16px;box-shadow:var(--elev);--sub:color-mix(in srgb,var(--mui-text) 64%,var(--mui-panel));--mc-light:var(--sub);--mc-icon:color-mix(in srgb,var(--mui-text) 49%,var(--mui-panel));--mc-ease:cubic-bezier(.22,1,.36,1);--mc-tint:color-mix(in srgb,var(--mui-text) 3%,transparent)}
+.mc-agent.mu-live{font-family:var(--mui-font);font-variant-numeric:normal;letter-spacing:normal;font-feature-settings:normal;font-variation-settings:normal;max-width:560px;background:var(--mui-surface-2);border-radius:16px;box-shadow:var(--elev);--mc-icon:var(--mui-icon);--mc-ease:var(--mui-ease-out);--mc-tint:var(--mui-wash)}
 .mc-preflight{display:flex;align-items:center;gap:8px;font-size:12px;padding-inline:4px}
 .mc-agent .mc-preflight button{color:var(--mui-blue)}
 .mc-agent .mc-write{z-index:2;border-radius:16px;cursor:text;padding:14px 10px 10px;background:var(--mui-panel);box-shadow:var(--elev);position:relative}
@@ -2089,12 +1994,12 @@ const agentComposerCss = `
 .mc-wave{height:20px;display:flex;gap:3px;align-items:center;margin-right:6px;overflow:hidden}
 .mc-wave[data-unmetered]{animation:mc-recording 1.6s ease-in-out infinite}
 @keyframes mc-recording{50%{opacity:.35}}
-.mc-wave i{width:2px;flex:none;background:rgb(0 96 226 / .765);border-radius:1px;transition:height .11s ease-out}
+.mc-wave i{width:2px;flex:none;background:var(--mui-accent);border-radius:1px;transition:height .11s ease-out}
 .mc-agent .mc-bar button.mc-discard:enabled{transition:background-color .16s,transform .16s var(--mc-ease);box-shadow:var(--elev);color:var(--mui-text);background:var(--mui-panel)}
 .mc-agent .mc-bar button.mc-discard:enabled:hover{background:color-mix(in srgb,var(--mui-text) 2%, var(--mui-panel))}
-.mc-agent .mc-popup{position:absolute;z-index:30;outline:none;width:min(260px,100%);max-height:300px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--mui-panel);box-shadow:var(--pop);border-radius:10px;padding:4px;clip-path:var(--mc-closed);transition:clip-path .26s cubic-bezier(.4,0,.2,1)}
+.mc-agent .mc-popup{position:absolute;z-index:30;outline:none;width:min(260px,100%);max-height:300px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--mui-panel);box-shadow:var(--pop);border-radius:10px;padding:4px;clip-path:var(--mc-closed);transition:clip-path .26s var(--mui-ease-in-out)}
 .mc-agent .mc-popup[inert]{pointer-events:none;z-index:29}
-.mc-agent .mc-popup[data-open]{clip-path:inset(-40px round 10px);transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
+.mc-agent .mc-popup[data-open]{clip-path:inset(-40px round 10px);transition:clip-path .38s var(--mui-ease-glide)}
 .mc-agent .mc-popup.mc-popup-approval{width:min(468px,100%)}
 .mc-agent .mc-popup-add{width:100%;border-radius:16px;box-shadow:var(--elev)}
 .mc-popup-add[data-more]::after{display:block;content:"";pointer-events:none;position:sticky;bottom:-4px;margin:-28px -4px -4px;height:28px;background:linear-gradient(transparent,var(--mui-panel) 90%)}
@@ -2108,11 +2013,11 @@ const agentComposerCss = `
 .mc-caption button:hover{text-decoration:underline}
 .mc-option{position:relative;display:flex;align-items:center;gap:10px;min-height:32px;padding:6px 8px;cursor:pointer}
 .mc-hover{position:absolute;top:0;left:4px;right:4px;background:var(--soft);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .16s ease-out}
-.mc-hover[data-visible]{opacity:1;transition:opacity .16s ease-out,transform .19s cubic-bezier(.25,1,.3,1),height .19s cubic-bezier(.25,1,.3,1)}
+.mc-hover[data-visible]{opacity:1;transition:opacity .16s ease-out,transform .19s var(--mui-ease-out),height .19s var(--mui-ease-out)}
 .mc-option>span{display:flex;align-items:center;min-width:0}
 .mc-option>.mc-option-label{flex:1;display:block;overflow-wrap:anywhere}
-.mc-option small,.mc-description{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--mc-light)}
-.mc-option>.mc-check{color:var(--mui-text);transition:opacity .16s ease-out,transform .26s cubic-bezier(.34,1.5,.64,1)}
+.mc-option small,.mc-description{display:block;font-size:12px;line-height:16px;font-weight:var(--mui-weight-regular);color:var(--mc-light)}
+.mc-option>.mc-check{color:var(--mui-text);transition:opacity .16s ease-out,transform .26s var(--mui-ease-spring)}
 .mc-check[data-checked=false]{opacity:0;transform:scale(.6)}
 .mc-popup-add small{display:inline;margin-left:8px;font-size:13px}
 .mc-popup-approval .mc-option{align-items:flex-start}
@@ -2123,82 +2028,37 @@ const agentComposerCss = `
 @container(max-width:249px){.mc-wave{gap:2px}.mc-foot{gap:4px}.mc-foot .mc-folder{gap:2px}}
 @container(max-width:224px){.mc-foot .mc-folder .mu-elide{display:none}.mc-bar .mc-model{padding-inline:5px 4px;gap:3px}}
 @container(max-width:207px){.mc-apps>span:first-child{display:none}.mc-foot{padding-inline:2px}}
-[data-composer-tones=reference] .mc-agent.mu-live{
- --mui-panel:#ffffff;
- --mc-strong:#000000;
- --mui-text:rgba(0, 0, 0, 0.88);
- --mc-text:rgba(0, 0, 0, 0.61);
- --sub:rgba(0, 0, 0, 0.45);
- --mc-faint:rgba(0, 0, 0, 0.27);
- --mc-light:rgba(0, 0, 0, 0.36);
- --mc-icon:rgba(0, 0, 0, 0.447);
- --soft:rgba(0, 0, 0, 0.06);
- --mc-tint:rgba(0, 0, 0, 0.03);
- --mui-surface-2:#f5f5f5;
- --mui-primary:rgba(0, 0, 0, 0.88);
- --mui-primary-text:#fcfcfc;
- --mui-red:#c4320a;
- --mc-alert-wash:color-mix(in srgb, #f04438 8%, transparent);
- --elev:0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --pop:0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.16), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --mc-focus:rgba(0, 96, 226, 0.7);
- color:var(--mc-text);
-}
-:where(.dark,[data-theme=dark]) [data-composer-tones=reference] .mc-agent.mu-live{
- --mui-panel:#1c1c1e;
- --mc-strong:#ffffff;
- --mui-text:rgba(255, 255, 255, 0.9);
- --mc-text:rgba(255, 255, 255, 0.62);
- --sub:rgba(255, 255, 255, 0.46);
- --mc-faint:rgba(255, 255, 255, 0.3);
- --mc-light:rgba(255, 255, 255, 0.36);
- --mc-icon:rgba(255, 255, 255, 0.5);
- --soft:rgba(255, 255, 255, 0.08);
- --mc-tint:rgba(255, 255, 255, 0.04);
- --mui-surface-2:#161618;
- --mui-primary:rgba(255, 255, 255, 0.92);
- --mui-primary-text:#161618;
- --mui-red:#ff8a7a;
- --mc-alert-wash:color-mix(in srgb, #ff6b5f 14%, transparent);
- --elev:0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
- --pop:0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
- --mc-focus:rgba(77, 141, 255, 0.8);
- color:var(--mc-text);
-}
+:where(.dark,[data-theme=dark]) .mc-agent.mu-live{--mui-surface-2:#161618}
 .mc-menu-shell{display:contents;transition:visibility 0s linear}
 .mc-menu-shell[data-visible=false]{visibility:hidden;pointer-events:none;transition-delay:.3s}
-.mc-mode[data-morph]{animation:mc-model-in .46s cubic-bezier(.25,1,.5,1) both}
-.mc-mode[data-morph] .mc-symbol{animation:mc-logo-in .52s cubic-bezier(.25,1,.5,1) both}
+.mc-mode[data-morph]{animation:mc-model-in .46s var(--mui-ease-out) both}
+.mc-mode[data-morph] .mc-symbol{animation:mc-logo-in .52s var(--mui-ease-out) both}
 @keyframes mc-model-in{from{opacity:0;filter:blur(3px);transform:translateY(30%)}}
 @keyframes mc-logo-in{from{opacity:0;transform:scale(.6) rotate(-12deg)}}
-.mc-agent .mc-approval{position:relative;display:inline-flex;font-weight:400}
+.mc-agent .mc-approval{position:relative;display:inline-flex;font-weight:var(--mui-weight-regular)}
 .mc-agent .mc-mode{display:inline-flex}
 .mc-mode .mc-symbol,.mc-popup-approval .mc-option-logo{display:grid;place-items:center;width:16px;height:16px;flex:none}
 .mc-agent .mc-mode .mc-symbol{color:var(--mc-icon)}
 .mc-agent .mc-mode.full .mc-symbol,.mc-agent .mc-approval[data-alert]{color:var(--mui-red)}
-.mc-agent .mc-bar .mc-approval[data-alert]:is(:hover,[aria-expanded=true]):enabled{background:var(--mc-alert-wash,color-mix(in srgb,var(--mui-red) 8%,transparent));color:var(--mui-red)}
+.mc-agent .mc-bar .mc-approval[data-alert]:is(:hover,[aria-expanded=true]):enabled{background:var(--mui-red-soft);color:var(--mui-red)}
 .mc-agent .mc-popup-approval .mc-caption{align-items:baseline;gap:12px}
 .mc-agent .mc-caption button{color:var(--sub);transition:color .14s}
 .mc-agent .mc-caption button:hover{color:var(--mui-text);text-underline-offset:3px}
 .mc-popup-approval .mc-option{border-radius:6px}
 .mc-popup-approval .mc-option>.mc-option-label{display:flex;flex-direction:column;align-items:stretch}
 .mc-option-name{color:var(--mui-text);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.mc-option[aria-selected=true] .mc-option-name{color:var(--mc-strong,var(--mui-text))}
+.mc-option[aria-selected=true] .mc-option-name{color:var(--mui-strong)}
 .mc-option[data-mode=full] .mc-option-name{color:var(--mui-red)}
 .mc-popup-approval .mc-option[aria-disabled=true]{cursor:not-allowed}
 .mc-popup-approval .mc-option[aria-disabled=true]:not([aria-busy]) .mc-option-name{color:var(--sub)}
 .mc-popup-approval[inert] .mc-option{transform:translateY(4px)}
 .mc-popup-approval[inert][data-above=false] .mc-option{transform:translateY(-4px)}
-[data-composer-tones=reference] .mc-agent textarea::placeholder{color:var(--mc-light)}
-[data-composer-tones=reference] .mc-agent .mc-send:disabled{opacity:1;color:var(--mc-faint)}
-[data-composer-tones=reference] .mc-agent button:focus-visible{outline:2px solid var(--mc-focus);outline-offset:2px}
+[data-agent-tones=reference] .mc-agent .mc-send:disabled{opacity:1;color:var(--mui-placeholder)}
 @container(max-width:400px){
  .mc-agent .mc-approval{width:28px;padding:0;justify-content:center}
  .mc-mode .mc-name{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(prefers-reduced-motion:reduce){.mc-agent *{transition:none!important;animation:none!important}}
-[data-composer-tones=reference] .mc-write{box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04)}
-:where(.dark,[data-theme=dark]) [data-composer-tones=reference] .mc-write{box-shadow:0 0 0 .5px rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.04)}
 .mc-menu-shell[data-approval]{display:block;position:absolute;z-index:5}
 .mc-agent .mc-menu-shell .mc-popup-approval{position:relative;display:flex;flex-direction:column;z-index:auto}
 .mc-popup-approval .mc-choices{display:flex;flex-direction:column}

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { ComponentStyles } from "./shared";
+import { useCopy } from "./copy.js";
 
 export type CopyFormat = "code" | "markdown" | "csv";
 export type CopyHandler = (text: string, format: CopyFormat) => void | Promise<void>;
@@ -17,49 +17,13 @@ export function CopyAction({
   zh?: boolean;
   onCopy?: CopyHandler;
 }) {
-  const [status, set] = useState<"idle" | "copying" | "copied" | "failed">("idle");
-  const sequence = useRef(0);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    set("idle");
-    return () => {
-      ++sequence.current;
-      clearTimeout(timer.current);
-    };
-  }, [value, format]);
+  const { state: status, copy, message } = useCopy({ resetKey: format + value });
   const copied = status === "copied",
     failed = status === "failed";
   const label = format === "code" ? "" : format === "markdown" ? "Markdown" : "CSV";
-  const message = copied
-    ? zh
-      ? "已复制"
-      : "Copied"
-    : failed
-      ? zh
-        ? "复制失败，请手动选择"
-        : "Copy failed. Select text manually."
-      : "";
+  const announcement = message(zh ? "已复制" : "Copied", zh ? "复制失败，请手动选择" : "Copy failed. Select text manually.");
   const name =
-    message || (label ? (zh ? "复制表格为 " : "Copy table as ") + label : zh ? "复制代码" : "Copy code");
-  async function copy() {
-    const current = ++sequence.current;
-    clearTimeout(timer.current);
-    set("copying");
-    try {
-      if (onCopy) await onCopy(value, format);
-      else await navigator.clipboard.writeText(value);
-      if (current !== sequence.current) return;
-      set("copied");
-    } catch (error) {
-      if (current !== sequence.current) return;
-      if (error instanceof Error && error.name === "AbortError") {
-        set("idle");
-        return;
-      }
-      set("failed");
-    }
-    timer.current = window.setTimeout(() => set("idle"), 1400);
-  }
+    announcement.trim() || (label ? (zh ? "复制表格为 " : "Copy table as ") + label : zh ? "复制代码" : "Copy code");
   const button = (
     <button
       type="button"
@@ -69,7 +33,7 @@ export function CopyAction({
       title={name}
       aria-label={name}
       aria-busy={status === "copying" || undefined}
-      onClick={copy}
+      onClick={() => void copy(value, onCopy && ((text) => onCopy(text, format)))}
     >
       {copyIcons.copy}
       {copyIcons.done}
@@ -90,7 +54,7 @@ export function CopyAction({
         button
       )}
       <span role="status" className={failed ? "mmc-error" : "mmc-sr"}>
-        {message}
+        {announcement}
       </span>
     </>
   );
@@ -109,29 +73,29 @@ const copyIcons = {
   ),
 };
 
-const css = `.mmc { --mmc-bg: #fafafa;
- --mmc-line: rgba(0, 0, 0, 0.06);
- --mmc-ink: rgba(0, 0, 0, 0.88);
- --mmc-muted: rgba(0, 0, 0, 0.45);
- --mmc-faint: rgba(0, 0, 0, 0.27);
- --mmc-icon: rgba(0, 0, 0, 0.447);
- --mmc-wash: rgba(0, 0, 0, 0.04);
+const css = `.mmc { --mmc-bg:var(--mui-surface);
+ --mmc-line:var(--mui-line);
+ --mmc-ink:var(--mui-text);
+ --mmc-muted:var(--mui-faint);
+ --mmc-faint:var(--mui-placeholder);
+ --mmc-icon:var(--mui-icon);
+ --mmc-wash:var(--mui-wash);
  --mmc-mark: rgba(0, 96, 226, 0.06);
  --mmc-mark-edge: rgba(0, 96, 226, 0.5);
- --mmc-focus: rgba(0, 96, 226, 0.7);
- --mmc-ease: cubic-bezier(0.22, 1, 0.36, 1);
- --mmc-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
- --mmc-com: rgba(0, 0, 0, 0.42);
+ --mmc-focus:var(--mui-focus);
+ --mmc-ease:var(--mui-ease-out);
+ --mmc-mono:var(--mui-mono);
+ --mmc-com:var(--mui-faint);
  --mmc-str: #0b8576;
  --mmc-kw: #8a35d6;
  --mmc-num: #b25e00;
  --mmc-lit: #b25e00;
  --mmc-fn: #1f63c9;
- --mmc-key: rgba(0, 0, 0, 0.88);
- --mmc-var: #1f63c9; box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-width: 0px; margin: 0px; overflow: hidden; border-radius: 10px; background: var(--mmc-bg); box-shadow: 0 0 0 0.5px var(--mmc-line); color: var(--mmc-ink); font-family: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 20px; -webkit-font-smoothing: antialiased; }
+ --mmc-key:var(--mui-text);
+ --mmc-var: #1f63c9; box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-width: 0px; margin: 0px; overflow: hidden; border-radius: 10px; background: var(--mmc-bg); box-shadow: 0 0 0 0.5px var(--mmc-line); color: var(--mmc-ink); font-family: var(--mui-font); font-size: 13px; line-height: 20px; -webkit-font-smoothing: antialiased; }
 .mmc *, .mmc ::before, .mmc ::after { box-sizing: border-box; }
 .mmc-head { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; height: 36px; padding: 0px 6px 0px 14px; box-shadow: inset 0 -0.5px 0 var(--mmc-line); }
-.mmc-label { flex: 1 1 0%; min-width: 0px; overflow: hidden; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--mmc-muted); white-space: nowrap; text-overflow: ellipsis; }
+.mmc-label { flex: 1 1 0%; min-width: 0px; overflow: hidden; font-size: 12px; line-height: 16px; font-weight: var(--mui-weight-medium); color: var(--mmc-muted); white-space: nowrap; text-overflow: ellipsis; }
 .mmc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mmc-copy { all:unset; position: relative; display: grid; flex: 0 0 auto; place-items: center; width: 24px; height: 24px; border-radius: calc(5px + 1px); color: var(--mmc-icon); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 140ms, color 140ms; }
 .mmc-copy svg { position: absolute; width: 15px; height: 15px; fill: none; stroke: currentcolor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transition: opacity 200ms ease, transform 320ms var(--mmc-ease), filter 200ms ease; }
@@ -170,23 +134,14 @@ const css = `.mmc { --mmc-bg: #fafafa;
 @media (prefers-reduced-motion: reduce) {
   .mmc-copy, .mmc-copy svg { transition: none; }
 }
-:where(.dark, [data-theme="dark"]) .mmc { --mmc-bg: #1c1c1e;
- --mmc-line: rgba(255, 255, 255, 0.08);
- --mmc-ink: rgba(255, 255, 255, 0.9);
- --mmc-muted: rgba(255, 255, 255, 0.46);
- --mmc-faint: rgba(255, 255, 255, 0.28);
- --mmc-icon: rgba(255, 255, 255, 0.5);
- --mmc-wash: rgba(255, 255, 255, 0.06);
+:where(.dark, [data-theme="dark"]) .mmc {
  --mmc-mark: rgba(77, 141, 255, 0.1);
  --mmc-mark-edge: rgba(77, 141, 255, 0.6);
- --mmc-focus: rgba(77, 141, 255, 0.8);
- --mmc-com: rgba(255, 255, 255, 0.38);
  --mmc-str: #4fc3b4;
  --mmc-kw: #cfaef5;
  --mmc-num: #f2a15c;
  --mmc-lit: #f2a15c;
  --mmc-fn: #7cb4ff;
- --mmc-key: rgba(255, 255, 255, 0.9);
  --mmc-var: #7cb4ff; }
 :where(.dark, [data-theme="dark"]) .mmc-scroll { scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 .mmc-error{color:#be3636;font-size:12px}

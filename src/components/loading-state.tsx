@@ -119,10 +119,10 @@ export function LoadingState({ label = "Loading", className, children, ...rest }
 const css = /* css */ `
 /* Colors and motion as variables – override them on .mui-sklc (see Theming in the docs) */
 .mui-sklc {
-  --mui-sklc-fill: rgba(0, 0, 0, 0.06);
+  --mui-sklc-fill: var(--mui-fill);
   --mui-sklc-sheen: rgba(255, 255, 255, 0.7);
   --mui-sklc-speed: 1.6s;
-  --mui-sklc-ease: var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --mui-sklc-ease: var(--mui-ease-out);
 
   position: relative;
   display: block;
@@ -130,7 +130,7 @@ const css = /* css */ `
   box-sizing: border-box;
   max-width: 100%;
   overflow: hidden;
-  border-radius: var(--aui-radius-sm, 6px);
+  border-radius: 6px;
   background: var(--mui-sklc-fill);
 }
 /* The sheen: every skeleton sweeps at the same time, so a whole list breathes as one */
@@ -158,7 +158,6 @@ const css = /* css */ `
 
 /* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
 :where(.dark, [data-theme="dark"]) .mui-sklc {
-  --mui-sklc-fill: rgba(255, 255, 255, 0.09);
   --mui-sklc-sheen: rgba(255, 255, 255, 0.06);
 }
 `;

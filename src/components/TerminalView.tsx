@@ -2,6 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 import { BeforeUpdate } from "./before-update.js";
 
@@ -96,26 +97,6 @@ const ANSI_COLORS: Record<number, string> = {
 const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
 const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
 const EASE_OUT = muiMotion.ease.out;
-
-let lastTermCopyMsg = "";
-
-function legacyCopy(text: string): boolean {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
 
 /** 把含 ANSI 转义的文本解析成带颜色的 span 序列，同时剔除非 SGR 控制码 */
 function renderAnsi(raw: string): ReactNode {
@@ -213,8 +194,7 @@ export function TerminalView({
 
   const [shown, setShown] = useState<TerminalLine[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
-  const [statusMsg, setStatusMsg] = useState("");
+  const { state: copyState, copy, message } = useCopy();
   const [phaseMsg, setPhaseMsg] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [nearBottom, setNearBottom] = useState(true);
@@ -223,9 +203,7 @@ export function TerminalView({
   const mountedRef = useRef(true);
   const tokenRef = useRef(0);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   // 上次检查或设置位置时的底部；设为 0 表示下次更新时重新跟随。
@@ -251,9 +229,7 @@ export function TerminalView({
       playback.current = null;
       tokenRef.current++;
       clearPlayTimers();
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
@@ -403,31 +379,8 @@ export function TerminalView({
 
   const replay = () => setRunId((id) => id + 1);
 
-  const copyAll = async () => {
-    const text = shown
-      .map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text)))
-      .join("\n");
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = legacyCopy(text);
-    }
-    if (!mountedRef.current) return;
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? L.copiedAll : L.copyFailed;
-    if (msg === lastTermCopyMsg) msg += "\u00A0";
-    lastTermCopyMsg = msg;
-    setStatusMsg("");
-    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
-    copyTimerRef.current = setTimeout(() => {
-      setCopyState("idle");
-      setStatusMsg("");
-    }, 1600);
-  };
+  const copyAll = () =>
+    copy(shown.map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text))).join("\n"));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -498,14 +451,14 @@ export function TerminalView({
             </button>
             <button
               type="button"
-              className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
+              className={`mui-tv-btn${copyState === "copied" ? " is-copied" : copyState === "failed" ? " is-failed" : ""}`}
               disabled={shown.length === 0}
               onClick={() => void copyAll()}
-              title={copyState === "fail" ? L.copyFailed : copyState === "ok" ? L.copied : L.copyAll}
-              aria-label={copyState === "ok" ? L.copiedAll : copyState === "fail" ? L.copyFailed : L.copyAll}
+              title={copyState === "failed" ? L.copyFailed : copyState === "copied" ? L.copied : L.copyAll}
+              aria-label={copyState === "copied" ? L.copiedAll : copyState === "failed" ? L.copyFailed : L.copyAll}
             >
               <AnimatePresence mode="wait" initial={false}>
-                {copyState === "ok" ? (
+                {copyState === "copied" ? (
                   <motion.span
                     key="ok"
                     className="mui-tv-icon-wrap"
@@ -532,10 +485,10 @@ export function TerminalView({
                 )}
               </AnimatePresence>
               <span className="mui-tv-btn-label">
-                {copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailedShort : L.copy}
+                {copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailedShort : L.copy}
               </span>
             </button>
-            <span className="mui-tv-sr" role="status">{statusMsg}</span>
+            <span className="mui-tv-sr" role="status">{message(L.copiedAll, L.copyFailed)}</span>
             <span className="mui-tv-sr" role="status">{phaseMsg}</span>
           </span>
         </div>
@@ -619,9 +572,9 @@ const css = `
 .mui-tv-dots i.r{background:#ff5f57}
 .mui-tv-dots i.y{background:#febc2e}
 .mui-tv-dots i.g{background:#28c840}
-.mui-tv-title{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12.5px;font-weight:500;color:#a3a3a3;white-space:nowrap}
+.mui-tv-title{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:12.5px;font-weight:var(--mui-weight-medium);color:#a3a3a3;white-space:nowrap}
 .mui-tv-actions{display:inline-flex;align-items:center;gap:2px;flex:none}
-.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:500;white-space:nowrap;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
+.mui-tv-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:0 7px;border:0;border-radius:7px;background:transparent;color:#a3a3a3;cursor:pointer;font:inherit;font-size:12px;font-weight:var(--mui-weight-medium);white-space:nowrap;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-btn:hover{background:#262626;color:#f5f5f5}
 .mui-tv-btn:active{transform:scale(.97)}
 .mui-tv-btn:focus-visible{outline:2px solid #5b9bff;outline-offset:1px}
@@ -641,7 +594,7 @@ const css = `
 .mui-tv-line{min-height:1.62em;white-space:pre-wrap;word-break:break-word;color:#a3a3a3}
 .mui-tv-line.command{color:#f5f5f5;margin-top:6px}
 .mui-tv-line.command:first-child{margin-top:0}
-.mui-tv-prompt{color:#4ade80;font-weight:700;margin-right:8px;user-select:none}
+.mui-tv-prompt{color:#4ade80;font-weight:var(--mui-weight-strong);margin-right:8px;user-select:none}
 .mui-tv-cmd{color:#f5f5f5}
 .mui-tv-cursor{display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;border-radius:1px;background:#e5e5e5}
 @media (prefers-reduced-motion: no-preference){
@@ -649,7 +602,7 @@ const css = `
 }
 @keyframes mui-tv-blink{0%,55%{opacity:1}56%,100%{opacity:0}}
 .mui-tv-idle-hint{margin-left:10px;color:#8a8a8a}
-.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:500;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
+.mui-tv-jump{position:absolute;right:14px;bottom:12px;min-height:26px;padding:0 11px;border:1px solid #333;border-radius:99px;background:rgba(26,26,26,.92);color:#e5e5e5;font:11.5px var(--mui-font);font-weight:var(--mui-weight-medium);cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out)}
 .mui-tv-jump:hover{background:#2a2a2a;color:#ffffff;border-color:#525252}
 .mui-tv-jump:active{transform:scale(.97)}
 .mui-tv-jump:focus-visible{outline:2px solid #5b9bff;outline-offset:2px}

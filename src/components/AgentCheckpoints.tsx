@@ -435,7 +435,7 @@ const css = `
 .mui-ack{border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-bg);box-shadow:var(--mui-shadow);padding:16px;font:13.5px/1.5 var(--mui-font);color:var(--mui-text);animation:mui-ack-in .25s var(--mui-ease-out) both}
 @keyframes mui-ack-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .mui-ack-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
-.mui-ack-title{font-weight:600}
+.mui-ack-title{font-weight:var(--mui-weight-strong)}
 .mui-ack-hint{font-size:12px;color:var(--mui-faint)}
 .mui-ack-empty{padding:12px 0;color:var(--mui-muted);font-size:13px;text-align:center}
 .mui-ack-list{list-style:none;margin:0;padding:0}
@@ -463,20 +463,20 @@ const css = `
 .mui-ack-node.done .mui-ack-body:hover,.mui-ack-node.current .mui-ack-body:hover{background:var(--mui-surface-2)}
 .mui-ack-node.selected .mui-ack-body{background:var(--mui-blue-soft)}
 .mui-ack-trigger{display:block;width:100%;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.mui-ack-trigger:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-ack-trigger:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-ack-static{display:block;padding:8px 10px}
 .mui-ack-row{display:flex;align-items:center;gap:8px;min-height:20px}
-.mui-ack-label{min-width:0;font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.mui-ack-label{min-width:0;font-size:14px;line-height:20px;font-weight:var(--mui-weight-strong);overflow-wrap:anywhere}
 .mui-ack-node.abandoned .mui-ack-label{text-decoration:line-through;text-decoration-color:var(--mui-faint)}
-.mui-ack-tag{flex:none;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11px;font-weight:600;white-space:nowrap}
+.mui-ack-tag{flex:none;padding:0 7px;border-radius:99px;background:var(--mui-surface-2);color:var(--mui-muted);font-size:11px;font-weight:var(--mui-weight-strong);white-space:nowrap}
 .mui-ack-tag.current,.mui-ack-tag.running{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-ack-time{margin-left:auto;flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mui-ack-detail{display:block;margin:2px 0 0;font-size:13px;color:var(--mui-muted);line-height:1.55;overflow-wrap:anywhere}
 .mui-ack-actions{padding:2px 10px 8px}
-.mui-ack-rewind{height:30px;padding:0 14px;border:0;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ack-rewind{height:30px;padding:0 14px;border:0;border-radius:8px;background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:var(--mui-weight-strong);transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ack-rewind:hover{opacity:.85}
 .mui-ack-rewind:active{transform:scale(.97)}
-.mui-ack-rewind:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ack-rewind:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){
   .mui-ack,.mui-ack-node>.mui-ack-body{animation:none!important}
   .mui-ack-dot.status-current{animation:none!important}

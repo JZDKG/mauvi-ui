@@ -117,7 +117,10 @@ test("mobile, reduced motion and clipboard failures", async ({ page }) => {
     text: "hello\n\n| A | B | C |\n|---|---|---|\n| a | b | c |",
   });
   await expect(page.locator(".mmm-word")).toHaveCSS("animation-name", "none");
-  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
   await page.getByText("CSV", { exact: true }).click();
   await expect(page.locator(".mmc-error")).toContainText("复制失败");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

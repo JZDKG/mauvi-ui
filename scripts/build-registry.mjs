@@ -21,9 +21,8 @@ for (const line of readme.split("\n")) {
 }
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
-const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"].includes(f)).sort();
-const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
-const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
+// Components are PascalCase. Everything else in the folder is a helper they import.
+const files = readdirSync(compDir).filter((f) => /^[A-Z].*\.tsx$/.test(f)).sort();
 
 const check = process.argv.includes("--check");
 if (!check) mkdirSync(join(root, "public/r"), { recursive: true });
@@ -35,48 +34,50 @@ function output(path, content) {
   }
 }
 
-function sourceFile(name, type, content) {
-  return { path: `src/components/${name}`, type, target: `components/mauvi-ui/${name}`, content };
+// Pinned to the major version that the components are written for.
+const versions = { "react-markdown": "^10", "remark-gfm": "^4" };
+const provided = new Set(["react", "react-dom"]);
+
+/** The component and every local file it needs, with the npm packages they import. */
+function bundle(entry) {
+  const names = [entry];
+  const packages = new Set();
+  const found = [];
+  for (const name of names) {
+    const content = readFileSync(join(compDir, name), "utf8");
+    found.push({
+      path: `src/components/${name}`,
+      type: name === entry ? "registry:ui" : "registry:lib",
+      target: `components/mauvi-ui/${name}`,
+      content,
+    });
+    for (const [, spec] of content.matchAll(/^(?:import|export|\})[^"'\n]*from ["']([^"']+)["']/gm)) {
+      if (spec.startsWith("./")) {
+        const base = spec.slice(2).replace(/\.js$/, "");
+        const file = [`${base}.tsx`, `${base}.ts`].find((f) => existsSync(join(compDir, f)));
+        if (!file) throw new Error(`${name} imports ${spec}, which does not exist.`);
+        if (!names.includes(file)) names.push(file);
+      } else {
+        const pkg = spec.match(/^(?:@[^/]+\/)?[^/]+/)[0];
+        if (!provided.has(pkg)) packages.add(versions[pkg] ? `${pkg}@${versions[pkg]}` : pkg);
+      }
+    }
+  }
+  return { files: found, dependencies: [...packages].sort() };
 }
 
 const items = [];
 for (const file of files) {
   const name = file.replace(/\.tsx$/, "");
   const slug = kebab(name);
-  const src = readFileSync(join(compDir, file), "utf8");
-  const itemFiles = [sourceFile(file, "registry:ui", src)];
-  if (src.includes('from "./shared"')) itemFiles.push(sourceFile("shared.ts", "registry:lib", shared));
-  if (src.includes('from "./icons"')) itemFiles.push(sourceFile("icons.tsx", "registry:lib", icons));
-  if (src.includes('from "./agent-ui"')) {
-    itemFiles.push(sourceFile("agent-ui.tsx", "registry:lib", readFileSync(join(compDir, "agent-ui.tsx"), "utf8")));
-  }
-  if (src.includes('from "./permission-host.js"')) itemFiles.push(sourceFile("permission-host.ts", "registry:lib", readFileSync(join(compDir, "permission-host.ts"), "utf8")));
-  if (src.includes('from "./before-update.js"')) itemFiles.push(sourceFile("before-update.ts", "registry:lib", readFileSync(join(compDir, "before-update.ts"), "utf8")));
-  if (src.includes('from "./composer-icons"')) {
-    itemFiles.push(sourceFile("composer-icons.tsx", "registry:lib", readFileSync(join(compDir, "composer-icons.tsx"), "utf8")));
-  }
-  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"]) {
-    if (src.includes('from "./' + helper.replace(/\.tsx$/, ".js") + '"')) {
-      itemFiles.push(sourceFile(helper, "registry:lib", readFileSync(join(compDir, helper), "utf8")));
-    }
-  }
-  if (name === "PlanExploration") {
-    itemFiles.push(sourceFile("ReasoningSummary.tsx", "registry:lib", readFileSync(join(compDir, "ReasoningSummary.tsx"), "utf8")));
-  }
-  if (name === "ThreadTranscript") {
-    for (const helper of ["ApprovalCard", "ContextCompaction", "ReasoningSummary", "MarkdownMessage", "TableBlock", "message-copy"]) {
-      const file = helper + ".tsx";
-      itemFiles.push(sourceFile(file, "registry:lib", readFileSync(join(compDir, file), "utf8")));
-    }
-  }
+  const { files: itemFiles, dependencies } = bundle(file);
   const item = {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
     name: slug,
     type: "registry:ui",
     title: name,
     description: desc.get(name) ?? `${name} component from Mauvi UI.`,
-    ...(src.includes('from "motion/react"') ? { dependencies: ["motion"] } : {}),
-    ...(name === "MarkdownMessage" || name === "ThreadTranscript" ? { dependencies: ["react-markdown@^10", "remark-gfm@^4"] } : {}),
+    ...(dependencies.length ? { dependencies } : {}),
     files: itemFiles,
   };
   output(`public/r/${slug}.json`, JSON.stringify(item, null, 2) + "\n");
@@ -91,23 +92,25 @@ output("registry.json", JSON.stringify(catalog, null, 2) + "\n");
 const lines = [
   "# Mauvi UI",
   "",
-  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` on any ancestor. Use the \`labels\` prop where available. The interactive agent views and prompt editor accept \`locale="en"\` or \`locale="zh"\`.`,
+  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` or a \`dark\` class on any ancestor. Restyle through the \`--mui-*\` variables in shared.ts. Use the \`labels\` prop where available. The interactive agent views and prompt editor accept \`locale="en"\` or \`locale="zh"\`.`,
   "",
   "## Install",
   "",
-  "Not on npm yet. Three ways to get a component:",
+  "Three ways to install (React 19 required):",
   "",
-  "1. shadcn registry (recommended for agents):",
+  "1. npm (whole library): `npm install mauvi-ui` — https://www.npmjs.com/package/mauvi-ui",
+  "",
+  "2. shadcn registry (recommended for agents):",
   "",
   "```bash",
   `npx shadcn@latest add ${SITE}/r/<name>.json`,
   "```",
   "",
-  "   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts / before-update.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
+  "   This writes the component and the local files it imports into `components/mauvi-ui/` and installs `motion` if the component needs it.",
   "",
-  `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\`, \`icons.tsx\` and any imported \`agent-ui.tsx\` and helpers such as \`composer-icons.tsx\` and \`permission-host.ts\`.`,
+  `3. Copy the file from \`src/components/\` in ${REPO} together with the local files it imports, such as \`shared.ts\`, \`icons.tsx\` and \`popover.ts\`. Its registry entry lists them.`,
   "",
-  `3. [Agent skill](${REPO}/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.`,
+  `Agent skill: [skills/mauvi-ui/SKILL.md](${REPO}/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.`,
   "",
   "## Docs",
   "",

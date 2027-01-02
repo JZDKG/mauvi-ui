@@ -625,7 +625,7 @@ const css = `
 .mui-mcp,.mui-mcp *{box-sizing:border-box}
 .mui-mcp{
   container:mui-mcp / inline-size;
-  --mui-mcp-amber-text:var(--mui-amber);
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -636,7 +636,6 @@ const css = `
   color:var(--mui-text);
   transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
-[data-theme="dark"] .mui-mcp{--mui-mcp-amber-text:var(--mui-amber)}
 .mui-mcp.is-error{border-color:color-mix(in srgb,var(--mui-red) 34%,var(--mui-border))}
 .mui-mcp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
@@ -672,7 +671,7 @@ const css = `
 
 .mui-mcp-name{
   font-size:14px;
-  font-weight:650;
+  font-weight:var(--mui-weight-strong);
   color:var(--mui-text);
 }
 .mui-mcp-slug{
@@ -680,7 +679,7 @@ const css = `
   border-radius:5px;
   background:var(--mui-surface-2);
   color:var(--mui-muted);
-  font:500 11px/1.4 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1.4 var(--mui-mono);
 }
 
 .mui-mcp-status{
@@ -691,7 +690,7 @@ const css = `
   padding:0 9px;
   border-radius:99px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   flex:none;
 }
 .mui-mcp-dot{
@@ -716,7 +715,7 @@ const css = `
 
 .mui-mcp-micro{
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -755,7 +754,7 @@ const css = `
   border-radius:6.5px;
   background:transparent;
   color:var(--mui-muted);
-  font:550 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -766,10 +765,10 @@ const css = `
 .mui-mcp-seg-btn:hover{color:var(--mui-text)}
 .mui-mcp-seg-btn.active{
   color:var(--mui-text);
-  font-weight:650;
+  font-weight:var(--mui-weight-strong);
 }
 .mui-mcp-seg-btn.t-confirm.active{color:var(--mui-blue)}
-.mui-mcp-seg-btn.t-write.active{color:var(--mui-mcp-amber-text)}
+.mui-mcp-seg-btn.t-write.active{color:var(--mui-amber)}
 
 .mui-mcp-seg-pill{
   position:absolute;
@@ -817,7 +816,7 @@ const css = `
 .mui-mcp-tool-ico{flex:none;color:var(--mui-muted)}
 .mui-mcp-disc-title{
   font-size:12.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-text);
   flex:none;
 }
@@ -849,7 +848,7 @@ const css = `
   border:1px solid var(--mui-border);
   border-radius:6.5px;
   background:var(--mui-surface);
-  font:500 11.5px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-mono);
   color:var(--mui-text);
 }
 .mui-mcp-tool-chip code{font:inherit}
@@ -891,7 +890,7 @@ const css = `
   gap:8px;
 }
 .mui-mcp-secret-name{
-  font:600 11.5px/1.35 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1.35 var(--mui-mono);
   color:var(--mui-text);
   overflow-wrap:anywhere;
   cursor:pointer;
@@ -906,7 +905,7 @@ const css = `
   background:var(--mui-surface-2);
   color:var(--mui-muted);
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   flex:none;
 }
 .mui-mcp-secret-tag.saved{
@@ -943,7 +942,7 @@ const css = `
   border-radius:7px;
   background:var(--mui-panel);
   color:var(--mui-text);
-  font:600 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -978,7 +977,7 @@ const css = `
   padding:0 7.5px;
   border-radius:6px;
   font-size:11px;
-  font-weight:650;
+  font-weight:var(--mui-weight-strong);
   flex:none;
 }
 .mui-mcp-result.ok .mui-mcp-result-badge{
@@ -1014,7 +1013,7 @@ const css = `
   border-radius:8.5px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:600 12.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12.5px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -1030,7 +1029,7 @@ const css = `
 .mui-mcp-secret-input:focus-visible,
 .mui-mcp-secret-btn:focus-visible,
 .mui-mcp-test-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 .mui-mcp-disc:focus-visible{outline-offset:-2px}

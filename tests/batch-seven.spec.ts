@@ -150,7 +150,8 @@ test("metro light travels forward along the solid approach and resets invisibly"
       return {
         progress: (r.x + r.width / 2 - from.x) / (to.x - from.x),
         offset: r.y + r.height / 2 - from.y,
-        round: r.width === r.height && getComputedStyle(el).borderRadius === "50%",
+        // The card is still rising, so its fractional offset rounds the two sides differently.
+        round: Math.abs(r.width - r.height) < .01 && getComputedStyle(el).borderRadius === "50%",
         opacity: Number(getComputedStyle(el).opacity),
       };
     });

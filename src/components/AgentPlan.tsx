@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, MotionConfig, Reorder, motion, useDragControls } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { StepCard, type DraftStepsProps } from "./plan-steps.js";
+import { PlanSnapshot, type SnapshotStep } from "./plan-snapshot.js";
 import { IconArcSpinner, IconCheck, IconPencil, IconX } from "./icons";
 
 export type PlanStepStatus = "todo" | "running" | "done" | "failed";
@@ -43,7 +45,10 @@ export interface AgentPlanLabels {
   movedToAnnouncement?: (stepTitle: string, position: number, total: number) => string;
 }
 
-export interface AgentPlanProps {
+interface LegacyPlanProps {
+  mode?: "classic";
+  readOnly?: boolean;
+  locale?: "zh" | "en";
   /** 初始步骤，内部 state 管理后续增删改与排序 */
   steps: PlanStep[];
   /** 执行中：当前 running 步高亮浅蓝底 */
@@ -284,7 +289,7 @@ function PlanRow({
   );
 }
 
-export function AgentPlan({ steps: initial, running, onChange, title: titleProp, labels }: AgentPlanProps) {
+function ClassicPlan({ steps: initial, running, onChange, title: titleProp, labels }: LegacyPlanProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const title = titleProp ?? L.title;
   const reduceMotion = useHydratedReducedMotion();
@@ -590,8 +595,8 @@ const css = `
 .mui-ap{container:mui-ap / inline-size;border:1px solid var(--mui-border);border-radius:16px;background:var(--mui-panel);box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-ap.is-dragging,.mui-ap.is-dragging *{cursor:grabbing!important}
 .mui-ap-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;padding:0 16px}
-.mui-ap-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
-.mui-ap-count{flex:none;font-family:var(--mui-mono);font-size:12px;font-weight:600;color:var(--mui-muted);font-variant-numeric:tabular-nums}
+.mui-ap-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--mui-weight-medium);font-size:14px}
+.mui-ap-count{flex:none;font-family:var(--mui-mono);font-size:12px;font-weight:var(--mui-weight-medium);color:var(--mui-muted);font-variant-numeric:tabular-nums}
 .mui-ap-bar{position:relative;width:100%;height:3px;background:var(--mui-surface-2);overflow:hidden}
 .mui-ap-bar-fill{width:100%;height:100%;background:var(--mui-blue);transform-origin:left center;transition:background var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ap-bar-fill.is-complete{background:var(--mui-green)}
@@ -603,13 +608,13 @@ const css = `
 .mui-ap-row:hover{background:var(--mui-surface)}
 .mui-ap-row.current{background:var(--mui-blue-soft)}
 .mui-ap-row.dragging{background:var(--mui-panel);box-shadow:0 4px 16px rgba(0,0,0,.1),0 0 0 1px var(--mui-border)}
-[data-theme="dark"] .mui-ap-row.dragging{box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px var(--mui-border-strong)}
-.mui-ap-row.grabbed{background:var(--mui-panel);box-shadow:var(--mui-shadow);outline:2px solid var(--mui-blue);outline-offset:-1px}
+:is(.dark,[data-theme="dark"]) .mui-ap-row.dragging{box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px var(--mui-border-strong)}
+.mui-ap-row.grabbed{background:var(--mui-panel);box-shadow:var(--mui-shadow);outline:2px solid var(--mui-focus);outline-offset:-1px}
 .mui-ap-grip{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:none;color:var(--mui-faint);cursor:grab;flex:none;touch-action:none;-webkit-user-select:none;user-select:none;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-grip:hover:not(:disabled){color:var(--mui-muted);background:var(--mui-surface-2)}
 .mui-ap-grip:active:not(:disabled){cursor:grabbing}
 .mui-ap-grip:disabled{opacity:.35;cursor:default}
-.mui-ap-grip:focus-visible,.mui-ap-name:focus-visible,.mui-ap-retry:focus-visible,.mui-ap-action:focus-visible,.mui-ap-add:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ap-grip:focus-visible,.mui-ap-name:focus-visible,.mui-ap-retry:focus-visible,.mui-ap-action:focus-visible,.mui-ap-add:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ap-status{display:grid;place-items:center;width:16px;height:16px;flex:none}
 .mui-ap-status-icon{display:grid;place-items:center;width:16px;height:16px}
 .mui-ap-spin{animation:mui-ap-rot .8s linear infinite}
@@ -622,7 +627,7 @@ const css = `
 .mui-ap-name.done{color:var(--mui-muted);text-decoration:line-through;text-decoration-color:var(--mui-border-strong)}
 .mui-ap-input{flex:1;min-width:0;height:26px;padding:0 8px;border:1px solid var(--mui-blue);border-radius:7px;background:var(--mui-panel);color:var(--mui-text);font:inherit;font-size:13.5px;outline:none;box-shadow:0 0 0 3px var(--mui-blue-soft)}
 @media (forced-colors: active){.mui-ap-input:focus-visible{outline:2px solid Highlight;outline-offset:1px}}
-.mui-ap-retry{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-red);cursor:pointer;font:inherit;font-size:12px;font-weight:500;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ap-retry{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-panel);color:var(--mui-red);cursor:pointer;font:inherit;font-size:12px;font-weight:var(--mui-weight-medium);transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-retry:hover{background:var(--mui-red-soft)}
 .mui-ap-retry:active{transform:scale(.97)}
 .mui-ap-elapsed{flex:none;font-family:var(--mui-mono);font-size:12px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
@@ -642,7 +647,7 @@ const css = `
 .mui-ap-del:hover{color:var(--mui-red);background:var(--mui-red-soft)}
 .mui-ap-action:active{transform:scale(.97)}
 @media (hover: none){.mui-ap-action{opacity:.75}}
-.mui-ap-add{display:block;width:calc(100% - 12px);margin:0 6px 6px;height:34px;border:1px dashed var(--mui-border-strong);border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:500;transition:color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ap-add{display:block;width:calc(100% - 12px);margin:0 6px 6px;height:34px;border:1px dashed var(--mui-border-strong);border-radius:8px;background:none;color:var(--mui-muted);cursor:pointer;font:inherit;font-size:13px;font-weight:var(--mui-weight-medium);transition:color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ap-add:hover{color:var(--mui-text);border-color:var(--mui-faint);background:var(--mui-surface)}
 .mui-ap-add:active{transform:scale(.97)}
 .mui-ap-sr{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
@@ -651,3 +656,51 @@ const css = `
   .mui-ap-row,.mui-ap-grip,.mui-ap-retry,.mui-ap-action,.mui-ap-add,.mui-ap-bar-fill{transition:none}
 }
 `;
+
+export interface TaskProgressStep {
+  id: string;
+  description: string;
+  status: "pending" | "in_progress" | "completed";
+}
+export interface ProgressPlanProps {
+  mode: "progress";
+  steps: readonly TaskProgressStep[];
+  title?: string;
+  locale?: "zh" | "en";
+  className?: string;
+}
+export type AgentPlanProps = LegacyPlanProps | ProgressPlanProps | (DraftStepsProps & { mode: "plan" });
+
+export function AgentPlan(props: AgentPlanProps) {
+  if (props.mode === "plan") return <StepCard {...props} />;
+  if (props.mode !== "progress" && !props.readOnly) return <ClassicPlan {...props} />;
+  const zh = props.locale === "zh";
+  const steps: SnapshotStep[] =
+    props.mode === "progress"
+      ? props.steps.map((step) => ({
+          id: step.id,
+          title: step.description,
+          status: step.status === "completed" ? "done" : step.status === "in_progress" ? "active" : "pending",
+        }))
+      : props.steps.map((s) => ({
+          id: s.id,
+          title: s.title,
+          detail: s.elapsedLabel,
+          status: s.status === "todo" ? "pending" : s.status === "running" ? "active" : s.status,
+        }));
+  return (
+    <PlanSnapshot
+      title={
+        props.title ??
+        (props.mode !== "progress" && props.labels?.title
+          ? props.labels.title
+          : zh
+            ? "任务进度"
+            : "Task progress")
+      }
+      locale={props.locale}
+      className={props.mode === "progress" ? props.className : undefined}
+      steps={steps}
+    />
+  );
+}

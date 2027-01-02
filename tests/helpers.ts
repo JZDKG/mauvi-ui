@@ -7,6 +7,7 @@ declare global {
     update(props: Props): void;
     setResult(name: string, result: unknown): void;
     calls: unknown[][];
+    also(name: string, props: Props, tag?: string): void;
     hydrate(name: string, html: string, props: Props): void;
   }
 }

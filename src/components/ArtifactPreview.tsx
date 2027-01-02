@@ -2,6 +2,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
+import { paint, tokenize } from "./highlight.js";
+import { moveFocus } from "./menu.js";
+import { useDismiss } from "./popover.js";
 import {
   IconCheck,
   IconChevronDown,
@@ -170,40 +174,7 @@ const ExpandIcon = ({ collapsed }: { collapsed: boolean }) =>
     </svg>
   );
 
-const TOKEN_RE =
-  /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(export|import|from|interface|type|function|return|const|let|if|else|async|await|boolean|number|string|void|true|false)\b|\b(\d+(?:\.\d+)?)\b/g;
-
-function highlightLine(line: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let last = 0;
-  let k = 0;
-  TOKEN_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = TOKEN_RE.exec(line)) !== null) {
-    if (match.index > last) {
-      nodes.push(line.slice(last, match.index));
-    }
-    const [full, comment, str, kw, num] = match;
-    const cls = comment
-      ? "mui-art-tok-c"
-      : str
-        ? "mui-art-tok-s"
-        : kw
-          ? "mui-art-tok-k"
-          : num
-            ? "mui-art-tok-n"
-            : "";
-    nodes.push(
-      <span key={k++} className={cls}>
-        {full}
-      </span>,
-    );
-    last = match.index + full.length;
-  }
-  if (last < line.length) nodes.push(line.slice(last));
-  if (nodes.length === 0) nodes.push("\u00a0");
-  return nodes;
-}
+const TOKENS = { com: "mui-art-tok-c", str: "mui-art-tok-s", num: "mui-art-tok-n", lit: "mui-art-tok-k", kw: "mui-art-tok-k", key: "mui-art-tok-s" };
 
 function serializeArtifact(tab: ArtifactTabId, content: ArtifactTabContent, fallbackTitle: string) {
   const slug = fallbackTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artifact";
@@ -276,7 +247,7 @@ export function ArtifactPreview({
   const desiredTab = activeTabProp ?? localTab;
   const tab = availableTabs.includes(desiredTab) ? desiredTab : availableTabs.at(0);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const { state: copyState, copy, message } = useCopy({ resetKey: curVer + " " + tab });
   const [dlState, setDlState] = useState<"idle" | "downloaded" | "failed">("idle");
   const dlDone = dlState === "downloaded";
   const [hoverPoint, setHoverPoint] = useState<number | null>(null);
@@ -289,9 +260,7 @@ export function ArtifactPreview({
   });
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const copyTimer = useRef<number | undefined>(undefined);
   const downloadTimer = useRef<number | undefined>(undefined);
-  const copyRequest = useRef(0);
   const previousVersion = useRef(curVer);
   const previousExpanded = useRef(expanded);
   useEffect(() => {
@@ -306,39 +275,21 @@ export function ArtifactPreview({
   }, [curVer, expanded, L]);
 
   useEffect(() => {
-    setCopyState("idle");
     setDlState("idle");
     setHoverPoint(null);
-    return () => {
-      copyRequest.current++;
-      window.clearTimeout(copyTimer.current);
-      window.clearTimeout(downloadTimer.current);
-    };
+    return () => window.clearTimeout(downloadTimer.current);
   }, [curVer, tab]);
 
   // Close version dropdown on Escape or outside pointer click
   useEffect(() => {
     if (!menuOpen) return;
     menuWrapRef.current?.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]')?.focus();
-    const onPointerDown = (e: PointerEvent) => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMenuOpen(false);
-        menuTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
   }, [menuOpen]);
+  useDismiss(menuOpen, () => setMenuOpen(false), {
+    inside: () => [menuWrapRef.current],
+    trigger: () => menuTriggerRef.current,
+    onFocusOut: true,
+  });
 
   const switchTab = (next: ArtifactTabId) => {
     if (activeTabProp === undefined) setTab(next);
@@ -373,25 +324,8 @@ export function ArtifactPreview({
     if (!tab) return;
     const artifact = serializeArtifact(tab, resolvedTabs, title);
     if (!artifact) return;
-    const request = ++copyRequest.current;
-    window.clearTimeout(copyTimer.current);
-    setCopyState("idle");
-    try {
-      await navigator.clipboard.writeText(artifact.text);
-      if (request !== copyRequest.current) return;
-      setCopyState("copied");
-      setAnnounce(L.copiedAnnouncement);
-    } catch {
-      if (request !== copyRequest.current) return;
-      setCopyState("failed");
-      setAnnounce(L.copyFailed);
-      return;
-    } finally {
-      if (request === copyRequest.current) {
-        copyTimer.current = window.setTimeout(() => setCopyState("idle"), 1500);
-      }
-    }
-    onCopy?.(tab, artifact.text);
+    setAnnounce("");
+    if (await copy(artifact.text)) onCopy?.(tab, artifact.text);
   };
 
   const handleDownload = () => {
@@ -432,7 +366,8 @@ export function ArtifactPreview({
     onExpandChange?.(next);
   };
 
-  const codeLines = useMemo(() => resolvedTabs.code?.content.split("\n") ?? [], [resolvedTabs.code?.content]);
+  const code = resolvedTabs.code;
+  const codeLines = useMemo(() => (code ? tokenize(code.content, code.language) : []), [code?.content, code?.language]);
   const highlightSet = useMemo(
     () => new Set(resolvedTabs.code?.highlightLines ?? []),
     [resolvedTabs.code?.highlightLines],
@@ -495,7 +430,7 @@ export function ArtifactPreview({
         >
           <ComponentStyles name="ArtifactPreview" css={css} />
           <span className="mui-art-sr" role="status" aria-live="polite">
-            {announce}
+            {announce || message(L.copiedAnnouncement, L.copyFailed)}
           </span>
 
           {/* Header bar: title, version controls, copy/download/expand buttons */}
@@ -565,14 +500,8 @@ export function ArtifactPreview({
                     key="ver-menu"
                     role="listbox"
                     onKeyDown={(e) => {
-                      const opts = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'));
-                      const index = opts.findIndex((o) => o === document.activeElement);
-                      if (e.key === "Tab") { setMenuOpen(false); return; }
-                      if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
-                      e.preventDefault();
-                      const next = e.key === "Home" ? 0 : e.key === "End" ? opts.length - 1 :
-                        (index + (e.key === "ArrowUp" ? -1 : 1) + opts.length) % opts.length;
-                      opts[next]?.focus();
+                      if (e.key === "Tab") setMenuOpen(false);
+                      else moveFocus(e, e.currentTarget, '[role="option"]');
                     }}
                     aria-label={L.versionMenuAria}
                     className="mui-art-ver-menu"
@@ -742,7 +671,7 @@ export function ArtifactPreview({
                           <span className="mui-art-code-ln" aria-hidden="true">
                             {lineNo}
                           </span>
-                          <span className="mui-art-code-src">{highlightLine(line)}</span>
+                          <span className="mui-art-code-src">{line.length ? paint(line, TOKENS) : "\u00a0"}</span>
                         </div>
                       );
                     })}
@@ -982,7 +911,7 @@ const css = `
 }
 .mui-art-title{
   font-size:13.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-text);
   white-space:nowrap;
   overflow:hidden;
@@ -1006,7 +935,7 @@ const css = `
   border:1px solid var(--mui-border);
   background:var(--mui-surface);
   color:var(--mui-text);
-  font:600 11.5px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-mono);
 }
 .mui-art-ver-badge.clickable{
   cursor:pointer;
@@ -1053,8 +982,8 @@ const css = `
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-art-ver-opt:hover{background:var(--mui-surface-2)}
-.mui-art-ver-opt.selected{background:var(--mui-blue-soft);color:var(--mui-blue);font-weight:600}
-.mui-art-ver-opt-code{font:600 11.5px var(--mui-mono);flex:none}
+.mui-art-ver-opt.selected{background:var(--mui-blue-soft);color:var(--mui-blue);font-weight:var(--mui-weight-medium)}
+.mui-art-ver-opt-code{font:var(--mui-weight-medium) 11.5px var(--mui-mono);flex:none}
 .mui-art-ver-opt-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-art-ver-opt-time{font-size:11px;color:var(--mui-muted);flex:none}
 
@@ -1089,7 +1018,7 @@ const css = `
 .mui-art-ver-opt:focus-visible,
 .mui-art-tab:focus-visible,
 .mui-art-panel:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 .mui-art-panel:focus-visible{outline-offset:-2px}
@@ -1116,7 +1045,7 @@ const css = `
   border:0;
   background:transparent;
   color:var(--mui-muted);
-  font:550 12.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12.5px/1 var(--mui-font);
   cursor:pointer;
   transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -1144,12 +1073,12 @@ const css = `
 
 /* Document mode */
 .mui-art-doc{padding:16px 18px}
-.mui-art-doc-title{margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--mui-text)}
+.mui-art-doc-title{margin:0;font-size:15px;font-weight:var(--mui-weight-strong);line-height:1.35;color:var(--mui-text)}
 .mui-art-doc-sub{margin-top:3px;font-size:12px;color:var(--mui-muted)}
 .mui-art-doc-sec{margin-top:12px}
 .mui-art-doc-h{
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -1198,7 +1127,7 @@ const css = `
   --mui-art-num:#b45309;
   --mui-art-com:var(--mui-faint);
 }
-[data-theme="dark"] .mui-art-code-wrap{
+:is(.dark,[data-theme="dark"]) .mui-art-code-wrap{
   --mui-art-kw:#60a5fa;
   --mui-art-str:#4ade80;
   --mui-art-num:#fbbf24;
@@ -1216,7 +1145,7 @@ const css = `
 .mui-art-code-lang{
   text-transform:uppercase;
   font-size:10.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
 }
 .mui-art-code{
@@ -1243,7 +1172,7 @@ const css = `
   font-variant-numeric:tabular-nums;
 }
 .mui-art-code-src{white-space:pre;color:var(--mui-text)}
-.mui-art-tok-k{color:var(--mui-art-kw);font-weight:550}
+.mui-art-tok-k{color:var(--mui-art-kw);font-weight:var(--mui-weight-medium)}
 .mui-art-tok-s{color:var(--mui-art-str)}
 .mui-art-tok-n{color:var(--mui-art-num)}
 .mui-art-tok-c{color:var(--mui-art-com);font-style:italic}
@@ -1258,7 +1187,7 @@ const css = `
   flex-wrap:wrap;
   margin-bottom:8px;
 }
-.mui-art-chart-cap{font-size:12.5px;font-weight:600;color:var(--mui-text)}
+.mui-art-chart-cap{font-size:12.5px;font-weight:var(--mui-weight-medium);color:var(--mui-text)}
 .mui-art-chart-legend{display:inline-flex;align-items:center;gap:12px;font-size:11.5px;color:var(--mui-muted)}
 .mui-art-legend-item{display:inline-flex;align-items:center;gap:5px}
 .mui-art-legend-swatch{display:inline-block;flex:none}
@@ -1273,7 +1202,7 @@ const css = `
 }
 .mui-art-svg-label.active{
   fill:var(--mui-text);
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
 }
 .mui-art-chart-readout{
   margin-top:6px;

@@ -1,5 +1,6 @@
 import { useId, useState, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ComponentStyles } from "./shared";
+import { placePanel, trackPosition, useDismiss } from "./popover.js";
 // Selected brand marks from SVG Logos by Gil Barbara (CC0), via Iconify.
 // Lucide icons via Iconify. License and attribution below.
 /*
@@ -708,52 +709,6 @@ export function useMeasuredWidth(ref: RefObject<HTMLElement | null>, fallback = 
   return width;
 }
 
-// Position in the same containing block as the trigger, including scaled previews.
-export function placePanel(
-  box: HTMLElement,
-  anchor: Element,
-  align: "left" | "right" | "center" | "span" = "center",
-  preferTop = false,
-) {
-  const root = box.offsetParent as HTMLElement | null;
-  if (!root) return;
-  const r = root.getBoundingClientRect(),
-    a = anchor.getBoundingClientRect(),
-    scale = r.width / root.offsetWidth || 1;
-  const frame = box.closest("[data-composer-frame]")?.getBoundingClientRect();
-  const ceiling = Math.max(8, (frame?.top ?? 0) + 8 * scale),
-    floor = Math.min(innerHeight - 8, (frame?.bottom ?? innerHeight) - 8 * scale);
-  const gap = align === "span" ? 6 * scale : 0;
-  const up = (align === "span" ? r.top : a.top) - gap,
-    down = (align === "span" ? r.bottom : a.bottom) + gap;
-  const above = up - ceiling,
-    below = floor - down;
-  const top = preferTop
-    ? above >= Math.min(box.scrollHeight * scale, below) - 1
-    : below < Math.min(box.scrollHeight * scale, above);
-  const x =
-    align === "span"
-      ? r.left
-      : align === "left"
-        ? a.left
-        : align === "right"
-          ? a.right - box.offsetWidth * scale
-          : (a.right + a.left - box.offsetWidth * scale) / 2;
-  const min = Math.max(6, r.left),
-    max = Math.min(innerWidth - 6, r.right) - box.offsetWidth * scale;
-  const left = Math.max(min, Math.min(x, max));
-  box.style.left = (left - r.left) / scale + "px";
-  const available = Math.max(60, (top ? above : below) / scale);
-  box.style.maxHeight = Math.min(available, align === "span" ? 310 : 390) + "px";
-  const height =
-    preferTop && box.scrollHeight > box.clientHeight
-      ? box.getBoundingClientRect().height
-      : box.offsetHeight * scale;
-  box.style.top = (top ? up - r.top - height : down - r.top) / scale + "px";
-  box.style.transformOrigin = (align === "span" ? "left" : align) + " " + (top ? "bottom" : "top");
-  box.dataset.above = String(top);
-}
-
 export function Inspector({
   anchor: target,
   label,
@@ -770,10 +725,13 @@ export function Inspector({
   closeLabel?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const latest = useRef(close);
-  latest.current = close;
+  const resolveAnchor = () => (typeof target === "function" ? target() : target);
+  useDismiss(true, close, {
+    inside: () => [ref.current, resolveAnchor()],
+    trigger: () => (passive ? null : (resolveAnchor() as HTMLElement | null)),
+  });
   useLayoutEffect(() => {
-    const anchor = typeof target === "function" ? target() : target;
+    const anchor = resolveAnchor();
     const panel = ref.current!;
     const update = () => {
       if (!anchor) return;
@@ -807,30 +765,12 @@ export function Inspector({
           : ((above ? rect.top : rect.bottom) - frame.top) / scale;
       panel.style.top = (above ? y - gap - panel.offsetHeight : y + gap) + "px";
     };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(panel);
-    if (panel.offsetParent) observer.observe(panel.offsetParent);
-    if (anchor) observer.observe(anchor);
+    const untrack = trackPosition(update, panel, panel.offsetParent, anchor);
     const follow = (event: Event) => {
       if (event.target === anchor || anchor?.contains(event.target as Node)) update();
     };
     anchor?.addEventListener("transitionend", follow);
     anchor?.addEventListener("animationend", follow);
-    const outside = (e: PointerEvent) => {
-      if (!panel.contains(e.target as Node) && !anchor?.contains(e.target as Node)) latest.current();
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && (!passive || e.target === document.body || panel.contains(e.target as Node))) {
-        e.preventDefault();
-        latest.current();
-        if (!passive && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
     if (!passive) {
       const initialFocus =
         panel.querySelector<HTMLElement>("[data-primary]") ??
@@ -839,13 +779,9 @@ export function Inspector({
       initialFocus.focus({ preventScroll: true });
     }
     return () => {
-      observer.disconnect();
+      untrack();
       anchor?.removeEventListener("transitionend", follow);
       anchor?.removeEventListener("animationend", follow);
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
     };
   }, [label, passive]);
   return (
@@ -855,7 +791,7 @@ export function Inspector({
         type="button"
         aria-label={closeLabel}
         onClick={() => {
-          const anchor = typeof target === "function" ? target() : target;
+          const anchor = resolveAnchor();
           close();
           if (anchor instanceof HTMLElement) anchor.focus();
         }}
@@ -883,11 +819,11 @@ export function AgentStyles() {
   return <ComponentStyles name="AgentViews" css={agentCss} />;
 }
 const agentCss = `
-.mu-live{--soft:color-mix(in srgb,var(--mui-text) 7%,transparent);--line:color-mix(in srgb,var(--mui-text) 8%,transparent);--sub:var(--mui-faint);--elev:0 0 0 .6px var(--line),0 1px 2px #00000008;--pop:0 0 0 .5px var(--line),0 2px 4px #00000009,0 12px 30px #0001;position:relative;width:100%;margin-inline:auto;font:400 13px/20px Inter,system-ui,sans-serif;color:var(--mui-text);font-variant-numeric:tabular-nums;container-type:inline-size}
+.mu-live{--soft:var(--mui-fill);--line:var(--mui-line);--sub:var(--mui-faint);--elev:var(--mui-shadow-card);--pop:var(--mui-shadow-pop);position:relative;width:100%;margin-inline:auto;font:var(--mui-weight-regular) 13px/20px var(--mui-font);color:var(--mui-text);font-variant-numeric:tabular-nums;container-type:inline-size}
 .mu-live :is(button,input,textarea){font:inherit;color:inherit}
 .mu-live button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;border-radius:7px;transition:background .16s,color .16s}
 .mu-live button:hover{background:var(--soft)}
-.mu-live :is(button,[tabindex]):focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mu-live :is(button,[tabindex]):focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mu-live button:disabled{opacity:.45;cursor:default}
 .mu-live svg{display:block;flex-shrink:0}
 .mu-live .mu-icon{display:inline-grid;place-items:center;background:var(--mui-panel);box-shadow:var(--elev);border-radius:6px;flex:none;width:22px;height:22px}
@@ -895,7 +831,7 @@ const agentCss = `
 .mu-live .mu-space{margin-left:auto}
 .mu-live .mu-small{color:var(--sub);font-size:12px}
 .mu-live .mu-header{display:flex;align-items:center;gap:8px;padding:12px 14px 12px 16px;min-height:45px;border-bottom:1px solid var(--line)}
-.mu-live .mu-header b,.mu-live strong{font-weight:550}
+.mu-live .mu-header b,.mu-live strong{font-weight:var(--mui-weight-medium)}
 .mu-live .mu-pill{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;background:var(--mui-blue-soft);color:var(--mui-blue);font-size:12px;border-radius:5px;padding:0 7px;line-height:20px}
 .mu-live .mu-pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:muPulse 1.5s ease-in-out infinite}
 .mu-live .mu-pill[data-status=done]{background:var(--mui-green-soft);color:var(--mui-green-text)}
@@ -906,8 +842,8 @@ const agentCss = `
 .mu-live .mu-stats[data-size="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 .mu-stats>div{border-left:1px solid var(--line);padding:0 16px}
 .mu-stats>div:first-child{border:0;padding-left:22px}
-.mu-caption{color:var(--sub);text-transform:uppercase;font-size:10px;letter-spacing:.05em;font-weight:500;line-height:16px}
-.mu-value{font-size:15px;line-height:26px;font-weight:500}
+.mu-caption{color:var(--sub);text-transform:uppercase;font-size:10px;letter-spacing:.05em;font-weight:var(--mui-weight-medium);line-height:16px}
+.mu-value{font-size:15px;line-height:26px;font-weight:var(--mui-weight-medium)}
 .mu-live .mu-inspector[tabindex]:focus-visible{outline:none}
 .mu-live .mu-inspector{z-index:15;position:absolute;width:min(320px,100%);inset:0 auto auto 0;max-height:350px;overflow:auto;overflow-wrap:anywhere;padding:13px 14px;border-radius:12px;box-shadow:var(--pop);background:var(--mui-panel);font-size:12px;line-height:18px;animation:muPop .22s var(--mui-ease-out);outline:none}
 .mu-inspector button.mu-dismiss{position:absolute;right:8px;top:8px;width:24px;height:24px;color:var(--sub)}
@@ -915,18 +851,18 @@ const agentCss = `
 .mu-inspector .mu-stats{grid-template-columns:repeat(3,1fr);background:var(--mui-surface);border:1px solid var(--soft);border-radius:8px;padding:8px 0;margin:10px 0}
 .mu-inspector .mu-stats>div{padding:0 8px;border:0}
 .mu-inspector .mu-value{font-size:13px;line-height:18px}
-.mu-inspector pre{margin:2px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mui-muted);font:12px/1.5 ui-monospace,monospace}
+.mu-inspector pre{margin:2px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mui-muted);font:12px/1.5 var(--mui-mono)}
 .mu-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-top:10px}
-.mu-live .mu-btn,.mu-live .mu-actions button{min-height:28px;padding:0 10px;border-radius:6px;box-shadow:var(--elev);font-weight:500}
+.mu-live .mu-btn,.mu-live .mu-actions button{min-height:28px;padding:0 10px;border-radius:6px;box-shadow:var(--elev);font-weight:var(--mui-weight-medium)}
 .mu-live .mu-actions [data-primary]{background:var(--mui-primary);color:var(--mui-primary-text)}
 .mu-live .mu-danger{color:var(--mui-red)}
 .mu-live .mu-warn{color:var(--mui-amber)}
 .mu-sr{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
- .mu-live:not(.mc-agent){--mu-ease:cubic-bezier(.32,.72,.24,1);--mu-black:var(--mui-text);--mu-spark:var(--mui-blue);font-variant-numeric:normal}
-.mu-live:not(.mc-agent) strong,.mu-live:not(.mc-agent) .mu-header strong{font-weight:500;color:var(--mu-black)}
+ .mu-live:not(.mc-agent){--mu-ease:var(--mui-ease-glide);--mu-black:var(--mui-text);--mu-spark:var(--mui-blue);font-variant-numeric:normal}
+.mu-live:not(.mc-agent) strong,.mu-live:not(.mc-agent) .mu-header strong{font-weight:var(--mui-weight-medium);color:var(--mu-black)}
 .mu-live .mu-header>svg:first-child,.mu-live .bt-title>svg:first-child{color:var(--mu-spark);width:16px}
 .mu-live .mu-header>.mu-small{font-size:13px}
-.mu-live .mu-pill{font-weight:500;line-height:16px;padding-block:2px}
+.mu-live .mu-pill{font-weight:var(--mui-weight-medium);line-height:16px;padding-block:2px}
 .mu-live .mu-pill[data-status=idle]{color:var(--mui-muted);background:var(--line)}
 
 .mu-live .mu-value{width:fit-content}

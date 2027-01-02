@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { ComponentStyles, resolveLabels } from "./shared";
+import { useCopy } from "./copy.js";
+import { paint, tokenize, type CodeToken } from "./highlight.js";
 import { IconCheck, IconCopy, IconX } from "./icons";
 
 export interface CodeBlockLabels {
@@ -33,69 +35,14 @@ const DEFAULT_LABELS: Required<CodeBlockLabels> = {
     filename ? `Copy code from ${filename}` : language ? `Copy ${language} code` : "Copy code",
 };
 
-const KEYWORDS = /\b(const|let|var|function|return|import|from|export|default|if|else|for|while|new|await|async|class|extends|type|interface|def|None|True|False|in|of|typeof|true|false|null)\b/;
-const BUILTINS = /\b(console|print|require|process|Promise|JSON|Math|Object|Array|String|Number)\b/;
-const HASH_COMMENT_LANGS = /^(sh|bash|zsh|shell|py|python|rb|ruby|ya?ml|toml|perl|r|makefile)$/i;
-const TOKEN_RE_HASH = /(\/\/.*$|#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b)/g;
-const TOKEN_RE_SLASH = /(\/\/.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b)/g;
-
-let lastCopyAnnouncement = "";
+const TOKENS = { com: "mui-cb-com", str: "mui-cb-str", num: "mui-cb-lit", lit: "mui-cb-kw", kw: "mui-cb-kw", fn: "mui-cb-fn", key: "mui-cb-str" };
 const EMPTY_HIGHLIGHT_LINES: number[] = [];
 
-function legacyCopy(text: string): boolean {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
-
-function highlightSegment(tok: string, keyPrefix: string): ReactNode[] {
-  // 只从标识符起点尝试匹配，避免长名称在没有左括号时被逐后缀扫描。
-  return tok.split(/(?<![\w$])([A-Za-z_$][\w$]*)(?=\s*\()/g).flatMap((part, i) => {
-    if (i % 2 === 1 && /^[A-Za-z_$][\w$]*$/.test(part) && !KEYWORDS.test(part)) {
-      return [<span key={`${keyPrefix}-f${i}`} className="mui-cb-fn">{part}</span>];
-    }
-    return part.split(KEYWORDS).flatMap((p, j) => {
-      if (j % 2 === 1 && KEYWORDS.test(p)) {
-        return [<span key={`${keyPrefix}-${i}-${j}`} className="mui-cb-kw">{p}</span>];
-      }
-      return p.split(BUILTINS).map((q, k) =>
-        k % 2 === 1 && BUILTINS.test(q)
-          ? <span key={`${keyPrefix}-${i}-${j}-${k}`} className="mui-cb-fn">{q}</span>
-          : q,
-      );
-    });
-  });
-}
-
-function highlightLine(line: string, key: number, highlighted: boolean, showNums: boolean, hashComments: boolean): ReactNode {
-  const tokens = line.split(hashComments ? TOKEN_RE_HASH : TOKEN_RE_SLASH);
+function CodeLine({ tokens, number, highlighted }: { tokens: CodeToken[]; number?: number; highlighted: boolean }) {
   return (
-    <div className={`mui-cb-line ${highlighted ? "hl" : ""}`} key={key}>
-      {showNums && <span className="mui-cb-num" aria-hidden="true">{key + 1}</span>}
-      <span className="mui-cb-text">
-        {tokens.map((tok, i) => {
-          if (!tok) return null;
-          if (tok.startsWith("//") || (hashComments && tok.startsWith("#"))) {
-            return <span key={i} className="mui-cb-com">{tok}</span>;
-          }
-          if (/^["'`]/.test(tok)) return <span key={i} className="mui-cb-str">{tok}</span>;
-          if (/^\d/.test(tok)) return <span key={i} className="mui-cb-lit">{tok}</span>;
-          return <span key={i}>{highlightSegment(tok, `${key}-${i}`)}</span>;
-        })}
-        {line === "" ? " " : null}
-      </span>
+    <div className={`mui-cb-line ${highlighted ? "hl" : ""}`}>
+      {number && <span className="mui-cb-num" aria-hidden="true">{number}</span>}
+      <span className="mui-cb-text">{tokens.length ? paint(tokens, TOKENS) : " "}</span>
     </div>
   );
 }
@@ -114,59 +61,28 @@ export function CodeBlock({
   labels,
 }: CodeBlockProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
-  const [statusMsg, setStatusMsg] = useState("");
-  const mountedRef = useRef(true);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const { state: copyState, copy, message } = useCopy();
 
   const shell = variant === "shell";
   const showNums = showLineNumbers && !shell;
-  const hashComments = shell || !language || HASH_COMMENT_LANGS.test(language);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
 
   const { renderedLines, gutterCh } = useMemo(() => {
     const normalized = code.replace(/\r\n?/g, "\n").replace(/\n$/, "");
-    const lines = normalized.split("\n");
+    const lines = tokenize(normalized, shell ? "sh" : language);
     const hlSet = new Set(highlightLines);
     return {
-      renderedLines: lines.map((line, i) => highlightLine(line, i, hlSet.has(i + 1), showNums, hashComments)),
+      renderedLines: lines.map((tokens, i) => (
+        <CodeLine key={i} tokens={tokens} number={showNums ? i + 1 : undefined} highlighted={hlSet.has(i + 1)} />
+      )),
       gutterCh: Math.max(2, String(lines.length).length),
     };
-  }, [code, highlightLines, showNums, hashComments]);
+  }, [code, highlightLines, showNums, shell, language]);
 
-  const copy = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(code);
-      ok = true;
-    } catch {
-      ok = legacyCopy(code);
-    }
-    if (ok) onCopy?.(code);
-    if (!mountedRef.current) return;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? L.copied : L.copyFailed;
-    if (msg === lastCopyAnnouncement) msg += "\u00A0";
-    lastCopyAnnouncement = msg;
-    setStatusMsg("");
-    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
-    timerRef.current = setTimeout(() => {
-      setCopyState("idle");
-      setStatusMsg("");
-    }, 1600);
+  const onCopyClick = async () => {
+    if (await copy(code)) onCopy?.(code);
   };
 
+  const copyClass = copyState === "copied" ? "ok" : copyState === "failed" ? "fail" : "";
   const preLabel = L.codeAria(filename ?? language);
   const copyLabel = L.copyAria(filename, language);
   const rootStyle = showNums ? ({ "--mui-cb-gutter": `${gutterCh}ch` } as CSSProperties) : undefined;
@@ -183,18 +99,18 @@ export function CodeBlock({
           {language && filename && <span className="mui-cb-lang">{language}</span>}
           {copyable && <span className="mui-cb-copy-wrap">
             <span
-              className={`mui-cb-tip ${copyState !== "idle" ? "show" : ""} ${copyState === "ok" ? "ok" : copyState === "fail" ? "fail" : ""}`}
+              className={`mui-cb-tip ${copyClass && "show"} ${copyClass}`}
               role="status"
               aria-live="polite"
             >
-              {statusMsg}
+              {message(L.copied, L.copyFailed)}
             </span>
             <button
               type="button"
-              className={`mui-cb-copy ${copyState === "ok" ? "ok" : copyState === "fail" ? "fail" : ""}`}
-              onClick={() => void copy()}
+              className={`mui-cb-copy ${copyClass}`}
+              onClick={() => void onCopyClick()}
               aria-label={copyLabel}
-              data-state={copyState}
+              data-state={copyClass || "idle"}
             >
               <span className="mui-cb-icon mui-cb-icon-copy" aria-hidden="true"><IconCopy size={14} /></span>
               <span className="mui-cb-icon mui-cb-icon-ok" aria-hidden="true"><IconCheck size={14} /></span>
@@ -227,7 +143,7 @@ const css = `
   color:var(--mui-text);
   animation:mui-cb-in var(--mui-dur-base) var(--mui-ease-out) both;
 }
-[data-theme="dark"] .mui-cb{
+:is(.dark,[data-theme="dark"]) .mui-cb{
   --mui-cb-kw:#a78bfa;
   --mui-cb-str:#2dd4bf;
   --mui-cb-fn:#60a5fa;
@@ -265,7 +181,7 @@ const css = `
 .mui-cb-lang{
   flex:none;
   font-size:10.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
   text-transform:uppercase;
   letter-spacing:.06em;
@@ -291,7 +207,7 @@ const css = `
   background:var(--mui-surface);
   color:var(--mui-muted);
   font-size:11.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   line-height:1.4;
   white-space:nowrap;
   transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-base) var(--mui-ease-out);
@@ -325,7 +241,7 @@ const css = `
 }
 .mui-cb-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cb-copy:active{transform:scale(.97)}
-.mui-cb-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cb-copy:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-cb-copy.ok{color:var(--mui-green)}
 .mui-cb-copy.fail{color:var(--mui-red)}
 .mui-cb-icon{
@@ -356,7 +272,7 @@ const css = `
 .mui-cb-code::-webkit-scrollbar{height:6px}
 .mui-cb-code::-webkit-scrollbar-track{background:transparent}
 .mui-cb-code::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
-.mui-cb-code:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-cb-code:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-cb-code>code{display:block;min-width:100%;width:max-content;font:inherit}
 .mui-cb-code.wrap>code{width:auto}
 .mui-cb-code.wrap .mui-cb-line{white-space:pre-wrap;overflow-wrap:anywhere}

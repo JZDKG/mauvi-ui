@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ComponentStyles, resolveLabels } from "./shared";
+import { useCopy } from "./copy.js";
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh,
   IconShare, IconThumbDown, IconThumbUp,
@@ -113,7 +114,7 @@ export function MessageActions({
   const feedbackOptions = feedbackOptionsProp ?? L.feedbackOptions;
   const safeVersions = versions === undefined ? undefined
     : Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
+  const { state: copyState, copy, message } = useCopy();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
   const [showChips, setShowChips] = useState(false);
@@ -127,7 +128,6 @@ export function MessageActions({
   const [tipHidden, setTipHidden] = useState(false);
   const requestedAt = useRef<number | null>(null);
   const mountedRef = useRef(true);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const downBtnRef = useRef<HTMLButtonElement>(null);
@@ -138,7 +138,6 @@ export function MessageActions({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
       if (sentTimerRef.current) clearTimeout(sentTimerRef.current);
     };
@@ -165,26 +164,6 @@ export function MessageActions({
     setVer((v) => Math.min(v, total - 1));
   }, [total, safeVersions, L, onVersionChange, onRegeneratingChange]);
 
-  const copy = async () => {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = false;
-    }
-    if (!mountedRef.current) return;
-    setCopyState(ok ? "ok" : "fail");
-    setStatusMsg(ok ? L.copied : L.copyFailed);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => {
-      copyTimerRef.current = null;
-      if (mountedRef.current) {
-        setCopyState("idle");
-        setStatusMsg("");
-      }
-    }, 1500);
-  };
   const regen = () => {
     if (busy) return;
     if (safeVersions !== undefined) {
@@ -245,7 +224,7 @@ export function MessageActions({
     }, 1200);
   };
 
-  const copyTip = copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailed : L.copy;
+  const copyTip = copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailed : L.copy;
   const tipProps = {
     tipHidden,
     onTipReset: () => setTipHidden(false),
@@ -256,11 +235,11 @@ export function MessageActions({
     <div className="mui-anim mui-ma-wrap">
       <ComponentStyles name="MessageActions" css={css} />
       <div className="mui-ma" role="toolbar" aria-label={L.toolbarAria}>
-        <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "ok"} fail={copyState === "fail"} onClick={copy} {...tipProps}>
-          {copyState === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}
+        <ActionBtn tip={copyTip} label={L.copy} ok={copyState === "copied"} fail={copyState === "failed"} onClick={() => { setStatusMsg(""); void copy(text); }} {...tipProps}>
+          {copyState === "copied" ? <IconCheck size={14} /> : <IconCopy size={14} />}
         </ActionBtn>
         <span className="mui-ma-sr" role="status" aria-live="polite">
-          {statusMsg}
+          {statusMsg || message(L.copied, L.copyFailed)}
         </span>
         <ActionBtn tip={L.regenerate} label={L.regenerate} busy={busy} onClick={regen} {...tipProps}>
           <IconRefresh size={14} className={busy ? "mui-ma-spin" : ""} />
@@ -331,7 +310,7 @@ const css = `
 @media (pointer:coarse),(max-width:600px){.mui-ma-btn{min-width:32px;min-height:32px}}
 .mui-ma-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-btn:active{transform:scale(.97)}
-.mui-ma-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ma-btn:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ma-btn[aria-disabled="true"]{cursor:default;opacity:.6}
 .mui-ma-btn[aria-disabled="true"]:hover{color:var(--mui-icon);background:none}
 .mui-ma-btn[aria-disabled="true"]:active{transform:none}
@@ -350,7 +329,7 @@ const css = `
 .mui-ma-ver button{display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px;border:0;background:none;color:var(--mui-icon);cursor:pointer;border-radius:6px;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-ver button:hover:not(:disabled){color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-ver button:active:not(:disabled){transform:scale(.97)}
-.mui-ma-ver button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-ma-ver button:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-ma-ver button:disabled{opacity:.3;cursor:default}
 .mui-ma-chips{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-base) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ma-chips.open{grid-template-rows:1fr;opacity:1}
@@ -358,14 +337,14 @@ const css = `
 .mui-ma-chips.open .mui-ma-chips-inner{padding:4px 0 10px}
 .mui-ma-chip{height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-chip:hover{color:var(--mui-text);border-color:var(--mui-border-strong);background:var(--mui-surface)}
-.mui-ma-chip:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-ma-chip:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-ma-chip:active{transform:scale(.97)}
-.mui-ma-chip.on{background:var(--mui-surface-2);color:var(--mui-text);border-color:var(--mui-border-strong);font-weight:600}
-.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ma-chip.on{background:var(--mui-surface-2);color:var(--mui-text);border-color:var(--mui-border-strong);font-weight:var(--mui-weight-medium)}
+.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:var(--mui-weight-medium);transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-send:hover{opacity:.88}
 .mui-ma-send:active{transform:scale(.97)}
-.mui-ma-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-ma-in var(--mui-dur-base) var(--mui-ease-out) both}
+.mui-ma-send:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
+.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:var(--mui-weight-medium);animation:mui-ma-in var(--mui-dur-base) var(--mui-ease-out) both}
 @keyframes mui-ma-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
   .mui-ma-spin,.mui-ma-sent{animation:none}

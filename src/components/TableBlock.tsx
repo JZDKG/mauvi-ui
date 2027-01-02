@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef, useId, type ReactNode, type KeyboardEvent } from "react";
 import { ComponentStyles } from "./shared";
+import { trackPosition, useDismiss } from "./popover.js";
 import { CopyAction, type CopyHandler } from "./message-copy.js";
 export interface MarkdownTable {
   header: string[];
@@ -133,19 +134,9 @@ function Picker({
         (Math.max(6, Math.min(b.left + 6, innerWidth - box.offsetWidth * scale - 6)) - zero.x) / scale + "px";
       box.style.top = (Math.max(6, top) - zero.y) / scale + "px";
     }
-    move();
-    const outside = (e: PointerEvent) => {
-      if (!cell.contains(e.target as Node)) cancel();
-    };
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", move);
-    window.addEventListener("scroll", move, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", move);
-      window.removeEventListener("scroll", move, true);
-    };
-  }, [cancel]);
+    return trackPosition(move, box, cell);
+  }, []);
+  useDismiss(true, cancel, { inside: () => [panel.current?.closest("td")] });
   return (
     <span className="mtb-picker-anchor">
       <span ref={origin} aria-hidden className="mtb-picker-origin" />
@@ -919,37 +910,37 @@ const glyph = {
   ),
 };
 
-const css = `.mtb { --mtb-card: #ffffff;
- --mtb-ink: rgba(0, 0, 0, 0.88);
- --mtb-strong: #000000;
- --mtb-text: rgba(0, 0, 0, 0.61);
- --mtb-muted: rgba(0, 0, 0, 0.45);
- --mtb-faint: rgba(0, 0, 0, 0.27);
- --mtb-icon: rgba(0, 0, 0, 0.447);
- --mtb-line: rgba(0, 0, 0, 0.06);
- --mtb-fill: rgba(0, 0, 0, 0.06);
- --mtb-wash: rgba(0, 0, 0, 0.03);
- --mtb-row-hover: rgba(0, 0, 0, 0.015);
- --mtb-accent: rgba(0, 96, 226, 0.765);
+const css = `.mtb { --mtb-card:var(--mui-panel);
+ --mtb-ink:var(--mui-text);
+ --mtb-strong:var(--mui-strong);
+ --mtb-text:var(--mui-muted);
+ --mtb-muted:var(--mui-faint);
+ --mtb-faint:var(--mui-placeholder);
+ --mtb-icon:var(--mui-icon);
+ --mtb-line:var(--mui-line);
+ --mtb-fill:var(--mui-fill);
+ --mtb-wash:var(--mui-wash);
+ --mtb-row-hover:var(--mui-wash-soft);
+ --mtb-accent:var(--mui-blue);
  --mtb-selected: rgba(0, 96, 226, 0.05);
  --mtb-active-blur: rgba(0, 96, 226, 0.35);
  --mtb-check-ring: rgba(0, 0, 0, 0.22);
  --mtb-check-ring-hover: rgba(0, 0, 0, 0.4);
- --mtb-check-on: rgba(0, 0, 0, 0.88);
- --mtb-check-mark: #fcfcfc;
+ --mtb-check-on:var(--mui-primary);
+ --mtb-check-mark:var(--mui-primary-text);
  --mtb-underline: rgba(0, 0, 0, 0.16);
- --mtb-danger: #f04438;
- --mtb-danger-wash: color-mix(in srgb, #f04438 8%, transparent);
- --mtb-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --mtb-shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.16), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --mtb-focus: rgba(0, 96, 226, 0.7);
- --mtb-ease: cubic-bezier(0.22, 1, 0.36, 1); box-sizing: border-box; width: 100%; min-width: 0px; overflow: hidden; border-radius: 10px; background: var(--mtb-card); box-shadow: var(--mtb-shadow); font-family: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--mtb-ink); -webkit-font-smoothing: antialiased; }
+ --mtb-danger:var(--mui-red);
+ --mtb-danger-wash:var(--mui-red-soft);
+ --mtb-shadow:var(--mui-shadow-card);
+ --mtb-shadow-pop:var(--mui-shadow-pop);
+ --mtb-focus:var(--mui-focus);
+ --mtb-ease:var(--mui-ease-out); box-sizing: border-box; width: 100%; min-width: 0px; overflow: hidden; border-radius: 10px; background: var(--mtb-card); box-shadow: var(--mtb-shadow); font-family: var(--mui-font); font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-regular); color: var(--mtb-ink); -webkit-font-smoothing: antialiased; }
 .mtb *, .mtb ::before, .mtb ::after { box-sizing: border-box; }
 :where(.mtb) button { margin: 0px; padding: 0px; border: 0px; background: none; font: inherit; color: inherit; cursor: pointer; }
 :where(.mtb) svg { display: block; flex: 0 0 auto; }
 .mtb button:focus-visible, .mtb a:focus-visible { outline: 2px solid var(--mtb-focus); outline-offset: 2px; }
 .mtb-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 12px 12px 12px 16px; }
-.mtb-title { margin: 0px; overflow: hidden; font-size: 15px; font-weight: 500; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; color: var(--mtb-strong); }
+.mtb-title { margin: 0px; overflow: hidden; font-size: 15px; font-weight: var(--mui-weight-medium); line-height: 24px; white-space: nowrap; text-overflow: ellipsis; color: var(--mtb-strong); }
 .mtb-title-icon { display: grid; flex: 0 0 auto; }
 .mtb-title-icon svg { width: 18px; height: 18px; }
 .mtb-tools { display: flex; gap: 2px; margin-left: auto; }
@@ -960,7 +951,7 @@ const css = `.mtb { --mtb-card: #ffffff;
 .mtb-scroll[data-dragging] { cursor: cell; user-select: none; }
 .mtb-table { width: 100%; min-width: 600px; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 20px; }
 .mtb-table th, .mtb-table td { position: relative; height: 40px; padding: 0px 12px; border-top: 0.5px solid var(--mtb-line); text-align: left; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mtb-table th { height: 36px; padding: 0px 6px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--mtb-text); transition: color 140ms; }
+.mtb-table th { height: 36px; padding: 0px 6px; font-size: 12px; font-weight: var(--mui-weight-medium); line-height: 16px; color: var(--mtb-text); transition: color 140ms; }
 .mtb-table th[data-col-active] { color: var(--mtb-ink); }
 .mtb-th { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0px 6px; border-radius: calc(5px + 1px); text-align: left; transition: background-color 140ms, color 140ms; }
 .mtb-th:hover { background: var(--mtb-wash); color: var(--mtb-ink); }
@@ -991,15 +982,15 @@ const css = `.mtb { --mtb-card: #ffffff;
 .mtb-option-check { width: 16px; height: 16px; fill: none; stroke: var(--mtb-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .mtb-option[aria-selected="true"] .mtb-option-check { opacity: 1; }
 .mtb-name { display: flex; align-items: center; gap: 8px; min-width: 0px; }
-.mtb-name-text { overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--mtb-ink); }
-.mtb-name-text[data-empty] { font-weight: 400; color: var(--mtb-faint); }
+.mtb-name-text { overflow: hidden; text-overflow: ellipsis; font-weight: var(--mui-weight-medium); color: var(--mtb-ink); }
+.mtb-name-text[data-empty] { font-weight: var(--mui-weight-regular); color: var(--mtb-faint); }
 .mtb-logo { display: grid; place-items: center; flex: 0 0 auto; width: 16px; height: 16px; }
 .mtb-logo svg { width: 100%; height: 100%; }
 .mtb-logo--empty { border-radius: 4px; background: var(--mtb-fill); }
 .mtb-check { display: grid; place-items: center; flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; background: var(--mtb-card); box-shadow: inset 0 0 0 0.5px var(--mtb-check-ring), 0 1px 1px 0 rgba(0, 0, 0, 0.04); transition: background-color 140ms, box-shadow 140ms; }
 .mtb-check:hover { box-shadow: inset 0 0 0 0.5px var(--mtb-check-ring-hover), 0 1px 1px 0 rgba(0, 0, 0, 0.04); }
 .mtb-check:focus-visible { outline-offset: 2px; }
-.mtb-check svg { width: 12px; height: 12px; fill: none; stroke: var(--mtb-check-mark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(0.6); transition: opacity 140ms, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.mtb-check svg { width: 12px; height: 12px; fill: none; stroke: var(--mtb-check-mark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(0.6); transition: opacity 140ms, transform 220ms var(--mui-ease-spring); }
 .mtb-check[aria-checked="true"], .mtb-check[aria-checked="mixed"] { background: var(--mtb-check-on); box-shadow: none; }
 .mtb-check[aria-checked="true"] svg, .mtb-check[aria-checked="mixed"] svg { opacity: 1; transform: none; }
 @media (pointer: coarse) {
@@ -1007,7 +998,7 @@ const css = `.mtb { --mtb-card: #ffffff;
   .mtb-check svg { width: 14px; height: 14px; }
   .mtb-check::before { content: ""; position: absolute; inset: -9px; }
 }
-.mtb-tag { display: inline-block; max-width: 100%; height: 20px; padding: 0px 6px; border-radius: 5px; overflow: hidden; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
+.mtb-tag { display: inline-block; max-width: 100%; height: 20px; padding: 0px 6px; border-radius: 5px; overflow: hidden; font-size: 12px; font-weight: var(--mui-weight-medium); line-height: 20px; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
 .mtb-tag[data-tone="blue"] { background: rgba(0, 96, 226, 0.08); color: #0190fe; }
 .mtb-tag[data-tone="violet"] { background: color-mix(in srgb, #a651f0 9%, transparent); color: rgb(138, 53, 214); }
 .mtb-tag[data-tone="pink"] { background: color-mix(in srgb, #ee3e9e 8%, transparent); color: rgb(194, 31, 120); }
@@ -1020,8 +1011,8 @@ const css = `.mtb { --mtb-card: #ffffff;
 .mtb-empty { margin: 0px; padding: 24px; border-top: 0.5px solid var(--mtb-line); text-align: center; color: var(--mtb-muted); }
 .mtb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 16px 8px 8px; border-top: 0.5px solid var(--mtb-line); }
 .mtb-bulk { display: flex; align-items: center; gap: 2px; min-width: 0px; padding-left: 8px; }
-.mtb-bulk > span { margin-right: 8px; font-weight: 500; white-space: nowrap; color: var(--mtb-ink); }
-.mtb-add { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0px 10px 0px 8px; border-radius: calc(5px + 1px); font-weight: 500; white-space: nowrap; color: var(--mtb-text); transition: background-color 140ms, color 140ms; }
+.mtb-bulk > span { margin-right: 8px; font-weight: var(--mui-weight-medium); white-space: nowrap; color: var(--mtb-ink); }
+.mtb-add { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0px 10px 0px 8px; border-radius: calc(5px + 1px); font-weight: var(--mui-weight-medium); white-space: nowrap; color: var(--mtb-text); transition: background-color 140ms, color 140ms; }
 .mtb-add svg { color: var(--mtb-icon); transition: color 140ms; }
 .mtb-add:not(:has(svg)) { padding: 0px 10px; }
 .mtb-add:hover { background: var(--mtb-wash); color: var(--mtb-ink); }
@@ -1050,30 +1041,12 @@ const css = `.mtb { --mtb-card: #ffffff;
   .mtb *, .mtb ::before, .mtb ::after { animation: auto ease 0s 1 normal none running none !important; transition: none !important; }
 }
 .mtb input:not([type="checkbox"]):not([type="radio"]):focus-visible, .mtb textarea:focus-visible, .mtb [contenteditable]:focus-visible { outline: none; }
-:where(.dark, [data-theme="dark"]) .mtb { --mtb-card: #1c1c1e;
- --mtb-ink: rgba(255, 255, 255, 0.9);
- --mtb-strong: #ffffff;
- --mtb-text: rgba(255, 255, 255, 0.62);
- --mtb-muted: rgba(255, 255, 255, 0.46);
- --mtb-faint: rgba(255, 255, 255, 0.3);
- --mtb-icon: rgba(255, 255, 255, 0.5);
- --mtb-line: rgba(255, 255, 255, 0.08);
- --mtb-fill: rgba(255, 255, 255, 0.08);
- --mtb-wash: rgba(255, 255, 255, 0.05);
- --mtb-row-hover: rgba(255, 255, 255, 0.025);
- --mtb-accent: #4fb0fe;
+:where(.dark, [data-theme="dark"]) .mtb {
  --mtb-selected: rgba(77, 141, 255, 0.14);
  --mtb-active-blur: rgba(77, 141, 255, 0.5);
  --mtb-check-ring: rgba(255, 255, 255, 0.28);
  --mtb-check-ring-hover: rgba(255, 255, 255, 0.45);
- --mtb-check-on: rgba(255, 255, 255, 0.9);
- --mtb-check-mark: #1c1c1e;
- --mtb-underline: rgba(255, 255, 255, 0.22);
- --mtb-danger: #ff6b5f;
- --mtb-danger-wash: color-mix(in srgb, #ff6b5f 14%, transparent);
- --mtb-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
- --mtb-shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
- --mtb-focus: rgba(77, 141, 255, 0.8); }
+ --mtb-underline: rgba(255, 255, 255, 0.22); }
 :where(.dark, [data-theme="dark"]) .mtb-check { box-shadow: inset 0 0 0 0.5px var(--mtb-check-ring); }
 :where(.dark, [data-theme="dark"]) .mtb-check[aria-checked="true"], :where(.dark, [data-theme="dark"]) .mtb-check[aria-checked="mixed"] { box-shadow: none; }
 :where(.dark, [data-theme="dark"]) .mtb-tag[data-tone="blue"] { background: rgba(77, 141, 255, 0.16); color: rgb(139, 203, 254); }
@@ -1087,6 +1060,5 @@ const css = `.mtb { --mtb-card: #ffffff;
 .mtb .mmc-copy svg{left:6px}
 .mtb[data-readable] td{white-space:normal;overflow-wrap:anywhere;padding-block:9px}
 .mtb[data-readable] .mtb-head{flex-wrap:wrap}
-.mtb:not([data-agent-tones=reference] *){--mtb-muted:var(--mtb-text)}
 .mtb-scroll[data-keyboard]:focus{border-radius:6px}
 `;

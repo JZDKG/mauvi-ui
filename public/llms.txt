@@ -1,22 +1,24 @@
 # Mauvi UI
 
-> 63 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` on any ancestor. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
+> 66 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` or a `dark` class on any ancestor. Restyle through the `--mui-*` variables in shared.ts. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
 
 ## Install
 
-Not on npm yet. Three ways to get a component:
+Three ways to install (React 19 required):
 
-1. shadcn registry (recommended for agents):
+1. npm (whole library): `npm install mauvi-ui` — https://www.npmjs.com/package/mauvi-ui
+
+2. shadcn registry (recommended for agents):
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 ```
 
-   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts / before-update.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
+   This writes the component and the local files it imports into `components/mauvi-ui/` and installs `motion` if the component needs it.
 
-2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
+3. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with the local files it imports, such as `shared.ts`, `icons.tsx` and `popover.ts`. Its registry entry lists them.
 
-3. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
+Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
 
 ## Docs
 
@@ -39,7 +41,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [AgentInbox](https://jzdkg.github.io/mauvi-ui/r/agent-inbox.json): Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry
 - [AgentMemory](https://jzdkg.github.io/mauvi-ui/r/agent-memory.json): Persistent memory list: category badges, confidence bars, search & category filters, inline edit, animated forget
 - [AgentMetroMap](https://jzdkg.github.io/mauvi-ui/r/agent-metro-map.json): Follow trains across shared stations and approve or reject a handoff on the map.
-- [AgentPlan](https://jzdkg.github.io/mauvi-ui/r/agent-plan.json): Execution plan: drag to reorder, double-click to rename, progress bar
+- [AgentPlan](https://jzdkg.github.io/mauvi-ui/r/agent-plan.json): Edit, reorder, run and retry a plan or display a read-only task checklist.
 - [AgentQueue](https://jzdkg.github.io/mauvi-ui/r/agent-queue.json): Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth.
 - [AgentSteering](https://jzdkg.github.io/mauvi-ui/r/agent-steering.json): Queue instructions, interrupt a step and track pickup during a run.
 - [AgentTree](https://jzdkg.github.io/mauvi-ui/r/agent-tree.json): Follow live branches, roll up cost and resolve requests or failures on a card.
@@ -69,9 +71,12 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 - [MessageActions](https://jzdkg.github.io/mauvi-ui/r/message-actions.json): Bare icon action bar with tooltips, feedback chips, version switching
 - [ModelPicker](https://jzdkg.github.io/mauvi-ui/r/model-picker.json): Model comparison, thinking and web search, grouped catalog and per-model effort support
 - [NotificationStack](https://jzdkg.github.io/mauvi-ui/r/notification-stack.json): Layered cards, inline status and retry notices for stale data
+- [PlanChanges](https://jzdkg.github.io/mauvi-ui/r/plan-changes.json): Compare planned and actual timing, costs and dependencies, then review changes and handoffs.
+- [PlanDockTray](https://jzdkg.github.io/mauvi-ui/r/plan-dock-tray.json): Dock plan progress above a composer, pause dispatch or open a background task.
+- [PlanDraftEditor](https://jzdkg.github.io/mauvi-ui/r/plan-draft-editor.json): Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes.
 - [PlanExploration](https://jzdkg.github.io/mauvi-ui/r/plan-exploration.json): Inspect planning steps, sources, evidence, answers and active time.
 - [PlanInputContext](https://jzdkg.github.io/mauvi-ui/r/plan-input-context.json): Review the original goal, included turns, attachments, truncation and refinements.
-- [PlanWorkbench](https://jzdkg.github.io/mauvi-ui/r/plan-workbench.json): Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations
+- [PlanWorkbench](https://jzdkg.github.io/mauvi-ui/r/plan-workbench.json): Monitor dependencies, executors, evidence, acceptance and merging with host-authorized actions. Includes the classic dependency graph.
 - [PromptEditor](https://jzdkg.github.io/mauvi-ui/r/prompt-editor.json): Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count
 - [QuestionWizard](https://jzdkg.github.io/mauvi-ui/r/question-wizard.json): Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state
 - [ReasoningSummary](https://jzdkg.github.io/mauvi-ui/r/reasoning-summary.json): Inspect steps, model time and sources or expand a streaming summary.

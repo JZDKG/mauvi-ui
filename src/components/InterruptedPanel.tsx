@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ComponentStyles, usePendingAction } from "./shared";
+import { moveFocus } from "./menu.js";
+import { useDismiss } from "./popover.js";
 
 export type RunStatus = "idle" | "running" | "stopped" | "error" | "done";
 export type RunMode = "chat" | "act";
@@ -157,21 +159,12 @@ function Turn(props: RunControlsProps) {
       return;
     }
     menu.current?.querySelector<HTMLButtonElement>("[aria-checked=true]")?.focus({ preventScroll: true });
-    function outside(e: Event) {
-      if (
-        e.target instanceof Node &&
-        !menu.current?.contains(e.target) &&
-        !trigger.current?.contains(e.target)
-      )
-        show(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
   }, [open, mode]);
+  useDismiss(open, () => show(false), {
+    inside: () => [menu.current],
+    trigger: () => trigger.current,
+    onFocusOut: true,
+  });
   function close() {
     show(false);
     trigger.current?.focus({ preventScroll: true });
@@ -200,18 +193,7 @@ function Turn(props: RunControlsProps) {
     } else if (e.key === "Enter" && e.target === field.current && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) submit(e.altKey);
-    } else if (open && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
-      e.preventDefault();
-      const items = Array.from(menu.current?.querySelectorAll("button") ?? []);
-      const i = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[
-        e.key === "Home"
-          ? 0
-          : e.key === "End"
-            ? items.length - 1
-            : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length
-      ]?.focus();
-    }
+    } else if (open) moveFocus(e, menu.current, "button");
   }
   function changeMode(m: RunMode) {
     if (mode !== m) {
@@ -1051,48 +1033,32 @@ function SendIcon() {
   );
 }
 const css = `
-.mir { --mir-card: #ffffff;
- --mir-pop: #ffffff;
- --mir-ink: rgba(0, 0, 0, 0.88);
- --mir-muted: rgba(0, 0, 0, 0.45);
- --mir-faint: rgba(0, 0, 0, 0.3);
- --mir-line: rgba(0, 0, 0, 0.08);
+.mir { --mir-card:var(--mui-panel);
+ --mir-pop:var(--mui-panel);
+ --mir-ink:var(--mui-text);
+ --mir-muted:var(--mui-faint);
+ --mir-faint:var(--mui-placeholder);
+ --mir-line:var(--mui-line-strong);
  --mir-hair: rgba(0, 0, 0, 0.13);
- --mir-subtle: rgba(0, 0, 0, 0.03);
- --mir-solid: rgba(0, 0, 0, 0.88);
- --mir-on-solid: #ffffff;
- --mir-blue: #0190fe;
- --mir-info: #0070d6;
+ --mir-subtle:var(--mui-wash);
+ --mir-solid:var(--mui-primary);
+ --mir-on-solid:var(--mui-primary-text);
+ --mir-blue:var(--mui-accent);
+ --mir-info:var(--mui-blue);
  --mir-warn: #f28a2e;
- --mir-alert: #c4320a;
- --mir-alert-soft: rgba(240, 68, 56, 0.1);
- --mir-mark: rgba(0, 96, 226, 0.78);
- --mir-focus: rgba(0, 96, 226, 0.7);
- --mir-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --mir-shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 24px -6px rgba(0, 0, 0, 0.14), 0 2px 6px -2px rgba(0, 0, 0, 0.06);
- --mir-ease: cubic-bezier(0.22, 1, 0.36, 1);
+ --mir-alert:var(--mui-red);
+ --mir-alert-soft:var(--mui-red-soft);
+ --mir-mark:var(--mui-blue);
+ --mir-focus:var(--mui-focus);
+ --mir-shadow:var(--mui-shadow-card);
+ --mir-shadow-pop:var(--mui-shadow-pop);
+ --mir-ease:var(--mui-ease-out);
  --mir-wash: color-mix(in srgb, var(--mir-ink) 5%, transparent);
  --mir-steer-bg: color-mix(in srgb, var(--mir-blue) 10%, transparent);
- --mir-tray: color-mix(in srgb, var(--mir-ink) 4%, var(--mir-card)); box-sizing: border-box; display: flex; flex-direction: column; width: 100%; min-width: 0; border-radius: 10px; background: var(--mir-card); box-shadow: var(--mir-shadow); container: mir / inline-size; font-family: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 20px; color: var(--mir-ink); -webkit-font-smoothing: antialiased; }
-:where(.dark, [data-theme="dark"]) .mir { --mir-card: #1c1c1e;
- --mir-pop: #1f1f22;
- --mir-ink: rgba(255, 255, 255, 0.9);
- --mir-muted: rgba(255, 255, 255, 0.46);
- --mir-faint: rgba(255, 255, 255, 0.3);
- --mir-line: rgba(255, 255, 255, 0.14);
+ --mir-tray: color-mix(in srgb, var(--mir-ink) 4%, var(--mir-card)); box-sizing: border-box; display: flex; flex-direction: column; width: 100%; min-width: 0; border-radius: 10px; background: var(--mir-card); box-shadow: var(--mir-shadow); container: mir / inline-size; font-family: var(--mui-font); font-size: 13px; line-height: 20px; color: var(--mir-ink); -webkit-font-smoothing: antialiased; }
+:where(.dark, [data-theme="dark"]) .mir {
  --mir-hair: rgba(255, 255, 255, 0.2);
- --mir-subtle: rgba(255, 255, 255, 0.04);
- --mir-solid: rgba(255, 255, 255, 0.9);
- --mir-on-solid: #161618;
- --mir-blue: #4fb0fe;
- --mir-info: #4fb0fe;
  --mir-warn: #f2a15c;
- --mir-alert: #ff8a7a;
- --mir-alert-soft: rgba(255, 107, 95, 0.14);
- --mir-mark: rgba(77, 141, 255, 0.85);
- --mir-focus: rgba(77, 141, 255, 0.8);
- --mir-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
- --mir-shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
  --mir-steer-bg: color-mix(in srgb, var(--mir-blue) 16%, transparent);
  --mir-tray: color-mix(in srgb, var(--mir-ink) 5%, var(--mir-card)); }
 .mir *, .mir ::before, .mir ::after { box-sizing: border-box; }
@@ -1107,7 +1073,7 @@ const css = `
 .mir-turn { display: flex; flex-direction: column; min-height: 100%; animation: mir-rise 420ms var(--mir-ease) both; }
 .mir-you { align-self: flex-end; max-width: 82%; padding: 7px 12px; border-radius: 14px; border-end-end-radius: 4px; background: var(--mir-subtle); box-shadow: inset 0 0 0 0.5px var(--mir-line); overflow-wrap: anywhere; white-space: pre-wrap; }
 .mir-agent { display: flex; align-items: center; gap: 8px; height: 20px; margin-top: 14px; font-size: 12px; line-height: 16px; }
-.mir-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; color: var(--mir-ink); }
+.mir-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: var(--mui-weight-medium); color: var(--mir-ink); }
 .mir-state { flex: 0 0 auto; color: var(--mir-muted); }
 .mir-state[data-tone="alert"] { color: var(--mir-alert); }
 .mir-answer { flex: 1 1 0%; margin-top: 6px; padding-inline-start: 24px; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--mir-ink); }
@@ -1124,7 +1090,7 @@ const css = `
 .mir-note { min-width: 0; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--mir-muted); white-space: nowrap; text-overflow: ellipsis; animation: 240ms ease 0s 1 normal both running mir-fade; }
 .mir-note kbd { display: inline-block; min-width: 20px; margin-inline-end: 2px; padding: 0 4px; border-radius: 4px; background: var(--mir-subtle); box-shadow: inset 0 0 0 0.5px var(--mir-hair); font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 11px; text-align: center; }
 .mir-acts { display: flex; flex: 0 0 auto; gap: 2px; animation: 240ms ease 0s 1 normal both running mir-fade; }
-.mir-act { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 7px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--mir-muted); transition: background-color 160ms, color 160ms; }
+.mir-act { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 7px; border-radius: 7px; font-size: 12.5px; font-weight: var(--mui-weight-medium); color: var(--mir-muted); transition: background-color 160ms, color 160ms; }
 .mir-act:hover { background: var(--mir-wash); color: var(--mir-ink); }
 .mir-act[data-main] { background: var(--mir-solid); color: var(--mir-on-solid); }
 .mir-act[data-main]:hover { opacity: 0.88; }
@@ -1147,7 +1113,7 @@ const css = `
 .mir-left, .mir-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mir-right { flex: 0 0 auto; }
 .mir-mode { display: flex; flex: 0 0 auto; padding: 2px; border-radius: 7px; background: var(--mir-subtle); box-shadow: inset 0 0 0 0.5px var(--mir-line); }
-.mir-mode > button { height: 24px; padding: 0 10px; border-radius: calc(7px - 2px); font-size: 12.5px; font-weight: 500; color: var(--mir-muted); transition: background-color 180ms, color 180ms, box-shadow 180ms; }
+.mir-mode > button { height: 24px; padding: 0 10px; border-radius: calc(7px - 2px); font-size: 12.5px; font-weight: var(--mui-weight-medium); color: var(--mir-muted); transition: background-color 180ms, color 180ms, box-shadow 180ms; }
 .mir-mode > button[aria-checked="true"] { background: var(--mir-card); color: var(--mir-ink); box-shadow: var(--mir-shadow); }
 .mir-mode > button:focus-visible { outline-offset: -2px; }
 .mir-perm-wrap { position: relative; min-width: 0; }
@@ -1175,7 +1141,7 @@ const css = `
 .mir-round { display: grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mir-solid); color: var(--mir-on-solid); transition: background-color 160ms ease, opacity 160ms ease, transform 160ms var(--mir-ease); animation: mir-pop 260ms var(--mir-ease) both; }
 .mir-round:active:not(:disabled) { transform: scale(0.92); }
 .mir-round:disabled { background: var(--mir-wash); color: var(--mir-faint); cursor: default; }
-.mir-btn { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 28px; padding: 0 10px 0 8px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--mir-muted); transition: background-color 160ms, color 160ms, opacity 160ms; animation: mir-pop 260ms var(--mir-ease) both; }
+.mir-btn { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 28px; padding: 0 10px 0 8px; border-radius: 7px; font-size: 12.5px; font-weight: var(--mui-weight-medium); color: var(--mir-muted); transition: background-color 160ms, color 160ms, opacity 160ms; animation: mir-pop 260ms var(--mir-ease) both; }
 .mir-btn:hover { background: var(--mir-wash); color: var(--mir-ink); }
 .mir-btn[data-solid] { background: var(--mir-solid); color: var(--mir-on-solid); }
 .mir-btn[data-solid]:hover { opacity: 0.88; }
@@ -1226,14 +1192,10 @@ const css = `
 @media (prefers-reduced-motion: reduce) {
   .mir *, .mir ::before, .mir ::after { animation: auto ease 0s 1 normal none running none !important; transition: none !important; }
 }
-.mir:not([data-agent-tones=reference] *),.mir-recovery{
- --mir-muted:var(--mui-muted);--mir-faint:var(--mui-muted);--mir-line:var(--mui-border);
- --mir-alert:var(--mui-red)
-}
 .mir-recovery {max-width:520px}
 .mir-review {padding:16px;animation:mir-rise 420ms var(--mir-ease) both}
 .mir-review .mir-agent {margin:0;height:auto}
-.mir-review h3 {font:500 13px/20px var(--mui-font);margin:0}
+.mir-review h3 {font:var(--mui-weight-medium) 13px/20px var(--mui-font);margin:0}
 .mir-review .mir-state {margin-inline-start:auto}
 .mir p.mir-explain,.mir p.mir-success,.mir p.mir-reason {margin:10px 0 0;padding-inline-start:24px;overflow-wrap:anywhere}
 .mir p.mir-success {display:flex;gap:6px;align-items:center;color:var(--mui-green-text);animation:mir-drop 560ms var(--mir-ease) both}
@@ -1246,7 +1208,7 @@ const css = `
 .mir-details dd {margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .mir-details div:nth-child(-n+2) dd,.mir-recovery code{font:12px/18px var(--mui-mono)}
 .mir-outcomes {min-width:0;border:0;margin:14px 0 0;padding:0;animation:mir-menu 180ms var(--mir-ease) both}
-.mir-outcomes legend {margin:0 0 6px;padding:0;font-weight:500}
+.mir-outcomes legend {margin:0 0 6px;padding:0;font-weight:var(--mui-weight-medium)}
 .mir-outcomes .mir-item {display:flex;cursor:pointer;width:100%;align-items:center}
 .mir-outcomes input {margin:0;accent-color:var(--mir-info)}
 .mir-outcomes .mir-item[data-selected] {background:var(--mir-wash)}

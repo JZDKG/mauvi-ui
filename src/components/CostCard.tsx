@@ -251,7 +251,7 @@ export function CostCard({
 const css = `
 .mui-cost,.mui-cost *{box-sizing:border-box}
 .mui-cost{
-  --mui-cost-amber-text:#b45309;
+  
   border:1px solid var(--mui-border);
   border-radius:16px;
   background:var(--mui-panel);
@@ -260,10 +260,9 @@ const css = `
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-cost{--mui-cost-amber-text:var(--mui-amber)}
 .mui-cost-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mui-cost-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.mui-cost-title{font-size:14px;font-weight:600}
+.mui-cost-title{font-size:14px;font-weight:var(--mui-weight-medium)}
 .mui-cost-pill{
   display:inline-flex;
   align-items:center;
@@ -271,7 +270,7 @@ const css = `
   padding:2px 8px;
   border-radius:99px;
   font-size:11.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
@@ -279,7 +278,7 @@ const css = `
 .mui-cost-pill.down{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-cost-pill.flat{background:var(--mui-surface-2);color:var(--mui-muted)}
 .mui-cost-pill-val{letter-spacing:-.01em}
-.mui-cost-pill-note{font-weight:500}
+.mui-cost-pill-note{font-weight:var(--mui-weight-medium)}
 .mui-cost-amount{
   display:flex;
   align-items:baseline;
@@ -287,13 +286,13 @@ const css = `
   margin-top:10px;
   font-size:30px;
   line-height:1.12;
-  font-weight:700;
+  font-weight:var(--mui-weight-strong);
   letter-spacing:-.025em;
   font-variant-numeric:tabular-nums;
 }
 .mui-cost-currency{
   font-size:18px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
 }
 .mui-cost-today{
@@ -302,7 +301,7 @@ const css = `
   color:var(--mui-muted);
   font-variant-numeric:tabular-nums;
 }
-.mui-cost-today strong{color:var(--mui-text);font-weight:600}
+.mui-cost-today strong{color:var(--mui-text);font-weight:var(--mui-weight-medium)}
 .mui-cost-today-sep{margin:0 6px;color:var(--mui-faint)}
 .mui-cost-budget{margin-top:15px}
 .mui-cost-budget-track{
@@ -329,10 +328,10 @@ const css = `
   color:var(--mui-muted);
   font-variant-numeric:tabular-nums;
 }
-.mui-cost-budget-pct{font-weight:600;color:var(--mui-text)}
-.mui-cost-budget-pct.warn{color:var(--mui-cost-amber-text)}
+.mui-cost-budget-pct{font-weight:var(--mui-weight-medium);color:var(--mui-text)}
+.mui-cost-budget-pct.warn{color:var(--mui-amber)}
 .mui-cost-budget-pct.over{color:var(--mui-red)}
-.mui-cost-over{color:var(--mui-red);font-weight:600}
+.mui-cost-over{color:var(--mui-red);font-weight:var(--mui-weight-medium)}
 .mui-cost-breakdown{
   margin-top:16px;
   padding-top:14px;
@@ -344,7 +343,7 @@ const css = `
   justify-content:space-between;
   gap:8px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   color:var(--mui-muted);
   margin-bottom:8px;
@@ -352,7 +351,7 @@ const css = `
 .mui-cost-breakdown-total{
   font-family:var(--mui-mono);
   font-size:11.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:0;
   color:var(--mui-faint);
   font-variant-numeric:tabular-nums;
@@ -398,7 +397,7 @@ const css = `
   min-width:56px;
   font-family:var(--mui-mono);
   font-size:12.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   text-align:right;
   font-variant-numeric:tabular-nums;
   white-space:nowrap;

@@ -1,10 +1,10 @@
 # Mauvi UI
 
-**63 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**66 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
-- **深色模式**：在祖先元素上加 `data-theme="dark"` 即可
+- **深色模式**：在祖先元素上加 `data-theme="dark"` 或 `dark` 类名即可
 - **动效克制**：150–250ms ease-out 为主、弹簧参数克制，尊重 `prefers-reduced-motion`
 - **MIT 开源**，可自由用于个人与商业项目
 
@@ -40,7 +40,9 @@
 npm install mauvi-ui
 ```
 
-**2. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+已发布到 [npm](https://www.npmjs.com/package/mauvi-ui)。发布 GitHub Release 会触发 GitHub Actions 通过 npm 可信发布（trusted publishing）尝试发版（以该方式发布的版本附带 provenance）；发版前需先提升 `package.json` 中的 `version`，npm 不允许重复发布已有版本。
+
+**2. shadcn registry**——把组件和它引用的本地文件写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -48,7 +50,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
 
-**3. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
+**3. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx` 和 `popover.ts`。带丰富动效的组件另行 `npm install motion`。
 
 **4. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
@@ -73,7 +75,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
 | `AgentTree` | 跟踪并行分支和累计费用，在卡片上审批、拒绝或重试。 |
 | `TraceWaterfall` | 在实时时间轴中查看并行调用、词元用量、错误和最慢步骤。 |
-| `AgentPlan` | 执行计划：拖拽排序、双击改名、增删步骤、状态图标与进度条 |
+| `AgentPlan` | 用键盘或拖柄编辑计划、跟踪执行与重试，或通过只读清单展示单任务进度。 |
 | `ChatComposer` | 输入任务，选择审批权限和模型，关联应用或工作目录。 |
 | `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
 | `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
@@ -87,6 +89,9 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `PlanChanges` | 对照计划与实际工期、费用和依赖，审阅变更和交接。 |
+| `PlanDockTray` | 输入框上方的计划进度、任务定位、暂停与恢复派发、后台任务弹层。 |
+| `PlanDraftEditor` | 编辑、排序和重试计划步骤，在草稿中处理依赖、外部更新和精修建议。 |
 | `PlanInputContext` | 按需查看原始目标、对话、附件和精修记录，标出截断内容。 |
 | `PlanExploration` | 展开规划记录与来源，查看任务、证据、问答及暂停后的实际用时。 |
 | `ThreadTranscript` | 完整对话记录，支持并行工具、流式回答、审批、上下文压缩与追加回执。 |
@@ -108,7 +113,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `SandboxCard` | 沙箱执行环境：容器状态点、CPU/内存动态进度条与运行时长、文件 `+/-` 变更徽标、流式终端片段、停止/重启 |
 | `PromptEditor` | 提示词编辑：`{{variable}}` 多色胶囊高亮、变量示例值侧栏与预览实时替换、行级红绿版本对比、字数/token 估算 |
 | `QuestionWizard` | 多问题提问向导：进度点、分步滑动、编号选项与键盘 1–9、自由回答行、确认汇总页、提交后折叠摘要 |
-| `PlanWorkbench` | 带依赖的计划工作台：整像素对齐的依赖连线、状态胶囊、琥珀色冲突文件标签、分状态操作按钮、暂停派发开关、布局动画 |
+| `PlanWorkbench` | 按宿主状态展示任务依赖、执行器、验证证据、验收与合并，保留经典依赖图。 |
 | `VerificationReport` | 验收检查报告：动画通过/失败环、依次入场的可展开检查项（输出详情）、失败分类标签、截图证据、带运行中状态的重新运行、归档证据 |
 | `DiffAnnotation` | 行内 diff 评审：绿/红行高亮、悬停 + 添加批注、修复/疑问/细节输入框、行下批注线程、可折叠文件、「提交返工」底栏 |
 | `BriefingDigest` | 待处理简报摘要：决策/审批顶栏计数、每日打扰配额进度条、免打扰时段标签、P1 置顶事项行与可回滚标记、带 Motion 退出的策略调优建议卡 |
@@ -122,10 +127,10 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 ## 用法示例
 
+npm 整库安装时从 `mauvi-ui` 导入（复制源码或 registry 单装时改从本地路径导入，如 `./components/ToolCallCard`）：
+
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
-import { AgentActivityLog } from "./components/AgentActivityLog";
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
 
 export function Example({ runId }: { runId: string }) {
   return (
@@ -180,6 +185,10 @@ export function Example({ runId }: { runId: string }) {
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
+- AgentPlan 与 PlanWorkbench 的 `mode="plan"` 使用同一计划卡。AgentPlan 的 `mode="progress"` 接收 `steps={progress.steps}`，只读模式不会触发编辑操作。PlanWorkbench 的 `mode="live"` 传入宿主快照和 `onAction`，每一项通过 `availableActions` 明确授权。未指定模式时保留原调用方式。
+- PlanChanges 传 `mode="actual"`、`steps` 和毫秒时间 `now` 展示进度。传 `plan` 和 `onAction` 审阅变更与交接。宿主校验变更版本并返回最新快照。
+- PlanDockTray 传 `plan` 和可选的 `tickets`，用 `onOpenPlanPanel` 定位对应任务。暂停仅影响后续派发。传 `mode="tasks"` 和 `tasks` 可显示后台任务弹层。
+- PlanDraftEditor 传 `steps` 与 `onChange`，也可用 `defaultSteps`。业务模式传 `draft` 最新快照，`onSave` 返回新版本，`onConfirm` 使用该版本。宿主负责版本校验与存储，精修建议需显式应用。
 - PlanInputContext 传 `context={plan.inputContext}`，以 `contextId={plan.id}` 隔离计划。默认折叠，空记录隐藏。独立使用 `parts` 可展示词元数，提供 `onRemoveItem` 后由宿主更新文件列表。
 - PlanExploration 传 `steps` 播放搜索与阅读过程，或传 `exploration` 和同 ID 的 `run` 显示真实进度。等待回答时计时冻结，恢复由宿主更新 `progress.pausedMs`。单独显示状态可使用 `PlanRunStatusBar`。
 - ThreadTranscript 接收完整轮次快照，每轮及轮内事件按 `seq`、`id` 排序。同 ID 采用最高 `revision`，同版本取最后一条。传 `threadId` 隔离会话。审批由宿主传 `request.onDecision` 和受控 `status`。
@@ -203,15 +212,51 @@ npm test           # 构建、包消费、服务端渲染与 Chromium 回归
 npm pack           # prepack 自动构建组件库
 ```
 
-首页可按分类浏览、搜索（Ctrl / ⌘ + K）和收藏组件。打开 `#components/agent-inbox` 可切换预览与源码、调整预览宽度或重置演示。收藏仅保存在当前浏览器，演示使用本地数据。长文档保留在 `#docs`，原有的 `#agent-inbox` 等锚点仍然有效。
+首页可按分类浏览、搜索（Ctrl / ⌘ + K）和收藏组件。打开 `#components/agent-inbox` 可切换预览与源码、调整预览宽度或重置演示。收藏仅保存在当前浏览器，演示使用本地数据。页脚在可用时显示匿名访问计数。长文档保留在 `#docs`，原有的 `#agent-inbox` 等锚点仍然有效。
 
 参阅 [与 Affect UI 的逐项对比](./AFFECTUI-COMPARISON.zh-CN.md)，了解改动前的视觉、动效、功能差异和本次改动。
 
 整包使用需要 React 19、React DOM 19 和 Motion 15。按文件复制时只需给依赖 Motion 的组件安装 Motion。测试可通过 `CHROMIUM_PATH` 选择浏览器可执行文件。
 
-## Motion tokens（动效令牌）
+## 设计变量
 
-全库共用一套动效参数，定义在 `shared.ts`：CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
+颜色、字重、层级阴影和动效统一定义在 `shared.ts` 的 `muiTokens` 里，所有组件都从这里取值。宿主在任意祖先元素上覆盖变量，就能整体换风格：
+
+```css
+.my-app {
+  --mui-blue: #0f766e;
+  --mui-weight-medium: 600; /* 微软雅黑没有 500 字重，Windows 上的中文标题会显示成常规粗细 */
+}
+```
+
+| 分组 | 变量 | 用途 |
+| --- | --- | --- |
+| 文字 | `strong` `text` `muted` `faint` `placeholder` `icon` | 由强到弱；文字对比度不低于 4.5:1，图标不低于 3:1 |
+| 底色 | `bg` `panel` `surface` `surface-2` `bubble` | 页面、卡片、内嵌区、轨道、消息气泡 |
+| 线与填充 | `line` `line-strong` `border` `border-strong` `wash-soft` `wash` `fill` | 细线、1px 边框、悬停、标签底 |
+| 状态色 | `blue` `green-text` `red` `amber` `purple`，各有 `-soft` | 状态文字和它的浅底 |
+| 标记色 | `accent` `danger` `warning` `focus` | 圆点、进度条、焦点环，不用于文字 |
+| 层级 | `shadow-card` `shadow-pop` `shadow-modal` `scrim` | 卡片、菜单、对话框 |
+| 字重 | `weight-regular` 400、`weight-medium` 500、`weight-strong` 600 | 正文；标题、标签和按钮；关键数字 |
+
+变量名都以 `--mui-` 开头。在祖先元素上加 `data-agent-tones="reference"`，次要文字和状态色会更浅。这时文字对比度低于 4.5:1，所以默认不启用。
+
+以前复制的组件要配新版 `shared.ts`；执行 `shadcn add` 询问是否覆盖时请选择覆盖。
+
+### 公共行为
+
+各组件原先各写一份的行为，集中在四个小文件里，除 React 外没有其他依赖：
+
+| 文件 | 用途 |
+| --- | --- |
+| `copy.ts` | 复制按钮：剪贴板接口被拒绝时改用旧命令，只认最后一次结果，重复复制也会再次播报 |
+| `highlight.ts` | 按语言给代码分段着色，支持跨行的注释和字符串 |
+| `popover.ts` | 点外部或按 Esc 关闭（一次只关一层）、还回焦点、定位面板、把 Tab 留在对话框内 |
+| `menu.ts` | 菜单的方向键、Home 和 End；跳过禁用项，只滚动列表，不带动页面 |
+
+### 动效
+
+CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
@@ -220,9 +265,10 @@ npm pack           # prepack 自动构建组件库
 | `duration.base` | 0.20s | 入场 / 退场 |
 | `duration.slow` | 0.28s | 布局 / 展开 |
 | `duration.slower` | 0.40s | 强调 |
-| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认减速 |
-| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | 位移 |
-| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | 过冲落位 |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认，入场和退场 |
+| `ease.glide` | `cubic-bezier(.32,.72,.24,1)` | 展开、收起、滑动 |
+| `ease.inOut` | `cubic-bezier(.4,0,.2,1)` | 在两处之间移动 |
+| `ease.spring` | `cubic-bezier(.34,1.56,.64,1)` | 过冲落位 |
 | `spring.snappy` | stiffness 500, damping 36 | pill、开关、滑块 |
 | `spring.gentle` | stiffness 320, damping 30 | 卡片、布局 |
 | `spring.settle` | stiffness 260, damping 26 | 堆叠入场 |
