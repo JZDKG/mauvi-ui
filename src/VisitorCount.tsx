@@ -39,15 +39,17 @@ function loadVisitorCount(): Promise<number | null> {
   }
 
   inFlightCountPromise = (async () => {
-    let alreadyVisited = false;
-    let canPersist = true;
+    let shouldHit = false;
     try {
-      alreadyVisited = window.sessionStorage.getItem(VISITED_STORAGE_KEY) === "1";
+      if (window.sessionStorage.getItem(VISITED_STORAGE_KEY) !== "1") {
+        // A hit may reach Abacus even if the response is lost on reload or timeout.
+        window.sessionStorage.setItem(VISITED_STORAGE_KEY, "1");
+        shouldHit = true;
+      }
     } catch {
-      canPersist = false;
+      // Read only when we cannot guarantee session deduplication.
     }
 
-    const shouldHit = !alreadyVisited && canPersist;
     const url = shouldHit ? ABACUS_HIT_URL : ABACUS_GET_URL;
 
     const controller = new AbortController();
@@ -68,14 +70,6 @@ function loadVisitorCount(): Promise<number | null> {
           : undefined;
       if (typeof rawValue !== "number" || !Number.isFinite(rawValue) || rawValue < 0) {
         return null;
-      }
-
-      if (shouldHit) {
-        try {
-          window.sessionStorage.setItem(VISITED_STORAGE_KEY, "1");
-        } catch {
-          // Ignore storage write errors in restricted browsing modes
-        }
       }
 
       return Math.trunc(rawValue);
