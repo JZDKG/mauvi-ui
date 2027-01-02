@@ -30,6 +30,11 @@ export interface PermissionRequestProps {
   onScopeChange?: (scope: PermissionScope) => void;
   decision?: PermissionDecision | null;
   defaultDecision?: PermissionDecision | null;
+  /**
+   * Return true, "accepted" or a promise that resolves to confirm. Return false, "rejected" or throw
+   * to allow a retry. After "unknown", or a synchronous callback that returns nothing, the request
+   * waits for a new `decision`.
+   */
   onDecisionChange?: (decision: PermissionDecision | null) => unknown;
   /** Epoch milliseconds. Omit to follow the system clock. */
   now?: number;
@@ -81,7 +86,8 @@ function Request(props: PermissionRequestProps) {
   const pending = decision == null;
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<number>();
-  const { run, busy, failed } = usePendingAction();
+  const { run, busy, failed, waiting } = usePendingAction({ until: pending });
+  const held = busy || waiting;
   const duration =
     props.duration && Number.isFinite(props.duration) && props.duration > 0 ? props.duration : 60;
   const period = duration * 60000;
@@ -176,7 +182,7 @@ function Request(props: PermissionRequestProps) {
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [pending, open, reduced, failed]);
+  }, [pending, open, reduced, failed, waiting]);
   useEffect(() => {
     if (now !== undefined || until === undefined || !Number.isFinite(until)) return;
     let timer: number;
@@ -189,19 +195,19 @@ function Request(props: PermissionRequestProps) {
     return () => clearTimeout(timer);
   }, [until, now]);
   function select(value: PermissionScope) {
-    if (busy || value === scope) return;
+    if (held || value === scope) return;
     setChoice(value);
     props.onScopeChange?.(value);
   }
   function submit(allow: boolean | null) {
-    if (busy) return;
+    if (held) return;
     const at = now ?? Date.now();
     const result =
       allow === null
         ? null
         : { allow, scope, at, ...(allow && scope === "timed" ? { until: at + period } : {}) };
     void run(
-      () => onDecisionChange?.(result),
+      () => (onDecisionChange ? onDecisionChange(result) : true),
       () => {
         setSaved(result);
         setOpen(false);
@@ -211,7 +217,7 @@ function Request(props: PermissionRequestProps) {
   function keydown(e: KeyboardEvent<HTMLDivElement>) {
     if (
       !pending ||
-      busy ||
+      held ||
       e.defaultPrevented ||
       e.repeat ||
       e.nativeEvent.isComposing ||
@@ -247,6 +253,7 @@ function Request(props: PermissionRequestProps) {
       className={"msc mui-anim " + (props.className ?? "")}
       data-risk={risk}
       data-state={pending ? "pending" : kind}
+      data-waiting={waiting || undefined}
       onKeyDown={keydown}
     >
       <ComponentStyles name="SessionGrants" css={css} />
@@ -351,7 +358,7 @@ function Request(props: PermissionRequestProps) {
                       className="msc-scope"
                       data-scope={s}
                       tabIndex={scope === s ? 0 : -1}
-                      aria-disabled={busy || undefined}
+                      aria-disabled={held || undefined}
                       onClick={() => select(s)}
                     >
                       {labels[s]}
@@ -369,7 +376,7 @@ function Request(props: PermissionRequestProps) {
                   type="button"
                   className="msc-btn"
                   onClick={() => submit(false)}
-                  aria-disabled={busy || undefined}
+                  aria-disabled={held || undefined}
                   aria-keyshortcuts="Escape"
                 >
                   {zh ? "拒绝" : "Deny"}
@@ -381,7 +388,7 @@ function Request(props: PermissionRequestProps) {
                   type="button"
                   className="msc-btn msc-btn--primary"
                   onClick={() => submit(true)}
-                  aria-disabled={busy || undefined}
+                  aria-disabled={held || undefined}
                 >
                   <span key={scope} className="msc-btn-label">
                     {allowText[scope]}
@@ -412,7 +419,7 @@ function Request(props: PermissionRequestProps) {
               type="button"
               className="msc-ghost"
               onClick={() => submit(null)}
-              aria-disabled={busy || undefined}
+              aria-disabled={held || undefined}
             >
               {expired
                 ? zh
@@ -432,6 +439,11 @@ function Request(props: PermissionRequestProps) {
               </span>
             )}
           </div>
+        )}
+        {waiting && (
+          <p role="status" className="msc-error msc-waiting">
+            {zh ? "等待确认…" : "Awaiting confirmation…"}
+          </p>
         )}
         {failed && (
           <p role="alert" className="msc-error">
@@ -460,7 +472,11 @@ export interface SessionGrantsProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Only successful revocations hide a row. Return false or reject to offer retry. */
+  /**
+   * Only confirmed revocations hide a row: return true, "accepted" or a promise that resolves.
+   * After anything else, including a synchronous callback that returns nothing, the grant stays
+   * listed with a retry until the host removes it from `grants`.
+   */
   onRevoke?: (grantKey: string) => unknown;
   onChanged?: () => void;
   className?: string;
@@ -492,7 +508,7 @@ function GrantList({
   const expanded = open ?? visible;
   const [target, select] = useState<string>();
   const [removed, hide] = useState<string[]>([]);
-  const { run, busy, failed } = usePendingAction();
+  const { run, busy, failed, waiting } = usePendingAction({ until: target });
   const rows = grants.filter(
     (g) => (!threadId || !g.threadId || g.threadId === threadId) && !removed.includes(identity(g)),
   );
@@ -505,8 +521,11 @@ function GrantList({
   }, [grants, removed]);
   const active = rows.some((g) => identity(g) === target);
   useEffect(() => {
-    if (!busy && (!active || !expanded || !onRevoke)) select(undefined);
-  }, [active, busy, expanded, onRevoke]);
+    if (busy || (active && expanded && onRevoke)) return;
+    // Removing the focused row drops focus on the page. Return it to the list heading.
+    if (target && !active && document.activeElement === document.body) restore.current = target;
+    select(undefined);
+  }, [active, busy, expanded, onRevoke, target]);
   const [errorKey, setError] = useState<string>();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const restore = useRef<string | undefined>(undefined);
@@ -529,7 +548,9 @@ function GrantList({
     setError(key);
     void run(
       async () => {
-        const result = await onRevoke(grant.grantKey);
+        const answer = onRevoke(grant.grantKey);
+        if (answer === undefined) return "unknown";
+        const result = await answer;
         if (
           result &&
           typeof result === "object" &&
@@ -591,13 +612,14 @@ function GrantList({
               const key = identity(g);
               const selected = key === target;
               const error = selected && failed && errorKey === key;
+              const unconfirmed = selected && waiting;
               const label = g.label || g.tool || g.grantKey;
               const action = selected
                 ? busy
                   ? zh
                     ? "撤销中…"
                     : "Revoking…"
-                  : error
+                  : error || unconfirmed
                     ? zh
                       ? "重试"
                       : "Retry"
@@ -622,6 +644,11 @@ function GrantList({
                     <code className="msc-result-note" dir="ltr">
                       {g.grantKey}
                     </code>
+                    {unconfirmed && (
+                      <span role="status" className="msc-error msc-waiting">
+                        {zh ? "尚未确认，授权可能仍有效。" : "Not confirmed. Access may still be active."}
+                      </span>
+                    )}
                     {error && (
                       <span role="alert" className="msc-error">
                         {zh ? "撤销失败，授权仍保留。" : "Revoke failed. Access is unchanged."}
@@ -947,6 +974,8 @@ const css = `
 .msc-actions [aria-disabled=true]{cursor:wait}
 .msc-actions button:disabled{opacity:.55}
 .msc .msc-error{font:400 12px/18px var(--mui-font);color:var(--mui-red)}
+.msc .msc-waiting{color:var(--mui-muted)}
+.msc[data-waiting] :is(.msc-answer,.msc-ghost){opacity:.5}
 .msc p.msc-error{padding:0 16px 12px}
 @container (max-width:380px){
  .msc-grants .msc-result{flex-wrap:wrap}

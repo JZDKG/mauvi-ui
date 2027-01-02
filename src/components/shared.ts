@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 let motionPreference: MediaQueryList | undefined;
@@ -127,11 +127,21 @@ export function resolveLabels<T extends object>(defaults: T, overrides?: Partial
 
 // A host command may complete synchronously or return a promise. A rejected
 // request or an explicit false keeps the current draft available for retry.
-export function usePendingAction() {
+//
+// Pass `until` when the host also owns the outcome. A synchronous callback that
+// returns nothing, or an "unknown" receipt, is then never read as success: the
+// action stays `waiting` until that host state changes.
+export function usePendingAction(receipt?: { until: unknown }) {
   const lock = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const revision = useRef(0);
+  useLayoutEffect(() => {
+    revision.current++;
+    setWaiting(false);
+  }, [receipt?.until]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -142,12 +152,16 @@ export function usePendingAction() {
     lock.current = true;
     setBusy(true);
     setFailed(false);
+    setWaiting(false);
+    const asked = revision.current;
     let ok = false;
+    let unknown = false;
     try {
       const result = task();
-      ok = (result && typeof (result as PromiseLike<unknown>).then === "function"
-        ? await result
-        : result) !== false;
+      const asynchronous = result && typeof (result as PromiseLike<unknown>).then === "function";
+      const value = asynchronous ? await result : result;
+      ok = value !== false && value !== "rejected";
+      unknown = !!receipt && (value === "unknown" || (value === undefined && !asynchronous));
     } catch {
       // Never expose a host exception (which may contain credentials) in the UI.
     } finally {
@@ -156,8 +170,10 @@ export function usePendingAction() {
     if (!mounted.current) return;
     setBusy(false);
     setFailed(!ok);
-    if (ok) accepted?.();
+    // The host may have answered through its own state before this settled.
+    if (unknown) setWaiting(asked === revision.current);
+    else if (ok) accepted?.();
   }
 
-  return { busy, failed, run };
+  return { busy, failed, waiting, run };
 }

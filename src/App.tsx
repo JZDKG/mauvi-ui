@@ -41,7 +41,7 @@ const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => 
 const ArtifactPreview = lazy(() => import("./components/ArtifactPreview").then((m) => ({ default: m.ArtifactPreview })));
 const AutonomyDial = lazy(() => import("./components/AutonomyDial").then((m) => ({ default: m.AutonomyDial })));
 const BrowserPreview = lazy(() => import("./components/BrowserPreview").then((m) => ({ default: m.BrowserPreview })));
-const ChatComposer = lazy(() => import("./components/ChatComposer").then((m) => ({ default: m.ChatComposer })));
+const VoiceDemo = lazy(() => import("./VoiceDemo"));
 const CitationSources = lazy(() => import("./components/CitationSources").then((m) => ({ default: m.CitationSources })));
 const ContextUsage = lazy(() => import("./components/ContextUsage").then((m) => ({ default: m.ContextUsage })));
 const CostCard = lazy(() => import("./components/CostCard").then((m) => ({ default: m.CostCard })));
@@ -622,7 +622,7 @@ function Demos() {
               event.target.value = "";
             }} />
             <PermissionDemo composer detail={!!library?.selected} zh={locale==="zh"}>{(host,home)=>
-            <ChatComposer permissionHost={host} newThread={home}
+            <VoiceDemo permissionHost={host} newThread={home}
               variant="agent" locale={locale}
               onAttach={item => {
                 if (item==="files") upload.current?.click();

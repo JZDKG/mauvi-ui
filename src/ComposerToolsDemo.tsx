@@ -11,6 +11,15 @@ const workspace: ComposerFile[] = [
 async function searchFiles(q: string) {
   return workspace.filter((x) => x.path.toLowerCase().includes(q.toLowerCase()));
 }
+// Progress only. Nothing leaves the page.
+async function simulateUpload(file: File, progress: (fraction: number) => void, signal: AbortSignal) {
+  const duration = 2000 + (file.size / 1024 / 1024) * 400;
+  const begin = performance.now();
+  while (!signal.aborted && performance.now() - begin < duration) {
+    progress((performance.now() - begin) / duration);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
 async function loadSkills() {
   return [
     { name: "review", description: "Review changes" },
@@ -121,6 +130,7 @@ export default function ComposerToolsDemo({
           key={key}
           variant="dropzone"
           autoplay={mode === "reference"}
+          onUpload={simulateUpload}
           accept={[".pdf", ".png", ".jpg", ".xlsx", ".docx", ".mp4"]}
         />
       ) : (

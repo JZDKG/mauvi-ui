@@ -104,7 +104,6 @@ test("composer dictation discard and confirm, compact tray, focus order and stop
   await expect(field).toHaveJSProperty("readOnly", false);
   await expect(field).toHaveValue("Draft");
   await mic.click();
-  // Reduced motion disables the tween, not the word-by-word preview.
   await expect(page.locator(".mc-heard")).toHaveText("Draft From voice");
   await page.getByRole("button", { name: "Use recording" }).click();
   await expect(field).toHaveValue("Draft From voice");
@@ -408,16 +407,18 @@ test("composer menus clip from the trigger, track pointer and keyboard, and reti
   await expect(page.locator(".mc-popup")).toHaveCount(0);
 });
 
-test("composer voice preview advances independently of the draft and drains to silence", async ({ page }) => {
+test("composer shows the supplied transcript and draws only the measured level", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") });
-  await mount(page, "ChatComposer", { value: "Draft", dictation: "one two three" });
+  await mount(page, "ChatComposer", { value: "Draft", dictation: "", voiceLevel: 0 }, ["onVoiceInput"]);
   await page.clock.pauseAt(new Date("2026-01-01T10:01:00Z"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const field = page.getByRole("textbox"),
     wave = page.locator(".mc-wave i");
+  const click = (name: string) => button(name).evaluate((b) => (b as HTMLButtonElement).click());
+  const feed = (props: Record<string, unknown>) => page.evaluate((next) => window.update(next), props);
   const start = async () => {
-    await button("Voice input").evaluate((b) => (b as HTMLButtonElement).click());
+    await click("Voice input");
     await expect(field).toHaveJSProperty("readOnly", true);
     await expect(button("Send message")).toHaveCount(0);
     await expect(wave).toHaveCount(16);
@@ -425,37 +426,28 @@ test("composer voice preview advances independently of the draft and drains to s
   const heights = () =>
     wave.evaluateAll((nodes) => nodes.map((node) => parseFloat((node as HTMLElement).style.height)));
   await start();
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.clock.runFor(119);
+  await page.clock.runFor(1000);
   expect(await heights()).toEqual(Array(16).fill(2));
-  await page.clock.runFor(1);
-  await expect.poll(heights).toEqual([...Array(15).fill(2), 10.4]);
-  await page.evaluate(() => {
-    Math.random = () => 0.3;
-  });
+  await feed({ voiceLevel: 0.5 });
   await page.clock.runFor(120);
-  await expect.poll(heights).toEqual([...Array(14).fill(2), 10.4, 2]);
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.clock.runFor(110);
-  await expect(page.locator(".mc-heard")).toHaveText("Draft one");
+  await expect.poll(heights).toEqual([...Array(15).fill(2), 9]);
+  // Levels outside the range are clamped instead of overflowing the trace.
+  await feed({ voiceLevel: 7 });
+  await page.clock.runFor(120);
+  await expect.poll(heights).toEqual([...Array(14).fill(2), 9, 16]);
+  await feed({ voiceLevel: 0, dictation: "one two " });
+  await expect(page.locator(".mc-heard")).toHaveText("Draft one two");
   await expect(field).toHaveValue("Draft");
-  await button("Use recording").evaluate((b) => (b as HTMLButtonElement).click());
-  await expect(field).toHaveValue("Draft one");
+  await page.clock.runFor(120 * 16);
+  await expect.poll(heights).toEqual(Array(16).fill(2));
+  await click("Use recording");
+  await expect(field).toHaveValue("Draft one two");
   await expect(field).toBeFocused();
+  await feed({ dictation: "three" });
   await start();
-  await page.clock.runFor(3080);
-  await expect(page.locator(".mc-heard")).toHaveText("Draft one one two three");
-  await expect
-    .poll(() =>
-      wave.evaluateAll((nodes) => nodes.every((node) => (node as HTMLElement).style.height === "2px")),
-    )
-    .toBe(true);
-  await button("Discard recording").evaluate((b) => (b as HTMLButtonElement).click());
-  await expect(field).toHaveValue("Draft one");
+  await expect(page.locator(".mc-heard")).toHaveText("Draft one two three");
+  await click("Discard recording");
+  await expect(field).toHaveValue("Draft one two");
   await expect(field).toBeFocused();
   await expect(field).toHaveJSProperty("readOnly", false);
   await page.clock.resume();
@@ -463,6 +455,15 @@ test("composer voice preview advances independently of the draft and drains to s
   await expect(field).toHaveCSS("height", "80px");
   await field.fill("");
   await expect(field).toHaveCSS("height", "40px");
+});
+
+test("the gallery plays a scripted transcript through the public voice props", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?lang=en#components/chat-composer");
+  const composer = page.locator(".mc-agent").first();
+  await composer.getByRole("button", { name: "Voice input" }).click();
+  await expect(composer.locator(".mc-heard")).toContainText("Draft a short");
+  await composer.getByRole("button", { name: "Use recording" }).click();
+  await expect(composer.getByRole("textbox")).toHaveValue(/^Draft a short/);
 });
 
 test("composer Enter while recording submits only the existing draft", async ({ page }) => {

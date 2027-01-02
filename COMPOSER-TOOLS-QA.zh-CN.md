@@ -28,7 +28,7 @@
 1. 在草稿中间键入 `/pl` 后按 Enter。仅移除命令，保留前后文并调用 `onPlan`。试用 `/compact`、`/review` 和 `@src/`，检查插入点、焦点及后续文本。邮箱、普通路径和输入法合成中的 Enter 不应触发误选。
 2. `ComposerCommands` 通过 `value` 与 `onChange` 管理草稿。支持传入静态技能、按需加载技能，以及延迟 120 毫秒并可取消的文件查询。检查加载失败后重试、忽略过期响应、禁用项、Esc 和只读状态。
 3. 在附件草稿中重试 report.pdf，移除 hero.png，确认草稿保留。检查图片预览、文档摘要、截断标识与只读操作。旧版默认的 compact 和 dialog 模式继续保留。
-4. `AttachmentTray` 的 dropzone 模式通过 `accept`、`maxSize`、`maxCount` 限制文件。可传入 `onUpload(file, progress, signal)` 及 `onChange(items)`。进度使用 0 到 1 的小数，紧凑模式的 `AttachmentItem.progress` 继续使用 0 到 100。移除会取消上传，类型、大小或数量校验失败时不提供无效重试。
+4. `AttachmentTray` 的 dropzone 模式通过 `accept`、`maxSize`、`maxCount` 限制文件。可传入 `onUpload(file, progress, signal)` 及 `onChange(items)`。不传 `onUpload` 时文件停在 `ready`，官网的模拟进度由 `src/ComposerToolsDemo.tsx` 提供。进度使用 0 到 1 的小数，紧凑模式的 `AttachmentItem.progress` 继续使用 0 到 100。移除会取消上传，类型、大小或数量校验失败时不提供无效重试。
 
 ## 验证记录
 
