@@ -106,6 +106,50 @@ test("workspace search cancels stale requests, retries, preserves trailing text"
   await input.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
 });
+test("Escape keeps suggestions closed until the draft or the caret changes", async ({ page }) => {
+  await fixture(page);
+  await page.evaluate(() => {
+    window.mount(
+      "ComposerCommands",
+      {
+        value: "",
+        onChange: (value: string) => window.update({ value }),
+        searchFiles: async () => [{ path: "src/App.tsx" }],
+      },
+      [],
+    );
+  });
+  const input = page.getByRole("textbox");
+  const list = page.getByRole("listbox");
+  // Chromium queues select for a later frame, so it can land after the Escape that followed it.
+  const lateSelect = () =>
+    input.evaluate(async (el) => {
+      el.dispatchEvent(new Event("select", { bubbles: true }));
+      for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+  await input.fill("Try @src");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await input.press("Escape");
+  await lateSelect();
+  await expect(list).toHaveCount(0);
+  // Clicking past the end of the line and refocusing both leave the caret where it was.
+  await input.click({ position: { x: 300, y: 24 } });
+  await input.blur();
+  await input.focus();
+  await lateSelect();
+  expect(await input.evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(8);
+  await expect(list).toHaveCount(0);
+
+  await input.press("ArrowLeft");
+  await expect(list).toHaveCount(1);
+  await input.press("ArrowRight");
+  await expect(list).toHaveCount(1);
+  await input.press("Escape");
+  await lateSelect();
+  await expect(list).toHaveCount(0);
+  await input.press("/");
+  await expect(list).toHaveCount(1);
+});
 test("dropzone validates, clamps progress, retries only failures and aborts removal", async ({ page }) => {
   await fixture(page);
   await page.evaluate(() => {

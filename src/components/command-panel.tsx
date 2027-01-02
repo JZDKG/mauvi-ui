@@ -399,6 +399,8 @@ export function ComposerCommands({
       }
     }
   }, [active, open, entries.length, id]);
+  // Caret position where Escape closed the list, until the user types or moves away from it.
+  const dismissed = useRef<number | undefined>(undefined);
   const restore = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     if (restore.current !== undefined) {
@@ -419,8 +421,10 @@ export function ComposerCommands({
   }
   function keydown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (!open || e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (e.key === "Escape") move(-1);
-    else if ((e.key === "Tab" || e.key === "Enter") && active >= 0 && !e.shiftKey) pick(entries[active]);
+    if (e.key === "Escape") {
+      dismissed.current = caret(e.currentTarget);
+      move(-1);
+    } else if ((e.key === "Tab" || e.key === "Enter") && active >= 0 && !e.shiftKey) pick(entries[active]);
     else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && active >= 0) {
       const step = e.key === "ArrowUp" ? -1 : 1;
       let next = active;
@@ -432,9 +436,15 @@ export function ComposerCommands({
     e.stopPropagation();
     e.preventDefault();
   }
+  function caret(el: HTMLTextAreaElement) {
+    return el.selectionStart === el.selectionEnd ? el.selectionStart : -1;
+  }
   function sync(el: HTMLTextAreaElement) {
     if (document.activeElement !== el) return;
-    const pos = el.selectionStart === el.selectionEnd ? el.selectionStart : -1;
+    const pos = caret(el);
+    // Browsers deliver select late, so one from before Escape can arrive after it.
+    if (pos === dismissed.current) return;
+    dismissed.current = undefined;
     if (pos !== cursor) {
       move(pos);
       select(0);
@@ -476,6 +486,7 @@ export function ComposerCommands({
             }}
             onChange={(e) => {
               onChange(e.target.value);
+              dismissed.current = undefined;
               sync(e.currentTarget);
               select(0);
             }}
