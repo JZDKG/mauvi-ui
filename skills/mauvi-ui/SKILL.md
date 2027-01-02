@@ -77,6 +77,11 @@ and `popover.ts`.
   `menu.ts` and `tokenize` from `highlight.ts` instead of writing new ones.
 - **Reduced motion** is handled inside components; don't wrap them in extra
   entrance animations.
+- **Receipts**: return the Promise of the real request from callbacks that ask for
+  something (`onDecision`, `onAnswer`, `onSubmit`, `onDelete`…). `false` or a rejection
+  shows a failure and allows a retry. Returning nothing leaves “Awaiting confirmation…”
+  until the props change, and a missing callback disables the control. Never return
+  `true` before the backend has confirmed.
 - **Controlled state**: components are controlled/presentational — wire
   `onApprove`/`onDecide`/`onSubmit` etc. to your agent runtime; demo data in
   the showcase is not part of the component.

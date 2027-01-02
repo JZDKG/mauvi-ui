@@ -128,6 +128,7 @@ npm 整库安装时从 `mauvi-ui` 导入（复制源码或 registry 单装时改
 
 ```tsx
 import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
+import { api } from "./api"; // 你的后端
 
 export function Example({ runId }: { runId: string }) {
   return (
@@ -147,7 +148,7 @@ export function Example({ runId }: { runId: string }) {
           risk: "medium",
           actions: ["批准", "拒绝"],
         }]}
-        onDecide={(id, action) => console.log(id, action)}
+        onDecide={(id, action) => api.decide(id, action)}
       />
 
       <AgentActivityLog
@@ -159,7 +160,7 @@ export function Example({ runId }: { runId: string }) {
           { id: "3", kind: "ask", agent: "主 Agent", action: "可以推送吗？", chip: "git push" },
           { id: "4", kind: "done", agent: "主 Agent", action: "全部通过", merges: ["测试"] },
         ]}
-        onAnswer={(entry, answer) => console.log(entry.id, answer)}
+        onAnswer={(entry, answer) => api.answer(entry.id, answer)}
       />
     </>
   );
@@ -174,9 +175,30 @@ export function Example({ runId }: { runId: string }) {
 
 ## 接入业务系统
 
+### 回调该返回什么
+
+组件无法知道后端有没有接受请求，所以以回调的返回值为准：
+
+| 回调 | 组件显示 |
+| --- | --- |
+| 返回 Promise | 忙碌，结束前忽略重复点击 |
+| 返回 `true`，或 Promise 成功完成 | 完成 |
+| 返回 `false` 或 `"rejected"`、抛错、Promise 被拒绝 | 失败。输入保留，可以重试，不显示你的错误原文 |
+| 同步执行且没有返回值，或返回 `"unknown"` | “等待确认…”，直到你更新对应的属性 |
+| 没有传 | 控件不可用 |
+
+- 适用于审批、授权、删除、提交、交接、回滚和密钥。多数情况下把请求的 Promise 返回即可：`onDecide={(id, action) => api.decide(id, action)}`。
+- 移动卡片、评分、排序、开关这类容易撤回的操作会立即显示结果，返回 `false` 或拒绝时退回原状。没传回调时只在本地生效。
+- 展开、选择、编辑草稿只是通知，返回值会被忽略。
+- 支持 `labels` 的组件用 `actionFailed` 和 `awaitingConfirmation` 设置这两条提示。
+
+**与 0.1.1 的不同：** 过去在 `DecisionInbox`、`AgentActivityLog`、`AgentHandoff`、`AgentCheckpoints`、`AgentMemory`、`AgentQueue`、`QuestionWizard`、`InterruptedPanel`、`VerificationReport`、`DiffAnnotation`、`McpServerCard`、`BriefingDigest` 和 `SessionSidebar` 中，没有返回值会被当作成功。现在请返回 Promise 或 `true`，或者更新属性。`ApprovalCard` 和 `PermissionRequest` 没有回调时不再自行作出决定。`ContextUsage` 不再编造压缩后的数字，请传入新的 `segments`；标签 `compressedTargetsDone`、`compressedFallbackDone`、`summaryLabel` 换成了 `compressed`。
+
+### 各组件说明
+
 - 给 SessionGrants 传入稳定的 `threadId` 和当前授权清单。宿主负责获取记录、按 `grantKey` 撤销，失败时返回 false 或抛错，成功后通过 `onChanged` 刷新。省略 `onRevoke` 时只读。
 - 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
-- ApprovalCard、PermissionRequest、SessionGrants 和 AgentMetroMap 的审批站点不会自行假定操作成功。返回 `true`、`"accepted"` 或成功完成的 Promise 表示确认，返回 `false`、`"rejected"` 或抛错后可以重试。返回 `"unknown"`，或同步回调没有返回值时，界面显示“等待确认”，直到宿主更新 `status`、`decision`、`grants` 或 `lines`。
+- ApprovalCard、PermissionRequest、SessionGrants 和 AgentMetroMap 的审批站点，在宿主更新 `status`、`decision`、`grants` 或 `lines` 后结束等待。
 - AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
 - AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
@@ -189,7 +211,7 @@ export function Example({ runId }: { runId: string }) {
 - AgentQueue 优先按 `workerId` 匹配。未指定时，旧字段 `agent` 先匹配执行器 ID，再匹配唯一名称。目标忙碌或无法确定时，任务继续排队。
 - 请显式传入指标、用量、运行记录和生成物内容。SandboxCard 的 `onStop`、`onRestart` 和 ScheduleCard 的 `onRunNow` 可返回布尔值或 Promise。同步回调无返回值时，请分别更新 `status` 或 `recentRuns` 以结束等待。SettingsPanel 在收到成功回执后显示成功，省略 `onDanger` 时隐藏危险操作。
 - `McpServerCard` 和 `ExecutorCard` 由外部传入配置，切换后须回传最新数据。接入 `onTest` 或 `onSelfTest` 后可检测，支持直接或通过 Promise 返回布尔值或 `{ ok, detail }`。若由外部管理结果，回调可不返回值，并更新 `testResult` 或 `selfTestResult`。
-- 保存密钥、提交问答、归档证据和提交返工时，异步回调要返回实际操作的 Promise。返回 `false`、抛错或拒绝 Promise 后可以重试。同步回调不返回值表示操作已完成。请勿把密钥写入组件属性或日志。
+- 保存密钥、提交问答、归档证据和提交返工时，异步回调要返回实际操作的 Promise。请勿把密钥写入组件属性或日志。
 
 ## 本地开发
 
