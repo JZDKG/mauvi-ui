@@ -763,7 +763,7 @@
       "name": "effort-slider",
       "type": "registry:ui",
       "title": "EffortSlider",
-      "description": "Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes",
+      "description": "Segmented reasoning effort with keyboard control and a draggable dot slider",
       "dependencies": [
         "motion"
       ],
@@ -777,6 +777,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/effort-control.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/effort-control.tsx"
         }
       ]
     },
@@ -950,7 +955,7 @@
       "name": "model-picker",
       "type": "registry:ui",
       "title": "ModelPicker",
-      "description": "Model picker: search, recommended group, speed/price tags, keyboard nav",
+      "description": "Model comparison, thinking and web search, grouped catalog and per-model effort support",
       "dependencies": [
         "motion"
       ],
@@ -969,6 +974,21 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/effort-control.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/effort-control.tsx"
+        },
+        {
+          "path": "src/components/model-menu.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/model-menu.tsx"
+        },
+        {
+          "path": "src/components/model-catalog.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/model-catalog.tsx"
         }
       ]
     },
