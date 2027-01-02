@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion, ActionNote, actionLabels, held, type ActionLabels } from "./shared.js";
 import { IconCheck, IconChevronDown, IconRefresh, IconX } from "./icons";
 
 export type VerificationStatus = "passed" | "failed" | "unverified" | "running";
@@ -18,8 +18,7 @@ export interface VerificationCheck {
   screenshotUrl?: string;
 }
 
-export interface VerificationReportLabels {
-  actionFailed?: string;
+export interface VerificationReportLabels extends ActionLabels {
   title?: string;
   passed?: string;
   failed?: string;
@@ -51,6 +50,7 @@ export interface VerificationReportProps {
 }
 
 const DEFAULT_LABELS: Required<VerificationReportLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   title: "Acceptance verification",
   passed: "Passed",
@@ -94,9 +94,9 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
   const uid = useId();
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const rerun = usePendingAction();
-  const archive = usePendingAction();
   const [archivedEvidence, setArchivedEvidence] = useState<string>();
   const evidence = JSON.stringify(checks);
+  const archive = usePendingAction({ until: evidence, of: evidence });
   const archived = archivedEvidence === evidence;
   const [announce, setAnnounce] = useState("");
 
@@ -237,7 +237,7 @@ export function VerificationReport({ checks, onRerun, onArchiveEvidence, labels 
           </div>
         </div>
 
-        {(archive.failed || rerun.failed) && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
+        <ActionNote state={archive.state ?? rerun.state} labels={L} />
         {total === 0 ? (
           <p className="mui-vr-empty">{L.empty}</p>
         ) : (

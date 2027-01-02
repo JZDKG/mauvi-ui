@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cssEase, ComponentStyles, useHydratedReducedMotion } from "./shared";
+import { cssEase, ComponentStyles, useHydratedReducedMotion, held, usePendingAction, ActionNote } from "./shared";
 import { draftCss } from "./plan-draft-style.js";
 export interface DraftStep {
   id: string;
@@ -19,8 +19,9 @@ export interface DraftStepsProps {
   status?: "draft" | "running" | "done";
   onChange?: (steps: DraftStep[]) => void;
   onCancel?: () => void;
-  onRun?: (steps: DraftStep[]) => void;
-  onRetry?: (id: string) => void;
+  /** The host shows that the run started through `phase` and `steps`. Return false or reject to report a failure. */
+  onRun?: (steps: DraftStep[]) => unknown;
+  onRetry?: (id: string) => unknown;
   locale?: "en" | "zh";
   className?: string;
 }
@@ -111,6 +112,7 @@ export function StepCard({
   const count = steps.length;
   const draft = status === "draft";
   const disabled = !!locked || !draft || (!!controlled && !onChange);
+  const request = usePendingAction({ of: status });
   const [announcement, say] = useState("");
   const [edit, setEdit] = useState<{ id: string; value: string }>();
   const [extra, setExtra] = useState("");
@@ -538,7 +540,7 @@ export function StepCard({
                           </span>
                         )}
                         {onRetry && (
-                          <button type="button" className="mpde__retry" onClick={() => onRetry(s.id)}>
+                          <button type="button" className="mpde__retry" {...held(request.state)} onClick={() => request.run(() => onRetry(s.id))}>
                             <Replay />
                             {t("Retry from here", "从这里重试")}
                           </button>
@@ -604,6 +606,13 @@ export function StepCard({
             </div>
           </div>
           {tools}
+          <ActionNote
+            state={request.state}
+            labels={{
+              actionFailed: t("Action failed. Please try again.", "操作失败，请重试。"),
+              awaitingConfirmation: t("Awaiting confirmation…", "等待确认…"),
+            }}
+          />
           <div key={phase} className="mpde__foot" data-phase={phase}>
             {draft ? (
               <span className="mpde__hint" aria-hidden="true">
@@ -647,7 +656,8 @@ export function StepCard({
                     type="button"
                     className="mpde__btn mpde__btn--primary"
                     disabled={!!locked || !!blocked || !count || !!extra.trim()}
-                    onClick={() => onRun(steps.filter((s) => s.id !== removing))}
+                    {...held(request.state)}
+                    onClick={() => request.run(() => onRun(steps.filter((s) => s.id !== removing)))}
                   >
                     {fields ? t("Confirm and run", "确认并执行") : t("Run plan", "运行计划")}
                     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -661,7 +671,8 @@ export function StepCard({
                 <button
                   type="button"
                   className="mpde__btn mpde__btn--secondary mpde__again"
-                  onClick={() => onRun(steps.slice())}
+                  {...held(request.state)}
+                  onClick={() => request.run(() => onRun(steps.slice()))}
                 >
                   <Replay />
                   {t("Run again", "再次运行")}

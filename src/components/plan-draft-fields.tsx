@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PlanInputContext, type PlanInputData } from "./PlanInputContext.js";
 import type { EditorCardProps } from "./plan-steps.js";
+import { receipt } from "./shared.js";
 
 export interface PlanDraftItem {
   keyId: string;
@@ -61,7 +62,7 @@ export interface DraftHostProps {
   requireSaved?: boolean;
   onDraftChange?: (next: PlanDraft) => void;
   onSave?: (next: PlanDraft, request: Request) => Promise<PlanDraft>;
-  onConfirm?: (next: PlanDraft, request: Request) => void | Promise<void>;
+  onConfirm?: (next: PlanDraft, request: Request) => unknown;
   onRefine?: (text: string, next: PlanDraft, request: Request) => Promise<readonly PlanSuggestion[]>;
   onCancel?: () => void;
   locale?: "zh" | "en";
@@ -264,7 +265,7 @@ export function DraftFields({
         setSeen(remote.baseUpdatedAt);
       }
       const options = { signal, expectedUpdatedAt: next.baseUpdatedAt };
-      if (action === "confirm") await onConfirm?.(next, options);
+      if (action === "confirm") await receipt(onConfirm?.(next, options));
       if (action === "refine" && onRefine) {
         const changes = await onRefine(text.trim(), next, options);
         if (signal.aborted) return;
@@ -276,7 +277,7 @@ export function DraftFields({
     } catch (err) {
       if (signal.aborted) return;
       if ((err as { status?: number })?.status === 409) setStale(remote.baseUpdatedAt);
-      fail(err instanceof Error ? err.message : t("Request failed. Try again.", "操作失败，请重试。"));
+      fail((err instanceof Error && err.message) || t("Request failed. Try again.", "操作失败，请重试。"));
     } finally {
       if (request.current === controller) {
         request.current = null;

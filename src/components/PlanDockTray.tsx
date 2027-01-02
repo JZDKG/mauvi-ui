@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 import { useDismiss } from "./popover.js";
 
 export interface DockTask {
@@ -49,7 +49,7 @@ export interface DockTarget {
   itemId?: string;
   ticketId?: string;
 }
-type Command = (id: string, signal: AbortSignal) => void | Promise<void>;
+type Command = (id: string, signal: AbortSignal) => unknown;
 interface CommonProps {
   locale?: "zh" | "en";
   className?: string;
@@ -188,7 +188,7 @@ function useDispatch(props: CommonProps, hasCurrent: (id: string, action: "pause
     setFailure(undefined);
     setPending(id);
     try {
-      await fn(id, controller.signal);
+      await receipt(fn(id, controller.signal));
     } catch (error) {
       if (!controller.signal.aborted)
         setFailure({

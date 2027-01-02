@@ -75,6 +75,7 @@ test("AgentInbox locks conflicting decisions until a response, and lets failed r
 test("AgentActivityLog keeps an answer only for the current question and run", async ({ page }) => {
   const ask = { id: "constructor", kind: "ask", agent: "A", action: "Proceed?" };
   await mount(page, "AgentActivityLog", { entries: [ask], stagger: false, runId: "1" }, ["onAnswer"]);
+  await page.evaluate(() => window.setResult("onAnswer", true));
   const approve = page.getByRole("button", { name: "Approve" });
   await approve.click();
   await expect(approve).toHaveCount(0);
@@ -118,6 +119,7 @@ test("AgentQueue waits for the specified worker and uses free slots only for unt
   await mount(page, "AgentQueue", { tasks, workers: [workers[0], { ...workers[1], status: "busy" }] }, [
     "onAssign",
   ]);
+  await page.evaluate(() => window.setResult("onAssign", true));
   const claim = page.getByRole("button", { name: "Claim next" });
   await expect(claim).toBeDisabled();
   await expect(page.getByText("Waiting for B to become available")).toBeVisible();
@@ -147,6 +149,7 @@ test("AgentQueue never restores removed tasks when a reorder is cancelled", asyn
 test("DecisionInbox supports arbitrary IDs and respects a deliberate focus change", async ({ page }) => {
   const items = ["__proto__", "constructor"].map((id) => ({ id, title: id, actions: ["Yes", "No"] }));
   await mount(page, "DecisionInbox", { items }, ["onDecide"]);
+  await page.evaluate(() => window.setResult("onDecide", true));
   await expect(page.getByText("2 pending decisions")).toBeVisible();
   await page.getByRole("button", { name: "Yes" }).click();
   await page.locator("#outside").click();
@@ -160,7 +163,8 @@ test("DecisionInbox supports arbitrary IDs and respects a deliberate focus chang
 });
 
 test("AgentHandoff restores focus when the acceptance text mounts", async ({ page }) => {
-  await mount(page, "AgentHandoff", { from: { name: "A" }, to: { name: "B" } });
+  await mount(page, "AgentHandoff", { from: { name: "A" }, to: { name: "B" } }, ["onAccept"]);
+  await page.evaluate(() => window.setResult("onAccept", true));
   await page.locator(".mui-ah-accept").press("Enter");
   await expect(page.locator(".mui-ah-status-text.accepted")).toBeFocused();
 });

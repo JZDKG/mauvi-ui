@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, usePendingAction } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, usePendingAction, ActionNote, actionLabels, held, usePendingRows, type ActionLabels } from "./shared.js";
 import { QueueHeader } from "./queue-header.js";
 import { TaskHistory, type QueueHistoryProps } from "./task-history.js";
 export type { QueueHistoryProps, QueueEntry, QueueState } from "./task-history.js";
@@ -48,7 +48,7 @@ export interface QueueWorker {
   currentTask?: string;
 }
 
-export interface AgentQueueLabels {
+export interface AgentQueueLabels extends ActionLabels {
   title?: string;
   pendingCount?: (count: number) => string;
   pausedState?: string;
@@ -88,15 +88,19 @@ export interface TaskQueueProps {
   workers?: QueueWorker[];
   paused?: boolean;
   title?: string;
-  onReorder?: (tasks: QueueTask[]) => void;
-  onTogglePause?: (paused: boolean) => void;
-  onAssign?: (task: QueueTask, worker: QueueWorker) => void;
-  /** 移除等待队列中的单条任务时回调，参数为任务 id */
-  onRemove?: (id: string) => void;
+  /** The new order shows at once. Return false or reject to restore the old one. */
+  onReorder?: (tasks: QueueTask[]) => unknown;
+  /** The switch moves at once. Return false or reject to move it back. */
+  onTogglePause?: (paused: boolean) => unknown;
+  /** The task is dispatched only after a receipt: return true or a promise, or update `tasks`. */
+  onAssign?: (task: QueueTask, worker: QueueWorker) => unknown;
+  /** 移除等待队列中的单条任务，参数为任务 id。收到回执（true 或 Promise）或 `tasks` 更新后才移除。 */
+  onRemove?: (id: string) => unknown;
   labels?: AgentQueueLabels;
 }
 
 const DEFAULT_LABELS: Required<AgentQueueLabels> = {
+  ...actionLabels,
   title: "Dispatch Queue",
   pendingCount: (count) => `${count} pending`,
   pausedState: "Paused",
@@ -297,19 +301,45 @@ function TaskQueue({
       : undefined;
   const canClaim = !paused && !!head && !!idleWorker;
 
+  const pausing = usePendingAction();
+  const ordering = usePendingAction();
+  const assigning = usePendingAction({ until: tasksSignature(tasksProp) + workersSignature(workersProp) });
+  const removing = usePendingRows(tasksProp, (task) => task.title);
+
   const togglePause = () => {
+    if (pausing.busy) return;
     const next = !paused;
     setPaused(next);
-    onTogglePause?.(next);
+    pausing.run(() => onTogglePause?.(next), undefined, () => setPaused(!next));
+  };
+
+  const reorder = (start: QueueTask[], next: QueueTask[], announcement?: string) => {
+    const asked = prevTasksSigRef.current;
+    ordering.run(
+      () => onReorder?.(next),
+      () => announcement && setAnnounce(announcement),
+      () => {
+        if (asked !== prevTasksSigRef.current) return;
+        queueRef.current = start;
+        setQueue(start);
+      },
+    );
   };
 
   const claimNext = () => {
-    if (!canClaim || !idleWorker || claimingRef.current) return;
-    claimingRef.current = true;
+    if (!canClaim || !idleWorker || claimingRef.current || held(assigning.state)) return;
     setGrabbedId(null);
     grabStartRef.current = null;
     const task = queue[0];
     const worker = idleWorker;
+    const asked = prevTasksSigRef.current;
+    assigning.run(() => onAssign?.(task, worker), () => {
+      if (asked === prevTasksSigRef.current) showAssigned(task, worker);
+    });
+  };
+
+  const showAssigned = (task: QueueTask, worker: QueueWorker) => {
+    claimingRef.current = true;
     // AnimatePresence mode="popLayout" handles smooth row exit while siblings glide up
     setQueue((q) => q.filter((t) => t.id !== task.id));
     setWorkers((ws) =>
@@ -317,14 +347,16 @@ function TaskQueue({
     );
     setHighlightId(worker.id);
     setAnnounce(L.assignedAnnouncement(task.title, worker.name));
-    onAssign?.(task, worker);
     schedule(() => {
       claimingRef.current = false;
     }, 120);
     schedule(() => setHighlightId((cur) => (cur === worker.id ? null : cur)), 1400);
   };
 
-  const removeTask = (task: QueueTask) => {
+  const removeTask = (task: QueueTask) =>
+    removing.run(task, () => onRemove?.(task.id), (here) => { if (here) dropTask(task); });
+
+  const dropTask = (task: QueueTask) => {
     const current = queueRef.current;
     const idx = current.findIndex((t) => t.id === task.id);
     if (idx < 0) return;
@@ -347,7 +379,6 @@ function TaskQueue({
     queueRef.current = next;
     setQueue(next);
     setAnnounce(L.removedAnnouncement(task.title));
-    onRemove?.(task.id);
   };
 
   const onDragStartRow = (e: DragEvent<HTMLDivElement>, taskId: string) => {
@@ -389,9 +420,7 @@ function TaskQueue({
     const current = queueRef.current;
     dragStartRef.current = null;
     setDragId(null);
-    if (start && !sameOrder(start, current)) {
-      onReorder?.(current);
-    }
+    if (start && !sameOrder(start, current)) reorder(start, current);
   };
 
   const onDragEnd = () => {
@@ -415,12 +444,11 @@ function TaskQueue({
         setGrabbedId(null);
         const current = queueRef.current;
         if (start && !sameOrder(start, current)) {
-          onReorder?.(current);
-          setAnnounce(L.droppedAtAnnouncement(task.title, index + 1));
+          reorder(start, current, L.droppedAtAnnouncement(task.title, index + 1));
         } else {
           setAnnounce(L.droppedUnchangedAnnouncement(task.title));
         }
-      } else {
+      } else if (!ordering.busy) {
         grabStartRef.current = queueRef.current;
         setGrabbedId(task.id);
         setAnnounce(L.grabbedAnnouncement(task.title, index + 1));
@@ -465,9 +493,7 @@ function TaskQueue({
     grabStartRef.current = null;
     setGrabbedId(null);
     const current = queueRef.current;
-    if (start && !sameOrder(start, current)) {
-      onReorder?.(current);
-    }
+    if (start && !sameOrder(start, current)) reorder(start, current);
   };
 
   return (
@@ -492,6 +518,7 @@ function TaskQueue({
               type="button"
               role="switch"
               aria-checked={paused}
+              {...held(pausing.state)}
               aria-label={L.pauseSwitchAria}
               className={`mui-aq-switch ${paused ? "on" : ""}`}
               onClick={togglePause}
@@ -539,7 +566,8 @@ function TaskQueue({
             <button
               type="button"
               className="mui-aq-claim"
-              disabled={!canClaim}
+              disabled={!canClaim || !onAssign}
+              {...held(assigning.state)}
               onClick={claimNext}
               aria-describedby={waitingFor ? `${uid}-waiting` : undefined}
               title={
@@ -556,6 +584,7 @@ function TaskQueue({
             </button>
           </div>
 
+          <ActionNote state={pausing.state ?? ordering.state ?? assigning.state} labels={L} />
           {waitingFor && (
             <div id={`${uid}-waiting`} className="mui-aq-paused-note" role="status">
               {waitingFor}
@@ -612,7 +641,7 @@ function TaskQueue({
                       className="mui-aq-slot"
                     >
                       <div
-                        draggable
+                        draggable={!ordering.busy}
                         onDragStart={(e) => onDragStartRow(e, task.id)}
                         onDragOver={(e) => onDragOverRow(e, task.id)}
                         onDragEnd={onDragEnd}
@@ -651,6 +680,8 @@ function TaskQueue({
                           className="mui-aq-remove"
                           aria-label={L.removeTaskAria(task.title)}
                           title={L.removeTaskTitle}
+                          disabled={!onRemove}
+                          {...held(removing.of(task))}
                           onDragStart={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -663,6 +694,7 @@ function TaskQueue({
                           <IconX size={13} />
                         </button>
                       </div>
+                      <ActionNote state={removing.of(task)} labels={L} />
                     </motion.div>
                   );
                 })
@@ -805,8 +837,8 @@ export interface JobQueueProps {
   depthHistory?: { start: number; step: number; values: number[] };
   rateLimits?: { from: number; until: number; label?: string }[];
   paused?: boolean;
-  onPausedChange?: (paused: boolean) => void;
-  onConcurrencyChange?: (count: number) => void;
+  onPausedChange?: (paused: boolean) => unknown;
+  onConcurrencyChange?: (count: number) => unknown;
   minConcurrency?: number;
   maxConcurrency?: number;
   backpressure?: number;
@@ -880,6 +912,7 @@ function JobQueue(p: JobQueueProps) {
   const reduced = useHydratedReducedMotion(),
     uid = useId();
   const [pin, setPin] = useChoice(p.openId, p.defaultOpenId ?? null);
+  const control = usePendingAction();
   const [focus, setFocus] = useState("");
   const [group, setGroup] = useState<"done" | "failed" | null>(null);
   const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -1177,7 +1210,15 @@ function JobQueue(p: JobQueueProps) {
       <ComponentStyles name="JobQueue" css={jobCss} />
       <QueueHeader title={title} name={p.name} workers={workers} paused={p.paused}
         limited={limitLabel} zh={zh} min={p.minConcurrency} max={p.maxConcurrency}
-        onPause={p.onPausedChange} onWorkers={p.onConcurrencyChange} />
+        onPause={p.onPausedChange} onWorkers={p.onConcurrencyChange} state={control.state}
+        run={control.run} />
+      <ActionNote
+        state={control.state}
+        labels={{
+          actionFailed: t("Action failed. Please try again.", "操作失败，请重试。"),
+          awaitingConfirmation: t("Awaiting confirmation…", "等待确认…"),
+        }}
+      />
       <Stats
         values={[
           [words.queued, <span className={danger ? "mu-warn" : ""}>{wait.length}</span>],

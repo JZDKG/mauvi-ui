@@ -20,6 +20,7 @@ test("ticket result shows execution facts, distinguishes checks from explicit ac
   page,
 }) => {
   await start(page);
+  await page.evaluate(() => window.setResult("onAccept", true));
   const root = page.locator(".mtr");
   await expect(root.locator("dd")).toHaveText(["12", "1m 34s", "8"]);
   await expect(root).not.toContainText("Private transcript");

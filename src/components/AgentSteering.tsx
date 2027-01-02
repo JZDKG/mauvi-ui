@@ -23,7 +23,7 @@ export interface SteeringRequest {
 }
 export type SteeringReceipt = "accepted" | "rejected" | "unknown";
 type Submit = (request: SteeringRequest) => SteeringReceipt | Promise<SteeringReceipt>;
-type Action = () => void | Promise<void>;
+type Action = () => unknown;
 
 export interface AgentSteeringProps {
   /** Set to null when the run loses eligibility. Keep the component mounted to retain its draft. */
@@ -41,8 +41,8 @@ export interface AgentSteeringProps {
   onRecover?: Submit;
   /** Show acknowledgement in the hint area while waiting for separate pickup evidence. */
   showReceipt?: boolean;
-  onApplyNow?: (id: string) => void | Promise<void>;
-  onRemove?: (id: string) => void | Promise<void>;
+  onApplyNow?: (id: string) => unknown;
+  onRemove?: (id: string) => unknown;
   onPause?: Action;
   onResume?: Action;
   onStop?: Action;
@@ -241,7 +241,7 @@ export function AgentSteering(p: AgentSteeringProps) {
     lock.current = true;
     setBusy(true);
     setFailure(undefined);
-    try { await fn(); } catch { setFailure("action"); }
+    try { if ((await fn()) === false) setFailure("action"); } catch { setFailure("action"); }
     finally { setBusy(false); lock.current = false; }
   };
   const unavailableText = done ? (zh ? "任务已结束" : "The run has finished") : (zh ? "当前无法追加指令" : "Unavailable");

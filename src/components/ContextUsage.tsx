@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { IconAlert, IconCheck } from "./icons";
 
 export interface ContextSegment {
@@ -12,13 +12,11 @@ export interface ContextSegment {
   color?: string;
 }
 
-export interface ContextUsageLabels {
+export interface ContextUsageLabels extends ActionLabels {
   title?: string;
-  summaryLabel?: string;
   usageValueText?: (used: string, limit: string, pct: string) => string;
   progressAria?: (title: string) => string;
-  compressedTargetsDone?: string;
-  compressedFallbackDone?: string;
+  compressed?: string;
   warnDanger?: string;
   warnHigh?: string;
   compressing?: string;
@@ -45,19 +43,19 @@ export interface ContextUsageProps {
   limit?: number;
   title?: string;
   /** 点击「压缩上下文」完成内部合并后回调 */
-  onCompress?: () => void;
+  /** Return true or a promise once compacted, and pass the new figures in `segments`. */
+  onCompress?: () => unknown;
   /** 可选：账户/套餐限额（显示在上下文条下方） */
   quota?: ContextQuota;
   labels?: ContextUsageLabels;
 }
 
 const DEFAULT_LABELS: Required<ContextUsageLabels> = {
+  ...actionLabels,
   title: "Context Window",
-  summaryLabel: "Summary",
   usageValueText: (used, limit, pct) => `${used} of ${limit} used (${pct}%)`,
   progressAria: (title) => `${title} usage`,
-  compressedTargetsDone: "Compressed — conversation and tool outputs merged into summary",
-  compressedFallbackDone: "Compressed — largest segment merged into summary",
+  compressed: "Context compacted",
   warnDanger: "Context window is almost full — continuing may truncate earlier turns.",
   warnHigh: "Context usage is high — consider compacting before continuing.",
   compressing: "Compacting…",
@@ -126,11 +124,6 @@ function segmentsSignature(list: ContextSegment[]): string {
   return list.map((s) => `${s.id}\0${s.label}\0${s.tokens}\0${s.color ?? ""}`).join("\n");
 }
 
-const isCompressible = (s: ContextSegment) =>
-  /conversation|dialog|chat|message|tool/i.test(s.id) ||
-  /conversation|dialog|chat|message|tool/i.test(s.label) ||
-  /对话|工具/.test(s.label);
-
 export function ContextUsage({
   segments: segmentsProp = EMPTY_SEGMENTS,
   limit = 200000,
@@ -147,8 +140,8 @@ export function ContextUsage({
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [compressed, setCompressed] = useState(false);
-  const [compressing, setCompressing] = useState(false);
-  const [compressedKind, setCompressedKind] = useState<"targets" | "fallback">("targets");
+  const compaction = usePendingAction({ until: propSig });
+  const asked = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quotaLimit = quota && Number.isFinite(quota.limit) && quota.limit > 0 ? quota.limit : 0;
   const resetAt = quotaLimit && quota?.resetsAt ? new Date(quota.resetsAt).getTime() : NaN;
@@ -222,84 +215,36 @@ export function ContextUsage({
       clearTimeout(timer.current);
       timer.current = null;
     }
-    setSegments(sanitizeSegments(segmentsProp));
-    setCompressed(false);
-    setCompressing(false);
+    const next = sanitizeSegments(segmentsProp);
     setHoverId(null);
+    if (!asked.current) {
+      setSegments(next);
+      setCompressed(false);
+      return;
+    }
+    // The host's figures after compacting. Let the old parts shrink to the size of
+    // what replaced them, then swap, so the bar never jumps.
+    asked.current = false;
+    const total = (list: ContextSegment[]) => list.reduce((sum, s) => sum + s.tokens, 0);
+    const gone = segments.filter((s) => !next.some((n) => n.id === s.id));
+    const added = next.filter((n) => !segments.some((s) => s.id === n.id));
+    if (reduceMotion || !total(gone) || !added.length) {
+      setSegments(next);
+      return;
+    }
+    const scale = total(added) / total(gone);
+    setSegments(segments.map((s) => next.find((n) => n.id === s.id) ?? { ...s, tokens: Math.round(s.tokens * scale) }));
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setSegments(next);
+    }, 340);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propSig, segmentsProp]);
 
   const compress = () => {
-    if (compressed || compressing) return;
-    const targets = segments.filter((s) => isCompressible(s) && s.tokens > 0);
-    // 无对话/工具段时，压缩最大的一段兜底
-    const pool = targets.length
-      ? targets
-      : segments.length > 0
-        ? [segments.reduce((a, b) => (b.tokens > a.tokens ? b : a), segments[0])]
-        : [];
-    const poolTokens = pool.reduce((sum, s) => sum + s.tokens, 0);
-    if (!pool.length || poolTokens <= 0) return;
-
-    const poolIds = new Set(pool.map((p) => p.id));
-    const keptIds = new Set(segments.filter((s) => !poolIds.has(s.id)).map((s) => s.id));
-    let summaryId = "summary";
-    let suffix = 2;
-    while (keptIds.has(summaryId)) {
-      summaryId = `summary-${suffix++}`;
-    }
-
-    const summaryTokens = Math.min(poolTokens, Math.max(2000, Math.round(poolTokens * 0.15)));
-    const summary: ContextSegment = {
-      id: summaryId,
-      label: L.summaryLabel,
-      tokens: summaryTokens,
-      color: "var(--mui-purple)",
-    };
-
-    const mergeIntoSummary = (prev: ContextSegment[]) => {
-      const next: ContextSegment[] = [];
-      let inserted = false;
-      for (const s of prev) {
-        if (poolIds.has(s.id)) {
-          if (!inserted) {
-            next.push(summary);
-            inserted = true;
-          }
-        } else {
-          next.push(s);
-        }
-      }
-      return next;
-    };
-
-    setCompressedKind(targets.length > 0 ? "targets" : "fallback");
-    setHoverId(null);
-
-    if (timer.current) clearTimeout(timer.current);
-
-    if (reduceMotion) {
-      setSegments(mergeIntoSummary);
-      setCompressed(true);
-      onCompress?.();
-      return;
-    }
-
-    // 先把目标段按比例收缩（段宽平滑过渡），再合并为单个「摘要」段
-    setCompressing(true);
-    setSegments(
-      segments.map((s) =>
-        poolIds.has(s.id)
-          ? { ...s, tokens: Math.round((s.tokens / poolTokens) * summary.tokens) }
-          : s,
-      ),
-    );
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setSegments(mergeIntoSummary);
-      setCompressing(false);
-      setCompressed(true);
-      onCompress?.();
-    }, 340);
+    if (held(compaction.state)) return;
+    asked.current = true;
+    compaction.run(() => onCompress?.(), () => setCompressed(true), () => { asked.current = false; });
   };
 
   const quotaUsed = quota && Number.isFinite(quota.used) && quota.used > 0 ? quota.used : 0;
@@ -444,9 +389,7 @@ export function ContextUsage({
                 <IconCheck size={12} />
               </span>
               <span>
-                {compressedKind === "targets"
-                  ? L.compressedTargetsDone
-                  : L.compressedFallbackDone}
+                {L.compressed}
               </span>
             </div>
           </motion.div>
@@ -472,12 +415,13 @@ export function ContextUsage({
                 type="button"
                 className="mui-cu-btn"
                 onClick={compress}
-                disabled={compressing}
-                aria-busy={compressing || undefined}
+                disabled={!onCompress}
+                {...held(compaction.state)}
               >
-                {compressing ? L.compressing : L.compress}
+                {compaction.busy ? L.compressing : L.compress}
               </button>
             </div>
+            <ActionNote flush state={compaction.state} labels={L} />
           </motion.div>
         ) : null}
       </AnimatePresence>

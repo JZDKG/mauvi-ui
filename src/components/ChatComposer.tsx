@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, cssEase, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, cssEase, useHydratedReducedMotion, resolveLabels, muiMotion, ask, ActionNote, actionLabels, type ActionLabels, usePendingAction, held, usePendingRows } from "./shared.js";
 import { IconCheck, IconChevronDown } from "./icons";
 import { AgentStyles } from "./agent-ui";
 import { moveFocus, nextRow, revealRow } from "./menu.js";
@@ -59,7 +59,7 @@ export interface ComposerMcpServer {
   enabled?: boolean;
 }
 
-export interface ChatComposerLabels {
+export interface ChatComposerLabels extends ActionLabels {
   placeholder?: string;
   inputAria?: string;
   attachAria?: string;
@@ -93,9 +93,11 @@ export interface ChatComposerProps {
   models?: ComposerModel[];
   /** 初始输入内容（内部 state 管理，发送后清空；外部动态变更时同步） */
   value?: string;
-  onSend?: (text: string, modelId: string) => void;
+  /** The draft clears at once. Return false or reject to put it back. */
+  onSend?: (text: string, modelId: string) => unknown;
   generating?: boolean;
-  onStop?: () => void;
+  /** Shown as stopped once `generating` turns false. Return false or reject to report a failure. */
+  onStop?: () => unknown;
   onAttach?: (action: ComposerAction) => void;
   variant?: "agent" | "classic";
   locale?: "zh" | "en";
@@ -124,7 +126,8 @@ export interface ChatComposerProps {
   /** Microphone level from 0 to 1 while recording. Omit it to show a neutral recording line. */
   voiceLevel?: number;
   onPlanChange?: (active: boolean) => void;
-  onSubmitPrompt?: (text: string, model: ComposerModel, context: ComposerContext) => void;
+  /** Same receipt as onSend. */
+  onSubmitPrompt?: (text: string, model: ComposerModel, context: ComposerContext) => unknown;
   onModelChange?: (id: string) => void;
   tray?: ReactNode;
   foot?: ReactNode;
@@ -138,11 +141,13 @@ export interface ChatComposerProps {
   /** MCP 服务列表；传入后工具栏显示 MCP 入口与服务开关面板 */
   mcpServers?: ComposerMcpServer[];
   /** MCP 服务开关切换回调 */
-  onMcpToggle?: (serverId: string, enabled: boolean) => void;
+  /** The switch moves at once. Return false or reject to move it back. */
+  onMcpToggle?: (serverId: string, enabled: boolean) => unknown;
   labels?: ChatComposerLabels;
 }
 
 const DEFAULT_LABELS: Required<ChatComposerLabels> = {
+  ...actionLabels,
   placeholder: "Message Mauvi… (Enter to send, Shift+Enter for newline)",
   inputAria: "Message input",
   attachAria: "Add attachment",
@@ -254,6 +259,31 @@ function fmtRecDuration(sec: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
+const NO_SERVERS: ComposerMcpServer[] = [];
+
+// Clears the draft on send and puts it back when the host refuses it, ahead of
+// anything typed since. Sending never locks: a host's promise may last a whole reply.
+function useOutbox(text: string, setText: (text: string) => void) {
+  const latest = useRef(text);
+  latest.current = text;
+  const [unsent, setUnsent] = useState<string>();
+  const send = (sent: string, ...tasks: (() => unknown)[]) => {
+    setText((latest.current = ""));
+    setUnsent(undefined);
+    let restored = false;
+    for (const task of tasks)
+      ask(task, (ok) => {
+        if (ok !== false || restored) return;
+        restored = true;
+        const draft = latest.current.trim() ? sent + "\n" + latest.current : sent;
+        setText((latest.current = draft));
+        setUnsent(draft);
+      });
+  };
+  // Editing the draft answers the error.
+  return { send, state: unsent !== undefined && unsent === text ? ("failed" as const) : undefined };
+}
+
 export function ChatComposer(props: ChatComposerProps) {
   const classic = props.variant
     ? props.variant === "classic"
@@ -283,6 +313,9 @@ function ClassicComposer({
   const placeholder = placeholderProp ?? L.placeholder;
   const reduceMotion = useHydratedReducedMotion();
   const [text, setText] = useState(value ?? "");
+  const outbox = useOutbox(text, setText);
+  const stopping = usePendingAction({ until: generating });
+  const toggling = usePendingRows(mcpServers ?? NO_SERVERS, () => 0);
   const [modelId, setModelId] = useState(models[0]?.id ?? "");
   const [menuOpen, setMenuOpen] = useState(false);
   const [mcpOpen, setMcpOpen] = useState(false);
@@ -422,8 +455,7 @@ function ClassicComposer({
   const send = () => {
     const t = text.trim();
     if (!t || generating) return;
-    onSend?.(t, model?.id ?? "");
-    setText("");
+    outbox.send(t, () => onSend?.(t, model?.id ?? ""));
   };
 
   const toggleVoice = () => {
@@ -443,8 +475,12 @@ function ClassicComposer({
   };
 
   const toggleMcpServer = (serverId: string, nextOn: boolean) => {
+    const server = mcpServers?.find((s) => s.id === serverId);
+    if (!server || held(toggling.of(server))) return;
     setMcpEnabled((prev) => ({ ...prev, [serverId]: nextOn }));
-    onMcpToggle?.(serverId, nextOn);
+    toggling.run(server, () => onMcpToggle?.(serverId, nextOn) ?? true, undefined, () =>
+      setMcpEnabled((prev) => ({ ...prev, [serverId]: !nextOn })),
+    );
   };
 
   const enabledMcpCount = showMcp ? mcpServers.filter((s) => isServerEnabled(s)).length : 0;
@@ -529,6 +565,7 @@ function ClassicComposer({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
+        <ActionNote flush state={outbox.state ?? stopping.state} labels={L} />
         <div className="mui-cc-row">
           {onAttach && (
             <button
@@ -708,6 +745,7 @@ function ClassicComposer({
                                   aria-checked={on}
                                   aria-label={L.mcpSwitchAria(server.name, statusLabel)}
                                   className={`mui-cc-switch ${on ? "on" : ""}`}
+                                  {...held(toggling.of(server))}
                                   onClick={() => toggleMcpServer(server.id, !on)}
                                 >
                                   <motion.span
@@ -718,6 +756,7 @@ function ClassicComposer({
                                   />
                                 </button>
                               </div>
+                              <ActionNote flush state={toggling.of(server)} labels={L} />
                               {server.tools && server.tools.length > 0 && (
                                 <div className="mui-cc-mcp-tools">
                                   {server.tools.map((tool) => (
@@ -826,7 +865,8 @@ function ClassicComposer({
             aria-label={generating ? L.stopGenerating : L.send}
             title={generating ? L.stopGenerating : L.sendTitle}
             disabled={!generating && !canSend}
-            onClick={generating ? onStop : send}
+            {...(generating ? held(stopping.state) : undefined)}
+            onClick={generating ? () => stopping.run(() => onStop?.()) : send}
           >
             <AnimatePresence mode="wait" initial={false}>
               {generating ? (
@@ -1279,6 +1319,8 @@ function AgentComposer(p: ChatComposerProps) {
       : ["Q3 Campaign", "Brand assets", "Hiring", "Research"]);
   const apps: ComposerApp[] = p.apps ?? appList;
   const [text, setText] = useState(p.value ?? "");
+  const outbox = useOutbox(text, setText);
+  const stopping = usePendingAction({ until: p.generating });
   const [modelId, setModel] = useState(models[0].id);
   const model = models.find((m) => m.id === modelId) ?? models[0];
   const [preference, setApproval] = useState<ApprovalMode>(p.newThread ? "auto" : "ask");
@@ -1616,14 +1658,13 @@ function AgentComposer(p: ChatComposerProps) {
         }
       }
     }
-    p.onSend?.(text.trim(), model.id);
-    p.onSubmitPrompt?.(text.trim(), model, {
-      approval,
-      folder: tray ? folder : null,
-      connectedApps: connected,
-      plan,
-    });
-    setText("");
+    const sent = text.trim();
+    const context = { approval, folder: tray ? folder : null, connectedApps: connected, plan };
+    outbox.send(
+      sent,
+      () => p.onSend?.(sent, model.id),
+      () => p.onSubmitPrompt?.(sent, model, context),
+    );
     area.current?.focus();
   }
   const appLabel = t("Connect apps", "连接应用");
@@ -1689,6 +1730,15 @@ function AgentComposer(p: ChatComposerProps) {
             </div>
           )}
         </div>
+        <ActionNote flush
+          state={outbox.state ?? stopping.state}
+          labels={{
+            actionFailed: outbox.state
+              ? t("Message not sent. Please try again.", "发送失败，内容已保留，请重试。")
+              : t("Action failed. Please try again.", "操作失败，请重试。"),
+            awaitingConfirmation: t("Awaiting confirmation…", "等待确认…"),
+          }}
+        />
         {(confirming || sendError) && (
           <div className="mc-preflight" role="status">
             {confirming
@@ -1757,7 +1807,8 @@ function AgentComposer(p: ChatComposerProps) {
                     : (p.labels?.send ?? t("Send message", "发送消息"))
                 }
                 disabled={p.generating ? !p.onStop : !text.trim() || !!host.pending || host.loading}
-                onClick={p.generating ? () => p.onStop?.() : send}
+                {...(p.generating ? held(stopping.state) : undefined)}
+                onClick={p.generating ? () => stopping.run(() => p.onStop?.()) : send}
               >
                 {p.generating ? <span /> : <ComposerIcon name="arrow-up" />}
               </button>

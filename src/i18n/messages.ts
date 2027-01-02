@@ -2815,6 +2815,8 @@ type RequiredComponentLabels = {
   [K in keyof ShowcaseComponentLabels]: Required<ShowcaseComponentLabels[K]>;
 };
 
+const zhActionLabels = { actionFailed: "操作失败，请重试。", awaitingConfirmation: "等待确认…" };
+
 const zhComponentLabels: RequiredComponentLabels = {
   toolCallCard: {
     waiting: "等待返回结果…",
@@ -2835,6 +2837,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     copySectionFailed: (section) => `复制${section}失败`,
   },
   decisionInbox: {
+    ...zhActionLabels,
     pendingTitle: (count) => `${count} 项待决定`,
     emptyText: "没有待决事项，Agent 可以继续了",
     riskLow: "低风险",
@@ -2847,6 +2850,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     doneText: "已完成",
   },
   messageActions: {
+    ...zhActionLabels,
     toolbarAria: "消息操作",
     copy: "复制",
     copied: "已复制",
@@ -2872,6 +2876,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       filename ? `复制 ${filename} 代码` : language ? `复制 ${language} 代码` : "复制代码",
   },
   agentActivityLog: {
+    ...zhActionLabels,
     title: "活动日志",
     working: "进行中",
     stepsCount: (count) => `${count} 步`,
@@ -3010,6 +3015,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       `「${stepTitle}」已移至第 ${position} 项，共 ${total} 项`,
   },
   chatComposer: {
+    ...zhActionLabels,
     placeholder: "给 Mauvi 发消息…（Enter 发送，Shift+Enter 换行）",
     inputAria: "输入消息",
     attachAria: "添加附件",
@@ -3040,6 +3046,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     sendTitle: "发送（Enter）",
   },
   aiAnswer: {
+    ...zhActionLabels,
     related: "相关问题",
     stop: "停止生成",
     stopped: "已停止",
@@ -3074,12 +3081,11 @@ const zhComponentLabels: RequiredComponentLabels = {
     lockedNudgeAnnouncement: (actionLabel) => `「${actionLabel}」已锁定，永远先问你，不受自主档位影响`,
   },
   contextUsage: {
+    ...zhActionLabels,
     title: "上下文用量",
-    summaryLabel: "摘要",
     usageValueText: (used, limit, pct) => `已用 ${used}，共 ${limit}，占 ${pct}%`,
     progressAria: (title) => `${title}用量`,
-    compressedTargetsDone: "已压缩，对话与工具结果已合并为摘要",
-    compressedFallbackDone: "已压缩，最大分段已合并为摘要",
+    compressed: "已压缩上下文",
     warnDanger: "上下文即将用满，再继续可能截断早期内容。",
     warnHigh: "上下文占用偏高，建议压缩后再继续。",
     compressing: "压缩中…",
@@ -3090,6 +3096,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     quotaAria: (title) => `${title}用量`,
   },
   agentBoard: {
+    ...zhActionLabels,
     columnCountAria: (count) => `${count} 项任务`,
     highPriority: "高优先级",
     cardAria: ({ title, agent, highPriority, column, movable }) =>
@@ -3103,6 +3110,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     movedAnnouncement: (cardTitle, column) => `已将「${cardTitle}」移至「${column}」`,
   },
   agentCheckpoints: {
+    ...zhActionLabels,
     title: "检查点",
     hint: "点击节点可回退，像 git 一样分支重试",
     empty: "暂无检查点",
@@ -3117,6 +3125,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     activeBranchAria: "新分支",
   },
   agentHandoff: {
+    ...zhActionLabels,
     groupAria: (from, to) => `从 ${from} 交接给 ${to}`,
     arrowAcceptedAria: "已交接给",
     arrowPendingAria: "正在交接给",
@@ -3126,7 +3135,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     missingHeading: "以下内容未能传递",
     waitingStatus: "等待接收…",
     acceptedStatus: "已接收，开始执行",
-    simulateAccept: "模拟接收",
+    simulateAccept: "接收",
   },
   costCard: {
     monthSpendTitle: "本月花费",
@@ -3195,6 +3204,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     totalAnnouncement: (count) => `共 ${count} 个命令`,
   },
   agentQueue: {
+    ...zhActionLabels,
     claimDisabledTarget: (name) => `等待 ${name} 空闲`,
     title: "任务队列",
     pendingCount: (count) => `${count} 待处理`,
@@ -3261,6 +3271,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     noMatch: (query) => `未找到匹配「${query}」的文件`,
   },
   terminalView: {
+    ...zhActionLabels,
     stop: "停止",
     run: "运行",
     replay: "重播",
@@ -3411,6 +3422,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     collapsedAnnouncement: "已收起生成物预览高度",
   },
   agentMemory: {
+    ...zhActionLabels,
     title: "Agent 记忆",
     countBadge: (shown, total) => (shown === total ? `${total} 条` : `${shown} / ${total}`),
     searchPlaceholder: "搜索记忆内容或来源…",
@@ -3437,6 +3449,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     forgottenAnnouncement: (content) => `已遗忘记忆：${content}`,
   },
   scheduleCard: {
+    ...zhActionLabels,
     copyFailed: "复制失败",
     runFailed: "执行失败",
     activeState: "已启用",
@@ -3538,6 +3551,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     tokensStat: (tokens) => `约 ${tokens} tokens`,
   },
   questionWizard: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     variantQuestion: "提问",
     variantPlan: "计划确认",
@@ -3568,6 +3582,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceSubmitted: "回答已提交",
   },
   planWorkbench: {
+    ...zhActionLabels,
     title: "计划工作台",
     progress: (m, t) => `已合并 ${m} / ${t}`,
     progressAria: (m, t) => `${t} 项中已合并 ${m} 项`,
@@ -3595,6 +3610,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     statusAnnouncement: (t, s) => `${t} 现在${s}`,
   },
   verificationReport: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     title: "验收报告",
     passed: "通过",
@@ -3618,6 +3634,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceArchived: "证据已归档",
   },
   diffAnnotation: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     kindFix: "修复",
     kindQuestion: "疑问",
@@ -3642,6 +3659,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     empty: "没有变更文件。",
   },
   briefingDigest: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     title: "简报摘要",
     decisionsCount: (c) => `${c} 项决策`,
@@ -3670,6 +3688,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceProposalDismissed: (t) => `已忽略建议：${t}`,
   },
   sessionSidebar: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     sidebarAria: "Agent 会话列表",
     searchPlaceholder: "搜索会话…",
@@ -3704,6 +3723,7 @@ const zhComponentLabels: RequiredComponentLabels = {
     announceDeleted: (t) => `已删除会话：${t}`,
   },
   executorCard: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     stateReady: "就绪",
     stateNotInstalled: "未安装",
@@ -3741,6 +3761,7 @@ const zhComponentLabels: RequiredComponentLabels = {
       `${label} 自检${ok ? "通过" : "失败"}：${detail}`,
   },
   mcpServerCard: {
+    ...zhActionLabels,
     actionFailed: "操作未完成，请重试。",
     statusConnected: "已连接",
     statusDisconnected: "未连接",

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, usePendingAction, held, ActionNote, actionLabels, type ActionLabels } from "./shared.js";
 import { useCopy } from "./copy.js";
 import { IconCheck, IconCopy } from "./icons";
 
@@ -14,7 +14,7 @@ export interface ScheduleRunRecord {
   detail?: string;
 }
 
-export interface ScheduleCardLabels {
+export interface ScheduleCardLabels extends ActionLabels {
   activeState?: string;
   pausedState?: string;
   toggleAria?: (name: string) => string;
@@ -61,7 +61,8 @@ export interface ScheduleCardProps {
   agent?: string;
   /** Recent execution history rendered as interactive status dots */
   recentRuns?: ScheduleRunRecord[];
-  onToggle?: (enabled: boolean) => void;
+  /** The switch moves at once. Return false or reject to move it back. */
+  onToggle?: (enabled: boolean) => unknown;
   /** Return true or a resolving Promise to confirm, false or a rejection to retry.
    * If the callback only notifies the host, update recentRuns to end the wait. */
   onRunNow?: () => unknown;
@@ -69,6 +70,7 @@ export interface ScheduleCardProps {
 }
 
 const DEFAULT_LABELS: Required<ScheduleCardLabels> = {
+  ...actionLabels,
   activeState: "Active",
   pausedState: "Paused",
   toggleAria: (name) => `Toggle schedule: ${name}`,
@@ -214,9 +216,13 @@ export function ScheduleCard({
     return () => { runRequest.current++; };
   }, [name, cron, lastRun?.id, lastRun?.status, lastRun?.timeLabel, runs.length]);
 
+  const toggling = usePendingAction({ of: name });
   const toggleSwitch = () => {
+    if (toggling.busy) return;
     if (enabledProp === undefined) setIsEnabled(!isEnabled);
-    onToggle?.(!isEnabled);
+    toggling.run(() => onToggle?.(!isEnabled), undefined, () => {
+      if (enabledProp === undefined) setIsEnabled(isEnabled);
+    });
   };
 
   const copyCron = () => {
@@ -308,6 +314,7 @@ export function ScheduleCard({
               role="switch"
               disabled={enabledProp !== undefined && !onToggle}
               aria-checked={isEnabled}
+              {...held(toggling.state)}
               aria-label={L.toggleAria(name)}
               className={`mui-sc-switch ${isEnabled ? "on" : ""}`}
               onClick={toggleSwitch}
@@ -320,6 +327,8 @@ export function ScheduleCard({
             </button>
           </div>
         </div>
+
+        <ActionNote state={toggling.state} labels={L} />
 
         {/* Countdown readout strip */}
         {(nextRun !== undefined || onRunNow) && <div className="mui-sc-countdown-box">

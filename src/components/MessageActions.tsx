@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { ComponentStyles, resolveLabels } from "./shared";
+import { ComponentStyles, resolveLabels, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { useCopy } from "./copy.js";
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh,
   IconShare, IconThumbDown, IconThumbUp,
 } from "./icons";
 
-export interface MessageActionsLabels {
+export interface MessageActionsLabels extends ActionLabels {
   toolbarAria?: string;
   copy?: string;
   copied?: string;
@@ -27,12 +27,15 @@ export interface MessageActionsLabels {
 
 export interface MessageActionsProps {
   text?: string;
-  /** 受控版本总数。传入时由宿主在重新生成成功后更新；省略时内部递增。 */
+  /** 受控版本总数，由宿主在重新生成成功后更新。省略时，onRegenerate 确认成功后内部递增。 */
   versions?: number;
   feedbackOptions?: string[];
-  onRegenerate?: () => void;
-  onFeedback?: (kind: "up" | "down") => void;
-  onFeedbackSubmit?: (reasons: string[]) => void;
+  /** A new version is shown only after a receipt: return true or a promise, or change `text` or `versions`. */
+  onRegenerate?: () => unknown;
+  /** The vote shows at once. Return false or reject to take it back. */
+  onFeedback?: (kind: "up" | "down") => unknown;
+  /** Return false or reject to keep the reasons for another try. */
+  onFeedbackSubmit?: (reasons: string[]) => unknown;
   onVersionChange?: (index: number) => void;
   onShare?: () => void;
   /** 重生成时父级可据此淡出正文 */
@@ -41,6 +44,7 @@ export interface MessageActionsProps {
 }
 
 const DEFAULT_LABELS: Required<MessageActionsLabels> = {
+  ...actionLabels,
   toolbarAria: "Message actions",
   copy: "Copy",
   copied: "Copied",
@@ -60,7 +64,7 @@ const DEFAULT_LABELS: Required<MessageActionsLabels> = {
 };
 
 function ActionBtn({
-  tip, onClick, active, ok, fail, pressed, busy, expanded, controls, children, label, btnRef, tipHidden, onTipReset, onTipDismiss,
+  tip, onClick, active, ok, fail, pressed, busy, disabled, expanded, controls, children, label, btnRef, tipHidden, onTipReset, onTipDismiss,
 }: {
   tip: string;
   onClick?: () => void;
@@ -69,6 +73,7 @@ function ActionBtn({
   fail?: boolean;
   pressed?: boolean;
   busy?: boolean;
+  disabled?: boolean;
   expanded?: boolean;
   controls?: string;
   children: ReactNode;
@@ -83,6 +88,7 @@ function ActionBtn({
       ref={btnRef}
       type="button"
       className={`mui-ma-btn ${active ? "active" : ""} ${ok ? "ok" : ""} ${fail ? "fail" : ""} ${tipHidden ? "tip-hidden" : ""}`}
+      disabled={disabled}
       onClick={onClick}
       onMouseEnter={onTipReset}
       onMouseLeave={onTipReset}
@@ -115,7 +121,10 @@ export function MessageActions({
   const safeVersions = versions === undefined ? undefined
     : Math.max(1, Number.isFinite(versions) ? Math.floor(versions) : 1);
   const { state: copyState, copy, message } = useCopy();
-  const [busy, setBusy] = useState(false);
+  const regeneration = usePendingAction({ until: JSON.stringify([text, versions]) });
+  const busy = !!held(regeneration.state);
+  const rating = usePendingAction();
+  const submission = usePendingAction();
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
   const [showChips, setShowChips] = useState(false);
   const [reasons, setReasons] = useState<string[]>([]);
@@ -128,7 +137,6 @@ export function MessageActions({
   const [tipHidden, setTipHidden] = useState(false);
   const requestedAt = useRef<number | null>(null);
   const mountedRef = useRef(true);
-  const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const downBtnRef = useRef<HTMLButtonElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -138,19 +146,11 @@ export function MessageActions({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
       if (sentTimerRef.current) clearTimeout(sentTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    if (safeVersions !== undefined && regenTimerRef.current) {
-      clearTimeout(regenTimerRef.current);
-      regenTimerRef.current = null;
-      setBusy(false);
-      setStatusMsg("");
-      onRegeneratingChange?.(false);
-    }
     if (requestedAt.current !== null && total !== requestedAt.current) {
       const received = total > requestedAt.current && safeVersions !== undefined;
       requestedAt.current = null;
@@ -162,33 +162,33 @@ export function MessageActions({
       }
     }
     setVer((v) => Math.min(v, total - 1));
-  }, [total, safeVersions, L, onVersionChange, onRegeneratingChange]);
+  }, [total, safeVersions, L, onVersionChange]);
+
+  const reported = useRef(false);
+  useEffect(() => {
+    if (reported.current === busy) return;
+    reported.current = busy;
+    onRegeneratingChange?.(busy);
+    setStatusMsg((message) => busy ? L.regeneratingAnnouncement : message === L.regeneratingAnnouncement ? "" : message);
+  }, [busy, L, onRegeneratingChange]);
 
   const regen = () => {
     if (busy) return;
-    if (safeVersions !== undefined) {
-      requestedAt.current = total;
-      onRegenerate?.();
-      return;
-    }
-    setBusy(true);
-    setStatusMsg(L.regeneratingAnnouncement);
-    onRegeneratingChange?.(true);
-    onRegenerate?.();
-    if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
-    regenTimerRef.current = setTimeout(() => {
-      regenTimerRef.current = null;
-      if (!mountedRef.current) return;
-      const nextVer = total;
-      setBusy(false);
-      setInnerTotal(nextVer + 1);
-      setVer(nextVer);
-      setStatusMsg(L.regeneratedAnnouncement(nextVer + 1, nextVer + 1));
-      onRegeneratingChange?.(false);
-      onVersionChange?.(nextVer);
-    }, 1100);
+    if (safeVersions !== undefined) requestedAt.current = total;
+    regeneration.run(
+      () => onRegenerate?.(),
+      () => {
+        if (safeVersions !== undefined) return;
+        setInnerTotal(total + 1);
+        setVer(total);
+        setStatusMsg(L.regeneratedAnnouncement(total + 1, total + 1));
+        onVersionChange?.(total);
+      },
+      () => { requestedAt.current = null; },
+    );
   };
   const vote = (kind: "up" | "down") => {
+    if (rating.busy || submission.busy) return;
     const next = feedback === kind ? null : kind;
     setFeedback(next);
     setShowChips(next === "down");
@@ -197,7 +197,10 @@ export function MessageActions({
       setReasons([]);
       setSent(false);
     }
-    onFeedback?.(kind);
+    rating.run(() => onFeedback?.(kind), undefined, () => {
+      setFeedback(feedback);
+      setShowChips(feedback === "down");
+    });
   };
   const move = (d: number) => {
     const next = Math.min(total - 1, Math.max(0, ver + d));
@@ -208,9 +211,10 @@ export function MessageActions({
   };
   const toggleReason = (r: string) =>
     setReasons((list) => (list.includes(r) ? list.filter((x) => x !== r) : [...list, r]));
-  const submit = () => {
+  const submit = () =>
+    submission.run(() => onFeedbackSubmit?.(reasons.filter((r) => feedbackOptions.includes(r))), showSent);
+  const showSent = () => {
     const hadFocus = !!chipsRef.current?.contains(document.activeElement);
-    onFeedbackSubmit?.(reasons.filter((r) => feedbackOptions.includes(r)));
     setSent(true);
     setStatusMsg(L.feedbackSent);
     if (hadFocus) downBtnRef.current?.focus();
@@ -241,10 +245,10 @@ export function MessageActions({
         <span className="mui-ma-sr" role="status" aria-live="polite">
           {statusMsg || message(L.copied, L.copyFailed)}
         </span>
-        <ActionBtn tip={L.regenerate} label={L.regenerate} busy={busy} onClick={regen} {...tipProps}>
+        <ActionBtn tip={L.regenerate} label={L.regenerate} busy={busy} disabled={!onRegenerate} onClick={regen} {...tipProps}>
           <IconRefresh size={14} className={busy ? "mui-ma-spin" : ""} />
         </ActionBtn>
-        <ActionBtn tip={L.helpful} label={L.helpful} active={feedback === "up"} pressed={feedback === "up"} onClick={() => vote("up")} {...tipProps}>
+        <ActionBtn tip={L.helpful} label={L.helpful} active={feedback === "up"} pressed={feedback === "up"} busy={rating.busy} onClick={() => vote("up")} {...tipProps}>
           <IconThumbUp size={14} />
         </ActionBtn>
         <ActionBtn
@@ -253,6 +257,7 @@ export function MessageActions({
           label={L.notHelpful}
           active={feedback === "down"}
           pressed={feedback === "down"}
+          busy={rating.busy}
           expanded={showChips}
           controls={chipsId}
           onClick={() => vote("down")}
@@ -275,6 +280,7 @@ export function MessageActions({
           </span>
         )}
       </div>
+      <ActionNote state={regeneration.state ?? rating.state} labels={L} />
       <div id={chipsId} ref={chipsRef} className={`mui-ma-chips ${showChips ? "open" : ""}`} inert={!showChips}>
         <div className="mui-ma-chips-inner">
           {sent ? (
@@ -292,7 +298,8 @@ export function MessageActions({
                   {r}
                 </button>
               ))}
-              <button type="button" className="mui-ma-send" onClick={submit}>{L.sendFeedback}</button>
+              <button type="button" className="mui-ma-send" disabled={!onFeedbackSubmit} {...held(submission.state)} onClick={submit}>{L.sendFeedback}</button>
+              <ActionNote state={submission.state} labels={L} />
             </>
           )}
         </div>
@@ -314,6 +321,8 @@ const css = `
 .mui-ma-btn[aria-disabled="true"]{cursor:default;opacity:.6}
 .mui-ma-btn[aria-disabled="true"]:hover{color:var(--mui-icon);background:none}
 .mui-ma-btn[aria-disabled="true"]:active{transform:none}
+.mui-ma-btn:disabled{cursor:default;opacity:.45}
+.mui-ma-btn:disabled:hover{color:var(--mui-icon);background:none}
 .mui-ma-btn.active{color:var(--mui-text)}
 .mui-ma-btn.active svg{fill:currentColor}
 .mui-ma-btn.ok{color:var(--mui-green)}
@@ -322,6 +331,7 @@ const css = `
 .mui-ma-tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:9px}
 .mui-ma-btn:not(.tip-hidden):hover .mui-ma-tip,.mui-ma-btn:not(.tip-hidden):focus-visible .mui-ma-tip,.mui-ma-tip:hover{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .mui-ma-btn.tip-hidden .mui-ma-tip{opacity:0;pointer-events:none}
+.mui-anim.mui-ma-wrap .mui-action-error{margin:2px 0 4px;font-size:12.5px}
 .mui-ma-spin{animation:mui-rot .8s linear infinite}
 @keyframes mui-rot{to{transform:rotate(360deg)}}
 .mui-ma-ver{display:inline-flex;align-items:center;gap:2px;margin-left:4px;font-size:12px;color:var(--mui-muted);font-variant-numeric:tabular-nums}

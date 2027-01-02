@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt } from "./shared";
 import { ActualChart, type ActualProps } from "./plan-actual.js";
 export type { ActualProps, ActualStep } from "./plan-actual.js";
 
@@ -88,7 +88,7 @@ export interface ChangeReviewProps {
   className?: string;
   busy?: boolean;
   executorLabel?: (id: string) => string;
-  onAction?: (request: PlanDecision, signal: AbortSignal) => void | Promise<void>;
+  onAction?: (request: PlanDecision, signal: AbortSignal) => unknown;
 }
 
 export type PlanChangesProps = ChangeReviewProps | ActualProps;
@@ -240,7 +240,7 @@ function Review({ plan, busy, onAction, locale, className, executorLabel = Strin
     setActive(key);
     setError(undefined);
     try {
-      await onAction(request, controller.signal);
+      await receipt(onAction(request, controller.signal));
     } catch {
       if (!controller.signal.aborted) setError(key);
     } finally {

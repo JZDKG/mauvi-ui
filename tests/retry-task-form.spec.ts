@@ -45,6 +45,7 @@ test("inline form preserves the raw draft, menu takes Escape first, cancel resto
   page,
 }) => {
   await open(page);
+  await page.evaluate(() => window.setResult("onSubmit", true));
   const input = page.getByRole("textbox");
   await input.fill("  retry  ");
   const select = page.getByRole("combobox");

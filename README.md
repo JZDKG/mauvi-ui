@@ -138,6 +138,7 @@ With the npm package, import from `mauvi-ui` (for copied or registry-installed f
 
 ```tsx
 import { ToolCallCard, DecisionInbox } from "mauvi-ui";
+import { api } from "./api"; // your backend
 
 export function Example() {
   return (
@@ -157,7 +158,7 @@ export function Example() {
           risk: "medium",
           actions: ["Approve", "Reject"],
         }]}
-        onDecide={(id, action) => console.log(id, action)}
+        onDecide={(id, action) => api.decide(id, action)}
       />
     </>
   );
@@ -172,9 +173,32 @@ Dark mode:
 
 ## Integrating with a host application
 
+### What a callback should return
+
+A component cannot know whether your backend accepted a request, so it asks:
+
+| The callback | The component shows |
+| --- | --- |
+| returns a Promise | busy, and ignores further presses until it settles |
+| returns `true`, or the Promise resolves | done |
+| returns `false` or `"rejected"`, throws, or the Promise rejects | a failure. The input stays and the user can try again |
+| returns nothing synchronously, or `"unknown"` | “Awaiting confirmation…” until you update the matching prop |
+| is not passed | a disabled control |
+
+- This covers approvals, permissions, deletions, submissions, handoffs, rollbacks and secrets. In most cases returning the Promise of your request is all you need: `onDecide={(id, action) => api.decide(id, action)}`.
+- Changes that are easy to undo, such as moving a card, voting, reordering or flipping a switch, show at once and go back if you return `false` or reject. Without a callback they only change locally.
+- Error text from your backend is not shown, because it may contain secrets. `RetryTaskForm`, `PlanDockTray`, `PlanDraftEditor`, live `PlanWorkbench` and `SessionSidebar` search are exceptions: they show the message you throw or pass, so write it for users.
+- `ResearchTaskSettings` and `RetryTaskForm` have no prop that ends the wait. They keep the draft and allow sending again.
+- Opening, selecting and editing a draft only notify you. Their return value is ignored.
+- Labels for both messages are `actionFailed` and `awaitingConfirmation` on components that accept `labels`.
+
+**Changed in 0.2.0:** a callback that returns nothing used to count as success in `DecisionInbox`, `AgentActivityLog`, `AgentHandoff`, `AgentCheckpoints`, `AgentMemory`, `AgentQueue`, `QuestionWizard`, `InterruptedPanel`, `VerificationReport`, `DiffAnnotation`, `McpServerCard`, `BriefingDigest`, `SessionSidebar`, `TicketResultPanel`, `RetryTaskForm` and `ResearchTaskSettings`. Return the Promise, `true`, or update the props. `ApprovalCard` and `PermissionRequest` no longer decide without a callback. `ContextUsage` no longer makes up the numbers after compacting: pass the new `segments`. Its `compressedTargetsDone`, `compressedFallbackDone` and `summaryLabel` labels are replaced by `compressed`.
+
+### Notes by component
+
 - Pass a stable `threadId` and the current grants to SessionGrants. The host fetches grants and revokes by `grantKey`. Return false or reject on failure. Use `onChanged` to refresh after success. Omit `onRevoke` for read-only display.
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
-- ApprovalCard, PermissionRequest, SessionGrants and the approval gates in AgentMetroMap never assume success. Return `true`, `"accepted"` or a Promise that resolves to confirm. Return `false`, `"rejected"`, throw or reject to allow a retry. After `"unknown"`, or a synchronous callback that returns nothing, they show “Awaiting confirmation” until the host updates `status`, `decision`, `grants` or `lines`.
+- ApprovalCard, PermissionRequest, SessionGrants and the approval gates in AgentMetroMap stop waiting when the host updates `status`, `decision`, `grants` or `lines`.
 - AgentQueue accepts `mode="history"` with local `items` or cancelable `loadPage(query, signal)` for cursor pagination. Filter seven task states and return to a selected task across pages.
 - AgentInbox accepts `allStates` and `pageSize`. SessionSidebar supports `browse` for attention filters and full-text search via `searchText` or remote `onSearch` and `onLoadMore`.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
@@ -196,7 +220,7 @@ Dark mode:
 - AgentQueue uses `workerId` when supplied. Otherwise it matches the legacy `agent` field against worker IDs first, then unique names. Tasks wait if their requested worker is busy, missing or ambiguous.
 - Provide real metrics, usage, schedule history and artifact tabs. Missing data stays empty. Return a boolean or a Promise from SandboxCard’s `onStop` and `onRestart` or ScheduleCard’s `onRunNow`. If a synchronous callback returns nothing, change `status` for the sandbox or `recentRuns` for the schedule to end the wait. SettingsPanel shows success only after confirmation and hides destructive controls without `onDanger`.
 - Pass the current server and executor settings back to `McpServerCard` and `ExecutorCard` after a change. Supply `onTest` or `onSelfTest` to enable diagnostics. Return a boolean or `{ ok, detail }` directly or via a Promise. For controlled results, return nothing and update `testResult` or `selfTestResult` in the host.
-- For secret writes, wizard submissions, evidence archives and rework requests, return the Promise for the operation. Returning `false`, throwing or rejecting allows a retry. A synchronous handler that returns nothing confirms the operation immediately. Keep secrets out of props and logs.
+- For secret writes, wizard submissions, evidence archives and rework requests, return the Promise for the operation. Keep secrets out of props and logs.
 
 ## Local development
 

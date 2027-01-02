@@ -74,7 +74,7 @@ function VerificationReportDemo() {
       <VerificationReport
         checks={checks}
         onRerun={rerun}
-        onArchiveEvidence={() => undefined}
+        onArchiveEvidence={() => true}
         labels={t.componentLabels.verificationReport}
       />
       <p className="demo-hint">{d.rerunNote}</p>
@@ -93,6 +93,7 @@ function DiffAnnotationDemo() {
     seq.current += 1;
     setSent(false);
     setNotes((list) => [...list, { id: `demo-${seq.current}`, file, lineIndex, kind, text }]);
+    return true;
   };
 
   return (
@@ -101,7 +102,10 @@ function DiffAnnotationDemo() {
         files={d.files}
         annotations={notes}
         onAddAnnotation={add}
-        onSubmitRework={() => setSent(true)}
+        onSubmitRework={() => {
+          setSent(true);
+          return true;
+        }}
         labels={t.componentLabels.diffAnnotation}
       />
       <p className="demo-hint" role="status">{sent ? d.submittedNote : d.hint}</p>
@@ -403,6 +407,7 @@ function McpServerCardDemo() {
     );
     const found = servers.find((s) => s.id === id);
     if (found) setNote(d.noteSecret(found.name, secretName));
+    return true;
   };
 
   const handleTest = (id: string) =>
@@ -539,7 +544,7 @@ export function BatchSix({ Section, wizardView }: {
               variant="decision"
               title={t.demos.questionWizard.title}
               questions={t.demos.questionWizard.questions}
-              onSubmit={() => undefined}
+              onSubmit={() => true}
               labels={t.componentLabels.questionWizard}
             />
           )}

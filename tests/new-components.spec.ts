@@ -20,6 +20,7 @@ test("PromptEditor keeps unbound names literal and replaces incoming examples", 
 test("AgentMemory preserves drafts across unrelated updates and IME key presses", async ({ page }) => {
   const item = { id: "a", category: "fact", confidence: 0.9, content: "First" };
   await mount(page, "AgentMemory", { items: [item] }, ["onEdit"]);
+  await page.evaluate(() => window.setResult("onEdit", true));
   await page.getByRole("button", { name: "Edit memory: First" }).click();
   const editor = page.getByLabel("Memory content");
   await editor.fill("候选词");

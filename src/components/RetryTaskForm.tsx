@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ComponentStyles } from "./shared";
+import { ComponentStyles, receipt as settled } from "./shared";
 import { Select } from "./research-select.js";
 import { Button } from "./retry-button.js";
 import { TextArea } from "./retry-area.js";
@@ -55,7 +55,8 @@ export type RetryTaskFormProps = {
   onDraftChange?: (executorId: string, feedback: string) => void;
   onCancel?: () => void;
   onRefresh?: () => void;
-  onSubmit: (request: RetryRequest, signal: AbortSignal) => void | Promise<void>;
+  /** Return true or a promise to confirm. Without an answer the form stays open. */
+  onSubmit: (request: RetryRequest, signal: AbortSignal) => unknown;
 };
 
 function identity(record: RetryRoute | RetryTarget) {
@@ -101,6 +102,7 @@ function RetryRow({
     input = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -172,6 +174,7 @@ function RetryRow({
     if (id !== executor || value.trim() !== text) previous.current = null;
     setExecutor(id);
     setFeedback(value);
+    setWaiting(false);
     setError("");
     onDraftChange?.(id, value);
   }
@@ -200,6 +203,7 @@ function RetryRow({
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
+    setWaiting(false);
     setError("");
     try {
       // A lost response can be retried verbatim even after the host refreshes.
@@ -219,8 +223,10 @@ function RetryRow({
         },
       };
       if (target) previous.current = request;
-      await onSubmit(request, controller.signal);
+      const confirmed = await settled(onSubmit(request, controller.signal));
       if (controller.signal.aborted) return;
+      setWaiting(!confirmed);
+      if (!confirmed) return;
       previous.current = null;
       setSent(true);
       setOpen(false);
@@ -338,6 +344,7 @@ function RetryRow({
               disabled={locked}
             />
             {error && <div role="alert">{error}</div>}
+            {waiting && !error && <div role="status">{zh ? "等待确认…" : "Awaiting confirmation…"}</div>}
             {stale && (
               <div className="mrt-notice" role="alert">
                 <span>
