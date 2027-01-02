@@ -143,6 +143,7 @@ test("ArtifactPreview only announces an accepted version and reports browser fai
   await expect(page.getByRole("status")).toContainText("v1");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
     URL.createObjectURL = () => {
       throw new Error("Download unavailable");
     };

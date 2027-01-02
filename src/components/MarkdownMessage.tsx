@@ -6,6 +6,7 @@ import {
   isValidElement,
   memo,
   useContext,
+  useMemo,
   type ReactNode,
   type CSSProperties,
 } from "react";
@@ -13,6 +14,7 @@ import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown"
 import remarkGfm from "remark-gfm";
 import { ComponentStyles } from "./shared";
 import { TableBlock, type MarkdownTable } from "./TableBlock.js";
+import { paint, tokenize } from "./highlight.js";
 import { CopyAction, type CopyHandler } from "./message-copy.js";
 
 export interface MessageTaskReference {
@@ -198,39 +200,16 @@ function MessageTable({ node, children }: ExtraProps & { children?: ReactNode })
   );
 }
 
-function highlight(line: string, lang: string) {
-  if (line.length > 10000 || !/^(?:[jt]sx?|javascript|typescript|json|py|python|bash|sh)$/i.test(lang))
-    return line;
-  const token =
-    /\/\/.*|#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:import|from|const|export|let|var|def|function|class|if|else|return|for|while|in|async|await|new|type|interface|as)\b|\b(?:true|false|null|undefined|None|True|False)\b|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_$][\w$]*(?=\()/g;
-  const parts: ReactNode[] = [];
-  let end = 0;
-  for (const m of line.matchAll(token)) {
-    const s = m[0],
-      i = m.index!;
-    if (i > end) parts.push(line.slice(end, i));
-    end = i + s.length;
-    const type = /^[#/]/.test(s)
-      ? "com"
-      : /^["'`]/.test(s)
-        ? "str"
-        : /^\d/.test(s)
-          ? "num"
-          : /^(true|false|null|undefined|None|True|False)$/.test(s)
-            ? "lit"
-            : line[end] === "("
-              ? "fn"
-              : "kw";
-    parts.push(
-      <span key={i} className={"mmc-t-" + type}>
-        {s}
-      </span>,
-    );
-  }
-  return [...parts, line.slice(end)];
-}
+const TOKENS = {
+  com: "mmc-t-com", str: "mmc-t-str", num: "mmc-t-num", lit: "mmc-t-lit", kw: "mmc-t-kw", fn: "mmc-t-fn", key: "mmc-t-str",
+};
 function Fence({ node }: ExtraProps) {
   const { locale, onCopy, highlightLines, wrapCode, showLineNumbers, maxCodeHeight } = useContext(Options);
+  const code = node && elements(node)[0],
+    first = code?.children[0];
+  const text = first?.type === "text" ? first.value.replace(/\n$/, "") : "";
+  const lang = String(code?.properties.className ?? "").replace(/^language-/, "");
+  const lines = useMemo(() => tokenize(text, lang || "text"), [text, lang]);
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -251,11 +230,6 @@ function Fence({ node }: ExtraProps) {
     return () => observer.disconnect();
   }, [locale]);
   if (!node) return null;
-  const code = elements(node)[0],
-    first = code?.children[0];
-  const text = first?.type === "text" ? first.value.replace(/\n$/, "") : "",
-    lines = text.split("\n");
-  const lang = String(code?.properties.className ?? "").replace(/^language-/, "");
   const numbers = showLineNumbers ?? lines.length > 1;
   const caption = String(code?.data?.meta || lang || "text");
   return (
@@ -276,7 +250,7 @@ function Fence({ node }: ExtraProps) {
                     {i + 1}
                   </span>
                 )}
-                <span className="mmc-text">{highlight(line, lang)}</span>
+                <span className="mmc-text">{paint(line, TOKENS)}</span>
               </span>
             ))}
           </code>

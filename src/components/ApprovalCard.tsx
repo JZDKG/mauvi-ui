@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ComponentStyles, resolveLabels, usePendingAction, useHydratedReducedMotion } from "./shared";
+import { useCopy } from "./copy.js";
 
 export type ApprovalStatus = "pending" | "approved" | "denied";
 export type ApprovalField = { key: string; label: string; value: string; multiline?: boolean };
@@ -159,22 +160,7 @@ function Spinner() {
 }
 
 function TechnicalDetails({ content, command, zh }: { content: ReactNode; command?: string; zh: boolean }) {
-  const [copied, setCopied] = useState<boolean>();
-  useEffect(() => {
-    if (copied !== undefined) {
-      const t = setTimeout(() => setCopied(undefined), 2200);
-      return () => clearTimeout(t);
-    }
-  }, [copied]);
-  async function copy() {
-    if (!command) return;
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { copy, message } = useCopy();
   return (
     <details className="mui-ac-tech">
       <summary>{zh ? "技术细节" : "Technical details"}</summary>
@@ -182,19 +168,11 @@ function TechnicalDetails({ content, command, zh }: { content: ReactNode; comman
       {command && (
         <>
           <code>{command}</code>
-          <button type="button" className="mui-ac-link" onClick={copy}>
+          <button type="button" className="mui-ac-link" onClick={() => void copy(command)}>
             {zh ? "复制命令" : "Copy command"}
           </button>
           <span role="status">
-            {copied === true
-              ? zh
-                ? "已复制"
-                : "Copied"
-              : copied === false
-                ? zh
-                  ? "请手动复制"
-                  : "Copy manually"
-                : ""}
+            {message(zh ? "已复制" : "Copied", zh ? "请手动复制" : "Copy manually")}
           </span>
         </>
       )}

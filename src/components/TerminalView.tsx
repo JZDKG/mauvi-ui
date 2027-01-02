@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
 export type TerminalLineType = "command" | "output";
@@ -95,26 +96,6 @@ const ANSI_COLORS: Record<number, string> = {
 const SGR_RE = /(?:\x1b\[([0-9;]*)m|\[([0-9;]+)m)/g;
 const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-ln-~]/g;
 const EASE_OUT = muiMotion.ease.out;
-
-let lastTermCopyMsg = "";
-
-function legacyCopy(text: string): boolean {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
 
 /** 把含 ANSI 转义的文本解析成带颜色的 span 序列，同时剔除非 SGR 控制码 */
 function renderAnsi(raw: string): ReactNode {
@@ -212,8 +193,7 @@ export function TerminalView({
 
   const [shown, setShown] = useState<TerminalLine[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
-  const [statusMsg, setStatusMsg] = useState("");
+  const { state: copyState, copy, message } = useCopy();
   const [phaseMsg, setPhaseMsg] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [nearBottom, setNearBottom] = useState(true);
@@ -222,9 +202,7 @@ export function TerminalView({
   const mountedRef = useRef(true);
   const tokenRef = useRef(0);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
 
@@ -248,9 +226,7 @@ export function TerminalView({
       playback.current = null;
       tokenRef.current++;
       clearPlayTimers();
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
@@ -388,31 +364,8 @@ export function TerminalView({
 
   const replay = () => setRunId((id) => id + 1);
 
-  const copyAll = async () => {
-    const text = shown
-      .map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text)))
-      .join("\n");
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = legacyCopy(text);
-    }
-    if (!mountedRef.current) return;
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? L.copiedAll : L.copyFailed;
-    if (msg === lastTermCopyMsg) msg += "\u00A0";
-    lastTermCopyMsg = msg;
-    setStatusMsg("");
-    rafRef.current = requestAnimationFrame(() => setStatusMsg(msg));
-    copyTimerRef.current = setTimeout(() => {
-      setCopyState("idle");
-      setStatusMsg("");
-    }, 1600);
-  };
+  const copyAll = () =>
+    copy(shown.map((l) => (l.type === "command" ? `$ ${stripAnsi(l.text)}` : stripAnsi(l.text))).join("\n"));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -482,14 +435,14 @@ export function TerminalView({
             </button>
             <button
               type="button"
-              className={`mui-tv-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
+              className={`mui-tv-btn${copyState === "copied" ? " is-copied" : copyState === "failed" ? " is-failed" : ""}`}
               disabled={shown.length === 0}
               onClick={() => void copyAll()}
-              title={copyState === "fail" ? L.copyFailed : copyState === "ok" ? L.copied : L.copyAll}
-              aria-label={copyState === "ok" ? L.copiedAll : copyState === "fail" ? L.copyFailed : L.copyAll}
+              title={copyState === "failed" ? L.copyFailed : copyState === "copied" ? L.copied : L.copyAll}
+              aria-label={copyState === "copied" ? L.copiedAll : copyState === "failed" ? L.copyFailed : L.copyAll}
             >
               <AnimatePresence mode="wait" initial={false}>
-                {copyState === "ok" ? (
+                {copyState === "copied" ? (
                   <motion.span
                     key="ok"
                     className="mui-tv-icon-wrap"
@@ -516,10 +469,10 @@ export function TerminalView({
                 )}
               </AnimatePresence>
               <span className="mui-tv-btn-label">
-                {copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailedShort : L.copy}
+                {copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailedShort : L.copy}
               </span>
             </button>
-            <span className="mui-tv-sr" role="status">{statusMsg}</span>
+            <span className="mui-tv-sr" role="status">{message(L.copiedAll, L.copyFailed)}</span>
             <span className="mui-tv-sr" role="status">{phaseMsg}</span>
           </span>
         </div>

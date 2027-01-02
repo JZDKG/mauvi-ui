@@ -1,5 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ComponentStyles, useHydratedReducedMotion, usePendingAction } from "./shared";
+import { moveFocus } from "./menu.js";
+import { useDismiss } from "./popover.js";
 
 export type CompactionKind = "system" | "tools" | "user" | "assistant" | "tool" | "file" | "summary";
 export interface CompactionEntry {
@@ -185,18 +187,10 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
     node.addEventListener("scroll",position);
     return ()=>node.removeEventListener("scroll",position);
   }, [card,segments]);
-  useEffect(()=>{
-    if (!pin) return;
-    const close = (e: Event) => {
-      if (!(e.target instanceof Element) || !list.current?.contains(e.target.closest(".mcx-row[data-card]"))) setPin(undefined);
-    };
-    function escape(e: globalThis.KeyboardEvent) {
-      if (e.key==="Escape") { dismiss(pin);setPin(undefined); }
-    }
-    document.addEventListener("pointerdown",close);
-    document.addEventListener("keydown",escape);
-    return ()=>{ document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape); };
-  },[pin]);
+  useDismiss(!!card, (reason)=>{
+    if (reason==="escape") dismiss(card?.id);
+    setPin(undefined);
+  }, {inside:()=>Array.from(list.current?.querySelectorAll(".mcx-row[data-card]") ?? [])});
   const toggle = (key:string) => {
     dismiss(pin===key ? key : undefined);
     setPin(pin===key ? undefined : key);
@@ -205,9 +199,7 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
   const previous = receipt?.entries ?? [];
   const result = receipt ? (zh ? "已将 " + previous.length + " 条记录压缩，" : "Compacted " + previous.length + " entries, ") +
     short(total(previous)) + (zh ? " → " : " to ") + short(receipt.tokens) + " tokens" : "";
-  return <section className="mui-anim mcx" lang={locale} aria-labelledby={id} onKeyDown={e=>{
-    if(e.key==="Escape"){ dismiss(card?.id);setPin(undefined); }
-  }}>
+  return <section className="mui-anim mcx" lang={locale} aria-labelledby={id}>
     <header className="mcx-bar">
       <span className="mcx-title" id={id} dir="auto">{heading}</span>
       {model && <span className="mcx-model" dir="auto">{model}</span>}
@@ -251,11 +243,8 @@ function Panel({segments = [], title, model, locale = "en", limit = 200000, thre
           onClick={()=>{if(interactive)toggle(key);}}
           onFocus={e=>{if(e.target.matches(":focus-visible")){setFocus(key);dismiss(undefined);}}} onBlur={()=>setFocus(undefined)}
           onKeyDown={e=>{
-            const move: Record<string,number> = {Home:0,End:segments.length-1,ArrowUp:i-1,ArrowDown:i+1};
-            if(Object.hasOwn(move,e.key)){
-              e.preventDefault();setHover(undefined);
-              (list.current?.children[Math.max(0,Math.min(segments.length-1,move[e.key]))] as HTMLElement)?.focus();
-            } else if(interactive && (e.key==="Enter" || e.key===" ")){e.preventDefault();toggle(key);}
+            if(moveFocus(e,list.current,".mcx-row",{loop:false})) setHover(undefined);
+            else if(interactive && (e.key==="Enter" || e.key===" ")){e.preventDefault();toggle(key);}
           }}>
           <span className="mcx-line">
             <Icon item={item}/>

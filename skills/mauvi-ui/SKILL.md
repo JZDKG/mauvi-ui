@@ -26,8 +26,8 @@ https://jzdkg.github.io/mauvi-ui/r/registry.json
 
 Fallback: copy `src/components/<Name>.tsx` from
 https://github.com/JZDKG/mauvi-ui along with the files listed in its registry entry.
-Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
-`agent-ui.tsx` and `composer-icons.tsx` where used.
+Keep local imports alongside the component, such as `shared.ts`, `icons.tsx`
+and `popover.ts`.
 
 ## Which component for which problem
 
@@ -72,6 +72,9 @@ Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
 - **Styling**: components read the `--mui-*` variables in `shared.ts` (text
   levels, surfaces, tones, weights, easings). Override those on an ancestor and
   reuse them around the components instead of hard-coding colors or weights.
+- **Shared behavior**: when you extend a copied component, use `useCopy` from
+  `copy.ts`, `useDismiss` from `popover.ts`, `nextRow` / `moveFocus` from
+  `menu.ts` and `tokenize` from `highlight.ts` instead of writing new ones.
 - **Reduced motion** is handled inside components; don't wrap them in extra
   entrance animations.
 - **Controlled state**: components are controlled/presentational — wire

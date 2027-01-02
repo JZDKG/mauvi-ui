@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { useCopy } from "./copy.js";
 import { IconCheck, IconCopy, IconRefresh } from "./icons";
 
 export interface StreamingTextLabels {
@@ -68,26 +69,6 @@ const PILL_SPRING = muiMotion.spring.snappy;
 
 interface Token { text: string; bold: boolean; code: boolean }
 
-let lastStreamCopyMsg = "";
-
-function legacyCopy(text: string): boolean {
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
-
 function normalizeSpeed(speed: number): number {
   return Number.isFinite(speed) && speed > 0 ? Math.max(1, speed) : 20;
 }
@@ -153,16 +134,13 @@ export function StreamingText({
   const [rate, setRate] = useState(() => normalizeSpeed(speed));
   const [runId, setRunId] = useState(0);
   const [prevSync, setPrevSync] = useState({ text, autoStart });
-  const [copyState, setCopyState] = useState<"idle" | "ok" | "fail">("idle");
-  const [copyMsg, setCopyMsg] = useState("");
+  const { state: copyState, copy, message } = useCopy();
   const [doneMsg, setDoneMsg] = useState("");
 
   const doneRunIdRef = useRef(-1);
   const onDoneRef = useRef(onDone);
   const mountedRef = useRef(true);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
 
   // text / autoStart 变化时在渲染期同步重置，避免旧 count 触发提前完成
   if (prevSync.text !== text || prevSync.autoStart !== autoStart) {
@@ -177,9 +155,7 @@ export function StreamingText({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
@@ -251,30 +227,6 @@ export function StreamingText({
       return;
     }
     setPlaying((p) => !p);
-  };
-
-  const copyText = async () => {
-    if (!plainText) return;
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(plainText);
-      ok = true;
-    } catch {
-      ok = legacyCopy(plainText);
-    }
-    if (!mountedRef.current) return;
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    setCopyState(ok ? "ok" : "fail");
-    let msg = ok ? L.copiedAnnouncement : L.copyFailedAnnouncement;
-    if (msg === lastStreamCopyMsg) msg += "\u00A0";
-    lastStreamCopyMsg = msg;
-    setCopyMsg("");
-    rafRef.current = requestAnimationFrame(() => setCopyMsg(msg));
-    copyTimerRef.current = setTimeout(() => {
-      setCopyState("idle");
-      setCopyMsg("");
-    }, 1600);
   };
 
   return (
@@ -361,12 +313,12 @@ export function StreamingText({
             <div className="mui-st-actions">
               <button
                 type="button"
-                className={`mui-st-btn mui-st-copy-btn${copyState === "ok" ? " is-copied" : copyState === "fail" ? " is-failed" : ""}`}
-                onClick={() => void copyText()}
-                aria-label={copyState === "ok" ? L.copiedAnnouncement : copyState === "fail" ? L.copyFailedAnnouncement : L.copyAria}
+                className={`mui-st-btn mui-st-copy-btn${copyState === "copied" ? " is-copied" : copyState === "failed" ? " is-failed" : ""}`}
+                onClick={() => { if (plainText) void copy(plainText); }}
+                aria-label={copyState === "copied" ? L.copiedAnnouncement : copyState === "failed" ? L.copyFailedAnnouncement : L.copyAria}
               >
-                {copyState === "ok" ? <IconCheck size={13} /> : <IconCopy size={13} />}
-                <span>{copyState === "ok" ? L.copied : copyState === "fail" ? L.copyFailedShort : L.copy}</span>
+                {copyState === "copied" ? <IconCheck size={13} /> : <IconCopy size={13} />}
+                <span>{copyState === "copied" ? L.copied : copyState === "failed" ? L.copyFailedShort : L.copy}</span>
               </button>
               <button type="button" className="mui-st-btn" disabled={done} onClick={toggle}>
                 {!started ? L.start : playing ? L.pause : L.resume}
@@ -376,7 +328,7 @@ export function StreamingText({
                 {L.replay}
               </button>
             </div>
-            <span className="mui-st-sr" role="status">{copyMsg}</span>
+            <span className="mui-st-sr" role="status">{message(L.copiedAnnouncement, L.copyFailedAnnouncement)}</span>
             <span className="mui-st-sr" role="status">{doneMsg}</span>
           </div>
         </motion.div>

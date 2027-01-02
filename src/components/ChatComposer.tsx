@@ -13,7 +13,9 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, cssEase, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
-import { AgentStyles, placePanel } from "./agent-ui";
+import { AgentStyles } from "./agent-ui";
+import { moveFocus, nextRow, revealRow } from "./menu.js";
+import { clampX, placePanel, trackPosition, useDismiss } from "./popover.js";
 import {
   permissionModes,
   usePermissionHost,
@@ -384,26 +386,13 @@ function ClassicComposer({
     const raf = requestAnimationFrame(() => {
       optionRefs.current[activeIdxRef.current]?.focus();
     });
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && !menuRef.current?.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMenuOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [menuOpen]);
+  useDismiss(menuOpen, () => setMenuOpen(false), {
+    inside: () => [menuRef.current],
+    trigger: () => triggerRef.current,
+    onFocusOut: true,
+  });
 
   // 点击外部 / Esc 关闭 MCP 弹出面板，打开时聚焦首个开关
   useEffect(() => {
@@ -411,62 +400,24 @@ function ClassicComposer({
     const raf = requestAnimationFrame(() => {
       mcpSwitchRefs.current[0]?.focus({ preventScroll: true });
     });
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && !mcpWrapRef.current?.contains(e.target)) {
-        setMcpOpen(false);
-      }
-    };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMcpOpen(false);
-        mcpTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [mcpOpen]);
+  useDismiss(mcpOpen, () => setMcpOpen(false), {
+    inside: () => [mcpWrapRef.current],
+    trigger: () => mcpTriggerRef.current,
+    onFocusOut: true,
+  });
 
   // 钳制 MCP 面板水平边界，防止窄屏溢出输入框右侧
   useLayoutEffect(() => {
     const root = rootRef.current;
     const panel = mcpPanelRef.current;
     if (!mcpOpen || !root || !panel) return;
-    const clamp = () => {
-      panel.style.marginLeft = "0px";
-      const rootRect = root.getBoundingClientRect();
-      const panelRect = panel.getBoundingClientRect();
-      let delta = 0;
-      if (panelRect.right > rootRect.right - 4) {
-        delta = rootRect.right - 4 - panelRect.right;
-      }
-      if (panelRect.left + delta < rootRect.left + 4) {
-        delta = rootRect.left + 4 - panelRect.left;
-      }
-      if (delta !== 0) panel.style.marginLeft = `${Math.round(delta)}px`;
-    };
-    clamp();
-    window.addEventListener("resize", clamp);
-    return () => window.removeEventListener("resize", clamp);
+    return trackPosition(() => clampX(panel, root, 4), root);
   }, [mcpOpen]);
 
   // WCAG 1.4.13：允许按 Esc 关闭上下文用量 tooltip
-  useEffect(() => {
-    if (!ringTipOpen) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setRingTipOpen(false);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [ringTipOpen]);
+  useDismiss(ringTipOpen, () => setRingTipOpen(false));
 
   const send = () => {
     const t = text.trim();
@@ -536,19 +487,8 @@ function ClassicComposer({
 
   const onOptionKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (models.length === 0) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      optionRefs.current[(idx + 1) % models.length]?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      optionRefs.current[(idx - 1 + models.length) % models.length]?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      optionRefs.current[0]?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      optionRefs.current[models.length - 1]?.focus();
-    } else if (e.key === "Enter" || e.key === " ") {
+    if (moveFocus(e, menuRef.current, ".mui-cc-opt")) return;
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       const picked = models[idx];
       if (picked) {
@@ -605,15 +545,6 @@ function ClassicComposer({
           <div
             className="mui-cc-model-wrap"
             ref={menuRef}
-            onBlur={(e) => {
-              if (
-                menuOpen &&
-                e.relatedTarget instanceof Node &&
-                !menuRef.current?.contains(e.relatedTarget)
-              ) {
-                setMenuOpen(false);
-              }
-            }}
           >
             <button
               ref={triggerRef}
@@ -689,15 +620,6 @@ function ClassicComposer({
             <div
               className="mui-cc-mcp-wrap"
               ref={mcpWrapRef}
-              onBlur={(e) => {
-                if (
-                  mcpOpen &&
-                  e.relatedTarget instanceof Node &&
-                  !mcpWrapRef.current?.contains(e.relatedTarget)
-                ) {
-                  setMcpOpen(false);
-                }
-              }}
             >
               <button
                 ref={mcpTriggerRef}
@@ -1141,6 +1063,10 @@ function ComposerPopup({
   const slide = useRef<HTMLSpanElement>(null);
   const previousHighlight = useRef(false);
   const dismiss = useRef(onDismiss);
+  useDismiss(open, onDismiss, {
+    inside: () => [panel.current],
+    trigger: () => triggers.current[name] ?? triggers.current.add,
+  });
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => {
     dismiss.current = onDismiss;
@@ -1187,14 +1113,11 @@ function ComposerPopup({
         `inset(${above ? crop : 0}px 0px ${above ? 0 : crop}px ${left}px round 6px)`,
       );
     };
-    const scroll = (e: Event) => {
-      if (e.target === box) updateFade();
-      else place();
-    };
-    const outside = (e: PointerEvent) => {
-      if (!box.contains(e.target as Node) && !anchor.contains(e.target as Node)) dismiss.current();
-    };
-    place();
+    const untrack = trackPosition(
+      (e) => (e?.target === box ? updateFade() : place()),
+      box,
+      box.parentElement!.parentElement,
+    );
     // A keyboard selection can reopen on its previous row. Restore the fill
     // without gliding from the first row of the newly mounted list.
     const bar = slide.current;
@@ -1222,18 +1145,7 @@ function ComposerPopup({
           selected.offsetTop + selected.offsetHeight - box.clientHeight + (name === "approval" ? 4 : 0),
         )
       : 0;
-    const observer = new ResizeObserver(place);
-    observer.observe(box);
-    observer.observe(box.parentElement!.parentElement!);
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", scroll, true);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", scroll, true);
-    };
+    return untrack;
   }, [open, name, count, triggers, reduced]);
   useLayoutEffect(() => {
     const box = panel.current,
@@ -1242,11 +1154,7 @@ function ComposerPopup({
     if (!open || !box || !option || !bar) return;
     const top = option.offsetTop,
       height = option.offsetHeight;
-    if (keyboard || (name === "approval" && highlight)) {
-      if (top < box.scrollTop) box.scrollTop = top;
-      else if (top + height > box.scrollTop + box.clientHeight)
-        box.scrollTop = top + height - box.clientHeight + (name === "approval" ? 4 : 0);
-    }
+    if (keyboard || (name === "approval" && highlight)) revealRow(box, option, name === "approval" ? 4 : 0);
     if (!highlight) {
       delete bar.dataset.visible;
       return;
@@ -1627,10 +1535,8 @@ function AgentComposer(p: ChatComposerProps) {
       return;
     }
     if (!rows.length || e.target !== e.currentTarget) return;
-    if (e.key === "Home") highlight(0);
-    else if (e.key === "End") highlight(rows.length - 1);
-    else if (["ArrowUp", "ArrowDown"].includes(e.key))
-      highlight((hovered + (e.key === "ArrowUp" ? -1 : 1) + rows.length) % rows.length);
+    const next = nextRow(e.key, hovered, rows.length);
+    if (next !== undefined) highlight(next);
     else if (e.key === "Enter" || e.key === " ") choose(rows[hovered]);
     else return;
     setHighlight("key");

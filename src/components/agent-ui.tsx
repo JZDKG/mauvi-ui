@@ -1,5 +1,6 @@
 import { useId, useState, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ComponentStyles } from "./shared";
+import { placePanel, trackPosition, useDismiss } from "./popover.js";
 // Selected brand marks from SVG Logos by Gil Barbara (CC0), via Iconify.
 // Lucide icons via Iconify. License and attribution below.
 /*
@@ -708,52 +709,6 @@ export function useMeasuredWidth(ref: RefObject<HTMLElement | null>, fallback = 
   return width;
 }
 
-// Position in the same containing block as the trigger, including scaled previews.
-export function placePanel(
-  box: HTMLElement,
-  anchor: Element,
-  align: "left" | "right" | "center" | "span" = "center",
-  preferTop = false,
-) {
-  const root = box.offsetParent as HTMLElement | null;
-  if (!root) return;
-  const r = root.getBoundingClientRect(),
-    a = anchor.getBoundingClientRect(),
-    scale = r.width / root.offsetWidth || 1;
-  const frame = box.closest("[data-composer-frame]")?.getBoundingClientRect();
-  const ceiling = Math.max(8, (frame?.top ?? 0) + 8 * scale),
-    floor = Math.min(innerHeight - 8, (frame?.bottom ?? innerHeight) - 8 * scale);
-  const gap = align === "span" ? 6 * scale : 0;
-  const up = (align === "span" ? r.top : a.top) - gap,
-    down = (align === "span" ? r.bottom : a.bottom) + gap;
-  const above = up - ceiling,
-    below = floor - down;
-  const top = preferTop
-    ? above >= Math.min(box.scrollHeight * scale, below) - 1
-    : below < Math.min(box.scrollHeight * scale, above);
-  const x =
-    align === "span"
-      ? r.left
-      : align === "left"
-        ? a.left
-        : align === "right"
-          ? a.right - box.offsetWidth * scale
-          : (a.right + a.left - box.offsetWidth * scale) / 2;
-  const min = Math.max(6, r.left),
-    max = Math.min(innerWidth - 6, r.right) - box.offsetWidth * scale;
-  const left = Math.max(min, Math.min(x, max));
-  box.style.left = (left - r.left) / scale + "px";
-  const available = Math.max(60, (top ? above : below) / scale);
-  box.style.maxHeight = Math.min(available, align === "span" ? 310 : 390) + "px";
-  const height =
-    preferTop && box.scrollHeight > box.clientHeight
-      ? box.getBoundingClientRect().height
-      : box.offsetHeight * scale;
-  box.style.top = (top ? up - r.top - height : down - r.top) / scale + "px";
-  box.style.transformOrigin = (align === "span" ? "left" : align) + " " + (top ? "bottom" : "top");
-  box.dataset.above = String(top);
-}
-
 export function Inspector({
   anchor: target,
   label,
@@ -770,10 +725,13 @@ export function Inspector({
   closeLabel?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const latest = useRef(close);
-  latest.current = close;
+  const resolveAnchor = () => (typeof target === "function" ? target() : target);
+  useDismiss(true, close, {
+    inside: () => [ref.current, resolveAnchor()],
+    trigger: () => (passive ? null : (resolveAnchor() as HTMLElement | null)),
+  });
   useLayoutEffect(() => {
-    const anchor = typeof target === "function" ? target() : target;
+    const anchor = resolveAnchor();
     const panel = ref.current!;
     const update = () => {
       if (!anchor) return;
@@ -807,30 +765,12 @@ export function Inspector({
           : ((above ? rect.top : rect.bottom) - frame.top) / scale;
       panel.style.top = (above ? y - gap - panel.offsetHeight : y + gap) + "px";
     };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(panel);
-    if (panel.offsetParent) observer.observe(panel.offsetParent);
-    if (anchor) observer.observe(anchor);
+    const untrack = trackPosition(update, panel, panel.offsetParent, anchor);
     const follow = (event: Event) => {
       if (event.target === anchor || anchor?.contains(event.target as Node)) update();
     };
     anchor?.addEventListener("transitionend", follow);
     anchor?.addEventListener("animationend", follow);
-    const outside = (e: PointerEvent) => {
-      if (!panel.contains(e.target as Node) && !anchor?.contains(e.target as Node)) latest.current();
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && (!passive || e.target === document.body || panel.contains(e.target as Node))) {
-        e.preventDefault();
-        latest.current();
-        if (!passive && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
     if (!passive) {
       const initialFocus =
         panel.querySelector<HTMLElement>("[data-primary]") ??
@@ -839,13 +779,9 @@ export function Inspector({
       initialFocus.focus({ preventScroll: true });
     }
     return () => {
-      observer.disconnect();
+      untrack();
       anchor?.removeEventListener("transitionend", follow);
       anchor?.removeEventListener("animationend", follow);
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
     };
   }, [label, passive]);
   return (
@@ -855,7 +791,7 @@ export function Inspector({
         type="button"
         aria-label={closeLabel}
         onClick={() => {
-          const anchor = typeof target === "function" ? target() : target;
+          const anchor = resolveAnchor();
           close();
           if (anchor instanceof HTMLElement) anchor.focus();
         }}
