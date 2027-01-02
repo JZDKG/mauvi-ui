@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { IconAlert, IconArcSpinner, IconCheck, IconFile } from "./icons";
 
 export interface HandoffAgent {
@@ -13,7 +13,7 @@ export interface HandoffAgent {
 
 export type HandoffStatus = "pending" | "accepted";
 
-export interface AgentHandoffLabels {
+export interface AgentHandoffLabels extends ActionLabels {
   groupAria?: (from: string, to: string) => string;
   arrowAcceptedAria?: string;
   arrowPendingAria?: string;
@@ -35,11 +35,13 @@ export interface AgentHandoffProps {
   /** 未能传递的上下文项，琥珀色提示 */
   missing?: string[];
   status?: HandoffStatus;
-  onAccept?: () => void;
+  /** Accepted is shown only after a receipt: return true or a promise, or set `status`. */
+  onAccept?: () => unknown;
   labels?: AgentHandoffLabels;
 }
 
 const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
+  ...actionLabels,
   groupAria: (from, to) => `Handoff from ${from} to ${to}`,
   arrowAcceptedAria: "Handed off to",
   arrowPendingAria: "Handing off to",
@@ -49,7 +51,7 @@ const DEFAULT_LABELS: Required<AgentHandoffLabels> = {
   missingHeading: "Not included in handoff",
   waitingStatus: "Awaiting acceptance…",
   acceptedStatus: "Accepted — starting execution",
-  simulateAccept: "Simulate accept",
+  simulateAccept: "Accept",
 };
 
 const UNKNOWN_AGENT: HandoffAgent = { name: "—" };
@@ -90,6 +92,7 @@ export function AgentHandoff({
   const status = statusProp ?? localStatus;
   const statusRef = useRef<HandoffStatus>(status);
   statusRef.current = status;
+  const acceptance = usePendingAction({ until: statusProp });
   const acceptButton = useRef<HTMLButtonElement>(null);
   const focusRafRef = useRef<number | null>(null);
   const pendingFocusRef = useRef(false);
@@ -101,13 +104,9 @@ export function AgentHandoff({
   }, []);
 
   const accept = () => {
-    if (statusRef.current === "accepted") return;
+    if (statusRef.current === "accepted" || held(acceptance.state)) return;
     pendingFocusRef.current = document.activeElement === acceptButton.current;
-    if (statusProp === undefined) {
-      statusRef.current = "accepted";
-      setStatus("accepted");
-    }
-    onAccept?.();
+    acceptance.run(() => onAccept?.(), () => setStatus("accepted"));
   };
 
   return (
@@ -267,6 +266,8 @@ export function AgentHandoff({
               ref={acceptButton}
               type="button"
               className="mui-ah-accept"
+              disabled={!onAccept}
+              {...held(acceptance.state)}
               onClick={accept}
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -278,6 +279,7 @@ export function AgentHandoff({
           )}
         </AnimatePresence>
       </div>
+      {status === "pending" && <ActionNote flush state={acceptance.state} labels={L} />}
     </motion.div>
   );
 }

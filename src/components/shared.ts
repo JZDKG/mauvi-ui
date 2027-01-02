@@ -1,4 +1,4 @@
-import { createElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createElement, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 let motionPreference: MediaQueryList | undefined;
@@ -115,6 +115,9 @@ export const muiTokens = `
   --mui-amber:#ffb35c; --mui-amber-soft:rgba(251,106,0,.15); --mui-purple:#b98af0;
 }
 .mui-anim .mui-action-error{margin:8px 12px;color:var(--mui-red);font-size:13px;overflow-wrap:anywhere}
+.mui-anim .mui-action-error[data-flush]{margin-inline:0}
+.mui-anim .mui-action-error[data-waiting]{color:var(--mui-muted)}
+.mui-anim [data-held]{opacity:.5!important;cursor:default}
 .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{box-sizing:border-box}
 @media (prefers-reduced-motion: reduce){
   .mui-anim,.mui-anim *,.mui-anim *::before,.mui-anim *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
@@ -171,55 +174,142 @@ export function resolveLabels<T extends object>(defaults: T, overrides?: Partial
   return out;
 }
 
-// A host command may complete synchronously or return a promise. A rejected
-// request or an explicit false keeps the current draft available for retry.
+/** A request the host has not settled: still running, refused, or never answered. */
+export type PendingState = "busy" | "failed" | "waiting";
+
+// Runs a host command. An explicit false, "rejected", a throw and a rejected
+// promise all mean failure. "unknown", or a synchronous return of nothing, means
+// the host has not said, which is reported as undefined and never as success.
+// Host exceptions may contain credentials, so they are dropped here, not shown.
+export function ask(task: () => unknown, settle: (ok: boolean | undefined) => void) {
+  const read = (value: unknown, silent?: boolean) =>
+    value === false || value === "rejected" ? false : value === "unknown" || silent ? undefined : true;
+  let result: unknown;
+  try {
+    result = task();
+  } catch {
+    return settle(false);
+  }
+  if (typeof (result as PromiseLike<unknown> | undefined)?.then === "function")
+    void (result as PromiseLike<unknown>).then((value) => settle(read(value)), () => settle(false));
+  else settle(read(result, result === undefined));
+}
+
+// One host request at a time. A failed request leaves the current draft for retry.
 //
-// Pass `until` when the host also owns the outcome. A synchronous callback that
-// returns nothing, or an "unknown" receipt, is then never read as success: the
-// action stays `waiting` until that host state changes.
-export function usePendingAction(receipt?: { until: unknown }) {
-  const lock = useRef(false);
-  const mounted = useRef(true);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [waiting, setWaiting] = useState(false);
+// `until`: the host state that answers the request. A request without a receipt is
+//   then never read as success: it stays `waiting` until that state changes.
+// `of`: the record the request belongs to. Changing it drops the request, so a late
+//   answer cannot land on the next record.
+// `again`: the component itself offers a next step while waiting, such as Retry or
+//   Recheck. Otherwise a request without an answer also blocks the next one.
+export function usePendingAction(receipt?: { until?: unknown; of?: unknown; again?: boolean }) {
+  const current = useRef<symbol>(undefined);
+  const [state, setState] = useState<PendingState>();
   const revision = useRef(0);
+  const confirms = !!receipt && "until" in receipt;
   useLayoutEffect(() => {
     revision.current++;
-    setWaiting(false);
+    setState((s) => (s === "waiting" ? undefined : s));
   }, [receipt?.until]);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+  useLayoutEffect(() => {
+    setState(undefined);
+    return () => { current.current = undefined; };
+  }, [receipt?.of]);
 
-  async function run(task: () => unknown, accepted?: () => void) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setFailed(false);
-    setWaiting(false);
+  function run(task: () => unknown, accepted?: () => void, rejected?: () => void) {
+    if (current.current || (state === "waiting" && !receipt?.again)) return;
+    const request = (current.current = Symbol());
     const asked = revision.current;
-    let ok = false;
-    let unknown = false;
-    try {
-      const result = task();
-      const asynchronous = result && typeof (result as PromiseLike<unknown>).then === "function";
-      const value = asynchronous ? await result : result;
-      ok = value !== false && value !== "rejected";
-      unknown = !!receipt && (value === "unknown" || (value === undefined && !asynchronous));
-    } catch {
-      // Never expose a host exception (which may contain credentials) in the UI.
-    } finally {
-      lock.current = false;
-    }
-    if (!mounted.current) return;
-    setBusy(false);
-    setFailed(!ok);
-    // The host may have answered through its own state before this settled.
-    if (unknown) setWaiting(asked === revision.current);
-    else if (ok) accepted?.();
+    setState("busy");
+    ask(task, (ok) => {
+      if (current.current !== request) return;
+      current.current = undefined;
+      if (ok === undefined && confirms) {
+        // The host may have answered through its own state before this settled.
+        setState(asked === revision.current ? "waiting" : undefined);
+        return;
+      }
+      setState(ok === false ? "failed" : undefined);
+      if (ok === false) rejected?.();
+      else accepted?.();
+    });
   }
 
-  return { busy, failed, waiting, run };
+  return { state, busy: state === "busy", failed: state === "failed", waiting: state === "waiting", run };
+}
+
+// The same rules for a list: every row has its own request. `revision` is the part
+// of a row whose change means the host has answered. A row that changed or went away
+// drops its request, and a late answer never marks the row that took its place.
+export function usePendingRows<T extends { id: string }>(rows: readonly T[], revision: (row: T) => unknown) {
+  const entries = useRef(
+    new Map<string, { state: PendingState; at: unknown; accepted?: (here: boolean) => void }>(),
+  ).current;
+  const latest = useRef(new Map<string, unknown>());
+  const [, render] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => {
+    latest.current = new Map(rows.map((row) => [row.id, revision(row)]));
+    for (const [id, entry] of entries)
+      if (entry.state !== "busy" && !isCurrent(id, entry.at)) {
+        entries.delete(id);
+        if (entry.state === "waiting" && !latest.current.has(id)) entry.accepted?.(true);
+      }
+  });
+  useEffect(() => () => entries.clear(), [entries]);
+
+  const isCurrent = (id: string, at: unknown) => latest.current.has(id) && Object.is(latest.current.get(id), at);
+  const of = (row: T) => {
+    const entry = entries.get(row.id);
+    return entry && Object.is(entry.at, revision(row)) ? entry.state : undefined;
+  };
+  // A row that goes away while `waiting` was answered by the host, so it counts as accepted.
+  // `here` is false when the row changed or went away before the answer arrived.
+  function run(row: T, task: () => unknown, accepted?: (here: boolean) => void, rejected?: (here: boolean) => void) {
+    if (isHeld(of(row))) return;
+    const entry = { state: "busy" as PendingState, at: revision(row), accepted };
+    entries.set(row.id, entry);
+    render();
+    ask(task, (ok) => {
+      if (entries.get(row.id) !== entry) return;
+      const here = isCurrent(row.id, entry.at);
+      if (ok === false) entry.state = "failed";
+      else if (ok === undefined && here) entry.state = "waiting";
+      else entries.delete(row.id);
+      render();
+      if (ok === false) rejected?.(here);
+      else if (ok) accepted?.(here);
+    });
+  }
+  return { of, run };
+}
+
+const isHeld = (state?: PendingState) => state === "busy" || state === "waiting";
+
+/** Props for a button whose request is on its way. Unlike `disabled`, this keeps keyboard focus. */
+export const held = (state?: PendingState) =>
+  isHeld(state) ? { "aria-disabled": true, "aria-busy": state === "busy" || undefined, "data-held": "" } : undefined;
+
+export interface ActionLabels {
+  actionFailed?: string;
+  awaitingConfirmation?: string;
+}
+export const actionLabels: Required<ActionLabels> = {
+  actionFailed: "Action failed. Please try again.",
+  awaitingConfirmation: "Awaiting confirmation…",
+};
+/** What the user reads after a request failed, or while the host has not confirmed it. */
+export function ActionNote({ state, labels, flush }: {
+  state?: PendingState;
+  labels: Required<ActionLabels>;
+  /** For a container that already has its own side padding. */
+  flush?: boolean;
+}) {
+  if (state !== "failed" && state !== "waiting") return null;
+  const failed = state === "failed";
+  return createElement(
+    "p",
+    { className: "mui-action-error", role: failed ? "alert" : "status", "data-waiting": failed ? undefined : "", "data-flush": flush ? "" : undefined },
+    failed ? labels.actionFailed : labels.awaitingConfirmation,
+  );
 }

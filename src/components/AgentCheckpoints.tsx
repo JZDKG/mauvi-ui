@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, ActionNote, actionLabels, held, usePendingAction, type ActionLabels } from "./shared.js";
 import { IconArcSpinner, IconCheck } from "./icons";
 
 export interface AgentCheckpoint {
@@ -11,7 +11,7 @@ export interface AgentCheckpoint {
   detail?: string;
 }
 
-export interface AgentCheckpointsLabels {
+export interface AgentCheckpointsLabels extends ActionLabels {
   title?: string;
   hint?: string;
   empty?: string;
@@ -30,7 +30,8 @@ export interface AgentCheckpointsProps {
   checkpoints?: AgentCheckpoint[];
   title?: string;
   /** 点击「回退到此处」后回调，参数为目标节点 id */
-  onRewind?: (checkpointId: string) => void;
+  /** The new branch is shown only after a receipt: return true or a promise, or update `checkpoints`. */
+  onRewind?: (checkpointId: string) => unknown;
   labels?: AgentCheckpointsLabels;
 }
 
@@ -41,6 +42,7 @@ interface Node extends AgentCheckpoint {
 }
 
 const DEFAULT_LABELS: Required<AgentCheckpointsLabels> = {
+  ...actionLabels,
   title: "Checkpoints",
   hint: "Select a node to rewind and branch like git",
   empty: "No checkpoints yet",
@@ -80,6 +82,9 @@ export function AgentCheckpoints({
   const title = titleProp ?? L.title;
   const idPrefix = useId();
   const shouldReduce = useHydratedReducedMotion();
+  const signature = checkpointsSignature(checkpoints);
+  const rewinding = usePendingAction({ until: signature });
+  const [rewindId, setRewindId] = useState<string>();
   const [nodes, setNodes] = useState<Node[]>(() => toNodes(checkpoints));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [abSpineHeight, setAbSpineHeight] = useState<number | null>(null);
@@ -138,6 +143,16 @@ export function AgentCheckpoints({
   const selectable = (n: Node) => n.status === "done" || n.status === "current";
 
   const rewind = (id: string) => {
+    if (held(rewinding.state)) return;
+    setRewindId(id);
+    rewinding.run(
+      () => onRewind?.(id),
+      // A host that already replaced the list has drawn the branch itself.
+      () => { if (prevPropSigRef.current === signature) showBranch(id); },
+    );
+  };
+
+  const showBranch = (id: string) => {
     const idx = nodes.findIndex((n) => n.id === id);
     if (idx < 0 || !selectable(nodes[idx])) return;
 
@@ -168,8 +183,7 @@ export function AgentCheckpoints({
       ];
     });
     setSelectedId(null);
-    triggerRefs.current.get(id)?.focus();
-    onRewind?.(id);
+    if (!document.activeElement || document.activeElement.closest(".mui-ack-actions")) triggerRefs.current.get(id)?.focus();
   };
 
   const railWidth = hasBranch ? 44 : 20;
@@ -221,10 +235,13 @@ export function AgentCheckpoints({
                 <button
                   type="button"
                   className="mui-ack-rewind"
+                  disabled={!onRewind}
+                  {...held(rewinding.state)}
                   onClick={() => rewind(n.id)}
                 >
                   {L.rewindHere}
                 </button>
+                {rewindId === n.id && <ActionNote flush state={rewinding.state} labels={L} />}
               </div>
             </motion.div>
           )}

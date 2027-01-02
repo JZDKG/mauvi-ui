@@ -68,11 +68,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const cases = catalog.items.map(({ title: name }) => {
       const component = ui[name as keyof typeof ui];
       const props = samples[name] ?? {};
-      return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
+      // An approval card without a host cannot be used, so this one gets an answer.
+      const accept = name === "ApprovalCard" ? ["onDecision"] : [];
+      const given = { ...props, ...Object.fromEntries(accept.map((key) => [key, () => true])) };
+      return { name, props, accept, html: renderToString(createElement(component as ComponentType, given)) };
     });
     expect(cases).toHaveLength(63);
     await page.evaluate((inputs) => {
-      for (const { name, html, props } of inputs) window.hydrate(name, html, props);
+      for (const { name, html, props, accept } of inputs) window.hydrate(name, html, props, accept);
     }, cases);
     await expect(page.locator("main > div")).toHaveCount(63);
     await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);

@@ -590,7 +590,7 @@ function Recovery({
   const [expanded, expand] = useState(false);
   const [done, finish] = useState(false);
   const [attempt, setAttempt] = useState<ResolveOutcome>();
-  const { busy, failed, run } = usePendingAction();
+  const { busy, failed, waiting, run } = usePendingAction({ until: checkpoint });
   const submit = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const group = useRef<HTMLFieldSetElement>(null);
@@ -665,7 +665,7 @@ function Recovery({
     expand(false);
   }
   function act() {
-    if (busy || done || missing || !available) return;
+    if (busy || waiting || done || missing || !available) return;
     if (executing && !expanded) {
       expand(true);
       return;
@@ -673,10 +673,11 @@ function Recovery({
     if (executing && (!choice || !callId)) return;
     setAttempt(choice);
     void run(
-      async () => {
-        const result = executing ? await onResolve!(taskId, callId!, choice!) : await onContinue!(taskId);
-        if (result && typeof result === "object" && "ok" in result && result.ok === false) return false;
-        return result;
+      () => {
+        const read = (value: unknown) =>
+          value && typeof value === "object" && "ok" in value && value.ok === false ? false : value;
+        const result = executing ? onResolve!(taskId, callId!, choice!) : onContinue!(taskId);
+        return result instanceof Promise ? result.then(read) : read(result);
       },
       () => {
         finish(true);
@@ -752,7 +753,7 @@ function Recovery({
               checkpoint?.reason && <p className="mir-reason">{checkpoint.reason}</p>
             )}
             {expanded && (
-              <fieldset className="mir-outcomes" ref={group} disabled={busy}>
+              <fieldset className="mir-outcomes" ref={group} disabled={busy || waiting}>
                 <legend>{zh ? "这次工具调用是否已经执行？" : "Did this tool call run?"}</legend>
                 {options.map(([value, label, description]) => (
                   <label key={value} className="mir-item" data-selected={choice === value || undefined}>
@@ -787,6 +788,10 @@ function Recovery({
               <p role="alert" className="mir-error">
                 {zh ? "提交失败，请重试。" : "Submission failed. Try again."}
               </p>
+            ) : waiting ? (
+              <p role="status" className="mir-explain">
+                {zh ? "等待确认…" : "Awaiting confirmation…"}
+              </p>
             ) : null}
           </>
         )}
@@ -812,7 +817,7 @@ function Recovery({
                 data-main=""
                 ref={submit}
                 disabled={missing || !available || (expanded && !choice)}
-                aria-disabled={busy || undefined}
+                aria-disabled={busy || waiting || undefined}
                 aria-busy={busy || undefined}
                 onClick={act}
               >

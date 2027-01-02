@@ -8,7 +8,7 @@ import { CommandMenu } from "./components/CommandMenu";
 import { CodeBlock } from "./components/CodeBlock";
 import { ThinkingLoader } from "./components/ThinkingLoader";
 import { SegmentedControl } from "./components/SegmentedControl";
-import type { AttachmentItem, CommandItem, EmptyStateVariant, ScheduleRunRecord } from "./index";
+import type { AttachmentItem, CommandItem, ContextSegment, EmptyStateVariant, ScheduleRunRecord } from "./index";
 import { ComponentDirectory, Section } from "./Showcase";
 import "./showcase.css";
 import { Library, LibraryContext, useRoute, useLibraryText } from "./Library";
@@ -78,6 +78,12 @@ const demoUsage = [
   72600, 88400, 67100, 49300, 34800, 46100, 59800, 74300, 69200, 52700,
 ].map((value, i) => ({ label: `12/${i + 1}`, value }));
 const demoSave = () => new Promise<void>((resolve) => setTimeout(resolve, 600));
+/** What a host might report after compacting: chat and tool output folded into a summary. */
+const compactDemo = (segments: ContextSegment[], label: string): ContextSegment[] => {
+  const folded = segments.filter((s) => s.id === "conversation" || s.id === "tools");
+  const tokens = Math.round(folded.reduce((sum, s) => sum + s.tokens, 0) * 0.15);
+  return [...segments.filter((s) => !folded.includes(s)), { id: "summary", label, tokens, color: "var(--mui-purple)" }];
+};
 
 const LANG_OPTIONS = [
   { value: "en", label: "EN" },
@@ -130,6 +136,8 @@ function MessageDemo() {
         <MessageActions
           text={activeReply}
           feedbackOptions={t.demos.messageActions.feedbackOptions}
+          onRegenerate={demoSave}
+          onFeedbackSubmit={demoSave}
           onRegeneratingChange={setMsgBusy}
           onVersionChange={setMsgVer}
           labels={t.componentLabels.messageActions}
@@ -289,6 +297,8 @@ function Demos() {
   const [generating, setGenerating] = useState(false);
   const [composerNote, setComposerNote] = useState("");
   const [ctxKey, setCtxKey] = useState(0);
+  const [ctxSegments, setCtxSegments] = useState<ContextSegment[]>();
+  useEffect(() => setCtxSegments(undefined), [ctxKey, locale]);
   const [metroKey, setMetroKey] = useState(0);
   const [searchTrailKey, setSearchTrailKey] = useState(0);
   const [attachKey, setAttachKey] = useState(0);
@@ -405,6 +415,7 @@ function Demos() {
             key={`${inboxKey}-${locale}`}
             emptyText={t.demos.decisionInbox.emptyText}
             items={t.demos.decisionInbox.items}
+            onDecide={demoSave}
             labels={t.componentLabels.decisionInbox}
           />
         </Section>
@@ -455,6 +466,7 @@ function Demos() {
             key={`${runKey}-${locale}`}
             task={t.demos.activityLog.task}
             entries={t.demos.activityLog.entries}
+            onAnswer={demoSave}
             labels={t.componentLabels.agentActivityLog}
           />
         </Section>
@@ -544,6 +556,7 @@ function Demos() {
               previewLabel="SHELL"
               preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"}
               timeoutSec={30}
+              onDecision={() => true}
               onUndo={() => true}
               locale={locale}
               labels={t.componentLabels.approvalCard}
@@ -555,6 +568,7 @@ function Demos() {
               previewLabel="READ"
               preview={"read_file  ~/.config/mauvi/config.json"}
               timeoutSec={0}
+              onDecision={() => true}
               onUndo={() => true}
               locale={locale}
               labels={t.componentLabels.approvalCard}
@@ -691,7 +705,11 @@ function Demos() {
             key={`${ctxKey}-${locale}`}
             title={t.demos.contextUsage.title}
             quota={ctxQuota}
-            segments={t.demos.contextUsage.segments}
+            segments={ctxSegments ?? t.demos.contextUsage.segments}
+            onCompress={async () => {
+              await demoSave();
+              setCtxSegments(compactDemo(t.demos.contextUsage.segments, locale === "zh" ? "摘要" : "Summary"));
+            }}
             labels={t.componentLabels.contextUsage}
           />
         </Section>
@@ -720,6 +738,7 @@ function Demos() {
             key={`${ckptKey}-${locale}`}
             title={t.demos.agentCheckpoints.title}
             checkpoints={t.demos.agentCheckpoints.checkpoints}
+            onRewind={demoSave}
             labels={t.componentLabels.agentCheckpoints}
           />
         </Section>
@@ -738,6 +757,7 @@ function Demos() {
             contextItems={t.demos.agentHandoff.contextItems}
             files={t.demos.agentHandoff.files}
             missing={t.demos.agentHandoff.missing}
+            onAccept={demoSave}
             labels={t.componentLabels.agentHandoff}
           />
         </Section>
@@ -804,7 +824,11 @@ function Demos() {
               title={t.demos.agentQueue.title}
               tasks={t.demos.agentQueue.tasks}
               workers={t.demos.agentQueue.workers}
-              onRemove={(id) => setRemovedQueueId(id)}
+              onAssign={demoSave}
+              onRemove={async (id) => {
+                await demoSave();
+                setRemovedQueueId(id);
+              }}
               labels={t.componentLabels.agentQueue}
             />
             {removedQueueId && (
@@ -947,6 +971,8 @@ function Demos() {
             key={`${memoryKey}-${locale}`}
             title={t.demos.agentMemory.title}
             items={t.demos.agentMemory.items}
+            onForget={demoSave}
+            onEdit={demoSave}
             labels={t.componentLabels.agentMemory}
           />
         </Section>

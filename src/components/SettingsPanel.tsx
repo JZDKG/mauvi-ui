@@ -187,7 +187,8 @@ export function SettingsPanel({ groups = DEFAULT_GROUPS, onChange, onDanger, lab
   }, [saves, saveState]);
 
   useEffect(() => {
-    if (!dangerState || dangerState === "pending") return;
+    // A failure stays until the next try. Only the confirmation clears itself.
+    if (!dangerState || dangerState === "pending" || dangerState === "failed") return;
     const timer = setTimeout(() => setDangerState(null), 2800);
     return () => clearTimeout(timer);
   }, [dangerState]);

@@ -125,7 +125,7 @@ function AttachmentActions({ item, labels, onRetry, onRemove }: {
           <IconX size={11} />
         </button>
       )}
-      {failed && <span role="alert" className="mui-action-error">{labels.actionFailed}</span>}
+      {failed && <span role="alert" className="mui-action-error" data-flush="">{labels.actionFailed}</span>}
     </>
   );
 }

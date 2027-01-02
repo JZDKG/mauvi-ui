@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion, actionLabels, ActionNote, held, type ActionLabels, usePendingRows } from "./shared.js";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type SessionGroupBy = "project" | "time";
@@ -16,8 +16,7 @@ export interface SessionItem {
   executorOnline?: boolean;
 }
 
-export interface SessionSidebarLabels {
-  actionFailed?: string;
+export interface SessionSidebarLabels extends ActionLabels {
   sidebarAria?: string;
   searchPlaceholder?: string;
   searchAria?: string;
@@ -65,6 +64,7 @@ export interface SessionSidebarProps {
 }
 
 const DEFAULT_LABELS: Required<SessionSidebarLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   sidebarAria: "Agent sessions",
   searchPlaceholder: "Filter sessions…",
@@ -170,11 +170,11 @@ export function SessionSidebar({
   const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
 
-  const action = usePendingAction();
+  // Each session has its own request, so one slow archive does not lock the list.
+  const requests = usePendingRows(sessions, (s) => s.title);
+  const asked = useRef(new Map<string, { title: string; mode: "rename" | "archive" | "delete"; index: number }>()).current;
   const [localQuery, setLocalQuery] = useState("");
   const [localActiveId, setLocalActiveId] = useState<string | undefined>(() => activeIdProp ?? sessions[0]?.id);
-  const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
-  const [titleOverrides, setTitleOverrides] = useState(() => new Map<string, string>());
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -182,7 +182,6 @@ export function SessionSidebar({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
-  const prevTitlesRef = useRef<Map<string, string>>(new Map(sessions.map((s) => [s.id, s.title])));
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -196,28 +195,6 @@ export function SessionSidebar({
   // Clean up local state when parent updates or removes sessions
   useEffect(() => {
     const present = new Set(sessions.map((s) => s.id));
-    setRemovedIds((prev) => {
-      let changed = false;
-      const next = new Set(prev);
-      for (const id of prev) {
-        if (!present.has(id)) {
-          next.delete(id);
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-
-    const previous = prevTitlesRef.current;
-    prevTitlesRef.current = new Map(sessions.map((s) => [s.id, s.title]));
-    setTitleOverrides((prev) => {
-      const next = new Map<string, string>();
-      for (const session of sessions) {
-        const title = prev.get(session.id);
-        if (title && previous.get(session.id) === session.title) next.set(session.id, title);
-      }
-      return next.size === prev.size ? prev : next;
-    });
     const unread = new Set(sessions.filter((s) => s.unread).map((s) => s.id));
     setReadIds((old) => {
       const next = new Set([...old].filter((id) => unread.has(id)));
@@ -246,14 +223,8 @@ export function SessionSidebar({
   }, [confirmDeleteId]);
 
   const liveSessions = useMemo(() => {
-    return sessions
-      .filter((s) => !removedIds.has(s.id))
-      .map((s) => ({
-        ...s,
-        title: titleOverrides.get(s.id) ?? s.title,
-        unread: readIds.has(s.id) ? false : s.unread,
-      }));
-  }, [sessions, removedIds, titleOverrides, readIds]);
+    return sessions.map((s) => ({ ...s, unread: readIds.has(s.id) ? false : s.unread }));
+  }, [sessions, readIds]);
 
   const filteredSessions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -328,6 +299,7 @@ export function SessionSidebar({
   };
 
   const startRename = (session: SessionItem) => {
+    if (held(requests.of(session))) return;
     setConfirmDeleteId(null);
     setEditingId(session.id);
     setDraft(session.title);
@@ -350,15 +322,42 @@ export function SessionSidebar({
       cancelRename(session.id);
       return;
     }
-    void action.run(() => onRename?.(session.id, nextTitle), () => {
-      if (!onRename) setTitleOverrides((prev) => new Map(prev).set(session.id, nextTitle));
-      setAnnounce(L.announceRenamed(nextTitle));
-      cancelRename(session.id);
-    });
+    request(session, "rename", nextTitle, () => onRename?.(session.id, nextTitle));
   };
 
+  const request = (session: SessionItem, mode: "rename" | "archive" | "delete", title: string, task: () => unknown) => {
+    if (held(requests.of(session))) return;
+    asked.set(session.id, { title, mode, index: flatFiltered.findIndex((s) => s.id === session.id) });
+    requests.run(session, task, () => confirmed(session.id), () => asked.delete(session.id));
+  };
+
+  const confirmed = (id: string) => {
+    const done = asked.get(id);
+    if (!done) return;
+    asked.delete(id);
+    if (done.mode === "rename") {
+      setAnnounce(L.announceRenamed(done.title));
+      if (editingId === id) cancelRename(id);
+      return;
+    }
+    setEditingId((cur) => (cur === id ? null : cur));
+    setConfirmDeleteId((cur) => (cur === id ? null : cur));
+    queueFocusAfterRemoval(id, done.index);
+    setAnnounce(done.mode === "archive" ? L.announceArchived(done.title) : L.announceDeleted(done.title));
+  };
+
+  // A host without receipts confirms a request by showing it in `sessions`.
+  useLayoutEffect(() => {
+    for (const [id, { mode, title }] of asked) {
+      const session = sessions.find((s) => s.id === id);
+      if (mode === "rename" ? session?.title === title : !session) confirmed(id);
+      else if (!session) asked.delete(id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions]);
+
   const onRenameKeyDown = (e: KeyboardEvent<HTMLInputElement>, session: SessionItem) => {
-    if (e.nativeEvent.isComposing || action.busy) return;
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -369,8 +368,10 @@ export function SessionSidebar({
     }
   };
 
-  const queueFocusAfterRemoval = (removedId: string) => {
-    const idx = flatFiltered.findIndex((s) => s.id === removedId);
+  const queueFocusAfterRemoval = (removedId: string, idx: number) => {
+    // Leave focus alone if the user has moved on to something else.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !focused.closest("[data-session]")?.matches(`[data-session="${CSS.escape(removedId)}"]`)) return;
     const remaining = flatFiltered.filter((s) => s.id !== removedId);
     if (remaining.length > 0) {
       pendingFocusIdRef.current = remaining[Math.min(Math.max(0, idx), remaining.length - 1)].id;
@@ -384,16 +385,11 @@ export function SessionSidebar({
 
   const remove = (session: SessionItem, mode: "archive" | "delete") => {
     const handler = mode === "archive" ? onArchive : onDelete;
-    void action.run(() => handler?.(session.id), () => {
-      setEditingId(null);
-      setConfirmDeleteId(null);
-      queueFocusAfterRemoval(session.id);
-      if (!handler) setRemovedIds((prev) => new Set(prev).add(session.id));
-      setAnnounce(mode === "archive" ? L.announceArchived(session.title) : L.announceDeleted(session.title));
-    });
+    request(session, mode, session.title, () => handler?.(session.id));
   };
 
   const startConfirmDelete = (id: string) => {
+    if (asked.has(id)) return;
     setEditingId(null);
     setConfirmDeleteId(id);
   };
@@ -438,7 +434,6 @@ export function SessionSidebar({
           </span>
 
           {/* Search header */}
-          {action.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
           <div className="mui-ss-top" role="search">
             <div className="mui-ss-search">
               <IconSearch size={13.5} className="mui-ss-search-icon" />
@@ -450,8 +445,7 @@ export function SessionSidebar({
                 value={query}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={L.searchPlaceholder}
-                readOnly={action.busy}
-                aria-label={L.searchAria}
+                                aria-label={L.searchAria}
                 className="mui-ss-search-input"
               />
               {query && (
@@ -500,16 +494,18 @@ export function SessionSidebar({
                     <span className="mui-ss-group-count">{group.items.length}</span>
                   </div>
 
-                  <ul className="mui-ss-list" inert={action.busy} role="list" aria-label={group.label}>
+                  <ul className="mui-ss-list" role="list" aria-label={group.label}>
                     <AnimatePresence mode="popLayout" initial={false}>
                       {group.items.map((session) => {
                         const isActive = session.id === resolvedActiveId;
                         const isEditing = editingId === session.id;
                         const isConfirming = confirmDeleteId === session.id;
+                        const state = requests.of(session);
 
                         return (
                           <motion.li
                             key={session.id}
+                            data-session={session.id}
                             layout={reduceMotion ? false : "position"}
                             className={`mui-ss-item ${isActive ? "is-active" : ""} ${isEditing ? "is-editing" : ""} ${isConfirming ? "is-confirming" : ""}`}
                             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5 }}
@@ -549,6 +545,7 @@ export function SessionSidebar({
                                   type="text"
                                   value={draft}
                                   aria-label={L.renameInputAria}
+                                  readOnly={state === "busy"}
                                   className="mui-ss-rename-input"
                                   onChange={(e) => setDraft(e.target.value)}
                                   onKeyDown={(e) => onRenameKeyDown(e, session)}
@@ -557,6 +554,7 @@ export function SessionSidebar({
                                   type="button"
                                   className="mui-ss-mini-btn primary"
                                   aria-label={L.saveRename}
+                                  {...held(state)}
                                   onClick={() => commitRename(session)}
                                 >
                                   <IconCheck size={12} />
@@ -587,6 +585,7 @@ export function SessionSidebar({
                                     ref={confirmBtnRef}
                                     type="button"
                                     className="mui-ss-confirm-btn danger"
+                                    {...held(state)}
                                     onClick={() => remove(session, "delete")}
                                   >
                                     {L.confirmDelete}
@@ -650,6 +649,8 @@ export function SessionSidebar({
                                     className="mui-ss-act"
                                     aria-label={L.renameAria(session.title)}
                                     title={L.rename}
+                                    disabled={!onRename}
+                                    {...held(state)}
                                     onClick={() => startRename(session)}
                                   >
                                     <IconPencil size={12} />
@@ -659,6 +660,8 @@ export function SessionSidebar({
                                     className="mui-ss-act"
                                     aria-label={L.archiveAria(session.title)}
                                     title={L.archive}
+                                    disabled={!onArchive}
+                                    {...held(state)}
                                     onClick={() => remove(session, "archive")}
                                   >
                                     <ArchiveIcon />
@@ -668,6 +671,8 @@ export function SessionSidebar({
                                     className="mui-ss-act danger"
                                     aria-label={L.deleteAria(session.title)}
                                     title={L.delete}
+                                    disabled={!onDelete}
+                                    {...held(state)}
                                     onClick={() => startConfirmDelete(session.id)}
                                   >
                                     <TrashIcon />
@@ -675,6 +680,7 @@ export function SessionSidebar({
                                 </div>
                               </div>
                             )}
+                            <ActionNote state={state} labels={L} />
                           </motion.li>
                         );
                       })}
@@ -707,6 +713,7 @@ export function SessionSidebar({
 }
 
 const css = `
+.mui-anim.mui-ss .mui-action-error{margin:0 10px 8px;font-size:12.5px}
 .mui-ss,.mui-ss *{box-sizing:border-box}
 .mui-ss{
   container:mui-ss / inline-size;

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, usePendingAction, held, ActionNote, actionLabels, type ActionLabels } from "./shared.js";
 import { useCopy } from "./copy.js";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
 
@@ -13,7 +13,7 @@ export interface TerminalLine {
   text: string;
 }
 
-export interface TerminalViewLabels {
+export interface TerminalViewLabels extends ActionLabels {
   stop?: string;
   run?: string;
   replay?: string;
@@ -44,11 +44,13 @@ export interface TerminalViewProps {
   /** lines 的别名，二选一 */
   script?: TerminalLine[];
   autoPlay?: boolean;
-  onStop?: () => void;
+  /** The run is shown as interrupted only after a receipt: return true or a promise. */
+  onStop?: () => unknown;
   labels?: TerminalViewLabels;
 }
 
 const DEFAULT_LABELS: Required<TerminalViewLabels> = {
+  ...actionLabels,
   stop: "Stop",
   run: "Run",
   replay: "Replay",
@@ -349,7 +351,11 @@ export function TerminalView({
     setNearBottom(true);
   };
 
-  const stop = () => {
+  const stopping = usePendingAction({ until: runId, of: runId });
+  // Without a host this is a local playback, which can simply stop.
+  const stop = () => stopping.run(() => (onStop ? onStop() : true), () => showStopped.current());
+  const showStopped = useRef(() => {});
+  showStopped.current = () => {
     if (phase !== "running") return;
     tokenRef.current++;
     clearPlayTimers();
@@ -359,7 +365,6 @@ export function TerminalView({
       { type: "output", text: `${ESC}[31m${L.interruptedLine}${ESC}[0m` },
     ]);
     announcePhase(L.interruptedAnnouncement);
-    onStop?.();
   };
 
   const replay = () => setRunId((id) => id + 1);
@@ -390,6 +395,7 @@ export function TerminalView({
                   key="stop"
                   type="button"
                   className="mui-tv-btn mui-tv-btn-stop"
+                  {...held(stopping.state)}
                   onClick={stop}
                   title={L.stop}
                   aria-label={L.stop}
@@ -476,6 +482,7 @@ export function TerminalView({
             <span className="mui-tv-sr" role="status">{phaseMsg}</span>
           </span>
         </div>
+        <ActionNote state={stopping.state} labels={L} />
 
         <div className="mui-tv-stage">
           <motion.div
@@ -551,6 +558,8 @@ const css = `
 .mui-tv{border:1px solid #262626;border-radius:16px;background:#111111;box-shadow:var(--mui-shadow);overflow:hidden;font:13.5px/1.5 var(--mui-font);color:#e5e5e5}
 .mui-tv-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-tv-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;height:40px;padding:0 12px;background:#1a1a1a;border-bottom:1px solid #262626}
+.mui-tv p.mui-action-error{color:#ff8a8a}
+.mui-tv p.mui-action-error[data-waiting]{color:#a3a3a3}
 .mui-tv-dots{display:inline-flex;gap:7px;flex:none}
 .mui-tv-dots i{width:11px;height:11px;border-radius:50%}
 .mui-tv-dots i.r{background:#ff5f57}

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingAction, usePendingRows, type ActionLabels } from "./shared.js";
 import { IconCheck, IconPencil, IconSearch, IconX } from "./icons";
 
 export type MemoryCategory = "preference" | "fact" | "project" | "workflow";
@@ -18,7 +18,7 @@ export interface MemoryItem {
   updatedAt?: string;
 }
 
-export interface AgentMemoryLabels {
+export interface AgentMemoryLabels extends ActionLabels {
   title?: string;
   countBadge?: (shown: number, total: number) => string;
   searchPlaceholder?: string;
@@ -50,12 +50,15 @@ export interface AgentMemoryProps {
   items?: MemoryItem[];
   defaultQuery?: string;
   defaultCategory?: MemoryCategory | "all";
-  onForget?: (id: string, item: MemoryItem) => void;
-  onEdit?: (id: string, nextContent: string, item: MemoryItem) => void;
+  /** The entry goes away only after a receipt: return true or a promise, or update `items`. */
+  onForget?: (id: string, item: MemoryItem) => unknown;
+  /** The editor stays open until a receipt: return true or a promise, or update `items`. */
+  onEdit?: (id: string, nextContent: string, item: MemoryItem) => unknown;
   labels?: AgentMemoryLabels;
 }
 
 const DEFAULT_LABELS: Required<AgentMemoryLabels> = {
+  ...actionLabels,
   title: "Agent Memory",
   countBadge: (shown, total) => (shown === total ? `${total}` : `${shown} / ${total}`),
   searchPlaceholder: "Search memories or sources…",
@@ -128,6 +131,10 @@ export function AgentMemory({
   const [category, setCategory] = useState<MemoryCategory | "all">(defaultCategory);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>("");
+  const forgetting = usePendingRows(itemsProp, (item) => item.content);
+  const editedContent = itemsProp.find((item) => item.id === editingId)?.content;
+  const saving = usePendingAction({ until: editedContent, of: editingId });
+  const submittedRef = useRef<string | null>(null);
   const [announce, setAnnounce] = useState<string>("");
 
   const signature = useMemo(() => itemsSignature(itemsProp), [itemsProp]);
@@ -150,6 +157,21 @@ export function AgentMemory({
       setDraft("");
     }
   }, [signature, itemsProp, editingId]);
+
+  const closeEditor = () => {
+    submittedRef.current = null;
+    restoreEditRef.current = editingId;
+    setEditingId(null);
+    setDraft("");
+  };
+
+  // A host without a receipt confirms an edit by showing it in `items`.
+  useEffect(() => {
+    if (submittedRef.current === null || submittedRef.current !== editedContent) return;
+    setAnnounce(L.editedAnnouncement);
+    closeEditor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editedContent]);
 
   useEffect(() => {
     if (editingId !== null && editInputRef.current) {
@@ -210,26 +232,27 @@ export function AgentMemory({
   };
 
   const cancelEdit = () => {
-    restoreEditRef.current = editingId;
-    setEditingId(null);
-    setDraft("");
+    if (!saving.busy) closeEditor();
   };
 
   const commitEdit = (item: MemoryItem) => {
     const nextText = draft.trim();
-    if (!nextText) {
-      cancelEdit();
+    if (held(saving.state)) return;
+    if (!nextText || nextText === item.content) {
+      closeEditor();
       return;
     }
     const updated: MemoryItem = { ...item, content: nextText };
-    setItems((prev) => prev.map((m) => (m.id === item.id ? updated : m)));
-    restoreEditRef.current = editingId;
-    setEditingId(null);
-    setDraft("");
-    if (nextText !== item.content) {
-      setAnnounce(L.editedAnnouncement);
-      onEdit?.(item.id, nextText, updated);
-    }
+    submittedRef.current = nextText;
+    saving.run(
+      () => onEdit?.(item.id, nextText, updated),
+      () => {
+        setItems((prev) => prev.map((m) => (m.id === item.id ? updated : m)));
+        setAnnounce(L.editedAnnouncement);
+        closeEditor();
+      },
+      () => { submittedRef.current = null; },
+    );
   };
 
   const onEditKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>, item: MemoryItem) => {
@@ -243,7 +266,10 @@ export function AgentMemory({
     }
   };
 
-  const handleForget = (item: MemoryItem) => {
+  const handleForget = (item: MemoryItem) =>
+    forgetting.run(item, () => onForget?.(item.id, item), (here) => { if (here) removeItem(item); });
+
+  const removeItem = (item: MemoryItem) => {
     const idxInFiltered = filtered.findIndex((m) => m.id === item.id);
     const hadFocus = forgetBtnRefs.current.get(item.id) === document.activeElement;
     if (hadFocus) {
@@ -254,10 +280,9 @@ export function AgentMemory({
         pendingFocusSearchRef.current = true;
       }
     }
-    if (editingId === item.id) cancelEdit();
+    if (editingId === item.id) closeEditor();
     setItems((prev) => prev.filter((m) => m.id !== item.id));
     setAnnounce(L.forgottenAnnouncement(item.content));
-    onForget?.(item.id, item);
   };
 
   const resetFilters = () => {
@@ -428,6 +453,7 @@ export function AgentMemory({
                             value={draft}
                             aria-label={L.editInputAria}
                             className="mui-mem-edit-input"
+                            readOnly={saving.busy}
                             onChange={(e) => setDraft(e.target.value)}
                             onKeyDown={(e) => onEditKeyDown(e, item)}
                           />
@@ -435,15 +461,17 @@ export function AgentMemory({
                             <button
                               type="button"
                               className="mui-mem-btn primary"
+                              {...held(saving.state)}
                               onClick={() => commitEdit(item)}
                             >
                               <IconCheck size={12} />
                               <span>{L.save}</span>
                             </button>
-                            <button type="button" className="mui-mem-btn" onClick={cancelEdit}>
+                            <button type="button" className="mui-mem-btn" disabled={saving.busy} onClick={cancelEdit}>
                               {L.cancel}
                             </button>
                           </div>
+                          <ActionNote flush state={saving.state} labels={L} />
                         </div>
                       ) : (
                         <div className="mui-mem-item-body">
@@ -458,6 +486,8 @@ export function AgentMemory({
                               }}
                               aria-label={L.editAria(item.content)}
                               title={L.edit}
+                              disabled={!onEdit}
+                              {...held(forgetting.of(item))}
                               onClick={() => startEdit(item)}
                             >
                               <IconPencil size={12.5} />
@@ -471,6 +501,8 @@ export function AgentMemory({
                               className="mui-mem-act danger"
                               aria-label={L.forgetAria(item.content)}
                               title={L.forget}
+                              disabled={!onForget}
+                              {...held(forgetting.of(item))}
                               onClick={() => handleForget(item)}
                             >
                               <TrashIcon />
@@ -478,6 +510,7 @@ export function AgentMemory({
                           </div>
                         </div>
                       )}
+                      {!isEditing && <ActionNote flush state={forgetting.of(item)} labels={L} />}
                     </motion.div>
                   );
                 })

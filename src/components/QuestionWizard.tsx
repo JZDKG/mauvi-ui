@@ -16,8 +16,12 @@ import {
   resolveLabels,
   useHydratedReducedMotion,
   usePendingAction,
+  ActionNote,
+  actionLabels,
+  held,
+  type ActionLabels,
   muiMotion,
-} from "./shared";
+} from "./shared.js";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "./icons";
 
 export type QuestionWizardVariant = "question" | "plan" | "decision";
@@ -53,8 +57,7 @@ export interface WizardAnswer {
   skipped?: boolean;
 }
 
-export interface QuestionWizardLabels {
-  actionFailed?: string;
+export interface QuestionWizardLabels extends ActionLabels {
   variantQuestion?: string;
   variantPlan?: string;
   variantDecision?: string;
@@ -102,6 +105,7 @@ export interface QuestionWizardProps {
 }
 
 const DEFAULT_LABELS: Required<QuestionWizardLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   variantQuestion: "Question",
   variantPlan: "Plan review",
@@ -174,14 +178,15 @@ function Wizard({
   const reduceMotion = useHydratedReducedMotion();
   const uid = useId();
   const total = questions.length;
-  const submission = usePendingAction();
-  const submitting = externalBusy || submission.busy;
   const reviewIndex = total; // final step
 
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [maxStep, setMaxStep] = useState(0);
   const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
+  // Without a receipt the form waits until the host sets `submitting` or an answer changes.
+  const submission = usePendingAction({ until: externalBusy || drafts });
+  const submitting = externalBusy || submission.busy;
   const [skipped, setSkipped] = useState(() => new Set<string>());
   const [done, setDone] = useState(false);
   const [announce, setAnnounce] = useState("");
@@ -232,7 +237,7 @@ function Wizard({
   };
 
   const handleSubmit = () => {
-    if (submitting || missing !== -1 || !total) return;
+    if (submitting || submission.waiting || missing !== -1 || !total) return;
     const answers: WizardAnswer[] = questions.map((x) => {
       const d = drafts.get(x.id);
       if (d?.values?.length) return { questionId: x.id, values: [...d.values] };
@@ -394,7 +399,7 @@ function Wizard({
               submitting
                 ? L.submitting
                 : review
-                  ? L.submit
+                  ? submission.waiting ? L.awaitingConfirmation : L.submit
                   : editing || step === total - 1
                     ? L.review
                     : L.next
@@ -727,11 +732,7 @@ function Wizard({
                 </AnimatePresence>
               </div>
 
-              {submission.failed && (
-                <p className="mui-action-error" role="alert">
-                  {L.actionFailed}
-                </p>
-              )}
+              <ActionNote state={submission.state} labels={L} />
               <div className="mui-qw-foot">
                 <button
                   type="button"
@@ -768,6 +769,7 @@ function Wizard({
                     type="button"
                     className="mui-qw-btn primary"
                     disabled={submitting || missing !== -1 || !total}
+                    {...held(submission.state)}
                     onClick={handleSubmit}
                   >
                     <span>{submitting ? L.submitting : L.submit}</span>
@@ -921,6 +923,7 @@ const wizardZh: QuestionWizardLabels = {
   variantDecision: "决策",
   variantPlan: "计划复核",
   actionFailed: "提交失败，答案已保留，请重试。",
+  awaitingConfirmation: "等待确认…",
   reviewTitle: "复核回答",
   reviewHint: "确认后提交，也可以返回修改。",
   optionsAria: (t) => t,

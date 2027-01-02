@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion, ActionNote, actionLabels, held, usePendingRows, type ActionLabels } from "./shared.js";
 import { IconArrowUpRight, IconCheck, IconX } from "./icons";
 
 export type BriefingItemKind = "decision" | "approval" | "info";
@@ -26,8 +26,7 @@ export interface BriefingProposal {
   text: string;
 }
 
-export interface BriefingDigestLabels {
-  actionFailed?: string;
+export interface BriefingDigestLabels extends ActionLabels {
   title?: string;
   decisionsCount?: (count: number) => string;
   approvalsCount?: (count: number) => string;
@@ -67,6 +66,7 @@ export interface BriefingDigestProps {
 }
 
 const DEFAULT_LABELS: Required<BriefingDigestLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   title: "Briefing digest",
   decisionsCount: (c) => `${c} ${c === 1 ? "decision" : "decisions"}`,
@@ -156,7 +156,7 @@ export function BriefingDigest({
   const uid = useId();
 
   const [handledProposals, setHandledProposals] = useState(() => new Map<string, string>());
-  const decision = usePendingAction();
+  const decisions = usePendingRows(proposals, (p) => p.text);
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -229,7 +229,8 @@ export function BriefingDigest({
   const resolveProposal = (proposal: BriefingProposal, action: "confirm" | "dismiss") => {
     const handler = action === "confirm" ? onConfirmProposal : onDismissProposal;
     if (!handler || handledProposals.get(proposal.id) === proposal.text) return;
-    void decision.run(() => handler(proposal.id), () => {
+    decisions.run(proposal, () => handler(proposal.id), (here) => {
+      if (!here) return;
       const idx = visibleProposals.findIndex((p) => p.id === proposal.id);
       const card = confirmBtnRefs.current.get(proposal.id)?.closest(".mui-bd-prop");
       if (card?.contains(document.activeElement)) {
@@ -459,7 +460,8 @@ export function BriefingDigest({
                               }}
                               type="button"
                               className="mui-bd-btn primary"
-                              disabled={decision.busy || !onConfirmProposal}
+                              disabled={!onConfirmProposal}
+                              {...held(decisions.of(proposal))}
                               aria-label={L.confirmProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "confirm")}
                             >
@@ -469,7 +471,8 @@ export function BriefingDigest({
                             <button
                               type="button"
                               className="mui-bd-btn"
-                              disabled={decision.busy || !onDismissProposal}
+                              disabled={!onDismissProposal}
+                              {...held(decisions.of(proposal))}
                               aria-label={L.dismissProposalAria(proposal.text)}
                               onClick={() => resolveProposal(proposal, "dismiss")}
                             >
@@ -477,6 +480,7 @@ export function BriefingDigest({
                               <span>{L.dismissProposal}</span>
                             </button>
                           </div>
+                          <ActionNote flush state={decisions.of(proposal)} labels={L} />
                         </motion.div>
                       ))}
                     </AnimatePresence>
@@ -485,7 +489,6 @@ export function BriefingDigest({
               </motion.div>
             )}
           </AnimatePresence>
-          {decision.failed && <p className="mui-action-error" role="alert">{L.actionFailed}</p>}
         </motion.section>
       </LayoutGroup>
     </MotionConfig>

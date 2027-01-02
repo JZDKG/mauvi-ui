@@ -14,7 +14,7 @@ import {
   MotionConfig,
   motion,
 } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, usePendingAction, muiMotion, ActionNote, held, actionLabels, type ActionLabels } from "./shared.js";
 import {
   IconArcSpinner,
   IconCheck,
@@ -43,8 +43,7 @@ export interface McpConnectionTestResult {
   detail: string;
 }
 
-export interface McpServerCardLabels {
-  actionFailed?: string;
+export interface McpServerCardLabels extends ActionLabels {
   statusConnected?: string;
   statusDisconnected?: string;
   statusError?: string;
@@ -87,8 +86,8 @@ export interface McpServerCardLabels {
 export interface McpServerCardProps {
   server: McpServerInfo;
   onTest?: (id: string) => McpConnectionTestResult | boolean | void | Promise<McpConnectionTestResult | boolean | void>;
-  onToggleTrust?: (id: string, trust: McpTrustLevel) => void;
-  onTransportChange?: (id: string, transport: McpTransport) => void;
+  onToggleTrust?: (id: string, trust: McpTrustLevel) => unknown;
+  onTransportChange?: (id: string, transport: McpTransport) => unknown;
   onSaveSecret?: (id: string, secretName: string, value: string) => boolean | void | Promise<unknown>;
   testResult?: McpConnectionTestResult;
   defaultToolsExpanded?: boolean;
@@ -97,6 +96,7 @@ export interface McpServerCardProps {
 }
 
 const DEFAULT_LABELS: Required<McpServerCardLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   statusConnected: "Connected",
   statusDisconnected: "Disconnected",
@@ -207,13 +207,23 @@ function ServerPanel({
   const [innerTestResult, setInnerTestResult] = useState<McpConnectionTestResult>();
   const [announce, setAnnounce] = useState<string>("");
 
+  // What to read out once the host confirms the change, by receipt or through `server`.
+  const requested = useRef("");
+  const announceChange = () => {
+    if (requested.current) setAnnounce(requested.current);
+    requested.current = "";
+  };
+
   // Configuration changes invalidate pending diagnostics, but keep focus and secret drafts.
   useEffect(() => {
     generation.current++;
     setTestingLocal(false);
     setInnerTestResult(undefined);
+    announceChange();
   }, [activeTransport, activeTrust]);
 
+  const config = usePendingAction({ until: activeTransport + " " + activeTrust });
+  const configHeld = !!held(config.state);
   const transportRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const trustRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tools = server.tools ?? [];
@@ -242,9 +252,10 @@ function ServerPanel({
   const selectTransport = (next: McpTransport, focusIdx?: number) => {
     if (!onTransportChange || isTesting) return;
     if (next !== activeTransport) {
+      if (configHeld) return;
       setInnerTestResult(undefined);
-      onTransportChange(server.id, next);
-      setAnnounce(L.announceTransportChanged(server.name, transportLabels[next]));
+      requested.current = L.announceTransportChanged(server.name, transportLabels[next]);
+      config.run(() => onTransportChange(server.id, next), announceChange, () => { requested.current = ""; });
     }
     if (focusIdx !== undefined) {
       transportRefs.current[focusIdx]?.focus();
@@ -254,9 +265,10 @@ function ServerPanel({
   const selectTrust = (next: McpTrustLevel, focusIdx?: number) => {
     if (!onToggleTrust || isTesting) return;
     if (next !== activeTrust) {
+      if (configHeld) return;
       setInnerTestResult(undefined);
-      onToggleTrust(server.id, next);
-      setAnnounce(L.announceTrustChanged(server.name, trustLabels[next]));
+      requested.current = L.announceTrustChanged(server.name, trustLabels[next]);
+      config.run(() => onToggleTrust(server.id, next), announceChange, () => { requested.current = ""; });
     }
     if (focusIdx !== undefined) {
       trustRefs.current[focusIdx]?.focus();
@@ -378,6 +390,7 @@ function ServerPanel({
                       tabIndex={active ? 0 : -1}
                       className={`mui-mcp-seg-btn mono ${active ? "active" : ""}`}
                       disabled={!onTransportChange || isTesting}
+                      {...held(config.state)}
                       onClick={() => selectTransport(t)}
                     >
                       {active && (
@@ -419,6 +432,7 @@ function ServerPanel({
                       tabIndex={active ? 0 : -1}
                       className={`mui-mcp-seg-btn t-${tr} ${active ? "active" : ""}`}
                       disabled={!onToggleTrust || isTesting}
+                      {...held(config.state)}
                       onClick={() => selectTrust(tr)}
                     >
                       {active && (
@@ -503,6 +517,7 @@ function ServerPanel({
                     key={name}
                     name={name}
                     serverId={server.id}
+                    serverState={JSON.stringify([server.status, secrets])}
                     labels={L}
                     onSave={isTesting ? undefined : onSaveSecret}
                     onSaved={() => {
@@ -540,6 +555,7 @@ function ServerPanel({
             )}
           </AnimatePresence>
 
+          <ActionNote state={config.state} labels={L} />
           {/* Footer: Test connection button */}
           <div className="mui-mcp-foot">
             <button
@@ -563,9 +579,10 @@ function ServerPanel({
   );
 }
 
-function SecretRow({ name, serverId, labels: L, onSave, onSaved }: {
+function SecretRow({ name, serverId, serverState, labels: L, onSave, onSaved }: {
   name: string;
   serverId: string;
+  serverState: string;
   labels: Required<McpServerCardLabels>;
   onSave: McpServerCardProps["onSaveSecret"];
   onSaved: () => void;
@@ -573,7 +590,8 @@ function SecretRow({ name, serverId, labels: L, onSave, onSaved }: {
   const inputId = useId();
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState(false);
-  const save = usePendingAction();
+  // Editing the draft, or a new server state, ends the wait for a host that sends no receipt.
+  const save = usePendingAction({ until: JSON.stringify([draft, serverState]) });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -612,11 +630,11 @@ function SecretRow({ name, serverId, labels: L, onSave, onSaved }: {
           }}
         />
         <button type="submit" className="mui-mcp-secret-btn"
-          disabled={!onSave || !draft.trim() || save.busy} aria-label={L.secretSaveAria(name)}>
+          disabled={!onSave || !draft.trim() || save.busy} {...held(save.state)} aria-label={L.secretSaveAria(name)}>
           {save.busy ? L.secretSaving : L.secretSave}
         </button>
       </div>
-      {save.failed && <p role="alert" className="mui-action-error">{L.actionFailed}</p>}
+      <ActionNote flush state={save.state} labels={L} />
     </form>
   );
 }

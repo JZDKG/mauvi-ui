@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
+import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion, ActionNote, held, usePendingAction, actionLabels, type ActionLabels } from "./shared.js";
 import { IconArcSpinner, IconCheck, IconRefresh, IconTerminal, IconX } from "./icons";
 
 export type ExecutorState =
@@ -27,8 +27,7 @@ export interface ExecutorSelfTestResult {
   detail: string;
 }
 
-export interface ExecutorCardLabels {
-  actionFailed?: string;
+export interface ExecutorCardLabels extends ActionLabels {
   stateReady?: string;
   stateNotInstalled?: string;
   stateNotLoggedIn?: string;
@@ -63,13 +62,14 @@ export interface ExecutorCardProps {
   executor: ExecutorInfo;
   onProbe?: (id: string) => boolean | void | Promise<unknown>;
   onSelfTest?: (id: string) => ExecutorSelfTestResult | boolean | void | Promise<ExecutorSelfTestResult | boolean | void>;
-  onToggleEnabled?: (id: string, enabled: boolean) => void;
+  onToggleEnabled?: (id: string, enabled: boolean) => unknown;
   selfTestResult?: ExecutorSelfTestResult;
   probing?: boolean;
   labels?: ExecutorCardLabels;
 }
 
 const DEFAULT_LABELS: Required<ExecutorCardLabels> = {
+  ...actionLabels,
   actionFailed: "Could not complete the request. Please try again.",
   stateReady: "Ready",
   stateNotInstalled: "Not installed",
@@ -224,14 +224,15 @@ function ExecutorPanel({
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useHydratedReducedMotion();
 
-  const [probeFailed, setProbeFailed] = useState(false);
-  const [localProbing, setLocalProbing] = useState(false);
+  const probe = usePendingAction({ until: JSON.stringify([probing, executor]) });
+  const toggling = usePendingAction({ until: executor.state });
+  const probeFailed = probe.failed;
   const [selfTesting, setSelfTesting] = useState(false);
   const [innerTestResult, setInnerTestResult] = useState<ExecutorSelfTestResult>();
   const [announce, setAnnounce] = useState("");
   const effectiveState = executor.state;
   const isEnabled = effectiveState !== "disabled";
-  const isProbing = probing || localProbing;
+  const isProbing = probing || probe.busy;
   const busy = isProbing || selfTesting;
   const displayedResult = busy || !isEnabled || probeFailed ? undefined : innerTestResult ?? selfTestResult;
 
@@ -243,24 +244,14 @@ function ExecutorPanel({
     error: L.stateError,
   };
 
-  const handleProbe = async () => {
+  const handleProbe = () => {
     if (busy || !onProbe) return;
-    setProbeFailed(false);
-    setLocalProbing(true);
     setInnerTestResult(undefined);
-    try {
-      if ((await onProbe(executor.id)) === false) throw new Error();
-      setAnnounce(L.announceProbed(executor.label));
-    } catch {
-      setProbeFailed(true);
-    } finally {
-      setLocalProbing(false);
-    }
+    probe.run(() => onProbe(executor.id), () => setAnnounce(L.announceProbed(executor.label)));
   };
 
   const handleSelfTest = async () => {
     if (busy || !isEnabled || !onSelfTest) return;
-    setProbeFailed(false);
     setSelfTesting(true);
     setInnerTestResult(undefined);
     try {
@@ -350,7 +341,8 @@ function ExecutorPanel({
               aria-label={L.toggleAria(executor.label)}
               className={`mui-ex-switch ${isEnabled ? "on" : ""}`}
               disabled={busy || !onToggleEnabled}
-              onClick={() => onToggleEnabled?.(executor.id, !isEnabled)}
+              {...held(toggling.state)}
+              onClick={() => toggling.run(() => onToggleEnabled?.(executor.id, !isEnabled))}
             >
               <motion.i
                 aria-hidden="true"
@@ -438,13 +430,14 @@ function ExecutorPanel({
           )}
         </AnimatePresence>
 
-        {probeFailed && <p role="alert" className="mui-action-error">{L.actionFailed}</p>}
+        <ActionNote state={toggling.state ?? probe.state} labels={L} />
         {/* Action footer: Probe & Self-test buttons with spinners */}
         <div className="mui-ex-foot">
           <button
             type="button"
             className="mui-ex-btn"
             disabled={busy || !onProbe || !isEnabled}
+            {...(probe.waiting ? held("waiting") : undefined)}
             aria-busy={isProbing || undefined}
             onClick={handleProbe}
           >

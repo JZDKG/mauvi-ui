@@ -18,6 +18,7 @@ const running = {
 };
 test("safe resume requeues once and never resolves a tool call", async ({ page }) => {
   await mount(page, "InterruptedPanel", { taskId: "safe", checkpoint: { phase: "planned" } }, callbacks);
+  await page.evaluate(() => window.setResult("onContinue", true));
   await page.getByText("CLI command").click();
   await expect(page.locator("code")).toHaveText("mauvi task continue safe");
   await page.getByRole("button", { name: "Resume task" }).click();
@@ -27,6 +28,7 @@ test("safe resume requeues once and never resolves a tool call", async ({ page }
 for (const outcome of ["occurred", "not-run"]) {
   test("executing checkpoints submit only the verified outcome " + outcome, async ({ page }) => {
     await mount(page, "InterruptedPanel", task, callbacks);
+    await page.evaluate(() => window.setResult("onResolve", true));
     await expect(page.getByRole("button", { name: "Resume task" })).toHaveCount(0);
     await page.getByText("Review outcome").click();
     await expect(page.getByText("Submit outcome")).toBeDisabled();

@@ -1,7 +1,7 @@
 // @dependency motion (motion/react)
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
+import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, ActionNote, actionLabels, held, usePendingRows, type ActionLabels } from "./shared.js";
 import { IconAlert, IconCheck, IconChevronDown } from "./icons";
 
 export interface DecisionItem {
@@ -13,7 +13,7 @@ export interface DecisionItem {
   risk?: "low" | "medium" | "high";
 }
 
-export interface DecisionInboxLabels {
+export interface DecisionInboxLabels extends ActionLabels {
   pendingTitle?: (count: number) => string;
   emptyText?: string;
   riskLow?: string;
@@ -24,13 +24,15 @@ export interface DecisionInboxLabels {
 
 export interface DecisionInboxProps {
   items: DecisionItem[];
-  onDecide?: (id: string, action: string) => void;
+  /** The choice is shown only after a receipt: return true or a promise, or remove the item. */
+  onDecide?: (id: string, action: string) => unknown;
   emptyText?: string;
   title?: string;
   labels?: DecisionInboxLabels;
 }
 
 const DEFAULT_LABELS: Required<DecisionInboxLabels> = {
+  ...actionLabels,
   pendingTitle: (count) => `${count} pending ${count === 1 ? "decision" : "decisions"}`,
   emptyText: "All clear — the agent can continue.",
   riskLow: "Low risk",
@@ -105,6 +107,7 @@ export function DecisionInbox({
   }, [propItems]);
 
   const items = propItems.filter((i) => !removedIds.has(i.id));
+  const pending = usePendingRows(propItems, (i) => JSON.stringify([i.title, i.detail, i.actions]));
   const remaining = items.filter((i) => !answers.has(i.id)).length;
   const firstPendingId = items.find((i) => !answers.has(i.id))?.id ?? null;
 
@@ -119,11 +122,11 @@ export function DecisionInbox({
   })();
 
   useEffect(() => {
-    const pending = pendingFocusRef.current;
-    if (!pending) return;
-    if (items.some((i) => i.id === pending.decidedId)) return;
+    const focus = pendingFocusRef.current;
+    if (!focus) return;
+    if (items.some((i) => i.id === focus.decidedId)) return;
     pendingFocusRef.current = null;
-    if (!pending.hadFocus) return;
+    if (!focus.hadFocus) return;
     // 延迟移除期间用户已主动切换焦点时，不能再把焦点移回列表。
     if (document.activeElement && document.activeElement !== document.body) return;
     const nextPending = items.find((i) => !answers.has(i.id));
@@ -147,13 +150,16 @@ export function DecisionInbox({
 
   const decide = (item: DecisionItem, action: string) => {
     if (answers.has(item.id) || timers.current.has(item.id)) return;
+    pending.run(item, () => onDecide?.(item.id, action), (here) => { if (here) showAnswer(item, action); });
+  };
+
+  const showAnswer = (item: DecisionItem, action: string) => {
     const hadFocus = !!rootRef.current?.contains(document.activeElement);
     pendingFocusRef.current = { decidedId: item.id, hadFocus };
     setAnswers((m) => new Map(m).set(item.id, action));
     setStatusMsg(L.decidedAnnouncement(action, item.title));
     if (manualOpenId === item.id) setManualOpenId(null);
     if (collapsedId === item.id) setCollapsedId(null);
-    onDecide?.(item.id, action);
 
     const delayMs = reduceMotion ? 600 : 880;
     const timer = setTimeout(() => {
@@ -300,6 +306,8 @@ export function DecisionInbox({
                                     <button
                                       type="button"
                                       className="mui-di-btn primary"
+                                      disabled={!onDecide}
+                                      {...held(pending.of(item))}
                                       onClick={() => decide(item, item.actions[0])}
                                     >
                                       {item.actions[0]}
@@ -307,6 +315,8 @@ export function DecisionInbox({
                                     <button
                                       type="button"
                                       className="mui-di-btn"
+                                      disabled={!onDecide}
+                                      {...held(pending.of(item))}
                                       onClick={() => decide(item, item.actions[1])}
                                     >
                                       {item.actions[1]}
@@ -315,6 +325,7 @@ export function DecisionInbox({
                                 )}
                               </AnimatePresence>
                             </div>
+                            {!isResolved && <ActionNote flush state={pending.of(item)} labels={L} />}
                           </div>
                         </motion.div>
                       )}
