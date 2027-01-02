@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**62 open-source React components for AI agent interfaces.**
+**63 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -91,6 +91,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
 | `PlanExploration` | Inspect planning steps, sources, evidence, answers and active time. |
 | `ThreadTranscript` | Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts. |
 | `AgentSteering` | Queue instructions, interrupt a step and track pickup during a run. |
@@ -170,6 +171,7 @@ Dark mode:
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
+- PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.
 - PlanExploration accepts `steps` for playback or `exploration` and a matching `run` for live progress. While waiting for answers the timer freezes. Update `progress.pausedMs` on resume. Use `PlanRunStatusBar` for status alone.
 - ThreadTranscript accepts complete turn snapshots. Turns and parts sort by `seq`, then `id`. Highest `revision` wins per ID, last snapshot wins ties. Use `threadId` to isolate conversations. Provide `request.onDecision` and controlled `status` for approvals.
 - AgentSteering binds drafts to an immutable execution and assignment ID. Pass only supported actions. Return `accepted`, `rejected` or `unknown` from `onQueue` and `onInterrupt`. For uncertain delivery, provide `onRecover` to check the original receipt and reuse its key only after confirmed non-delivery. Move a queued note to `steps[].notes` with the same ID when the agent reads it.

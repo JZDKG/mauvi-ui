@@ -315,3 +315,10 @@ html:has(.lib-drawer[open]) { overflow: hidden; }
 .lib-detail #plan-exploration .panel:not([hidden]){padding-inline:15px}
 .lib-detail #plan-exploration .mpe-demo{min-height:440px}
 @media(max-width:360px){.lib-detail #plan-exploration .panel:not([hidden]){padding-inline:6px}}
+.lib-detail #plan-input-context .panel[data-agent-tones=reference]{background:#fafafa}
+[data-theme=dark] .lib-detail #plan-input-context .panel[data-agent-tones=reference]{background:#1f1f21}
+.lib-detail #plan-input-context .panel:not([hidden]){padding-inline:15px}
+.mpic-demo{display:grid;align-content:start;grid-template-columns:minmax(0,1fr);gap:18px;width:100%;max-width:360px;margin:auto}
+.mpic-controls{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.mpic-controls :is(button,select){max-width:100%;cursor:pointer;border:1px solid var(--mui-border);border-radius:8px;font:13px/20px var(--mui-font);padding:5px 10px;color:var(--mui-text);background:var(--mui-bg)}
+.mpic-controls :is(button,select):hover{background:var(--mui-surface-2)}

@@ -58,3 +58,7 @@ final result: passed
 ## D1 · PlanExploration
 
 英文 Thinking State 参考示例覆盖 3 种显示条件、20 段状态，共 1,620 对采样帧。统一时钟与合成条件后，记录的节点字段、SVG、动效参数和像素均相同。等待、恢复、重试、任务及问答通过独立功能测试核验。详见 [核验说明](./PLAN-EXPLORATION-QA.zh-CN.md) 和 [逐帧记录](./PLAN-EXPLORATION-FRAMES.csv)。
+
+## D2 · PlanInputContext
+
+规划依据默认折叠，按需显示原始目标、对话、附件和精修记录。以 Context Window 的前三组来源为对照，三种显示条件共 678 对采样帧零像素差异。数字滚动只核对更新前后，业务扩展另测。见 [核验说明](PLAN-INPUT-CONTEXT-QA.zh-CN.md) 和 [逐帧记录](PLAN-INPUT-CONTEXT-FRAMES.csv)。

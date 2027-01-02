@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**62 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**63 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -87,6 +87,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `PlanInputContext` | 按需查看原始目标、对话、附件和精修记录，标出截断内容。 |
 | `PlanExploration` | 展开规划记录与来源，查看任务、证据、问答及暂停后的实际用时。 |
 | `ThreadTranscript` | 完整对话记录，支持并行工具、流式回答、审批、上下文压缩与追加回执。 |
 | `AgentSteering` | 运行中追加指令，排到下一步或立即打断，跟踪指令读取状态。 |
@@ -179,6 +180,7 @@ export function Example({ runId }: { runId: string }) {
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
+- PlanInputContext 传 `context={plan.inputContext}`，以 `contextId={plan.id}` 隔离计划。默认折叠，空记录隐藏。独立使用 `parts` 可展示词元数，提供 `onRemoveItem` 后由宿主更新文件列表。
 - PlanExploration 传 `steps` 播放搜索与阅读过程，或传 `exploration` 和同 ID 的 `run` 显示真实进度。等待回答时计时冻结，恢复由宿主更新 `progress.pausedMs`。单独显示状态可使用 `PlanRunStatusBar`。
 - ThreadTranscript 接收完整轮次快照，每轮及轮内事件按 `seq`、`id` 排序。同 ID 采用最高 `revision`，同版本取最后一条。传 `threadId` 隔离会话。审批由宿主传 `request.onDecision` 和受控 `status`。
 - AgentSteering 将草稿绑定到唯一的执行与分配标识，只传入可用动作。`onQueue` 和 `onInterrupt` 返回 `accepted`、`rejected` 或 `unknown`。结果未知时用 `onRecover` 核对原回执，确认未送达才可复用原键重试。确认读取后，再把同一 ID 的指令移入 `steps[].notes`。

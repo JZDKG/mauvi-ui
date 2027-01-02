@@ -28,8 +28,8 @@ test("library filters, saves and restores the selection after browsing source", 
   await cards.getByRole("button", { name: "Remove from saved AIAnswer" }).click();
   await expect(page.locator(".lib-empty")).toBeVisible();
   await page.locator(".lib-empty button").click();
-  await page.getByRole("button", { name: "New 21" }).click();
-  await expect(cards).toHaveCount(21);
+  await page.getByRole("button", { name: "New 22" }).click();
+  await expect(cards).toHaveCount(22);
   await expect(cards.locator('a[href="#components/approval-card"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/question-wizard"]')).toHaveCount(1);
   await expect(cards.locator('a[href="#components/tool-call-card"]')).toHaveCount(1);

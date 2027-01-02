@@ -151,6 +151,7 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "plan-input-context"
   | "plan-exploration"
   | "thread-transcript"
   | "agent-steering"
@@ -593,7 +594,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "62 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "63 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -629,6 +630,7 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "plan-input-context", label: "Plan Inputs" },
         { id: "plan-exploration", label: "Plan Exploration" },
         { id: "thread-transcript", label: "Thread Transcript" },
         { id: "agent-steering", label: "Steering" },
@@ -690,7 +692,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "62 open-source components. Install what you need or copy the source.",
+    subtitle: "63 open-source components. Install what you need or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -1099,6 +1101,19 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-input-context": {
+      subtitle: "Plan inputs",
+      desc: "Review the original goal, included turns, attachments and refinements. Switch to Context sources to try removing a file.",
+      props: [
+        ["context", "PlanInputData", "Provide goal, threadContext, attachments and refinements. Empty records are hidden."],
+        ["contextId", "string", "Reset disclosures on plan changes."],
+        ["title / locale", "string / en | zh", "Header and interface language."],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "Controlled or initial expansion. Closed by default."],
+        ["onOpenAttachment", "(file, index) => void", "Open an attachment in the host. Only the name and summary are displayed."],
+        ["parts / onRemoveItem", "PlanInputPart[] / (partId, itemId) => void", "Use instead of context to group token counts. Pass a handler for removable files."],
+      ],
+      code: `<PlanInputContext contextId={plan.id} context={plan.inputContext} />`,
     },
     "plan-exploration": {
       subtitle: "Planning progress and elapsed time",
@@ -3726,7 +3741,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "62 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "63 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3762,6 +3777,7 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "plan-input-context", label: "规划依据" },
         { id: "plan-exploration", label: "规划探索" },
         { id: "thread-transcript", label: "对话记录" },
         { id: "agent-steering", label: "追加指令" },
@@ -3823,7 +3839,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "62 个开源组件，支持按需安装或复制源码。",
+    subtitle: "63 个开源组件，支持按需安装或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4232,6 +4248,19 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-input-context": {
+      subtitle: "规划依据",
+      desc: "展开原始目标、纳入的对话、附件摘要和精修记录。切换来源分组示例可试用文件移除。",
+      props: [
+        ["context", "PlanInputData", "传入 goal、threadContext、attachments、refinements。没有材料时隐藏。"],
+        ["contextId", "string", "使用计划 ID，在切换计划时重置各组开合状态。"],
+        ["title / locale", "string / en | zh", "标题和界面语言。"],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / (open) => void", "受控或初始展开，默认折叠。"],
+        ["onOpenAttachment", "(file, index) => void", "由宿主打开原始附件。组件只显示文件名与摘要。"],
+        ["parts / onRemoveItem", "PlanInputPart[] / (partId, itemId) => void", "与 context 二选一。以宿主提供的词元数分组。传回调才可移除。"],
+      ],
+      code: `<PlanInputContext contextId={plan.id} context={plan.inputContext} locale="zh" />`,
     },
     "plan-exploration": {
       subtitle: "规划探索与计时",

@@ -1062,6 +1062,24 @@
       ]
     },
     {
+      "name": "plan-input-context",
+      "type": "registry:ui",
+      "title": "PlanInputContext",
+      "description": "Review the original goal, included turns, attachments, truncation and refinements.",
+      "files": [
+        {
+          "path": "src/components/PlanInputContext.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanInputContext.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
       "name": "plan-workbench",
       "type": "registry:ui",
       "title": "PlanWorkbench",
