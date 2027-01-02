@@ -281,7 +281,7 @@ function Review({ plan, busy, onAction, locale, className, executorLabel = Strin
     <>
       <ComponentStyles name="plan-changes" css={reviewCss} />
       <details
-        className={["mpcr", className].filter(Boolean).join(" ")}
+        className={["mpcr mui-anim", className].filter(Boolean).join(" ")}
         ref={panel}
         open={initiallyOpen.current}
       >

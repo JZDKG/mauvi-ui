@@ -204,7 +204,7 @@ export function ActualChart({
     <>
       <ComponentStyles name="plan-actual" css={chartCss} />
       <div
-        className={["mpch", className].filter(Boolean).join(" ")}
+        className={["mpch mui-anim", className].filter(Boolean).join(" ")}
         style={vars({ "--mpch-range": range, "--mpch-rows": steps.length })}
       >
         <header className="mpch__head">
