@@ -573,6 +573,8 @@ export interface ShowcaseMessages {
   footer: {
     license: string;
     note: string;
+    visitors: string;
+    privacy: string;
   };
 }
 
@@ -2530,6 +2532,8 @@ const en: ShowcaseMessages = {
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
     note: "The agent views and prompt editor reference Affect UI’s public demos.",
+    visitors: "visits",
+    privacy: "Anonymous count only, no personal data collected.",
   },
 };
 
@@ -5461,6 +5465,8 @@ const zh: ShowcaseMessages = {
   footer: {
     license: "Mauvi UI · MIT License · © 2026 JZDKG",
     note: "Agent 视图和输入框参考了 Affect UI 的公开演示。",
+    visitors: "次访问",
+    privacy: "仅匿名计数，不收集个人信息。",
   },
 };
 
