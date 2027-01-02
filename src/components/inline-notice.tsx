@@ -98,7 +98,7 @@ const css = `
  --notice-color:#0060e2;
  display:flex;align-items:center;justify-content:space-between;gap:10px;
  box-sizing:border-box;min-width:0;width:100%;border-radius:10px;
- padding:12px 14px;font:400 13px/20px var(--mui-font);
+ padding:12px 14px;font:var(--mui-weight-regular) 13px/20px var(--mui-font);
  background:color-mix(in srgb,var(--notice-color) 4%,var(--mui-panel));
  box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--notice-color) 14%,transparent);
  color:var(--mui-muted);container-type:inline-size;
@@ -106,17 +106,17 @@ const css = `
 .mui-inline[data-tone=error]{--notice-color:#e04840}
 .mui-inline[data-tone=success]{--notice-color:#168861}
 .mui-inline-copy{min-width:0;overflow-wrap:anywhere}
-.mui-inline-copy strong{color:var(--mui-text);display:block;font-weight:500}
+.mui-inline-copy strong{color:var(--mui-text);display:block;font-weight:var(--mui-weight-medium)}
 .mui-inline-copy strong:before{content:"";display:inline-block;vertical-align:2px;width:6px;height:6px;border-radius:50%;margin-inline-end:7px;background:var(--notice-color)}
 .mui-inline>button{
- color:var(--mui-text);background:var(--mui-panel);font:500 12px/18px var(--mui-font);
+ color:var(--mui-text);background:var(--mui-panel);font:var(--mui-weight-medium) 12px/18px var(--mui-font);
  border:0;box-shadow:0 0 0 .5px var(--mui-border),0 1px 2px rgba(0,0,0,.06);
  padding:4px 9px;border-radius:6px;flex:none;cursor:pointer;
- transition:box-shadow 140ms ease, transform 160ms cubic-bezier(.22,1,.36,1)
+ transition:box-shadow 140ms ease, transform 160ms var(--mui-ease-out)
 }
 .mui-inline>button:hover{box-shadow:0 0 0 .5px var(--mui-border-strong),0 1px 3px rgba(0,0,0,.1)}
 .mui-inline>button:active{transform:scale(.97)}
-.mui-inline>button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-inline>button:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-inline>button[aria-disabled=true]{color:var(--mui-muted);cursor:progress}
 @media(prefers-reduced-motion:reduce){.mui-inline>button{transition:none}}
 `;

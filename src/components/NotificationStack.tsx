@@ -351,8 +351,8 @@ const css = `
 }
 .mui-ns-card.depth-1{box-shadow:0 2px 4px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
 .mui-ns-card.depth-2{box-shadow:0 2px 4px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.08)}
-[data-theme="dark"] .mui-ns-card.depth-1{box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.36)}
-[data-theme="dark"] .mui-ns-card.depth-2{box-shadow:0 2px 4px rgba(0,0,0,.45),0 12px 32px rgba(0,0,0,.42)}
+:is(.dark,[data-theme="dark"]) .mui-ns-card.depth-1{box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.36)}
+:is(.dark,[data-theme="dark"]) .mui-ns-card.depth-2{box-shadow:0 2px 4px rgba(0,0,0,.45),0 12px 32px rgba(0,0,0,.42)}
 .mui-ns-deco{position:absolute;top:0;right:0;color:var(--mui-border);opacity:.6;pointer-events:none}
 .mui-ns-meta{
   position:relative;
@@ -370,14 +370,14 @@ const css = `
   background:var(--mui-surface-2);
   color:var(--mui-muted);
   font-size:11.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.06em;
   text-transform:uppercase;
 }
 .mui-ns-dot{width:6px;height:6px;border-radius:50%;flex:none}
 .mui-ns-count{
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-faint);
   font-variant-numeric:tabular-nums;
 }
@@ -385,7 +385,7 @@ const css = `
   position:relative;
   margin:10px 0 0;
   font-size:15px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   line-height:1.4;
   padding-right:26px;
   overflow-wrap:anywhere;
@@ -417,12 +417,12 @@ const css = `
   cursor:pointer;
   font:inherit;
   font-size:13px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ns-action:hover{background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
 .mui-ns-action:active{transform:scale(.97)}
-.mui-ns-action:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ns-action:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ns-close{
   position:absolute;
   top:9px;
@@ -440,7 +440,7 @@ const css = `
 }
 .mui-ns-close:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ns-close:active{transform:scale(.97)}
-.mui-ns-close:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ns-close:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ns-progress{
   position:absolute;
   left:0;
@@ -467,7 +467,7 @@ const css = `
   font:13.5px/1.5 var(--mui-font);
   outline:none;
 }
-.mui-ns-empty:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ns-empty:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ns-empty-check{
   display:grid;
   place-items:center;

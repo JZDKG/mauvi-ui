@@ -331,7 +331,7 @@ const css = `
 @media (pointer:coarse),(max-width:600px){.mui-ma-btn{min-width:32px;min-height:32px}}
 .mui-ma-btn:hover{color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-btn:active{transform:scale(.97)}
-.mui-ma-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ma-btn:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ma-btn[aria-disabled="true"]{cursor:default;opacity:.6}
 .mui-ma-btn[aria-disabled="true"]:hover{color:var(--mui-icon);background:none}
 .mui-ma-btn[aria-disabled="true"]:active{transform:none}
@@ -350,7 +350,7 @@ const css = `
 .mui-ma-ver button{display:grid;place-items:center;min-width:24px;min-height:24px;padding:2px;border:0;background:none;color:var(--mui-icon);cursor:pointer;border-radius:6px;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-ver button:hover:not(:disabled){color:var(--mui-text);background:var(--mui-surface-2)}
 .mui-ma-ver button:active:not(:disabled){transform:scale(.97)}
-.mui-ma-ver button:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-ma-ver button:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-ma-ver button:disabled{opacity:.3;cursor:default}
 .mui-ma-chips{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--mui-dur-base) var(--mui-ease-out),opacity var(--mui-dur-base) var(--mui-ease-out)}
 .mui-ma-chips.open{grid-template-rows:1fr;opacity:1}
@@ -358,14 +358,14 @@ const css = `
 .mui-ma-chips.open .mui-ma-chips-inner{padding:4px 0 10px}
 .mui-ma-chip{height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--mui-border);background:var(--mui-bg);color:var(--mui-muted);cursor:pointer;font:inherit;font-size:12.5px;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-chip:hover{color:var(--mui-text);border-color:var(--mui-border-strong);background:var(--mui-surface)}
-.mui-ma-chip:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px}
+.mui-ma-chip:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px}
 .mui-ma-chip:active{transform:scale(.97)}
-.mui-ma-chip.on{background:var(--mui-surface-2);color:var(--mui-text);border-color:var(--mui-border-strong);font-weight:600}
-.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
+.mui-ma-chip.on{background:var(--mui-surface-2);color:var(--mui-text);border-color:var(--mui-border-strong);font-weight:var(--mui-weight-medium)}
+.mui-ma-send{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--mui-primary);background:var(--mui-primary);color:var(--mui-primary-text);cursor:pointer;font:inherit;font-size:12.5px;font-weight:var(--mui-weight-medium);transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-ma-send:hover{opacity:.88}
 .mui-ma-send:active{transform:scale(.97)}
-.mui-ma-send:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
-.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:600;animation:mui-ma-in var(--mui-dur-base) var(--mui-ease-out) both}
+.mui-ma-send:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
+.mui-ma-sent{display:inline-flex;align-items:center;gap:5px;color:var(--mui-green-text);font-size:12.5px;font-weight:var(--mui-weight-medium);animation:mui-ma-in var(--mui-dur-base) var(--mui-ease-out) both}
 @keyframes mui-ma-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
   .mui-ma-spin,.mui-ma-sent{animation:none}

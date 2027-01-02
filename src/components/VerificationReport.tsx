@@ -352,11 +352,11 @@ const css = `
 .mui-vr-ring-seg.passed{stroke:var(--mui-green)}
 .mui-vr-ring-seg.failed{stroke:var(--mui-red)}
 .mui-vr-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
-.mui-vr-ring-center strong{font:650 14px/1.1 var(--mui-font);font-variant-numeric:tabular-nums}
+.mui-vr-ring-center strong{font:var(--mui-weight-strong) 14px/1.1 var(--mui-font);font-variant-numeric:tabular-nums}
 .mui-vr-sum{flex:1 1 160px;min-width:0}
-.mui-vr-title{margin:0 0 4px;font:650 14px/1.3 var(--mui-font)}
+.mui-vr-title{margin:0 0 4px;font:var(--mui-weight-strong) 14px/1.3 var(--mui-font)}
 .mui-vr-counts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mui-muted)}
-.mui-vr-count b{font-variant-numeric:tabular-nums;font-weight:650}
+.mui-vr-count b{font-variant-numeric:tabular-nums;font-weight:var(--mui-weight-strong)}
 .mui-vr-count.passed b{color:var(--mui-green-text)}
 .mui-vr-count.failed b{color:var(--mui-red)}
 .mui-vr-count.unverified b{color:var(--mui-text)}
@@ -364,7 +364,7 @@ const css = `
 .mui-vr-btn{
   display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 11px;
   border:1px solid var(--mui-border);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);
-  font:550 12px/1 var(--mui-font);cursor:pointer;
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-vr-btn:hover:not(:disabled){background:var(--mui-surface-2);border-color:var(--mui-border-strong)}
@@ -373,7 +373,7 @@ const css = `
 .mui-vr-btn.primary{background:var(--mui-primary);border-color:var(--mui-primary);color:var(--mui-primary-text)}
 .mui-vr-btn.primary:hover:not(:disabled){background:var(--mui-primary);opacity:.88}
 .mui-vr-btn .spin{animation:mui-vr-spin .9s linear infinite}
-.mui-vr-btn:focus-visible,.mui-vr-rowbtn:focus-visible,.mui-vr-shot:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-vr-btn:focus-visible,.mui-vr-rowbtn:focus-visible,.mui-vr-shot:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 @keyframes mui-vr-spin{to{transform:rotate(360deg)}}
 
 .mui-vr-empty{margin:0;padding:28px 16px;text-align:center;color:var(--mui-muted)}
@@ -394,11 +394,11 @@ button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
 .mui-vr-icon.running{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-vr-dash{width:8px;height:2px;border-radius:1px;background:currentColor}
 .mui-vr-spin{width:11px;height:11px;border-radius:50%;border:2px solid color-mix(in srgb,var(--mui-blue) 28%,transparent);border-top-color:var(--mui-blue);animation:mui-vr-spin .8s linear infinite}
-.mui-vr-name{flex:1;min-width:0;font-weight:520;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mui-vr-chip{flex:none;padding:1px 8px;border-radius:999px;background:var(--mui-surface-2);color:var(--mui-muted);font:550 11px/18px var(--mui-font)}
+.mui-vr-name{flex:1;min-width:0;font-weight:var(--mui-weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mui-vr-chip{flex:none;padding:1px 8px;border-radius:999px;background:var(--mui-surface-2);color:var(--mui-muted);font:var(--mui-weight-medium) 11px/18px var(--mui-font)}
 .mui-vr-chip.failed{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-vr-thumb{flex:none;width:36px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--mui-border);background:var(--mui-surface-2)}
-.mui-vr-pill{flex:none;padding:1px 9px;border-radius:999px;font:550 11px/18px var(--mui-font)}
+.mui-vr-pill{flex:none;padding:1px 9px;border-radius:999px;font:var(--mui-weight-medium) 11px/18px var(--mui-font)}
 .mui-vr-pill.passed{background:var(--mui-green-soft);color:var(--mui-green-text)}
 .mui-vr-pill.failed{background:var(--mui-red-soft);color:var(--mui-red)}
 .mui-vr-pill.unverified{background:var(--mui-surface-2);color:var(--mui-muted)}
@@ -407,7 +407,7 @@ button.mui-vr-rowbtn:hover{background:var(--mui-surface)}
 .mui-vr-chev.open{transform:rotate(180deg)}
 .mui-vr-panel-wrap{overflow:hidden}
 .mui-vr-panel{display:grid;gap:10px;margin:2px 10px 8px 39px;padding:10px 12px;border:1px solid var(--mui-border);border-radius:10px;background:var(--mui-surface)}
-.mui-vr-micro{margin-bottom:4px;font:600 12px/1.2 var(--mui-font);letter-spacing:.05em;text-transform:uppercase;color:var(--mui-faint)}
+.mui-vr-micro{margin-bottom:4px;font:var(--mui-weight-medium) 12px/1.2 var(--mui-font);letter-spacing:.05em;text-transform:uppercase;color:var(--mui-faint)}
 .mui-vr-detail{margin:0;font:12px/1.55 var(--mui-mono);white-space:pre-wrap;word-break:break-word;color:var(--mui-text)}
 .mui-vr-row.failed .mui-vr-detail{color:var(--mui-red)}
 .mui-vr-shot{display:inline-flex;flex-direction:column;gap:4px;max-width:260px;color:var(--mui-muted);font-size:11.5px;text-decoration:none}

@@ -319,30 +319,29 @@ const ArrowIcon = () => (
 const css = /* css */ `
 /* Colors and motion as variables – override them on .mui-nsc */
 .mui-nsc {
-  --mui-nsc-card: var(--aui-surface, #ffffff);
-  --mui-nsc-strong: var(--aui-ink, #000000);
-  --mui-nsc-ink: var(--aui-ink, rgba(0, 0, 0, 0.88));
-  --mui-nsc-text: var(--aui-muted, rgba(0, 0, 0, 0.61));
-  --mui-nsc-icon: var(--aui-muted, rgba(0, 0, 0, 0.447));
-  --mui-nsc-line: var(--aui-border, rgba(0, 0, 0, 0.06));
-  --mui-nsc-wash: var(--aui-subtle, rgba(0, 0, 0, 0.03));
-  --mui-nsc-fill: var(--aui-subtle, rgba(0, 0, 0, 0.06));
-  --mui-nsc-art: rgba(0, 0, 0, 0.07);
-  --mui-nsc-accent: rgba(0, 96, 226, 0.765);
+  --mui-nsc-card:var(--mui-panel);
+  --mui-nsc-strong:var(--mui-strong);
+  --mui-nsc-ink:var(--mui-text);
+  --mui-nsc-text:var(--mui-muted);
+  --mui-nsc-icon:var(--mui-icon);
+  --mui-nsc-wash:var(--mui-wash);
+  --mui-nsc-fill:var(--mui-fill);
+  --mui-nsc-art:var(--mui-fill);
+  --mui-nsc-accent:var(--mui-accent);
   --mui-nsc-accent-bg: rgba(0, 96, 226, 0.05);
-  --mui-nsc-focus: var(--aui-focus, rgba(0, 96, 226, 0.7));
+  --mui-nsc-focus:var(--mui-focus);
   /* Strokes are shadows: a 0.5px hairline plus a soft lift */
-  --mui-nsc-shadow: 0 0 0 0.5px var(--aui-border, rgba(0, 0, 0, 0.06)), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --mui-nsc-shadow-hover: 0 0 0 0.5px var(--aui-border-strong, rgba(0, 0, 0, 0.1)), 0 1px 1px -1px rgba(0, 0, 0, 0.12), 0 1px 3px 0 rgba(0, 0, 0, 0.07);
-  --mui-nsc-ease: var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --mui-nsc-shadow:var(--mui-shadow-card);
+  --mui-nsc-shadow-hover: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 1px 1px -1px rgba(0, 0, 0, 0.12), 0 1px 3px 0 rgba(0, 0, 0, 0.07);
+  --mui-nsc-ease:var(--mui-ease-out);
   position: relative;
   box-sizing: border-box;
   container-type: inline-size;
   width: 100%;
   max-width: 380px;
-  font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--mui-font);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--mui-weight-regular);
   line-height: 20px;
   color: var(--mui-nsc-ink);
   text-align: left;
@@ -362,9 +361,9 @@ const css = /* css */ `
   left: 0;
   right: 0;
   overflow: hidden;
-  border-radius: var(--aui-radius-lg, 10px);
+  border-radius: 10px;
   background: var(--mui-nsc-card);
-  box-shadow: var(--aui-shadow-card, var(--mui-nsc-shadow));
+  box-shadow: var(--mui-nsc-shadow);
   transform-origin: 50% 100%;
   transition:
     transform 460ms var(--mui-nsc-ease),
@@ -411,10 +410,10 @@ const css = /* css */ `
 /* Tiny label: tinted fill, 10px uppercase */
 .mui-nsc__badge {
   padding: 2px 6px;
-  border-radius: var(--aui-radius-sm, 5px);
+  border-radius: 5px;
   background: var(--mui-nsc-fill);
   font-size: 10px;
-  font-weight: 500;
+  font-weight: var(--mui-weight-medium);
   line-height: 16px;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -431,7 +430,7 @@ const css = /* css */ `
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: calc(var(--aui-radius-sm, 5px) + 1px);
+  border-radius: calc(5px + 1px);
   transition: background-color 140ms ease, color 140ms ease;
 }
 :where(.mui-nsc) .mui-nsc__close { color: var(--mui-nsc-icon); }
@@ -440,7 +439,7 @@ const css = /* css */ `
   margin: 0;
   padding-right: 4px;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: var(--mui-weight-medium);
   line-height: 24px;
   color: var(--mui-nsc-strong);
   text-align: start;
@@ -467,11 +466,11 @@ const css = /* css */ `
   max-width: 100%;
   margin-top: 12px;
   padding: 4px 10px;
-  border-radius: calc(var(--aui-radius, 7px) - 1px);
+  border-radius: calc(7px - 1px);
   text-align: start;
   overflow-wrap: anywhere;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--mui-weight-medium);
   line-height: 20px;
   text-decoration: none;
   transition: background-color 140ms ease, box-shadow 140ms ease, transform 160ms var(--mui-nsc-ease);
@@ -500,20 +499,8 @@ const css = /* css */ `
 
 /* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
 :where(.dark, [data-theme="dark"]) .mui-nsc {
-  --mui-nsc-card: var(--aui-surface, #1c1c1e);
-  --mui-nsc-strong: var(--aui-ink, #ffffff);
-  --mui-nsc-ink: var(--aui-ink, rgba(255, 255, 255, 0.9));
-  --mui-nsc-text: var(--aui-muted, rgba(255, 255, 255, 0.62));
-  --mui-nsc-icon: var(--aui-muted, rgba(255, 255, 255, 0.46));
-  --mui-nsc-line: var(--aui-border, rgba(255, 255, 255, 0.08));
-  --mui-nsc-wash: var(--aui-subtle, rgba(255, 255, 255, 0.04));
-  --mui-nsc-fill: var(--aui-subtle, rgba(255, 255, 255, 0.08));
-  --mui-nsc-art: rgba(255, 255, 255, 0.07);
-  --mui-nsc-accent: var(--aui-blue, #4fb0fe);
   --mui-nsc-accent-bg: rgba(77, 141, 255, 0.1);
-  --mui-nsc-focus: var(--aui-focus, rgba(77, 141, 255, 0.8));
-  --mui-nsc-shadow: 0 0 0 0.5px var(--aui-border, rgba(255, 255, 255, 0.1)), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --mui-nsc-shadow-hover: 0 0 0 0.5px var(--aui-border-strong, rgba(255, 255, 255, 0.16)), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --mui-nsc-shadow-hover: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
 }
 :where(.dark, [data-theme="dark"]) .mui-nsc .mui-nsc__btn { background: rgba(255, 255, 255, 0.04); }
 `;

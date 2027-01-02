@@ -355,24 +355,23 @@ export const MarkdownMessage = memo(function MarkdownMessage(props: MarkdownMess
   );
 });
 const css = `
-.mmm{--mmm-strong:#000;--mmm-faint:rgba(0,0,0,.27);min-width:0;width:100%;font:400 13px/20px Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:rgba(0,0,0,.88);overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
-:where(.dark,[data-theme=dark]) .mmm{--mmm-strong:white;--mmm-faint:rgba(255,255,255,.3);color:rgba(255,255,255,.9)}
+.mmm{--mmm-strong:var(--mui-strong);--mmm-faint:var(--mui-placeholder);min-width:0;width:100%;font:var(--mui-weight-regular) 13px/20px var(--mui-font);color:var(--mui-text);overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
 .mmm[data-variant=document]{font-size:15px;line-height:24px}
 .mmm p:not(.mtb-empty){margin:0 0 8px}
 .mmm :is(ul,ol){margin:0 0 8px;padding:0 0 0 18px}
 .mmm li{margin:0 0 4px;padding-left:2px}
 .mmm li::marker{color:var(--mmm-faint)}
-.mmm :is(.mmm-word[data-bold],strong){color:var(--mmm-strong);font-weight:500}
-.mmm :is(h1,h2,h3,h4,h5,h6):not(.mtb-title){font-size:1.14em;font-weight:500;line-height:1.5;margin:16px 0 8px}
+.mmm :is(.mmm-word[data-bold],strong){color:var(--mmm-strong);font-weight:var(--mui-weight-medium)}
+.mmm :is(h1,h2,h3,h4,h5,h6):not(.mtb-title){font-size:1.14em;font-weight:var(--mui-weight-medium);line-height:1.5;margin:16px 0 8px}
 .mmm blockquote{margin:8px 0;padding-left:12px;border-inline-start:2px solid var(--mmm-faint)}
 .mmm hr{border:0;border-top:1px solid var(--mmm-faint);margin:16px 0}
 .mmm :is(.mtb,.mmc){margin-block:12px}
 .mmm>:first-child{margin-top:0!important}
 .mmm>:last-child{margin-bottom:0!important}
-.mmm-inline{padding:1px 4px;border-radius:4px;background:color-mix(in srgb,currentColor 6%,transparent);font: .93em/1.45 ui-monospace,monospace}
+.mmm-inline{padding:1px 4px;border-radius:4px;background:color-mix(in srgb,currentColor 6%,transparent);font: .93em/1.45 var(--mui-mono)}
 .mmm-link{border:none;background:none;cursor:pointer;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--mmm-faint)}
 .mmm-link:hover{text-decoration-color:currentColor}
-.mmm-word{animation:mmm-word 420ms cubic-bezier(.22,1,.36,1) both}
+.mmm-word{animation:mmm-word 420ms var(--mui-ease-out) both}
 @keyframes mmm-word{0%{opacity:0;filter:blur(3px)}100%{opacity:1;filter:none}}
 @media(prefers-reduced-motion:reduce){.mmm-word{animation:none}}
 `;
