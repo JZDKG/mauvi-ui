@@ -1,6 +1,6 @@
 # Mauvi UI
 
-> 65 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` or a `dark` class on any ancestor. Restyle through the `--mui-*` variables in shared.ts. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
+> 66 open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked `@dependency motion` in the file header); simple transitions are hand-written CSS. Dark mode via `data-theme="dark"` or a `dark` class on any ancestor. Restyle through the `--mui-*` variables in shared.ts. Use the `labels` prop where available. The interactive agent views and prompt editor accept `locale="en"` or `locale="zh"`.
 
 ## Install
 
@@ -71,6 +71,7 @@ Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/m
 - [MessageActions](https://jzdkg.github.io/mauvi-ui/r/message-actions.json): Bare icon action bar with tooltips, feedback chips, version switching
 - [ModelPicker](https://jzdkg.github.io/mauvi-ui/r/model-picker.json): Model comparison, thinking and web search, grouped catalog and per-model effort support
 - [NotificationStack](https://jzdkg.github.io/mauvi-ui/r/notification-stack.json): Layered cards, inline status and retry notices for stale data
+- [PlanChanges](https://jzdkg.github.io/mauvi-ui/r/plan-changes.json): Compare planned and actual timing, costs and dependencies, then review changes and handoffs.
 - [PlanDockTray](https://jzdkg.github.io/mauvi-ui/r/plan-dock-tray.json): Dock plan progress above a composer, pause dispatch or open a background task.
 - [PlanDraftEditor](https://jzdkg.github.io/mauvi-ui/r/plan-draft-editor.json): Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes.
 - [PlanExploration](https://jzdkg.github.io/mauvi-ui/r/plan-exploration.json): Inspect planning steps, sources, evidence, answers and active time.

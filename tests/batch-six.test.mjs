@@ -24,7 +24,7 @@ test("batch six exports render in ESM and CommonJS, sharing styles across instan
     ])));
     assert.equal(html.match(/--mui-bg:#ffffff/g)?.length, 1);
     for (const name of Object.keys(samples)) {
-      assert.equal(html.split("mauvi-ui/0.2.0/" + name).length, 2, name);
+      assert.equal(html.split("mauvi-ui/0.2.1/" + name).length, 2, name);
     }
   }
 });

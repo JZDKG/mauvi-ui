@@ -1054,6 +1054,29 @@
       ]
     },
     {
+      "name": "plan-changes",
+      "type": "registry:ui",
+      "title": "PlanChanges",
+      "description": "Compare planned and actual timing, costs and dependencies, then review changes and handoffs.",
+      "files": [
+        {
+          "path": "src/components/PlanChanges.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanChanges.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/plan-actual.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-actual.tsx"
+        }
+      ]
+    },
+    {
       "name": "plan-dock-tray",
       "type": "registry:ui",
       "title": "PlanDockTray",

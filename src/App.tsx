@@ -16,6 +16,7 @@ import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 import { VisitorCount } from "./VisitorCount";
 
+const ChangesDemo = lazy(() => import("./ChangesDemo"));
 const DockDemo = lazy(() => import("./DockDemo"));
 const DraftDemo = lazy(() => import("./DraftDemo"));
 const InputContextDemo = lazy(() => import("./InputContextDemo"));
@@ -793,6 +794,9 @@ function Demos() {
         </Section>
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="plan-changes" name="PlanChanges" width={756}>
+          <ChangesDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
         <Section id="plan-dock-tray" name="PlanDockTray" width={520}>
           <DockDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />

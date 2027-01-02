@@ -151,6 +151,7 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "plan-changes"
   | "plan-dock-tray"
   | "plan-draft-editor"
   | "plan-input-context"
@@ -596,7 +597,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "65 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "66 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -632,6 +633,7 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "plan-changes", label: "Plan Changes" },
         { id: "plan-dock-tray", label: "Plan Dock" },
         { id: "plan-draft-editor", label: "Plan Draft" },
         { id: "plan-input-context", label: "Plan Inputs" },
@@ -696,7 +698,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "65 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "66 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -1106,6 +1108,20 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-changes": {
+      subtitle: "Plan vs actual, changes and handoffs",
+      desc: "Hover or tab through steps to inspect dependencies and cost. Switch to changes and handoffs to review edits, reassign work or defer a change.",
+      props: [
+        ["mode", "actual | review", "Use actual for the run timeline. Defaults to review for decisions."],
+        ["steps / now", "ActualStep[] / number", "Pass id, title, plan, deps, start, end and cost in dependency order. Times use milliseconds."],
+        ["task / budget", "string / number", "Task and spending limit. Use formatTime and formatCost for custom labels."],
+        ["plan", "ChangeReviewProps['plan']", "Snapshot containing id, items, changes and handoffs. Hidden when empty."],
+        ["onAction", "(request: PlanDecision, signal: AbortSignal) => void | Promise<void>", "Handle each kind separately. Check versions and supply the next snapshot. Omit for read-only use."],
+        ["busy / locale", "boolean / en | zh", "Disable all decisions or set the language."],
+      ],
+      code: `<PlanChanges mode="actual" steps={steps} now={now} task="Ship the pricing page" />
+<PlanChanges plan={plan} onAction={decide} />`,
     },
     "plan-dock-tray": {
       subtitle: "Plan progress above the composer",
@@ -3780,7 +3796,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "65 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "66 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3816,6 +3832,7 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "plan-changes", label: "计划变更" },
         { id: "plan-dock-tray", label: "计划进度托盘" },
         { id: "plan-draft-editor", label: "计划草稿" },
         { id: "plan-input-context", label: "规划依据" },
@@ -3880,7 +3897,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "65 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "66 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4290,6 +4307,20 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-changes": {
+      subtitle: "计划变更与交接",
+      desc: "悬停或用 Tab 查看依赖与费用。切换到变更与交接，核对修改前后的任务要求，确认改派或将变更排入下版。",
+      props: [
+        ["mode", "actual | review", "传 actual 对照计划与实际进度。默认 review 审阅变更和交接。"],
+        ["steps / now", "ActualStep[] / number", "按依赖顺序传 id、title、plan、deps、start、end、cost。时间单位为毫秒。"],
+        ["task / budget", "string / number", "任务名称与预算。可用 formatTime 和 formatCost 自定义格式。"],
+        ["plan", "ChangeReviewProps['plan']", "包含 id、items、changes 和 handoffs 的快照。没有记录时隐藏。"],
+        ["onAction", "(request: PlanDecision, signal: AbortSignal) => void | Promise<void>", "按 kind 区分变更和交接。宿主校验版本，回传新快照。省略回调时只读。"],
+        ["busy / locale", "boolean / en | zh", "暂停所有操作，或切换界面语言。"],
+      ],
+      code: `<PlanChanges mode="actual" steps={steps} now={now} task="Ship the pricing page" />
+<PlanChanges plan={plan} onAction={decide} />`,
     },
     "plan-dock-tray": {
       subtitle: "计划进度托盘",

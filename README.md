@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**65 open-source React components for AI agent interfaces.**
+**66 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -93,6 +93,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `PlanChanges` | Compare planned and actual timing, costs and dependencies, then review changes and handoffs. |
 | `PlanDockTray` | Dock plan progress above a composer, pause dispatch or open a background task. |
 | `PlanDraftEditor` | Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes. |
 | `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
@@ -177,6 +178,7 @@ Dark mode:
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
 - AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- PlanChanges takes `mode="actual"`, `steps` and `now` in milliseconds for the timeline. Use `plan` and `onAction` for decisions. The host checks change versions and supplies updated snapshots.
 - PlanDockTray takes a plan snapshot and optional tickets. Use `onOpenPlanPanel` to select a task. Pause affects future dispatch only. Pass `mode="tasks"` and `tasks` for a background task popover.
 - PlanDraftEditor accepts `steps` with `onChange` or `defaultSteps`. For versioned editing pass the latest `draft` snapshot. The host validates versions and persists changes. `onSave` returns the version used by `onConfirm`. Refinements require explicit approval.
 - PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.

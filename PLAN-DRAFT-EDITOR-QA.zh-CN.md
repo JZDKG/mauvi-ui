@@ -43,4 +43,6 @@
 
 ## 回归结果
 
-D3 的 9 项 Playwright 测试全部通过。组件库 64 个示例通过明暗主题自动化 WCAG 检查以及两种动效偏好的服务端渲染水合测试。另在独立项目通过本地 shadcn 安装、TypeScript、Vite 构建和两种模式的交互检查。离线验收页解码后的 1,986 帧均通过原始 RGBA 校验。此次为本地开发，未发布或接入应用。
+D3 的 9 项 Playwright 测试全部通过。组件库 64 个示例通过明暗主题自动化 WCAG 检查以及两种动效偏好的服务端渲染水合测试。另在独立项目通过本地 shadcn 安装、TypeScript、Vite 构建和两种模式的交互检查。离线验收页解码后的 1,986 帧均通过原始 RGBA 校验。
+
+[本阶段在线演示](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/plan-draft-editor) · [安装清单](https://jzdkg.github.io/mauvi-ui/r/plan-draft-editor.json)
