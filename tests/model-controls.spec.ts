@@ -156,6 +156,7 @@ test("gallery survives switching from reference to business examples at narrow w
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("http://127.0.0.1:4173/?lang=en#components/model-picker");
   await expect(page.getByRole("option", { name: /Opus/ })).toBeVisible();
+  await expect(page.locator(".mdp-demo__composer")).toHaveCSS("width", "326px");
   await page.locator(".b5-controls select").selectOption("catalog");
   await page.locator(".mc .mmp__trigger").click();
   await page.locator("[data-view=models]").click();

@@ -45,11 +45,12 @@ const send = (
     ></path>
   </svg>
 );
-const previewCSS = `.mdp-demo { grid-template-columns: min(360px, 100%); place-content: start center; width: 100%; height: 470px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: grid; }
+const previewCSS = `.mdp-demo { grid-template-columns: min(360px, 100%, 100vw - 64px); color: #0a0a0a; font-size: 13px; line-height: 18.571px; place-content: start center; width: 100%; height: 470px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: grid; }
 .mdp-demo__composer { background: rgb(255, 255, 255); border-radius: 18px; padding: 12px 10px 8px; box-shadow: rgb(236, 236, 236) 0px 0px 0px 1px, rgba(0, 0, 0, 0.04) 0px 1px 2px; }
 .mdp-demo__text { color: rgb(143, 143, 143); padding: 0px 6px 14px; font-size: 13.5px; line-height: 20px; }
 .mdp-demo__bar { justify-content: space-between; align-items: center; gap: 8px; display: flex; }
 .mdp-demo__send { color: rgb(255, 255, 255); background: rgb(23, 23, 23); border-radius: 50%; place-items: center; width: 30px; height: 30px; display: grid; }
+:where(.dark, [data-theme="dark"]) .mdp-demo { color: #ededed; }
 :where(.dark, [data-theme="dark"]) .mdp-demo__composer { background: rgb(25, 25, 27); box-shadow: rgb(42, 42, 46) 0px 0px 0px 1px; }
 :where(.dark, [data-theme="dark"]) .mdp-demo__send { color: rgb(23, 23, 23); background: rgb(237, 237, 237); }
 .mdp-demo--clean .mdp-demo__composer { border-radius: 10px; padding: 14px 10px 10px; box-shadow: rgba(0, 0, 0, 0.06) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 1px 1px -1px, rgba(0, 0, 0, 0.05) 0px 1px 2px; }
