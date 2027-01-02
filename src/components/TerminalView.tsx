@@ -45,7 +45,7 @@ export interface TerminalViewProps {
   /** lines 的别名，二选一 */
   script?: TerminalLine[];
   autoPlay?: boolean;
-  /** The run is shown as interrupted only after a receipt: return true or a promise. */
+  /** The run is shown as interrupted only after a receipt: return true or a promise. Without it, Stop ends the local playback. */
   onStop?: () => unknown;
   labels?: TerminalViewLabels;
 }

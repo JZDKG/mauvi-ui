@@ -404,8 +404,9 @@ export const actions: Action[] = [
   { on: "AIAnswer.onRegenerate", props: { text: "Hi" }, send: button("Regenerate") },
   {
     on: "AIAnswer.onStop",
-    props: { text: "A long answer that keeps growing", streaming: true },
+    props: { text: "word ".repeat(2000), streaming: true },
     send: button(/stop/i),
+    act: (stop) => stop.press("Enter"), // the growing text keeps pushing the button down
     claim: text("Stopped"),
     motion: true,
     optimistic: true,
@@ -473,6 +474,7 @@ export const actions: Action[] = [
   },
   {
     on: "TerminalView.onStop",
+    alone: true, // without a host it is a local playback, which can simply stop
     props: { lines: [{ type: "command", text: "sleep ".repeat(400) }], autoPlay: true },
     motion: true,
     send: button("Stop"),

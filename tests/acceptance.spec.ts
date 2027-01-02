@@ -43,8 +43,6 @@ const requests = async (page: Page, action: Action) =>
 
 for (const action of actions) {
   test(action.on, async ({ page }) => {
-    // A control that cannot be pressed should fail at once, not use up the whole test.
-    page.setDefaultTimeout(3000);
     const problems: string[] = [];
     page.on("pageerror", (e) => problems.push(String(e)));
     page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
@@ -57,6 +55,8 @@ for (const action of actions) {
     });
     if (!action.motion) await page.emulateMedia({ reducedMotion: "reduce" });
     await fixture(page);
+    // A control that cannot be pressed should fail at once, not use up the whole test.
+    page.setDefaultTimeout(3000);
     const soft = expect.configure({ soft: true, timeout: 1500 });
     const claim = action.claim?.(page);
     let idle = 0;
@@ -121,9 +121,16 @@ for (const action of actions) {
           },
           [action.on.split(".")[0], action.props] as const,
         );
+        // Some controls appear only after the first render, so let the page settle before reading it.
+        const settle = async () => {
+          await expect(page.locator("main > :not(style)").first()).toBeAttached();
+          await page.clock.runFor(200);
+        };
+        await settle();
         page.setDefaultTimeout(500);
         await action.open?.(page).catch(() => {});
         page.setDefaultTimeout(3000);
+        await settle();
         const sender = action.send(page);
         const usable = (await sender.count()) === 1 && (await sender.isEnabled());
         soft(usable, "without a callback the control cannot be used").toBe(!!action.alone);
