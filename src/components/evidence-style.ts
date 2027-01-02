@@ -24,6 +24,8 @@ export const evidenceStyle=`
 .mef button:disabled{cursor:default;opacity:.45}
 .mef :is(button,textarea,select,mark,.mef-diff):focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mef :where(h3,p){margin:0}
+.mef-detail{position:relative;background:var(--ef-card)}
+.mef>.mef-detail:first-of-type{border-top-left-radius:inherit;border-top-right-radius:inherit}
 .mef-detail,.mef-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 20px 20px}
 .mef h3{color:var(--mui-text);font-size:15px;font-weight:var(--mui-weight-medium);line-height:22px;overflow-wrap:anywhere}
 .mef-proposal{position:relative;display:grid;min-width:0;gap:16px;padding-top:2px;animation:mef-arrive 420ms var(--mui-ease-glide) 120ms backwards}
@@ -32,6 +34,7 @@ export const evidenceStyle=`
 .mef-file-head{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 15.6px;font-size:13px;line-height:20px}
 .mef-path{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mui-text)}
 .mef-dir{color:var(--ef-muted)}
+.mef-count-add,.mef-count-del{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
 .mef-count-add,.mef-line[data-diff=add] .mef-sign{color:var(--ef-add)}
 .mef-count-del,.mef-line[data-diff=del] .mef-sign{color:var(--ef-del)}
 .mef-diff{padding:8px 0 2px;overflow-x:auto;font:var(--mui-weight-regular) 13px/20px var(--mui-mono);letter-spacing:normal;white-space:pre;scrollbar-width:thin}

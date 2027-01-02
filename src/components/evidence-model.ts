@@ -43,17 +43,29 @@ export type EvidenceRequest = {
   };
 };
 
+// Project host records onto the wire contract before comparing or sending them.
+export function feedbackRoute(r: RetryRoute): RetryRoute {
+  const { threadId, ticketId, kind } = r;
+  return kind === "plan_item"
+    ? { kind, threadId, ticketId, planId: r.planId, itemId: r.itemId }
+    : { kind, threadId, ticketId, assignmentId: r.assignmentId };
+}
+export function feedbackTarget(t: RetryTarget): RetryTarget {
+  const base = { sourceAssignmentId: t.sourceAssignmentId, contentId: t.contentId };
+  switch (t.kind) {
+    case "artifact":
+      return { ...base, kind: t.kind, recordId: t.recordId, artifactId: t.artifactId };
+    case "command":
+      return { ...base, kind: t.kind, verificationId: t.verificationId };
+    case "browser_case":
+      return {
+        ...base, kind: t.kind, verificationId: t.verificationId, caseId: t.caseId,
+        ...(t.viewport !== undefined ? { viewport: t.viewport } : {}),
+      };
+  }
+}
 export function targetKey(t: RetryTarget) {
-  return JSON.stringify(t, [
-    "kind",
-    "sourceAssignmentId",
-    "contentId",
-    "recordId",
-    "artifactId",
-    "verificationId",
-    "caseId",
-    "viewport",
-  ]);
+  return JSON.stringify(feedbackTarget(t));
 }
 export function routeKey(r: RetryRoute) {
   // Keep the editor on the same ticket when its assignment changes.

@@ -4,6 +4,8 @@ import { ComponentStyles, receipt } from "./shared";
 import {
   choices,
   formatFeedback,
+  feedbackRoute,
+  feedbackTarget,
   hasLocation,
   routeKey,
   severityNames,
@@ -65,6 +67,7 @@ function Session({
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLElement>(null);
   const nextFocus = useRef<string | undefined>(undefined);
+  const lastEditor = useRef<string | undefined>(undefined);
   const ranges = useRef(new Map<string, [number, number]>());
   useLayoutEffect(() => () => active.current?.abort(), []);
   useLayoutEffect(() => {
@@ -99,6 +102,19 @@ function Session({
   const plain = notes.length === 1 && !notes[0].file;
   const text = notes.length ? formatFeedback(notes, plain) : "";
   const validExecutor = snapshot.executors.some((e) => e.id === draft?.executor && e.enabled && e.available);
+  const versionKey = snapshotKey(snapshot);
+  const blocked = !!draft && (!matching || !validExecutor || notes.some((n) => !hasLocation(snapshot, n)));
+  // Late receipts must never acknowledge the next revision or erase its draft.
+  useLayoutEffect(() => {
+    if (active.current) {
+      active.current.abort();
+      active.current = undefined;
+      setBusy(false);
+    }
+    previous.current = undefined;
+    setWaiting(false);
+    setError(false);
+  }, [versionKey, blocked]);
   const canSend =
     !!onSubmit &&
     !!draft &&
@@ -140,6 +156,7 @@ function Session({
       versionContentId: snapshot.version.contentId,
     };
     nextFocus.current = id;
+    setWaiting(false);
     setError(false);
     setDraft({
       ...(draft ?? { source: snapshot, target: targetKey(current[0].target), executor: snapshot.executorId }),
@@ -170,7 +187,7 @@ function Session({
   function confirm() {
     if (!draft || !matching || !checking || !notes.every((n) => hasLocation(snapshot, n))) return;
     previous.current = undefined;
-    nextFocus.current = notes.at(-1)?.id;
+    nextFocus.current = notes.find((n) => n.id === lastEditor.current)?.id ?? notes.at(-1)?.id;
     update({
       source: snapshot,
       notes: notes.map((n) => ({ ...n, versionContentId: snapshot.version.contentId })),
@@ -184,19 +201,19 @@ function Session({
     active.current = controller;
     setBusy(true);
     setError(false);
-    const key = snapshotKey(snapshot);
+    const key = versionKey;
     try {
       let confirmed = false;
       setWaiting(false);
       if (decision) confirmed = await receipt(onDecision!(decision, controller.signal));
       else if (draft && matching && onSubmit) {
         const payload = {
-          route: snapshot.route,
+          route: feedbackRoute(snapshot.route),
           body: {
             executorId: draft.executor,
             ...(draft.executor === snapshot.executorId && snapshot.model ? { model: snapshot.model } : {}),
             feedback: text,
-            feedbackTarget: matching.target,
+            feedbackTarget: feedbackTarget(matching.target),
             ...(plain ? {} : { findings: notes, versionContentId: snapshot.version.contentId }),
           },
         };
@@ -236,7 +253,7 @@ function Session({
     }
   }
   const canAdd = onSubmit && current.length > 0 && !reviewing && !busy && !sent && notes.length < 50;
-  const sameReceipt = sent === snapshotKey(snapshot);
+  const sameReceipt = sent === versionKey;
   useLayoutEffect(() => {
     if (sent && !sameReceipt) setSent(undefined);
   }, [sent, sameReceipt]);
@@ -418,6 +435,7 @@ function Session({
                   placeholder={t("Describe the change…", "说明需要修改的内容…")}
                   readOnly={busy}
                   value={note.body}
+                  onFocus={() => { lastEditor.current = note.id; }}
                   onSelect={(e) => {
                     const el = e.currentTarget;
                     ranges.current.set(note.id, [el.selectionStart, el.selectionEnd]);

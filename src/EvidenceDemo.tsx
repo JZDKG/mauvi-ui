@@ -5,7 +5,7 @@ import {
   type EvidenceSnapshot,
   type EvidenceRequest,
 } from "./components/EvidenceFeedback";
-import { ReworkComparison } from "./components/ReworkComparison";
+import { ReworkComparison, type ReworkRecord, type ReworkSnapshot } from "./components/ReworkComparison";
 
 export const reviewFiles: EvidenceFile[] = [
   {
@@ -96,6 +96,25 @@ function Example({ zh, scene, detail }: { zh: boolean; scene: string; detail: bo
             },
           ],
   };
+  const target = receipt?.body.feedbackTarget;
+  const previous: ReworkSnapshot | undefined = target && {
+    assignmentId: target.sourceAssignmentId,
+    version: snapshot.version,
+    recordId: target.kind === "artifact" ? target.recordId : "verification:" + target.verificationId,
+    ...(target.kind === "artifact" && { artifactId: target.artifactId }),
+    ...(target.kind === "browser_case" && { caseId: target.caseId, viewport: target.viewport }),
+    status: target.kind === "artifact" ? "available" : "failed",
+    summary: snapshot.options.find((o) => o.target.kind === target.kind)?.subject ?? "",
+  };
+  const timeline: ReworkRecord[] = previous && target ? [{
+    assignmentId: previous.assignmentId,
+    recordId: previous.recordId,
+    version: previous.version,
+    kind: { artifact: "delivery", command: "verification", browser_case: "browser_verification" }[target.kind],
+    evidence: target.kind === "artifact" ? {
+      artifacts: [{ id: target.artifactId, name: "deliver.ts", path: reviewFiles[0].path, kind: "code", status: "archived" }],
+    } : undefined,
+  }] : [];
   async function submit(request: EvidenceRequest, signal: AbortSignal) {
     await new Promise((resolve) => setTimeout(resolve, 350));
     if (signal.aborted) return;
@@ -130,7 +149,10 @@ function Example({ zh, scene, detail }: { zh: boolean; scene: string; detail: bo
       {receipt && (
         <ReworkComparison
           locale={zh ? "zh" : "en"}
+          threadId={snapshot.route.threadId}
+          timeline={timeline}
           comparison={{
+            previous,
             feedback: receipt.body.feedback,
             target: receipt.body.feedbackTarget,
             currentAssignmentId: "retry",

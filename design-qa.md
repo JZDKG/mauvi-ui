@@ -106,3 +106,7 @@ E4 final result: passed
 ## E5 · ReworkComparison
 
 [验收说明](REWORK-COMPARISON-QA.zh-CN.md)、[逐帧数据](REWORK-FRAMES.csv)和[在线曲线采样](REWORK-LIVE.csv)覆盖英文 Diff Timeline、键盘与文件悬停叠加、深浅色和窄屏。424 对受控帧及 5 对同位置截图未见像素差异。报告保留序列化精度、不同父容器的差异和复查方式。返工证据与归档原件比较单独验收，未接入 Mauvi Agent。
+
+## E6 · 证据反馈
+
+[单项代码审阅与证据反馈](./EVIDENCE-FEEDBACK-QA.zh-CN.md) 覆盖代码差异、风险提示、审阅操作、版本变化后的批注恢复与返工确认。
