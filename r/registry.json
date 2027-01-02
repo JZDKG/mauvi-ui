@@ -191,9 +191,24 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/inbox-header.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/inbox-header.tsx"
+        },
+        {
+          "path": "src/components/collection-pages.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/collection-pages.tsx"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/collection-styles.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/collection-styles.ts"
         }
       ]
     },
@@ -320,6 +335,16 @@
           "target": "components/mauvi-ui/shared.ts"
         },
         {
+          "path": "src/components/queue-header.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/queue-header.tsx"
+        },
+        {
+          "path": "src/components/task-history.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/task-history.tsx"
+        },
+        {
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
@@ -328,6 +353,21 @@
           "path": "src/components/agent-ui.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/agent-ui.tsx"
+        },
+        {
+          "path": "src/components/collection-styles.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/collection-styles.ts"
+        },
+        {
+          "path": "src/components/collection-pages.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/collection-pages.tsx"
+        },
+        {
+          "path": "src/components/research-select.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-select.tsx"
         },
         {
           "path": "src/components/popover.ts",
@@ -1445,6 +1485,92 @@
       ]
     },
     {
+      "name": "research-task-settings",
+      "type": "registry:ui",
+      "title": "ResearchTaskSettings",
+      "description": "Configure a research task, verification, executors, model and auto-fix limit.",
+      "files": [
+        {
+          "path": "src/components/ResearchTaskSettings.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ResearchTaskSettings.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/research-select.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-select.tsx"
+        },
+        {
+          "path": "src/components/research-switch.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-switch.tsx"
+        },
+        {
+          "path": "src/components/research-field.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-field.tsx"
+        },
+        {
+          "path": "src/components/effort-control.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/effort-control.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        }
+      ]
+    },
+    {
+      "name": "retry-task-form",
+      "type": "registry:ui",
+      "title": "RetryTaskForm",
+      "description": "Retry a failed plan item or independent task with versioned feedback and draft recovery.",
+      "files": [
+        {
+          "path": "src/components/RetryTaskForm.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/RetryTaskForm.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/research-select.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/research-select.tsx"
+        },
+        {
+          "path": "src/components/retry-button.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-button.tsx"
+        },
+        {
+          "path": "src/components/retry-area.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-area.tsx"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
+        },
+        {
+          "path": "src/components/retry-motion.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/retry-motion.ts"
+        }
+      ]
+    },
+    {
       "name": "sandbox-card",
       "type": "registry:ui",
       "title": "SandboxCard",
@@ -1782,6 +1908,29 @@
           "path": "src/components/message-copy.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/message-copy.tsx"
+        }
+      ]
+    },
+    {
+      "name": "ticket-result-panel",
+      "type": "registry:ui",
+      "title": "TicketResultPanel",
+      "description": "Review execution facts and accept a specific verified result.",
+      "files": [
+        {
+          "path": "src/components/TicketResultPanel.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/TicketResultPanel.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/result-review.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/result-review.tsx"
         }
       ]
     },
