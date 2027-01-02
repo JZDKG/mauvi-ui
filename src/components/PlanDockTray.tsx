@@ -631,16 +631,16 @@ button.mpdt__btn--text:hover { background: color-mix(in srgb, var(--mpdt-card), 
 .mpdt__all:hover > .mpdt__chev { translate: 2px; }
 .mpdt:dir(rtl) .mpdt__all > .mpdt__chev { scale: -1 1; }
 .mpdt:dir(rtl) .mpdt__all:hover > .mpdt__chev { translate: -2px; }
-@keyframes mpdt-pop { 
+@keyframes mpdt-pop {
   0% { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
-@keyframes mpdt-in { 
+@keyframes mpdt-in {
   0% { opacity: 0; transform: scale(0.92); }
 }
-@keyframes mpdt-swap-in { 
+@keyframes mpdt-swap-in {
   0% { opacity: 0; transform: translateY(60%); }
 }
-@keyframes mpdt-swap-out { 
+@keyframes mpdt-swap-out {
   100% { opacity: 0; transform: translateY(-60%); }
 }
 @media (max-width: 359px) {
