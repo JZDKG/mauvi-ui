@@ -96,3 +96,17 @@ See [the interaction audit](RETRY-TASK-FORM-QA.zh-CN.md) and [frame data](RETRY-
 ## E3 · TicketResultPanel
 
 The [result panel audit](TICKET-RESULT-PANEL-QA.zh-CN.md) records 333 frame pairs for the Review Center heading, approval action and receipt. [Frame data](TICKET-RESULT-PANEL-FRAMES.csv) covers geometry, computed styles, SVG attributes, keyframes and color differences. Separate workflow tests exercise version changes, duplicate submission, cancellation and stale responses.
+
+## E4 · ArtifactCard / DeliveryPdfPreview
+
+[验收说明](DELIVERY-QA.zh-CN.md)与[逐帧数据](DELIVERY-FRAMES.csv)包含文件行、重试按钮和紧凑分页的 543 对帧。采样区域内的像素和已记录的 DOM、SVG、动效字段均一致。下载失效、内联打开、宿主预览、真实多页 PDF、取消和重试按扩展行为单独验收。
+
+E4 final result: passed
+
+## E5 · ReworkComparison
+
+[验收说明](REWORK-COMPARISON-QA.zh-CN.md)、[逐帧数据](REWORK-FRAMES.csv)和[在线曲线采样](REWORK-LIVE.csv)覆盖英文 Diff Timeline、键盘与文件悬停叠加、深浅色和窄屏。424 对受控帧及 5 对同位置截图未见像素差异。报告保留序列化精度、不同父容器的差异和复查方式。返工证据与归档原件比较单独验收，未接入 Mauvi Agent。
+
+## E6 · 证据反馈
+
+[单项代码审阅与证据反馈](./EVIDENCE-FEEDBACK-QA.zh-CN.md) 覆盖代码差异、风险提示、审阅操作、版本变化后的批注恢复与返工确认。

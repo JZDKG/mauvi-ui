@@ -108,7 +108,36 @@ const control = (on: string, label: string | RegExp, props: Props = {}): Action 
 });
 const type = async (page: Page) => page.getByRole("textbox").fill("Shorter");
 
+const evidence = {
+  route: { kind: "independent_ticket", threadId: "t", ticketId: "task", assignmentId: "a" },
+  assignmentId: "a", executorId: "cli", version: { contentId: "v", label: "v1" },
+  executors: [{ id: "cli", label: "CLI", available: true, enabled: true }],
+  options: [{ subject: "npm test", target: { kind: "command", sourceAssignmentId: "a", verificationId: "test", contentId: "v" } }],
+};
+const otherEvidence = { snapshot: { ...evidence, route: { ...evidence.route, ticketId: "another" } } };
 export const actions: Action[] = [
+  {
+    on: "ArtifactCard.onDownload",
+    props: { artifact: { id: "1", name: "Brief.pdf", status: "ready" } },
+    send: button(/^(Download|Retry) Brief/),
+    next: { artifact: { id: "2", name: "Brief.pdf", status: "ready" } },
+  },
+  {
+    on: "EvidenceFeedback.onSubmit",
+    props: { title: "Review", snapshot: evidence },
+    open: async (page) => { await click("Give feedback")(page); await type(page); },
+    send: button("Request rework"),
+    keeps: (page) => page.getByRole("textbox"),
+    claim: text("Submitted"),
+    next: otherEvidence,
+  },
+  {
+    on: "EvidenceFeedback.onDecision",
+    props: { title: "Review", snapshot: evidence },
+    send: button(/Approve/),
+    claim: text("Submitted"),
+    next: otherEvidence,
+  },
   {
     on: "AgentActivityLog.onAnswer",
     props: { entries: [{ id: "q", kind: "ask", agent: "Coder", action: "Push to main?" }], stagger: false, runId: "1" },
@@ -572,6 +601,7 @@ export const elsewhere: Record<string, string> = {
  */
 export const notices: Record<string, string[]> = {
   "Opening, folding, selecting or switching a view. Only the display changes.": [
+    "ArtifactCard.onDismiss", "DeliveryPdfPreview.onPageChange",
     "AgentInbox.onViewChange", "AgentMetroMap.onSelect", "AgentQueue.onOpenChange", "AgentQueue.onSelect",
     "AgentTree.onCollapsedChange", "AgentTree.onSelect", "AgentTree.onToggle", "ArtifactPreview.onExpandChange",
     "ArtifactPreview.onTabChange", "ArtifactPreview.onVersionChange", "BrowserPreview.onReplay",
@@ -601,6 +631,7 @@ export const notices: Record<string, string[]> = {
     "VoiceWaveform.onTranscriptChange", "WizardOptions.onSelect", "WorkspacePicker.onCancel",
   ],
   "Hands over to another part of the app, which shows the outcome. Nothing is claimed here.": [
+    "ArtifactCard.onPreview", "ReworkComparison.onOpenRecord",
     "AIAnswer.onFollowUp", "ArtifactPreview.onDownload", "BriefingDigest.onOpenItem", "ChatComposer.onLearnMore",
     "CitationSources.onSourceClick", "CommandMenu.onRun", "ComposerCommands.onPlan", "EmptyState.onAction",
     "MessageActions.onShare", "ModelCatalogPicker.onSetup", "NotificationStack.onAction", "PlanDockTray.onOpen",
@@ -614,6 +645,6 @@ export const notices: Record<string, string[]> = {
     "TableBlock.onCopy", "TicketResultPanel.onChanged",
   ],
   "Asks the host for fresh data. The component shows the `loading` and `error` it is given.": [
-    "RetryTaskForm.onRefresh", "SessionSidebar.onLoadMore", "SessionSidebar.onRetry", "SessionSidebar.onSearch",
+    "EvidenceFeedback.onRefresh", "RetryTaskForm.onRefresh", "SessionSidebar.onLoadMore", "SessionSidebar.onRetry", "SessionSidebar.onSearch",
   ],
 };
