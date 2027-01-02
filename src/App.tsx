@@ -14,6 +14,7 @@ import "./showcase.css";
 import { Library, LibraryContext, useRoute, useLibraryText } from "./Library";
 import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
+import { VisitorCount } from "./VisitorCount";
 
 const AIAnswer = lazy(() => import("./components/AIAnswer").then((m) => ({ default: m.AIAnswer })));
 const AgentActivityLog = lazy(() => import("./components/AgentActivityLog").then((m) => ({ default: m.AgentActivityLog })));
@@ -1075,10 +1076,19 @@ function ShowcasePage() {
         </div>
   );
 
+  const footer = (
+    <footer className="footer">
+      <p>{t.footer.license}</p>
+      <p className="footer-sub">{t.footer.note}</p>
+      <VisitorCount lang={locale} labels={t.footer} />
+    </footer>
+  );
+
   if (!docs) return (
     <div className="page">
       <Library selected={selected} actions={actions} directory={<ComponentDirectory ref={directory} library />}>
         <Demos key={selected ?? "catalog"} />
+        {footer}
       </Library>
     </div>
   );
@@ -1107,10 +1117,7 @@ function ShowcasePage() {
         </div>
 
         <Demos />
-        <footer className="footer">
-          <p>{t.footer.license}</p>
-          <p className="footer-sub">{t.footer.note}</p>
-        </footer>
+        {footer}
       </main>
     </div>
   );
