@@ -2,6 +2,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, resolveLabels, useHydratedReducedMotion, muiMotion } from "./shared";
+import { StepCard, type DraftStepsProps } from "./plan-steps.js";
+import { LiveWorkbench, type LiveWorkbenchProps } from "./plan-live.js";
+export type { LiveWorkbenchProps, LiveWorkItem, PlanAction, PlanRequest } from "./plan-live.js";
 import { IconFile, IconTerminal } from "./icons";
 
 export type WorkItemStatus =
@@ -53,7 +56,8 @@ export interface PlanWorkbenchLabels {
   statusAnnouncement?: (title: string, status: string) => string;
 }
 
-export interface PlanWorkbenchProps {
+interface ClassicWorkbenchProps {
+  mode?: "classic";
   items: WorkItem[];
   onVerify?: (id: string) => void;
   onReview?: (id: string) => void;
@@ -120,7 +124,7 @@ interface AnchorNode {
   tone: NodeTone;
 }
 
-export function PlanWorkbench({
+function ClassicWorkbench({
   items,
   onVerify,
   onReview,
@@ -130,7 +134,7 @@ export function PlanWorkbench({
   dispatchPaused = false,
   onToggleDispatch,
   labels,
-}: PlanWorkbenchProps) {
+}: ClassicWorkbenchProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const reduceMotion = useHydratedReducedMotion();
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -785,3 +789,11 @@ const css = `
   .mui-pw-dot{animation:none!important}
 }
 `;
+
+export type PlanWorkbenchProps =
+  ClassicWorkbenchProps | (DraftStepsProps & { mode: "plan" }) | LiveWorkbenchProps;
+export function PlanWorkbench(props: PlanWorkbenchProps) {
+  if (props.mode === "plan") return <StepCard {...props} />;
+  if (props.mode === "live") return <LiveWorkbench key={props.planId} {...props} />;
+  return <ClassicWorkbench {...props} />;
+}

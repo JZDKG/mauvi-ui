@@ -23,6 +23,7 @@ import "./batch-six.css";
 
 const QuestionDemo = lazy(() => import("./QuestionDemo"));
 const QuestionWizard = lazy(() => import("./components/QuestionWizard").then((m) => ({ default: m.QuestionWizard })));
+const PlanDemo = lazy(() => import("./PlanDemo"));
 const PlanWorkbench = lazy(() => import("./components/PlanWorkbench").then((m) => ({ default: m.PlanWorkbench })));
 const VerificationReport = lazy(() => import("./components/VerificationReport").then((m) => ({ default: m.VerificationReport })));
 const DiffAnnotation = lazy(() => import("./components/DiffAnnotation").then((m) => ({ default: m.DiffAnnotation })));
@@ -545,11 +546,21 @@ export function BatchSix({ Section, wizardView }: {
       <Section
         id="plan-workbench"
         name="PlanWorkbench"
-        width={620}
+        width={wizardView === "docs" ? 620 : 440}
         onReset={() => setWorkbenchKey((k) => k + 1)}
       >
         <Suspense fallback={null}>
-          <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
+          {wizardView === "docs" ? (
+            <PlanWorkbenchDemo key={`${workbenchKey}-${locale}`} />
+          ) : (
+            <PlanDemo
+              key={workbenchKey + locale}
+              zh={locale === "zh"}
+              work
+              detail={wizardView === "detail"}
+              classic={<PlanWorkbenchDemo />}
+            />
+          )}
         </Suspense>
       </Section>
 

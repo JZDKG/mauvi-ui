@@ -16,6 +16,8 @@ import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 import { VisitorCount } from "./VisitorCount";
 
+const DockDemo = lazy(() => import("./DockDemo"));
+const DraftDemo = lazy(() => import("./DraftDemo"));
 const InputContextDemo = lazy(() => import("./InputContextDemo"));
 const ExplorationDemo = lazy(() => import("./ExplorationDemo"));
 const TranscriptDemo = lazy(() => import("./TranscriptDemo"));
@@ -27,6 +29,7 @@ const AgentHandoff = lazy(() => import("./components/AgentHandoff").then((m) => 
 const AgentHealthCard = lazy(() => import("./components/AgentHealthCard").then((m) => ({ default: m.AgentHealthCard })));
 const AgentInbox = lazy(() => import("./components/AgentInbox").then((m) => ({ default: m.AgentInbox })));
 const AgentMemory = lazy(() => import("./components/AgentMemory").then((m) => ({ default: m.AgentMemory })));
+const PlanDemo = lazy(() => import("./PlanDemo"));
 const AgentPlan = lazy(() => import("./components/AgentPlan").then((m) => ({ default: m.AgentPlan })));
 const ToolCallDemo = lazy(() => import("./ToolCallDemo"));
 const CompactionDemo = lazy(() => import("./CompactionDemo"));
@@ -598,16 +601,32 @@ function Demos() {
         <Section
           id="agent-plan"
           name="AgentPlan"
-          width={480}
+          width={library ? 440 : 480}
           onReset={() => setPlanKey((k) => k + 1)}
         >
-          <AgentPlan
-            key={`${planKey}-${locale}`}
-            running
-            title={t.demos.agentPlan.title}
-            steps={t.demos.agentPlan.steps}
-            labels={t.componentLabels.agentPlan}
-          />
+          {library ? (
+            <PlanDemo
+              key={planKey + locale}
+              zh={locale === "zh"}
+              detail={!!library.selected}
+              classic={
+                <AgentPlan
+                  running
+                  title={t.demos.agentPlan.title}
+                  steps={t.demos.agentPlan.steps}
+                  labels={t.componentLabels.agentPlan}
+                />
+              }
+            />
+          ) : (
+            <AgentPlan
+              key={`${planKey}-${locale}`}
+              running
+              title={t.demos.agentPlan.title}
+              steps={t.demos.agentPlan.steps}
+              labels={t.componentLabels.agentPlan}
+            />
+          )}
         </Section>
 
         <Section id="workspace-picker" name="WorkspacePicker" width={400}>
@@ -774,6 +793,12 @@ function Demos() {
         </Section>
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="plan-dock-tray" name="PlanDockTray" width={520}>
+          <DockDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="plan-draft-editor" name="PlanDraftEditor" width={440}>
+          <DraftDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
         <Section id="plan-input-context" name="PlanInputContext" width={360}>
           <InputContextDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />

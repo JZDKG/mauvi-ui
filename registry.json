@@ -243,7 +243,7 @@
       "name": "agent-plan",
       "type": "registry:ui",
       "title": "AgentPlan",
-      "description": "Execution plan: drag to reorder, double-click to rename, progress bar",
+      "description": "Edit, reorder, run and retry a plan or display a read-only task checklist.",
       "dependencies": [
         "motion"
       ],
@@ -262,6 +262,21 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/plan-steps.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-steps.tsx"
+        },
+        {
+          "path": "src/components/plan-snapshot.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-snapshot.tsx"
+        },
+        {
+          "path": "src/components/plan-draft-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-draft-style.ts"
         }
       ]
     },
@@ -1039,6 +1054,62 @@
       ]
     },
     {
+      "name": "plan-dock-tray",
+      "type": "registry:ui",
+      "title": "PlanDockTray",
+      "description": "Dock plan progress above a composer, pause dispatch or open a background task.",
+      "files": [
+        {
+          "path": "src/components/PlanDockTray.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanDockTray.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
+      "name": "plan-draft-editor",
+      "type": "registry:ui",
+      "title": "PlanDraftEditor",
+      "description": "Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes.",
+      "files": [
+        {
+          "path": "src/components/PlanDraftEditor.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/PlanDraftEditor.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/plan-draft-fields.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-draft-fields.tsx"
+        },
+        {
+          "path": "src/components/plan-steps.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-steps.tsx"
+        },
+        {
+          "path": "src/components/PlanInputContext.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/PlanInputContext.tsx"
+        },
+        {
+          "path": "src/components/plan-draft-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-draft-style.ts"
+        }
+      ]
+    },
+    {
       "name": "plan-exploration",
       "type": "registry:ui",
       "title": "PlanExploration",
@@ -1083,7 +1154,7 @@
       "name": "plan-workbench",
       "type": "registry:ui",
       "title": "PlanWorkbench",
-      "description": "Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations",
+      "description": "Monitor dependencies, executors, evidence, acceptance and merging with host-authorized actions. Includes the classic dependency graph.",
       "dependencies": [
         "motion"
       ],
@@ -1102,6 +1173,31 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/plan-steps.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-steps.tsx"
+        },
+        {
+          "path": "src/components/plan-live.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-live.tsx"
+        },
+        {
+          "path": "src/components/PlanInputContext.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/PlanInputContext.tsx"
+        },
+        {
+          "path": "src/components/plan-snapshot.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-snapshot.tsx"
+        },
+        {
+          "path": "src/components/plan-draft-style.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/plan-draft-style.ts"
         }
       ]
     },

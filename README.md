@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**63 open-source React components for AI agent interfaces.**
+**65 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -77,7 +77,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
 | `AgentTree` | Follow live branches, roll up cost and resolve requests or failures on a card. |
 | `TraceWaterfall` | Inspect parallel spans, token counts, errors and slow calls on a live timeline. |
-| `AgentPlan` | Execution plan: drag to reorder, double-click to rename, progress bar |
+| `AgentPlan` | Edit, reorder, run and retry a plan or display a read-only task checklist. |
 | `ChatComposer` | Write a prompt, choose permissions and a model, and connect apps or a folder. |
 | `AIAnswer` | Streaming answer with word-by-word reveal and citation chips |
 | `AutonomyDial` | Three-tier autonomy dial: actions move between "run automatically" and "ask me first" |
@@ -91,6 +91,8 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `PlanDockTray` | Dock plan progress above a composer, pause dispatch or open a background task. |
+| `PlanDraftEditor` | Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes. |
 | `PlanInputContext` | Review the original goal, included turns, attachments, truncation and refinements. |
 | `PlanExploration` | Inspect planning steps, sources, evidence, answers and active time. |
 | `ThreadTranscript` | Stream replies, inspect parallel tools and track approvals, context compaction and steering receipts. |
@@ -112,7 +114,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `SandboxCard` | Execution sandbox card: container status, live uptime & CPU/memory meters, file `+/-` badges, streaming stdout, Stop/Restart |
 | `PromptEditor` | Prompt template editor: multi-color `{{variable}}` capsules, live variable substitution sidebar, inline version diff, token count |
 | `QuestionWizard` | Multi-question agent wizard: progress dots, sliding steps, numbered options with 1–9 keys, own-words row, review summary, collapsed answered state |
-| `PlanWorkbench` | Plan items with dependencies: integer-pixel connectors, status pills, amber conflict-file chips, per-status actions, pause-dispatch switch, layout animations |
+| `PlanWorkbench` | Monitor dependencies, executors, evidence, acceptance and merging with host-authorized actions. Includes the classic dependency graph. |
 | `VerificationReport` | Acceptance-check report: animated pass/fail ring, staggered expandable rows with output detail, failure-category chips, screenshot evidence, re-run with running state, archive evidence |
 | `DiffAnnotation` | Inline diff review: green/red lines, hover + to annotate, Fix / Question / Nit composer, threaded notes under lines, collapsible files, Submit rework footer |
 | `BriefingDigest` | Human-attention digest: decision/approval header counts, daily interrupt quota meter, quiet-hours chip, P1-sorted rows with kind icons & reversibility tags, tuning proposals with Motion exit |
@@ -171,6 +173,9 @@ Dark mode:
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
+- AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- PlanDockTray takes a plan snapshot and optional tickets. Use `onOpenPlanPanel` to select a task. Pause affects future dispatch only. Pass `mode="tasks"` and `tasks` for a background task popover.
+- PlanDraftEditor accepts `steps` with `onChange` or `defaultSteps`. For versioned editing pass the latest `draft` snapshot. The host validates versions and persists changes. `onSave` returns the version used by `onConfirm`. Refinements require explicit approval.
 - PlanInputContext takes `context={plan.inputContext}` and `contextId={plan.id}`. It starts closed and hides empty records. For token groups pass `parts` instead. When supplying `onRemoveItem`, update the list in the host.
 - PlanExploration accepts `steps` for playback or `exploration` and a matching `run` for live progress. While waiting for answers the timer freezes. Update `progress.pausedMs` on resume. Use `PlanRunStatusBar` for status alone.
 - ThreadTranscript accepts complete turn snapshots. Turns and parts sort by `seq`, then `id`. Highest `revision` wins per ID, last snapshot wins ties. Use `threadId` to isolate conversations. Provide `request.onDecision` and controlled `status` for approvals.

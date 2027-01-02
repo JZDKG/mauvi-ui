@@ -21,7 +21,7 @@ for (const line of readme.split("\n")) {
 }
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
-const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"].includes(f)).sort();
+const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx", "plan-draft-fields.tsx", "plan-steps.tsx", "plan-snapshot.tsx", "plan-live.tsx"].includes(f)).sort();
 const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
 const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
 
@@ -45,7 +45,7 @@ for (const file of files) {
   const slug = kebab(name);
   const src = readFileSync(join(compDir, file), "utf8");
   const itemFiles = [sourceFile(file, "registry:ui", src)];
-  if (src.includes('from "./shared"')) itemFiles.push(sourceFile("shared.ts", "registry:lib", shared));
+  if (name === "PlanDraftEditor" || src.includes('from "./shared"')) itemFiles.push(sourceFile("shared.ts", "registry:lib", shared));
   if (src.includes('from "./icons"')) itemFiles.push(sourceFile("icons.tsx", "registry:lib", icons));
   if (src.includes('from "./agent-ui"')) {
     itemFiles.push(sourceFile("agent-ui.tsx", "registry:lib", readFileSync(join(compDir, "agent-ui.tsx"), "utf8")));
@@ -54,9 +54,17 @@ for (const file of files) {
   if (src.includes('from "./composer-icons"')) {
     itemFiles.push(sourceFile("composer-icons.tsx", "registry:lib", readFileSync(join(compDir, "composer-icons.tsx"), "utf8")));
   }
-  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx"]) {
+  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx", "effort-control.tsx", "model-menu.tsx", "model-catalog.tsx", "empty-panel.tsx", "loading-state.tsx", "notice-cards.tsx", "inline-notice.tsx", "plan-draft-fields.tsx", "plan-steps.tsx", "plan-live.tsx"]) {
     if (src.includes('from "./' + helper.replace(/\.tsx$/, ".js") + '"')) {
       itemFiles.push(sourceFile(helper, "registry:lib", readFileSync(join(compDir, helper), "utf8")));
+    }
+  }
+  if (["AgentPlan", "PlanWorkbench", "PlanDraftEditor"].includes(name)) {
+    const extras = [];
+    if (name !== "AgentPlan") extras.push("PlanInputContext.tsx");
+    if (name !== "PlanDraftEditor") extras.push("plan-snapshot.tsx");
+    for (const file of [...extras, "plan-draft-style.ts"]) {
+      itemFiles.push(sourceFile(file, "registry:lib", readFileSync(join(compDir, file), "utf8")));
     }
   }
   if (name === "PlanExploration") {

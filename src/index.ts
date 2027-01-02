@@ -12,7 +12,7 @@ export { ApprovalCard, type ApprovalCardProps, type ApprovalCardLabels, type App
 export { AgentInbox, type AgentInboxProps, type AgentInboxLabels, type InboxTask, type InboxStatus, type InboxAction } from "./components/AgentInbox.js";
 export { AgentTree, type TreeAgent, type BranchTreeProps, type TreeResolution, type OutlineTreeProps,  type AgentTreeProps, type AgentTreeLabels, type AgentNode, type AgentNodeStatus } from "./components/AgentTree.js";
 export { TraceWaterfall, type TraceRunProps, type RunSpan, type FlatTraceProps,  type TraceWaterfallProps, type TraceWaterfallLabels, type TraceSpan, type TraceSpanType } from "./components/TraceWaterfall.js";
-export { AgentPlan, type AgentPlanProps, type AgentPlanLabels, type PlanStep, type PlanStepStatus } from "./components/AgentPlan.js";
+export { AgentPlan, type AgentPlanProps, type TaskProgressStep, type ProgressPlanProps, type AgentPlanLabels, type PlanStep, type PlanStepStatus } from "./components/AgentPlan.js";
 export { ChatComposer, type ComposerApp, type ApprovalMode, type ComposerContext, type ComposerAction,  type ChatComposerProps, type ChatComposerLabels, type ComposerModel, type ComposerMcpServer, type McpServerStatus } from "./components/ChatComposer.js";
 export { AIAnswer, type AIAnswerProps, type AIAnswerLabels, type AnswerSource } from "./components/AIAnswer.js";
 export { AutonomyDial, asksFirst, type AutonomyDialProps, type AutonomyDialLabels, type AutonomyAction, type AutonomyLevel } from "./components/AutonomyDial.js";
@@ -25,6 +25,8 @@ export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownIt
 export { ModelPicker, ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { PlanDockTray, type PlanDockTrayProps, type TaskTrayProps, type PlanTrayProps, type DockTask, type DockPlan, type DockTicket, type DockPlanItem, type DockTarget } from "./components/PlanDockTray.js";
+export { PlanDraftEditor, type PlanDraftEditorProps, type DraftStep, type DraftStepsProps, type DraftHostProps, type PlanDraft, type PlanDraftItem, type PlanSuggestion } from "./components/PlanDraftEditor.js";
 export { PlanInputContext, type PlanInputContextProps, type PlanInputData, type PlanInputPart } from "./components/PlanInputContext.js";
 export { PlanExploration, PlanRunStatusBar, type PlanExplorationProps, type PlanExplorationData, type PlanExplorationRun, type ExplorationStep, type ExplorationSource } from "./components/PlanExploration.js";
 export { ThreadTranscript, type ThreadTranscriptProps, type TranscriptTurn, type TranscriptPart, type TranscriptTool } from "./components/ThreadTranscript.js";
@@ -46,7 +48,7 @@ export { CitationSources, type CitationSourcesProps, type CitationSourcesLabels,
 export { SandboxCard, type SandboxCardProps, type SandboxCardLabels, type SandboxFileChange, type SandboxStatus } from "./components/SandboxCard.js";
 export { PromptEditor, type PromptEditorProps, type PromptEditorLabels, type PromptVariable, type PromptVersion } from "./components/PromptEditor.js";
 export { QuestionWizard, QuestionStepper, WizardField, WizardOptions, WizardReview, type QuestionStepperProps, type QuestionWizardProps, type QuestionWizardLabels, type QuestionWizardVariant, type WizardQuestion, type WizardOption, type WizardAnswer } from "./components/QuestionWizard.js";
-export { PlanWorkbench, type PlanWorkbenchProps, type PlanWorkbenchLabels, type WorkItem, type WorkItemStatus } from "./components/PlanWorkbench.js";
+export { PlanWorkbench, type PlanWorkbenchProps, type LiveWorkbenchProps, type LiveWorkItem, type PlanAction, type PlanRequest, type PlanWorkbenchLabels, type WorkItem, type WorkItemStatus } from "./components/PlanWorkbench.js";
 export { VerificationReport, type VerificationReportProps, type VerificationReportLabels, type VerificationCheck, type VerificationStatus } from "./components/VerificationReport.js";
 export { DiffAnnotation, type DiffAnnotationProps, type DiffAnnotationLabels, type DiffAnnotationFile, type DiffAnnotationLine, type DiffAnnotationNote, type AnnotationKind } from "./components/DiffAnnotation.js";
 export { BriefingDigest, type BriefingDigestProps, type BriefingDigestLabels, type BriefingItem, type BriefingItemKind, type BriefingPriority, type BriefingQuota, type BriefingProposal } from "./components/BriefingDigest.js";

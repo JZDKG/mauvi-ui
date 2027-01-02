@@ -151,6 +151,8 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "plan-dock-tray"
+  | "plan-draft-editor"
   | "plan-input-context"
   | "plan-exploration"
   | "thread-transcript"
@@ -594,7 +596,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "63 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "65 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -630,6 +632,8 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "plan-dock-tray", label: "Plan Dock" },
+        { id: "plan-draft-editor", label: "Plan Draft" },
         { id: "plan-input-context", label: "Plan Inputs" },
         { id: "plan-exploration", label: "Plan Exploration" },
         { id: "thread-transcript", label: "Thread Transcript" },
@@ -692,7 +696,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "63 open-source components. Install what you need or copy the source.",
+    subtitle: "65 open-source components. Install what you need or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -897,14 +901,15 @@ const en: ShowcaseMessages = {
       code: `<TraceWaterfall root={{\n  id: "run", name: "Plan", kind: "agent",\n  start: 0, status: "running",\n  children: [{ id: "q", name: "Search",\n    kind: "tool", status: "done",\n    start: 100, end: 1600, cost: 0.01 }],\n}} startedAt={runStartTime} />`,
     },
     "agent-plan": {
-      subtitle: "Editable step checklist",
-      desc: "Drag steps to reorder them, double-click to rename or add a step.",
+      subtitle: "Agent plan and task progress",
+      desc: "Drag or use Alt and arrows to reorder. Enter renames, Esc cancels. Switch to read-only progress to simulate host updates.",
       props: [
-        ["steps", "PlanStep[]", "Initial plan steps"],
-        ["running", "boolean", "Highlight active running step"],
-        ["onChange", "(steps) => void", "Callback on any edit or reorder"],
+        ["mode=\"plan\"", "DraftStepsProps", "Shared with PlanDraftEditor. Use steps and onChange or defaultSteps. Provide status, onRun, onRetry and onCancel."],
+        ["mode=\"progress\"", "TaskProgressStep[]", "Pass steps with id, description and pending, in_progress or completed. No editing controls."],
+        ["title / locale", "string / en | zh", "Heading and interface language."],
+        ["mode=\"classic\"", "PlanStep[]", "Original steps, running, labels and onChange API. Set readOnly to remove all actions."],
       ],
-      code: `<AgentPlan running steps={[\n  { id: "1", title: "Read requirements",\n    status: "done" },\n  { id: "2", title: "Implement component",\n    status: "running" },\n]} />`,
+      code: `<AgentPlan mode="progress" steps={progress.steps} />`,
     },
     "workspace-picker": {
       subtitle: "Workspace",
@@ -1101,6 +1106,39 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-dock-tray": {
+      subtitle: "Plan progress above the composer",
+      desc: "Select a plan to focus the task that needs attention. Pause dispatch while active work continues. Switch to background tasks for the live list and keyboard controls.",
+      props: [
+        ["plan / tickets", "DockPlan / DockTicket[]", "Server progress takes precedence. Older plans use the latest assignment for each ticket."],
+        ["children", "ReactNode", "Optional composer inside the same tray."],
+        ["onOpenPlanPanel", "(target: DockTarget) => void", "Receives planId and, when available, itemId and ticketId. Approvals take priority."],
+        ["onPause / onResume", "(id, signal) => void | Promise<void>", "Request a dispatch change. The host supplies the new state. Omit a callback to hide its control."],
+        ["acting / locale", "boolean / en | zh", "External busy state and language."],
+        ["mode / tasks", "tasks / DockTask[]", "Task popover. Each item contains id, title, step, done, total and state."],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / callback", "Controlled or initial visibility. Align to start or end with align."],
+        ["onOpen / onOpenAll", "callbacks", "Open a task by ID or show the full list."],
+      ],
+      code: `<PlanDockTray plan={plan} tickets={tickets} onOpenPlanPanel={openPlan}
+  onPause={pauseDispatch} onResume={resumeDispatch}>
+  <ChatComposer variant="agent" />
+</PlanDockTray>`,
+    },
+    "plan-draft-editor": {
+      subtitle: "Plan draft editor",
+      desc: "Rename with Enter or a double-click, reorder by dragging or Alt and arrows, then run and retry. Switch to the Mauvi draft to review conflicts and suggestions.",
+      props: [
+        ["steps / defaultSteps", "DraftStep[]", "Controlled or initial steps with a stable id, title and optional detail, tool, status, duration in seconds and error."],
+        ["title / estimate / locale", "string / string / en | zh", "Plan title, time estimate and interface language."],
+        ["status", "draft | running | done", "Only drafts are editable. Supply pending, active, done, failed or skipped per step."],
+        ["onChange / onRun / onRetry / onCancel", "callbacks", "Edits and runs receive the final step order. Retry receives the failed step ID."],
+        ["draft / context / executors", "PlanDraft / PlanInputData / array", "Pass the latest snapshot instead of steps. Use planId, baseUpdatedAt and stable keyId values. Store edits from onDraftChange separately."],
+        ["onSave / onConfirm / onRefine", "callbacks", "Requests include expectedUpdatedAt and signal. Save returns the snapshot used for confirmation. Refinement returns PlanSuggestion[] for explicit local application."],
+        ["requireSaved / allowWorktree", "boolean", "Require a separate save or restrict worktree selection."],
+      ],
+      code: `<PlanDraftEditor draft={snapshot} executors={executors}
+  onSave={save} onConfirm={confirmPlan} onRefine={suggestChanges} />`,
     },
     "plan-input-context": {
       subtitle: "Plan inputs",
@@ -1365,16 +1403,17 @@ const en: ShowcaseMessages = {
   onSubmit={(answers) => send(answers)} />`,
     },
     "plan-workbench": {
-      subtitle: "Plan items with dependencies",
-      desc: "Follow task dependencies, then verify, review and merge changes.",
+      subtitle: "Live plan workbench",
+      desc: "Inspect dependencies, executors and failed checks. Retry, accept or merge results. Pausing dispatch lets active tasks finish.",
       props: [
-        ["items", "WorkItem[]", "id, title, status, dependsOn, conflictFiles, executor, verifyCommand"],
-        ["onVerify / onReview / onMerge", "(id: string) => void", "Per-status action callbacks"],
-        ["onDiscard / onRetry", "(id: string) => void", "Drop an item or re-queue a failed one"],
-        ["dispatchPaused / onToggleDispatch", "boolean / (paused) => void", "Pause switch for queued items"],
-        ["labels", "PlanWorkbenchLabels", "Optional text overrides (English default)"],
+        ["mode=\"live\"", "LiveWorkbenchProps", "Supply planId, title, status, items and optional revision. Update from the host."],
+        ["items", "LiveWorkItem[]", "Use overallPhase, executorId, dependsOn and availableActions. Acceptance requires ticketId and acceptanceTarget."],
+        ["actions / onAction", "object / (request, signal) => void | Promise<void>", "Grant plan actions explicitly. The host runs requests and updates snapshots. Stale confirmations expire."],
+        ["focusItemId / selectedTicketId", "string", "Focus a row or highlight a ticket. onSelectTicket receives the ticket ID."],
+        ["mode=\"plan\"", "DraftStepsProps", "Shared with PlanDraftEditor. Use steps and onChange or defaultSteps. Provide status, onRun, onRetry and onCancel."],
+        ["mode=\"classic\"", "WorkItem[]", "Original dependency graph and callbacks."],
       ],
-      code: `<PlanWorkbench\n  items={items}\n  dispatchPaused={paused}\n  onToggleDispatch={setPaused}\n  onVerify={verify} onReview={review}\n  onMerge={merge} onDiscard={drop} onRetry={retry} />`,
+      code: `<PlanWorkbench mode="live" planId={plan.id} title={plan.title}\n  status={plan.status} items={items} actions={actions}\n  onAction={handleAction} />`,
     },
     "verification-report": {
       subtitle: "Acceptance checks with evidence",
@@ -3741,7 +3780,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "63 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "65 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3777,6 +3816,8 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "plan-dock-tray", label: "计划进度托盘" },
+        { id: "plan-draft-editor", label: "计划草稿" },
         { id: "plan-input-context", label: "规划依据" },
         { id: "plan-exploration", label: "规划探索" },
         { id: "thread-transcript", label: "对话记录" },
@@ -3839,7 +3880,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "63 个开源组件，支持按需安装或复制源码。",
+    subtitle: "65 个开源组件，支持按需安装或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4044,14 +4085,15 @@ const zh: ShowcaseMessages = {
       code: `<TraceWaterfall locale="zh" root={{\n  id: "run", name: "Plan", kind: "agent",\n  start: 0, status: "running",\n  children: [{ id: "q", name: "Search",\n    kind: "tool", status: "done",\n    start: 100, end: 1600, cost: 0.01 }],\n}} startedAt={runStartTime} />`,
     },
     "agent-plan": {
-      subtitle: "执行计划",
-      desc: "拖动步骤调整顺序，双击重命名或添加新步骤。",
+      subtitle: "任务计划与进度",
+      desc: "拖动或按 Alt 加方向键调整顺序。回车重命名，Esc 取消。切换到只读任务进度可模拟宿主更新。",
       props: [
-        ["steps", "PlanStep[]", "初始步骤"],
-        ["running", "boolean", "运行中高亮"],
-        ["onChange", "(steps) => void", "任何变更回调"],
+        ["mode=\"plan\"", "DraftStepsProps", "与 PlanDraftEditor 共用的五步演示。传 steps 与 onChange 或 defaultSteps，提供 status、onRun、onRetry、onCancel。"],
+        ["mode=\"progress\"", "TaskProgressStep[]", "只读步骤传 id、description 与 pending、in_progress、completed 之一。"],
+        ["title / locale", "string / en | zh", "计划标题和界面语言。"],
+        ["mode=\"classic\"", "PlanStep[]", "原有 steps、running、labels 和 onChange 接口。传 readOnly 可关闭所有操作。"],
       ],
-      code: `<AgentPlan running steps={[\n  { id: "1", title: "读取需求",\n    status: "done" },\n  { id: "2", title: "实现组件",\n    status: "running" },\n]} />`,
+      code: `<AgentPlan mode="progress" steps={progress.steps} locale="zh" />`,
     },
     "workspace-picker": {
       subtitle: "工作目录",
@@ -4248,6 +4290,39 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "plan-dock-tray": {
+      subtitle: "计划进度托盘",
+      desc: "在输入框上方查看进度，点击计划或箭头定位任务。暂停后运行中的任务仍可继续。选择后台任务，试用进度环、恢复与键盘导航。",
+      props: [
+        ["plan / tickets", "DockPlan / DockTicket[]", "传入计划快照。优先使用服务器进度，旧计划回退到工单最新指派。"],
+        ["children", "ReactNode", "可选输入框。托盘与输入框共用外框。"],
+        ["onOpenPlanPanel", "(target: DockTarget) => void", "返回 planId，及可用的 itemId 与 ticketId。优先定位待审批项。"],
+        ["onPause / onResume", "(id, signal) => void | Promise<void>", "由宿主暂停或恢复派发，等候新状态。缺少回调时隐藏操作。"],
+        ["acting / locale", "boolean / en | zh", "外部忙碌状态和语言。"],
+        ["mode / tasks", "tasks / DockTask[]", "后台任务弹层。每项传 id、title、step、done、total 和 state。"],
+        ["open / defaultOpen / onOpenChange", "boolean / boolean / callback", "受控或初始开合状态。align 选择 start 或 end。"],
+        ["onOpen / onOpenAll", "callbacks", "按 ID 打开任务或查看全部。"],
+      ],
+      code: `<PlanDockTray plan={plan} tickets={tickets} onOpenPlanPanel={openPlan}
+  onPause={pauseDispatch} onResume={resumeDispatch}>
+  <ChatComposer variant="agent" />
+</PlanDockTray>`,
+    },
+    "plan-draft-editor": {
+      subtitle: "计划草稿编辑",
+      desc: "双击或回车改名，拖动或按 Alt 和方向键排序。运行到失败步骤可原地重试。切换到 Mauvi 草稿试用依赖、版本冲突和精修。",
+      props: [
+        ["steps / defaultSteps", "DraftStep[]", "受控或初始步骤。每步需要稳定的 id 和 title，可传 detail、tool、status、duration（秒）和 error。"],
+        ["title / estimate / locale", "string / string / en | zh", "标题、预计耗时与界面语言。"],
+        ["status", "draft | running | done", "仅草稿可编辑。由宿主更新步骤的 pending、active、done、failed 或 skipped 状态。"],
+        ["onChange / onRun / onRetry / onCancel", "callbacks", "编辑与运行返回最终顺序。重试返回失败步骤 ID。"],
+        ["draft / context / executors", "PlanDraft / PlanInputData / array", "传入最新快照，替代 steps。使用 planId、baseUpdatedAt 与稳定的 keyId，onDraftChange 单独记录本地编辑。"],
+        ["onSave / onConfirm / onRefine", "callbacks", "请求携带 expectedUpdatedAt 和 signal。保存返回新快照，确认使用保存后的版本。精修返回 PlanSuggestion[]，同意后写入本地草稿。"],
+        ["requireSaved / allowWorktree", "boolean", "要求先单独保存，或限制 worktree 选择。"],
+      ],
+      code: `<PlanDraftEditor draft={snapshot} locale="zh" executors={executors}
+  onSave={save} onConfirm={confirmPlan} onRefine={suggestChanges} />`,
     },
     "plan-input-context": {
       subtitle: "规划依据",
@@ -4512,16 +4587,17 @@ const zh: ShowcaseMessages = {
   onSubmit={(answers) => send(answers)} />`,
     },
     "plan-workbench": {
-      subtitle: "带依赖关系的计划工作台",
-      desc: "沿连线查看任务依赖，验证并评审后再合并。",
+      subtitle: "计划执行看板",
+      desc: "查看执行器、依赖与失败证据，按任务重试、验收和合并。暂停派发时，已启动的任务可继续执行。",
       props: [
-        ["items", "WorkItem[]", "id、标题、状态、dependsOn、conflictFiles、executor、verifyCommand"],
-        ["onVerify / onReview / onMerge", "(id: string) => void", "各状态下的操作回调"],
-        ["onDiscard / onRetry", "(id: string) => void", "丢弃工作项或重新排队失败项"],
-        ["dispatchPaused / onToggleDispatch", "boolean / (paused) => void", "排队项的暂停派发开关"],
-        ["labels", "PlanWorkbenchLabels", "可选文案覆盖（默认英文）"],
+        ["mode=\"live\"", "LiveWorkbenchProps", "提供 planId、title、status、items 与可选 revision，由宿主更新。"],
+        ["items", "LiveWorkItem[]", "传 overallPhase、executorId、dependsOn 与 availableActions。验收需 ticketId 及 acceptanceTarget。"],
+        ["actions / onAction", "object / (request, signal) => void | Promise<void>", "计划操作按 actions 控制。宿主执行并回传快照，过期确认失效。"],
+        ["focusItemId / selectedTicketId", "string", "定位任务或高亮工单。onSelectTicket 接收工单 ID。"],
+        ["mode=\"plan\"", "DraftStepsProps", "与 PlanDraftEditor 共用的五步演示。传 steps 与 onChange 或 defaultSteps，提供 status、onRun、onRetry、onCancel。"],
+        ["mode=\"classic\"", "WorkItem[]", "保留依赖图与原有回调。"],
       ],
-      code: `<PlanWorkbench\n  items={items}\n  dispatchPaused={paused}\n  onToggleDispatch={setPaused}\n  onVerify={verify} onReview={review}\n  onMerge={merge} onDiscard={drop} onRetry={retry} />`,
+      code: `<PlanWorkbench mode="live" planId={plan.id} title={plan.title}\n  status={plan.status} items={items} actions={actions}\n  onAction={handleAction} locale="zh" />`,
     },
     "verification-report": {
       subtitle: "带证据的验收检查",
