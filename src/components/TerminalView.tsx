@@ -1,9 +1,10 @@
 // @dependency motion (motion/react)
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { useCopy } from "./copy.js";
 import { IconCheck, IconChevronDown, IconCopy, IconRefresh, IconX } from "./icons";
+import { BeforeUpdate } from "./before-update.js";
 
 export type TerminalLineType = "command" | "output";
 
@@ -205,6 +206,8 @@ export function TerminalView({
   const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
+  // 上次检查或设置位置时的底部；设为 0 表示下次更新时重新跟随。
+  const endRef = useRef(0);
 
   const clearPlayTimers = () => {
     for (const id of timersRef.current) clearTimeout(id);
@@ -262,7 +265,7 @@ export function TerminalView({
       });
 
     if (!start) {
-      nearBottomRef.current = true;
+      endRef.current = 0;
       setNearBottom(true);
     }
 
@@ -325,27 +328,39 @@ export function TerminalView({
     // 清理由新一轮播放、停止或卸载执行，追加行不终止当前循环。
   }, [source, phase, runId, autoPlay, reduceMotion]);
 
-  // 仅当用户未向上滚动时自动滚到底
-  useEffect(() => {
+  // 滚动事件晚一帧才到，所以直接比较实际位置来判断用户是否离开底部。
+  // 展开动画会把位置钳制到新的底部，这仍然算在底部。
+  const track = () => {
     const el = bodyRef.current;
-    if (el && nearBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (!el) return;
+    const bottom = el.scrollHeight - el.clientHeight;
+    nearBottomRef.current = Math.min(endRef.current, bottom) - el.scrollTop < 28;
+    if (!nearBottomRef.current) endRef.current = bottom;
+  };
+
+  // 仅当用户未向上滚动时自动滚到底；须在下一个滚动事件之前完成，否则新输出会被当成离开底部
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !nearBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+    endRef.current = el.scrollHeight - el.clientHeight;
   }, [shown, phase]);
 
   const handleScroll = () => {
     const el = bodyRef.current;
     if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 28;
-    nearBottomRef.current = atBottom;
-    setNearBottom(atBottom);
+    endRef.current = el.scrollHeight - el.clientHeight;
+    track();
+    setNearBottom(nearBottomRef.current);
   };
 
   const scrollToBottom = () => {
     const el = bodyRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
-    nearBottomRef.current = true;
+    // 平滑滚动的目标是点击时的底部，输出过程中会落后，所以直接跳过去。
+    const smooth = !reduceMotion && phase !== "running";
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    endRef.current = 0;
     setNearBottom(true);
   };
 
@@ -376,6 +391,7 @@ export function TerminalView({
         transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
       >
         <ComponentStyles name="TerminalView" css={css} />
+        <BeforeUpdate run={track} />
         <div className="mui-tv-head">
           <span className="mui-tv-dots" aria-hidden="true">
             <i className="r" />

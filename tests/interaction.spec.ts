@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mount, update, events } from "./helpers";
+import { events, mount, scrollGap, scrollThenChange, update } from "./helpers";
 
 test("MessageActions follows the host's version count after regeneration", async ({ page }) => {
   await page.clock.install();
@@ -106,6 +106,84 @@ test("TerminalView refreshes both output and clipboard when the script is replac
   await expect(output).toHaveText("B");
   await page.getByRole("button", { name: "Copy all output" }).click();
   expect(await events(page)).toEqual([["writeText", "B"]]);
+});
+
+const output = (name: string, rows: number) => ({
+  type: "output",
+  text: Array.from({ length: rows }, (_, i) => name + i).join("\n"),
+});
+
+test("TerminalView output that renders before the scroll event respects where the user scrolled", async ({
+  page,
+}) => {
+  const lines = [output("a", 40)];
+  await mount(page, "TerminalView", { lines });
+  const body = page.getByRole("region", { name: /terminal output/ });
+  const jump = page.locator(".mui-tv-jump");
+  // The prompt returns once playback is done, so only the appended output changes the body below.
+  await expect(body).toContainText("$");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await scrollThenChange(body, 5, { lines: [...lines, output("b", 3)] });
+  await expect(body).toContainText("b2");
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(5);
+  await expect(jump).toBeVisible();
+  await expect(body).toContainText("$");
+  await scrollThenChange(body, 1e6, { lines: [...lines, output("b", 3), output("c", 3)] });
+  await expect(body).toContainText("c2");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await expect(jump).toHaveCount(0);
+});
+
+test("TerminalView keeps following when output arrives while it expands", async ({ page }) => {
+  const lines = [output("a", 40)];
+  await mount(page, "TerminalView", { lines });
+  const body = page.getByRole("region", { name: /terminal output/ });
+  await expect(body).toContainText("$");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await body.evaluate(
+    (el, lines) => {
+      // Every frame of the animation clamps scrollTop, and the scroll event for it comes a frame
+      // later. Reproduce one frame, with the event right after the output is in the DOM.
+      // The animation owns height, so grow the body through min-height.
+      const late = new MutationObserver(() => el.dispatchEvent(new Event("scroll")));
+      late.observe(el, { childList: true });
+      el.style.minHeight = "400px";
+      void el.scrollTop;
+      window.update({ lines });
+    },
+    [...lines, output("b", 3)],
+  );
+  await expect(body).toContainText("b2");
+  await expect(body).toContainText("$");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await expect(page.locator(".mui-tv-jump")).toHaveCount(0);
+});
+
+test("TerminalView jump button catches up while output streams in", async ({ page }) => {
+  const lines = [output("a", 40), ...Array.from({ length: 8 }, (_, i) => output(`b${i}-`, 1))];
+  await mount(page, "TerminalView", { lines });
+  const body = page.getByRole("region", { name: /terminal output/ });
+  const jump = page.locator(".mui-tv-jump");
+  await expect(body).toContainText("b0-0");
+  await body.evaluate((el) => (el.scrollTop = 0));
+  await jump.click();
+  await expect(body).toContainText("b7-0");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await expect(jump).toHaveCount(0);
+});
+
+test("TerminalView replay with reduced motion returns to the end", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mount(page, "TerminalView", { lines: [output("a", 40)] });
+  const body = page.getByRole("region", { name: /terminal output/ });
+  const jump = page.locator(".mui-tv-jump");
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await body.evaluate((el) => (el.scrollTop = 0));
+  await expect(jump).toBeVisible();
+  // The finished output is swapped in at once, without an empty body that would reset the position.
+  await page.getByRole("button", { name: "Replay" }).click();
+  await expect.poll(() => scrollGap(body)).toBeLessThanOrEqual(1);
+  await expect(jump).toHaveCount(0);
 });
 
 test("FileTree clears a hidden search filter and unmounts collapsed descendants", async ({ page }) => {

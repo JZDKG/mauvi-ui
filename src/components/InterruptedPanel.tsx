@@ -142,10 +142,15 @@ function Turn(props: RunControlsProps) {
   const entries = [...steers]
     .sort((a, b) => a.at - b.at)
     .map((s) => ({ ...s, at: Math.max(0, Math.min(answer.length, s.at)) }));
-  const follow = useRef(true);
+  // Scroll offset of the bottom when the log position was last checked or set.
+  const end = useRef(0);
   useLayoutEffect(() => {
-    const el = log.current;
-    if (el && follow.current) el.scrollTop = el.scrollHeight;
+    const el = log.current!;
+    const bottom = el.scrollHeight - el.clientHeight;
+    // Scroll events arrive a frame late, so read the position itself to tell whether the user
+    // left the end. A shorter log clamps it to the new bottom, which still counts as the end.
+    if (Math.min(end.current, bottom) - el.scrollTop < 20) el.scrollTop = el.scrollHeight;
+    end.current = bottom;
   }, [prompt, answer, status, steers.length]);
   useLayoutEffect(() => {
     if (!open) return;
@@ -212,7 +217,7 @@ function Turn(props: RunControlsProps) {
         aria-label={zh ? "对话" : "Conversation"}
         onScroll={(e) => {
           const el = e.currentTarget;
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+          end.current = el.scrollHeight - el.clientHeight;
         }}
       >
         {prompt ? (

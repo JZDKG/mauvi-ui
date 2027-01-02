@@ -224,17 +224,22 @@ function Timeline({
   const [choice, choose] = useState(options.defaultOpen);
   const open = options.open ?? choice ?? initial;
   const list = useRef<HTMLOListElement>(null);
-  const following = useRef(true);
+  // Scroll offset of the bottom when the list position was last checked or set.
+  const end = useRef(0);
   useLayoutEffect(() => {
     const el = list.current;
-    if (
-      follow &&
-      open &&
-      el &&
-      following.current &&
-      !el.querySelector('details[open],button[aria-expanded="true"]')
-    )
-      el.scrollTop = el.scrollHeight;
+    if (!el) end.current = 0;
+    if (!follow || !open || !el) return;
+    const bottom = el.scrollHeight - el.clientHeight;
+    // Scroll events arrive a frame late, so read the position itself to tell whether the user
+    // left the end. A shorter list clamps it to the new bottom, which still counts as the end.
+    if (Math.min(end.current, bottom) - el.scrollTop > 8) {
+      end.current = bottom;
+      return;
+    }
+    if (el.querySelector('details[open],button[aria-expanded="true"]')) return;
+    el.scrollTop = el.scrollHeight;
+    end.current = bottom;
   }, [children, follow, open]);
   const heading = (
     <>
@@ -282,7 +287,7 @@ function Timeline({
               style={{ maxHeight }}
               onScroll={(e) => {
                 const n = e.currentTarget;
-                following.current = n.scrollHeight - n.scrollTop - n.clientHeight <= 8;
+                end.current = n.scrollHeight - n.clientHeight;
               }}
             >
               {children}
