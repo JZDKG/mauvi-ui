@@ -12,7 +12,7 @@ Not on npm yet. Three ways to get a component:
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 ```
 
-   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
+   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts / before-update.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
 
 2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
 

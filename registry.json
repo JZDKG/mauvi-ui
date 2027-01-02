@@ -1390,6 +1390,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/before-update.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/before-update.ts"
         }
       ]
     },
@@ -1433,6 +1438,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/before-update.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/before-update.ts"
         },
         {
           "path": "src/components/ApprovalCard.tsx",

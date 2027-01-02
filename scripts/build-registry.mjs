@@ -51,6 +51,7 @@ for (const file of files) {
     itemFiles.push(sourceFile("agent-ui.tsx", "registry:lib", readFileSync(join(compDir, "agent-ui.tsx"), "utf8")));
   }
   if (src.includes('from "./permission-host.js"')) itemFiles.push(sourceFile("permission-host.ts", "registry:lib", readFileSync(join(compDir, "permission-host.ts"), "utf8")));
+  if (src.includes('from "./before-update.js"')) itemFiles.push(sourceFile("before-update.ts", "registry:lib", readFileSync(join(compDir, "before-update.ts"), "utf8")));
   if (src.includes('from "./composer-icons"')) {
     itemFiles.push(sourceFile("composer-icons.tsx", "registry:lib", readFileSync(join(compDir, "composer-icons.tsx"), "utf8")));
   }
@@ -102,7 +103,7 @@ const lines = [
   `npx shadcn@latest add ${SITE}/r/<name>.json`,
   "```",
   "",
-  "   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
+  "   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts / before-update.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
   "",
   `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\`, \`icons.tsx\` and any imported \`agent-ui.tsx\` and helpers such as \`composer-icons.tsx\` and \`permission-host.ts\`.`,
   "",

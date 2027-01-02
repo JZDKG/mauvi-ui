@@ -1,5 +1,6 @@
-import { Component, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ComponentStyles, usePendingAction } from "./shared";
+import { BeforeUpdate } from "./before-update.js";
 import { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard.js";
 import { ContextCompaction, type CompactionEvent } from "./ContextCompaction.js";
 import { MarkdownMessage, type MarkdownMessageProps } from "./MarkdownMessage.js";
@@ -492,18 +493,6 @@ function Turn({
 }
 export function ThreadTranscript(props: ThreadTranscriptProps) {
   return <TranscriptLog key={props.threadId} {...props} />;
-}
-/** Calls back before React changes the DOM. Children can move the scroll position in their layout effects. */
-class BeforeUpdate extends Component<{ run: () => void }> {
-  getSnapshotBeforeUpdate() {
-    this.props.run();
-    return null;
-  }
-  // React warns when this is missing next to getSnapshotBeforeUpdate.
-  componentDidUpdate() {}
-  render() {
-    return null;
-  }
 }
 function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTranscriptProps) {
   const zh = locale === "zh";
