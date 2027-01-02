@@ -50,6 +50,7 @@ Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
 
 ## Interactive agent views
 
+- Use `ContextCompaction` for entry-level context usage and manual compaction. Supply confirmed segments from the host. For read-only history pass one event per stable ID. Keep `ContextUsage` for the compact quota bar.
 - Use `ReasoningSummary` for displayable summaries. Keep a stable message key while streaming. Pass steps with model IDs for a time breakdown, or text with optional evidence for a single disclosure.
 - Use `AgentSteering` for instructions during a run. Bind `targetId` to the execution and assignment, check uncertain delivery via `onRecover`, and pass `onInterrupt` only when supported.
 - Pass `jobs` and `workers` to AgentQueue for the live queue. Use `tasks` for drag reordering.

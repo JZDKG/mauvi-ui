@@ -349,10 +349,7 @@
       "name": "approval-card",
       "type": "registry:ui",
       "title": "ApprovalCard",
-      "description": "Action preview with risk level, in-card shortcuts, countdown and optional undo",
-      "dependencies": [
-        "motion"
-      ],
+      "description": "Risk and recipient preview, scoped approval, editable fields, deadline rechecks and optional undo",
       "files": [
         {
           "path": "src/components/ApprovalCard.tsx",
@@ -363,11 +360,6 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
-        },
-        {
-          "path": "src/components/icons.tsx",
-          "type": "registry:lib",
-          "target": "components/mauvi-ui/icons.tsx"
         }
       ]
     },
@@ -401,7 +393,7 @@
       "name": "attachment-tray",
       "type": "registry:ui",
       "title": "AttachmentTray",
-      "description": "Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter",
+      "description": "Dropzone and compact draft attachments with previews, progress, validation and retry",
       "dependencies": [
         "motion"
       ],
@@ -420,6 +412,11 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/attachment-dropzone.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/attachment-dropzone.tsx"
         }
       ]
     },
@@ -428,9 +425,6 @@
       "type": "registry:ui",
       "title": "AutonomyDial",
       "description": "Three-tier autonomy dial: actions move between \"run automatically\" and \"ask me first\"",
-      "dependencies": [
-        "motion"
-      ],
       "files": [
         {
           "path": "src/components/AutonomyDial.tsx",
@@ -441,6 +435,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/permission-host.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/permission-host.ts"
         }
       ]
     },
@@ -526,6 +525,11 @@
           "target": "components/mauvi-ui/agent-ui.tsx"
         },
         {
+          "path": "src/components/permission-host.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/permission-host.ts"
+        },
+        {
           "path": "src/components/composer-icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/composer-icons.tsx"
@@ -585,7 +589,7 @@
       "name": "command-menu",
       "type": "registry:ui",
       "title": "CommandMenu",
-      "description": "Command palette: ⌘K, fuzzy search, grouped commands",
+      "description": "Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions",
       "dependencies": [
         "motion"
       ],
@@ -604,6 +608,29 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        },
+        {
+          "path": "src/components/command-panel.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/command-panel.tsx"
+        }
+      ]
+    },
+    {
+      "name": "context-compaction",
+      "type": "registry:ui",
+      "title": "ContextCompaction",
+      "description": "Inspect context entries, request compaction and review read-only summaries.",
+      "files": [
+        {
+          "path": "src/components/ContextCompaction.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/ContextCompaction.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
         }
       ]
     },
@@ -817,6 +844,56 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
+    },
+    {
+      "name": "interrupted-panel",
+      "type": "registry:ui",
+      "title": "InterruptedPanel",
+      "description": "Interrupted task recovery with tool result verification and companion RunControls for streaming, steering and queueing",
+      "files": [
+        {
+          "path": "src/components/InterruptedPanel.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/InterruptedPanel.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
+      "name": "markdown-message",
+      "type": "registry:ui",
+      "title": "MarkdownMessage",
+      "description": "Read a formatted reply, copy code or open a task. Try the report and streaming examples.",
+      "dependencies": [
+        "react-markdown@^10",
+        "remark-gfm@^4"
+      ],
+      "files": [
+        {
+          "path": "src/components/MarkdownMessage.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/MarkdownMessage.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/message-copy.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/message-copy.tsx"
+        },
+        {
+          "path": "src/components/TableBlock.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/TableBlock.tsx"
         }
       ]
     },
@@ -1091,6 +1168,24 @@
       ]
     },
     {
+      "name": "session-grants",
+      "type": "registry:ui",
+      "title": "SessionGrants",
+      "description": "Session grant list with inline confirmation, retry and a companion PermissionRequest card",
+      "files": [
+        {
+          "path": "src/components/SessionGrants.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/SessionGrants.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        }
+      ]
+    },
+    {
       "name": "session-sidebar",
       "type": "registry:ui",
       "title": "SessionSidebar",
@@ -1165,6 +1260,29 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
+    },
+    {
+      "name": "table-block",
+      "type": "registry:ui",
+      "title": "TableBlock",
+      "description": "Sort columns or copy selected rows as Markdown or CSV. Double-click a cell in Design Stack to edit it.",
+      "files": [
+        {
+          "path": "src/components/TableBlock.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/TableBlock.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/message-copy.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/message-copy.tsx"
         }
       ]
     },
@@ -1365,6 +1483,29 @@
           "path": "src/components/icons.tsx",
           "type": "registry:lib",
           "target": "components/mauvi-ui/icons.tsx"
+        }
+      ]
+    },
+    {
+      "name": "workspace-picker",
+      "type": "registry:ui",
+      "title": "WorkspacePicker",
+      "description": "Explore a file tree, search recent projects or browse and confirm an absolute folder path.",
+      "files": [
+        {
+          "path": "src/components/WorkspacePicker.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/WorkspacePicker.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/workspace-tree.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/workspace-tree.tsx"
         }
       ]
     }

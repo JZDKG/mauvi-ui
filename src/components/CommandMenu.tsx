@@ -1,3 +1,4 @@
+import { CommandPanel } from "./command-panel.js";
 // @dependency motion (motion/react)
 import {
   useEffect,
@@ -25,6 +26,9 @@ export interface CommandItem {
   id: string;
   label: string;
   group: string;
+  hint?: string;
+  logo?: boolean;
+  disabled?: boolean;
   /** 快捷键文案，如「⌘ N」 */
   shortcut?: string;
   icon?: ReactNode;
@@ -52,8 +56,11 @@ export interface CommandMenuLabels {
 }
 
 export interface CommandMenuProps {
+  variant?: "dialog" | "panel";
+  autoFocus?: boolean;
+  onClose?: () => void;
   commands?: CommandItem[];
-  onRun?: (id: string) => void;
+  onRun?: (id: string, query?: string) => void;
   /** 受控开关；不传则内部管理，⌘K / Ctrl+K 全局切换 */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -133,7 +140,11 @@ const cmdInstances: {
 const EASE_OUT = muiMotion.ease.out;
 const HIGHLIGHT_SPRING = muiMotion.spring.snappy;
 
-export function CommandMenu({
+export function CommandMenu(props: CommandMenuProps) {
+  return props.variant === "panel" ? <CommandPanel {...props} /> : <LegacyCommandMenu {...props} />;
+}
+
+function LegacyCommandMenu({
   commands = DEFAULT_COMMANDS,
   onRun,
   open: openProp,
@@ -596,3 +607,5 @@ const css = `
   .mui-cm-trigger:active,.mui-cm-clear:active,.mui-cm-esc:active,.mui-cm-row:active{transform:none}
 }
 `;
+
+export { ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill } from "./command-panel.js";

@@ -754,3 +754,14 @@ html:has(:is(.directory, .installation)[open]) {
 .mrs-demo{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:18px}
 .mrs-controls,.mrs-controls label{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;color:var(--mui-muted);font:400 12px/18px var(--mui-font)}
 .mrs-controls select,.mrs-controls button{border:1px solid var(--mui-border-strong);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);font:inherit;padding:6px 8px;cursor:pointer}
+.mcx-demo,.mcx-log{display:grid;width:100%;grid-template-columns:minmax(0,460px);justify-content:center;gap:18px}
+.mcx-controls,.mcx-controls label{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--mui-muted);font:400 12px/18px var(--mui-font)}
+.mcx-controls select{border:1px solid var(--mui-border-strong);border-radius:8px;background:var(--mui-bg);color:var(--mui-text);font:inherit;padding:6px 8px;cursor:pointer}
+.b1-demo{display:grid;grid-template-columns:minmax(0,460px);place-content:start center;align-self:stretch;width:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.b1-chat{display:grid;gap:18px;min-width:0}
+.b1-you{color:#171717;background:#f0f0f0;border-radius:18px 18px 6px;justify-self:end;max-width:88%;margin:0;padding:10px 14px;font-size:14px;line-height:1.45}
+[data-theme=dark] .b1-you{color:#ededed;background:#262628}
+.b1-chat .mtg{zoom:1.08}
+.b1-controls,.b1-controls label{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;color:var(--mui-muted);font:400 12px/18px var(--mui-font)}
+.b1-controls{margin-top:24px}
+.b1-controls select{font:inherit;background:var(--mui-bg);color:var(--mui-text);padding:6px 8px;border:1px solid var(--mui-border-strong);border-radius:8px;cursor:pointer}

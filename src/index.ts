@@ -1,4 +1,4 @@
-export { ToolCallCard, ToolCallGroup, type ToolCallCardProps, type ToolCallCardLabels, type ToolCallStatus } from "./components/ToolCallCard.js";
+export { ToolCallCard, ToolCallGroup, type ToolCallCardProps, type ToolCallGroupProps, type ToolCallCardLabels, type ToolCallStatus } from "./components/ToolCallCard.js";
 export { DecisionInbox, type DecisionInboxProps, type DecisionInboxLabels, type DecisionItem } from "./components/DecisionInbox.js";
 export { ThinkingLoader, type ThinkingLoaderProps, type ThinkingLoaderLabels } from "./components/ThinkingLoader.js";
 export { MessageActions, type MessageActionsProps, type MessageActionsLabels } from "./components/MessageActions.js";
@@ -6,14 +6,17 @@ export { CodeBlock, type CodeBlockProps, type CodeBlockLabels } from "./componen
 export { AgentActivityLog, type AgentActivityLogProps, type AgentActivityLogLabels, type ActivityEntry, type ActivityKind } from "./components/AgentActivityLog.js";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedControlLabels, type SegmentedOption, type SegmentedVariant } from "./components/SegmentedControl.js";
 export { NotificationStack, type NotificationStackProps, type NotificationStackLabels, type NotificationItem } from "./components/NotificationStack.js";
-export { ApprovalCard, type ApprovalCardProps, type ApprovalCardLabels, type ApprovalRisk } from "./components/ApprovalCard.js";
+export { InterruptedPanel, type InterruptedPanelProps, type ResolveOutcome, type TaskCheckpointInfo, RunControls, type RunControlsProps, type RunStatus, type RunMode, type RunPermission } from "./components/InterruptedPanel.js";
+export { SessionGrants, type SessionGrantsProps, type SessionGrant, PermissionRequest, type PermissionRequestProps, type PermissionDecision, type PermissionScope } from "./components/SessionGrants.js";
+export { ApprovalCard, type ApprovalCardProps, type ApprovalCardLabels, type ApprovalRisk, type ApprovalDecision, type ApprovalField, type ApprovalStatus } from "./components/ApprovalCard.js";
 export { AgentInbox, type AgentInboxProps, type AgentInboxLabels, type InboxTask, type InboxStatus, type InboxAction } from "./components/AgentInbox.js";
 export { AgentTree, type TreeAgent, type BranchTreeProps, type TreeResolution, type OutlineTreeProps,  type AgentTreeProps, type AgentTreeLabels, type AgentNode, type AgentNodeStatus } from "./components/AgentTree.js";
 export { TraceWaterfall, type TraceRunProps, type RunSpan, type FlatTraceProps,  type TraceWaterfallProps, type TraceWaterfallLabels, type TraceSpan, type TraceSpanType } from "./components/TraceWaterfall.js";
 export { AgentPlan, type AgentPlanProps, type AgentPlanLabels, type PlanStep, type PlanStepStatus } from "./components/AgentPlan.js";
 export { ChatComposer, type ComposerApp, type ApprovalMode, type ComposerContext, type ComposerAction,  type ChatComposerProps, type ChatComposerLabels, type ComposerModel, type ComposerMcpServer, type McpServerStatus } from "./components/ChatComposer.js";
 export { AIAnswer, type AIAnswerProps, type AIAnswerLabels, type AnswerSource } from "./components/AIAnswer.js";
-export { AutonomyDial, type AutonomyDialProps, type AutonomyDialLabels, type AutonomyAction, type AutonomyLevel } from "./components/AutonomyDial.js";
+export { AutonomyDial, asksFirst, type AutonomyDialProps, type AutonomyDialLabels, type AutonomyAction, type AutonomyLevel } from "./components/AutonomyDial.js";
+export { ContextCompaction, type ContextCompactionProps, type CompactionKind, type CompactionEntry, type CompactionEvent } from "./components/ContextCompaction.js";
 export { ContextUsage, type ContextUsageProps, type ContextUsageLabels, type ContextSegment, type ContextQuota } from "./components/ContextUsage.js";
 export { AgentBoard, type AgentBoardProps, type AgentBoardLabels, type AgentBoardColumn, type AgentBoardCard, type AgentBoardPriority } from "./components/AgentBoard.js";
 export { AgentCheckpoints, type AgentCheckpointsProps, type AgentCheckpointsLabels, type AgentCheckpoint } from "./components/AgentCheckpoints.js";
@@ -21,7 +24,7 @@ export { AgentHandoff, type AgentHandoffProps, type AgentHandoffLabels, type Han
 export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownItem } from "./components/CostCard.js";
 export { ModelPicker, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
-export { CommandMenu, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
 export { AgentSteering, type AgentSteeringProps, type SteeringStep, type SteeringRequest, type SteeringNote, type SteeringReceipt } from "./components/AgentSteering.js";
 export { AgentQueue, type QueueJob, type JobQueueProps, type TaskQueueProps,  type AgentQueueProps, type AgentQueueLabels, type QueueTask, type QueueWorker, type QueuePriority, type QueueWorkerStatus } from "./components/AgentQueue.js";
 export { AgentHealthCard, type AgentHealthCardProps, type AgentHealthCardLabels, type HealthRun, type HealthError, type HealthRunStatus } from "./components/AgentHealthCard.js";
@@ -39,7 +42,7 @@ export { VoiceWaveform, type VoiceWaveformProps, type VoiceWaveformLabels } from
 export { CitationSources, type CitationSourcesProps, type CitationSourcesLabels, type CitationSourceItem, type CitationSegment } from "./components/CitationSources.js";
 export { SandboxCard, type SandboxCardProps, type SandboxCardLabels, type SandboxFileChange, type SandboxStatus } from "./components/SandboxCard.js";
 export { PromptEditor, type PromptEditorProps, type PromptEditorLabels, type PromptVariable, type PromptVersion } from "./components/PromptEditor.js";
-export { QuestionWizard, type QuestionWizardProps, type QuestionWizardLabels, type QuestionWizardVariant, type WizardQuestion, type WizardOption, type WizardAnswer } from "./components/QuestionWizard.js";
+export { QuestionWizard, QuestionStepper, WizardField, WizardOptions, WizardReview, type QuestionStepperProps, type QuestionWizardProps, type QuestionWizardLabels, type QuestionWizardVariant, type WizardQuestion, type WizardOption, type WizardAnswer } from "./components/QuestionWizard.js";
 export { PlanWorkbench, type PlanWorkbenchProps, type PlanWorkbenchLabels, type WorkItem, type WorkItemStatus } from "./components/PlanWorkbench.js";
 export { VerificationReport, type VerificationReportProps, type VerificationReportLabels, type VerificationCheck, type VerificationStatus } from "./components/VerificationReport.js";
 export { DiffAnnotation, type DiffAnnotationProps, type DiffAnnotationLabels, type DiffAnnotationFile, type DiffAnnotationLine, type DiffAnnotationNote, type AnnotationKind } from "./components/DiffAnnotation.js";
@@ -49,6 +52,11 @@ export { ExecutorCard, type ExecutorCardProps, type ExecutorCardLabels, type Exe
 export { McpServerCard, type McpServerCardProps, type McpServerCardLabels, type McpServerInfo, type McpTransport, type McpTrustLevel, type McpConnectionStatus, type McpConnectionTestResult } from "./components/McpServerCard.js";
 export { AgentMetroMap, type GridLine, type GridStation, type NetworkProps, type LinearMetroProps,  type AgentMetroMapProps, type AgentMetroMapLabels, type MetroLine, type MetroStation, type MetroStationStatus } from "./components/AgentMetroMap.js";
 export { WebSearchTrail, type WebSearchTrailProps, type WebSearchTrailLabels, type SearchTrailQuery, type SearchTrailSource, type SearchQueryStatus } from "./components/WebSearchTrail.js";
-export { AttachmentTray, type AttachmentTrayProps, type AttachmentTrayLabels, type AttachmentItem, type AttachmentKind, type AttachmentStatus } from "./components/AttachmentTray.js";
+export { AttachmentTray, type UploadItem, type AttachmentTrayProps, type AttachmentTrayLabels, type AttachmentItem, type AttachmentKind, type AttachmentStatus } from "./components/AttachmentTray.js";
 export { EffortSlider, type EffortSliderProps, type EffortSliderLabels, type EffortLevel } from "./components/EffortSlider.js";
 export { ReasoningSummary, type ReasoningSummaryProps, type ReasoningStep, type ReasoningModel, type ReasoningSource } from "./components/ReasoningSummary.js";
+export type { PermissionMode, PermissionHost, PermissionSnapshot, PermissionChangeRequest } from "./components/permission-host.js";
+export { MarkdownMessage, type MarkdownMessageProps, type MessageTaskReference } from "./components/MarkdownMessage.js";
+export { TableBlock, tableToCsv, tableToMarkdown, type TableBlockProps, type TableColumn, type MarkdownTable, type ColumnType } from "./components/TableBlock.js";
+export type { CopyFormat, CopyHandler } from "./components/message-copy.js";
+export { WorkspacePicker, workspaceOptions, type WorkspacePickerProps, type WorkspaceBrowserProps, type WorkspaceDirectory, type WorkspaceNode, type WorkspaceOption, type WorkspaceTreeProps } from "./components/WorkspacePicker.js";

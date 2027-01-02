@@ -1,3 +1,4 @@
+import { AttachmentDropzone } from "./attachment-dropzone.js";
 // @dependency motion (motion/react)
 import { useMemo } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
@@ -18,6 +19,10 @@ export interface AttachmentItem {
   progress?: number;
   /** 内容被截断 */
   truncated?: boolean;
+  previewUrl?: string;
+  summary?: string;
+  error?: string;
+  disabled?: boolean;
 }
 
 export interface AttachmentTrayLabels {
@@ -36,6 +41,14 @@ export interface AttachmentTrayLabels {
 }
 
 export interface AttachmentTrayProps {
+  variant?: "compact" | "dropzone";
+  disabled?: boolean;
+  accept?: string[];
+  maxSize?: number;
+  autoplay?: boolean;
+  hint?: string;
+  onChange?: (items: import("./attachment-dropzone.js").UploadItem[]) => void;
+  onUpload?: (file: File, progress: (fraction: number) => void, signal: AbortSignal) => Promise<void>;
   attachments?: AttachmentItem[];
   onRemove?: (id: string) => unknown;
   onRetry?: (id: string) => unknown;
@@ -92,7 +105,7 @@ function AttachmentActions({ item, labels, onRetry, onRemove }: {
         <button
           type="button"
           className="mui-tray-retry"
-          disabled={busy || !present}
+          disabled={item.disabled || busy || !present}
           aria-label={labels.retryAria(item.name)}
           onClick={() => void run(() => onRetry(item.id))}
         >
@@ -103,7 +116,7 @@ function AttachmentActions({ item, labels, onRetry, onRemove }: {
         <button
           type="button"
           className="mui-tray-x"
-          disabled={busy || !present}
+          disabled={item.disabled || busy || !present}
           aria-label={labels.remove(item.name)}
           onClick={() => void run(() => onRemove(item.id))}
         >
@@ -115,7 +128,12 @@ function AttachmentActions({ item, labels, onRetry, onRemove }: {
   );
 }
 
-export function AttachmentTray({
+export function AttachmentTray(props: AttachmentTrayProps) {
+  return props.variant === "dropzone" ? <AttachmentDropzone {...props} /> : <LegacyAttachmentTray {...props} />;
+}
+
+function LegacyAttachmentTray({
+  disabled,
   attachments = DEFAULT_ATTACHMENTS,
   onRemove,
   onRetry,
@@ -184,7 +202,7 @@ export function AttachmentTray({
                     }
                   >
                     {a.kind === "image" ? (
-                      <span className="mui-tray-img-glyph" aria-hidden="true" />
+                      a.previewUrl ? <img src={a.previewUrl} alt={a.name} style={{width:"100%",height:"100%",objectFit:"cover"}} /> : <span className="mui-tray-img-glyph" aria-hidden="true" />
                     ) : (
                       <span className="mui-tray-fileicon" aria-hidden="true">
                         {a.kind === "code" ? <IconTerminal size={18} /> : <IconFile size={18} />}
@@ -229,17 +247,17 @@ export function AttachmentTray({
                     <span className="mui-tray-sub">
                       {isErr ? (
                         <span className="mui-tray-fail">
-                          <IconAlert size={11} /> {L.failed}
+                          <IconAlert size={11} /> {a.error || L.failed}
                         </span>
                       ) : a.status === "parsing" ? (
                         L.parsing
                       ) : (
-                        formatSize(a.size)
+                        a.summary || formatSize(a.size)
                       )}
                     </span>
                   </div>
 
-                  <AttachmentActions item={a} labels={L} onRetry={onRetry} onRemove={onRemove} />
+                  <AttachmentActions item={disabled ? { ...a, disabled } : a} labels={L} onRetry={onRetry} onRemove={onRemove} />
                 </motion.li>
               );
             })}
@@ -307,3 +325,5 @@ const css = `
   .mui-tray-x{transform:none}
 }
 `;
+
+export type { UploadItem } from "./attachment-dropzone.js";

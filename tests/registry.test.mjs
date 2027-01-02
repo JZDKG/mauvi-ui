@@ -11,7 +11,10 @@ test("registry and llms.txt match the current sources", () => {
   const catalog = JSON.parse(read("registry.json"));
   assert.ok(catalog.items.some(item => item.name === "agent-steering"));
   assert.ok(catalog.items.some(item => item.name === "reasoning-summary"));
-  assert.equal(catalog.items.length, 54);
+  assert.ok(catalog.items.some(item => item.name === "context-compaction"));
+  assert.ok(catalog.items.some(item => item.name === "session-grants"));
+  assert.ok(catalog.items.some(item => item.name === "interrupted-panel"));
+  assert.equal(catalog.items.length, 60);
   assert.equal(read("registry.json"), read("public/r/registry.json"));
   assert.deepEqual(readdirSync("public/r").filter(f => f.endsWith(".json")).sort(),
     ["registry.json", ...catalog.items.map(i => i.name + ".json")].sort());
@@ -29,7 +32,8 @@ test("registry and llms.txt match the current sources", () => {
       assert.equal(file.content, read(file.path), name);
       assert.equal(file.target, "components/mauvi-ui/" + basename(file.path));
       for (const [, dep] of file.content.matchAll(/from ["'](\.\/[^"']+)["']/g)) {
-        assert.ok(targets.has(join(dirname(file.target), dep)), name + " missing " + dep);
+        // TypeScript resolves NodeNext .js specifiers to the bundled .ts/.tsx source.
+        assert.ok(targets.has(join(dirname(file.target), dep.replace(/\.js$/, ""))), name + " missing " + dep);
       }
     }
     assert.equal(!!item.dependencies?.includes("motion"),

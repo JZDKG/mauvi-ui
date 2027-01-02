@@ -48,3 +48,9 @@
 :is(#executor-card,#mcp-server-card) .mui-seg-track{max-width:100%;align-items:stretch}
 :is(#executor-card,#mcp-server-card) .mui-seg-opt{min-width:0;padding:4px 8px;white-space:normal}
 :is(#executor-card,#mcp-server-card) .mui-seg-content{min-width:0;overflow-wrap:anywhere}
+.b2-demo{display:grid;grid-template-columns:minmax(0,480px);place-content:center;width:100%}
+.mq-muted,.mq-sub{color:var(--mq-muted)}
+.mq-sub{white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:16px;display:block;overflow:hidden}
+.b2-hint,.b2-controls,.b2-restart{color:var(--mui-muted);font:400 12px/18px var(--mui-font);margin:18px 0 0;text-align:center}
+.b2-controls{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+.b2-controls select,.b2-restart{color:var(--mui-text);background:var(--mui-bg);border:1px solid var(--mui-border-strong);border-radius:8px;padding:6px 8px;font:inherit;cursor:pointer}

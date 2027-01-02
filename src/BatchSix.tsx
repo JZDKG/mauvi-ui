@@ -21,6 +21,7 @@ import { useI18n } from "./i18n";
 import type { SectionId } from "./i18n/messages";
 import "./batch-six.css";
 
+const QuestionDemo = lazy(() => import("./QuestionDemo"));
 const QuestionWizard = lazy(() => import("./components/QuestionWizard").then((m) => ({ default: m.QuestionWizard })));
 const PlanWorkbench = lazy(() => import("./components/PlanWorkbench").then((m) => ({ default: m.PlanWorkbench })));
 const VerificationReport = lazy(() => import("./components/VerificationReport").then((m) => ({ default: m.VerificationReport })));
@@ -503,7 +504,10 @@ type SectionProps = {
   children: ReactNode;
 };
 
-export function BatchSix({ Section }: { Section: ComponentType<SectionProps> }) {
+export function BatchSix({ Section, wizardView }: {
+  Section: ComponentType<SectionProps>;
+  wizardView: "docs" | "detail" | "card";
+}) {
   const { t, locale } = useI18n();
   const [wizardKey, setWizardKey] = useState(0);
   const [workbenchKey, setWorkbenchKey] = useState(0);
@@ -523,14 +527,18 @@ export function BatchSix({ Section }: { Section: ComponentType<SectionProps> }) 
         onReset={() => setWizardKey((k) => k + 1)}
       >
         <Suspense fallback={null}>
-          <QuestionWizard
-            key={`${wizardKey}-${locale}`}
-            variant="decision"
-            title={t.demos.questionWizard.title}
-            questions={t.demos.questionWizard.questions}
-            onSubmit={() => undefined}
-            labels={t.componentLabels.questionWizard}
-          />
+          {wizardView !== "docs" ? (
+            <QuestionDemo key={`${wizardKey}-${locale}`} zh={locale === "zh"} detail={wizardView === "detail"} />
+          ) : (
+            <QuestionWizard
+              key={`${wizardKey}-${locale}`}
+              variant="decision"
+              title={t.demos.questionWizard.title}
+              questions={t.demos.questionWizard.questions}
+              onSubmit={() => undefined}
+              labels={t.componentLabels.questionWizard}
+            />
+          )}
         </Suspense>
       </Section>
 

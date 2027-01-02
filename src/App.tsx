@@ -1,8 +1,8 @@
+import { PermissionDemo } from "./PermissionDemo";
 import { QueueDemo, TreeDemo, TraceDemo, MetroDemo } from "./AgentDemos";
 import { BatchSix } from "./BatchSix";
 import { lazy, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
-import { useHydratedReducedMotion } from "./components/shared";
 import { ToolCallCard, ToolCallGroup } from "./components/ToolCallCard";
 import { CommandMenu } from "./components/CommandMenu";
 import { CodeBlock } from "./components/CodeBlock";
@@ -25,10 +25,18 @@ const AgentHealthCard = lazy(() => import("./components/AgentHealthCard").then((
 const AgentInbox = lazy(() => import("./components/AgentInbox").then((m) => ({ default: m.AgentInbox })));
 const AgentMemory = lazy(() => import("./components/AgentMemory").then((m) => ({ default: m.AgentMemory })));
 const AgentPlan = lazy(() => import("./components/AgentPlan").then((m) => ({ default: m.AgentPlan })));
+const ToolCallDemo = lazy(() => import("./ToolCallDemo"));
+const CompactionDemo = lazy(() => import("./CompactionDemo"));
 const ReasoningDemo = lazy(() => import("./ReasoningDemo"));
 const SteeringDemo = lazy(() => import("./SteeringDemo"));
 const AgentQueue = lazy(() => import("./components/AgentQueue").then((m) => ({ default: m.AgentQueue })));
 const AgentTree = lazy(() => import("./components/AgentTree").then((m) => ({ default: m.AgentTree })));
+const ComposerToolsDemo = lazy(() => import("./ComposerToolsDemo"));
+const WorkspaceDemo = lazy(() => import("./WorkspaceDemo"));
+const MarkdownDemo = lazy(() => import("./MessageDemos"));
+const InterruptedDemo = lazy(() => import("./InterruptedDemo"));
+const GrantsDemo = lazy(() => import("./GrantsDemo"));
+const ApprovalDemo = lazy(() => import("./ApprovalDemo"));
 const ApprovalCard = lazy(() => import("./components/ApprovalCard").then((m) => ({ default: m.ApprovalCard })));
 const ArtifactPreview = lazy(() => import("./components/ArtifactPreview").then((m) => ({ default: m.ArtifactPreview })));
 const AutonomyDial = lazy(() => import("./components/AutonomyDial").then((m) => ({ default: m.AutonomyDial })));
@@ -257,21 +265,16 @@ function Demos() {
   const [inboxKey, setInboxKey] = useState(0);
   const [toolKey, setToolKey] = useState(0);
   const library = useContext(LibraryContext);
+  const [compactionKey, resetCompaction] = useState(0);
   const [reasoningKey, resetReasoning] = useState(0);
   const [steeringKey, setSteeringKey] = useState(0);
   const toolDetail = library?.selected === "tool-call-card";
-  const reduced = useHydratedReducedMotion();
-  const [step, setStep] = useState(toolDetail && !reduced ? 0 : 3);
-  useEffect(() => {
-    if (reduced) return setStep(3);
-    if (step >= 3) return;
-    const timer = setTimeout(() => setStep(step + 1), [readMs, testMs, editMs][step]);
-    return () => clearTimeout(timer);
-  }, [step, reduced]);
   const [toolStatus, setToolStatus] = useState<"running" | "error" | "done">("error");
   const retrying = toolStatus === "running";
   // The edit and group both include time spent on the failed attempt.
   const editTotalMs = editMs + (toolStatus === "done" ? retryMs : 0);
+  const [interruptedKey, setInterruptedKey] = useState(0);
+  const [grantsKey, setGrantsKey] = useState(0);
   const [approvalKey, setApprovalKey] = useState(0);
   const [planKey, setPlanKey] = useState(0);
   const [answerKey, setAnswerKey] = useState(0);
@@ -341,50 +344,50 @@ function Demos() {
             setToolKey((k) => k + 1);
           }}
         >
-          <div key={toolKey} className="col">
-            <div className="user-bubble">{t.demos.toolCall.userPrompt}</div>
-            <ToolCallGroup
-              label={step < 3 ? (locale === "zh" ? "正在调用工具" : "Running tools") :
-                retrying ? t.demos.toolCall.retryLabel : t.demos.toolCall.groupLabel}
-              running={retrying || step < 3}
-              durationMs={[0, readMs, readMs + testMs, readMs + testMs + editTotalMs][step]}
-            >
-              <ToolCallCard
-                name="read_file"
-                summary={t.demos.toolCall.readSummary}
-                status={step === 0 ? "running" : "done"}
-                durationMs={step === 0 ? 0 : readMs}
-                args={{ path: "DESIGN.md" }}
-                result={step === 0 ? undefined : { lines: 412, tokens: 6800 }}
-                labels={t.componentLabels.toolCallCard}
-              />
-              {step >= 1 && <ToolCallCard
-                name="shell"
-                summary="pnpm test:fast"
-                status={step === 1 ? "running" : "done"}
-                durationMs={step === 1 ? 0 : testMs}
-                args={{ cmd: "pnpm test:fast", cwd: "~/Mauvi" }}
-                result={step === 1 ? undefined : "✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
-                labels={t.componentLabels.toolCallCard}
-              />}
-              {step >= 2 && <ToolCallCard
-                name="edit_file"
-                openOnError={toolDetail}
-                summary={t.demos.toolCall.editSummary}
-                status={step === 2 ? "running" : toolStatus}
-                durationMs={step === 2 ? 0 : editTotalMs}
-                args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
-                error={step === 3 && toolStatus === "error" ? t.demos.toolCall.editError : undefined}
-                result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
-                onRetry={() => {
-                  setToolStatus("running");
-                  clearTimeout(retryTimer.current);
-                  retryTimer.current = window.setTimeout(() => setToolStatus("done"), retryMs);
-                }}
-                labels={t.componentLabels.toolCallCard}
-              />}
-            </ToolCallGroup>
-          </div>
+          {toolDetail ? <ToolCallDemo key={toolKey} zh={locale === "zh"} detail /> : (
+            <div key={toolKey} className="col">
+              <div className="user-bubble">{t.demos.toolCall.userPrompt}</div>
+              <ToolCallGroup
+                label={retrying ? t.demos.toolCall.retryLabel : t.demos.toolCall.groupLabel}
+                running={retrying}
+                durationMs={readMs + testMs + editTotalMs}
+              >
+                <ToolCallCard
+                  name="read_file"
+                  summary={t.demos.toolCall.readSummary}
+                  status="done"
+                  durationMs={readMs}
+                  args={{ path: "DESIGN.md" }}
+                  result={{ lines: 412, tokens: 6800 }}
+                  labels={t.componentLabels.toolCallCard}
+                />
+                <ToolCallCard
+                  name="shell"
+                  summary="pnpm test:fast"
+                  status="done"
+                  durationMs={testMs}
+                  args={{ cmd: "pnpm test:fast", cwd: "~/Mauvi" }}
+                  result={"✓ tests/unit/approval.test.ts (24 tests)\n✓ tests/app/worker.test.ts (58 tests)\n✓ tests/app/sandbox.test.ts (31 tests)\n✓ tests/unit/config.test.ts (17 tests)\n✓ tests/app/session.test.ts (42 tests)\n✓ tests/unit/domain.test.ts (29 tests)\n✓ tests/app/gateway.test.ts (36 tests)\n✓ tests/unit/tools.test.ts (48 tests)\nTest Files  8 passed (8)\n     Tests  285 passed (285)"}
+                  labels={t.componentLabels.toolCallCard}
+                />
+                <ToolCallCard
+                  name="edit_file"
+                  summary={t.demos.toolCall.editSummary}
+                  status={toolStatus}
+                  durationMs={editTotalMs}
+                  args={{ path: "web/src/App.tsx", old: "const theme", new: "const mode" }}
+                  error={toolStatus === "error" ? t.demos.toolCall.editError : undefined}
+                  result={toolStatus === "done" ? { ok: true, changedLines: 3 } : undefined}
+                  onRetry={() => {
+                    setToolStatus("running");
+                    clearTimeout(retryTimer.current);
+                    retryTimer.current = window.setTimeout(() => setToolStatus("done"), retryMs);
+                  }}
+                  labels={t.componentLabels.toolCallCard}
+                />
+              </ToolCallGroup>
+            </div>
+          )}
         </Section>
 
         <Section
@@ -523,6 +526,7 @@ function Demos() {
           width={480}
           onReset={() => setApprovalKey((k) => k + 1)}
         >
+          {library ? <ApprovalDemo key={`${approvalKey}-${locale}`} zh={locale === "zh"} detail={!!library.selected}/> : (
           <div key={`${approvalKey}-${locale}`} className="col">
             <ApprovalCard
               agent={t.demos.approvalCard.highAgent}
@@ -532,6 +536,7 @@ function Demos() {
               preview={"$ git push origin main\n→ JZDKG/mauvi-ui  main → main"}
               timeoutSec={30}
               onUndo={() => true}
+              locale={locale}
               labels={t.componentLabels.approvalCard}
             />
             <ApprovalCard
@@ -542,9 +547,18 @@ function Demos() {
               preview={"read_file  ~/.config/mauvi/config.json"}
               timeoutSec={0}
               onUndo={() => true}
+              locale={locale}
               labels={t.componentLabels.approvalCard}
             />
-          </div>
+          </div>)}
+        </Section>
+
+        <Section id="session-grants" name="SessionGrants" width={480} onReset={() => setGrantsKey(k => k + 1)}>
+          <GrantsDemo key={`${grantsKey}-${locale}`} zh={locale === "zh"} detail={!!library?.selected} list={!library?.selected} />
+        </Section>
+
+        <Section id="interrupted-panel" name="InterruptedPanel" width={520} onReset={() => setInterruptedKey(k => k + 1)}>
+          <InterruptedDemo key={`${interruptedKey}-${locale}`} zh={locale === "zh"} detail={!!library?.selected} list={!library?.selected} />
         </Section>
 
         <Section id="agent-inbox" name="AgentInbox" width={library ? 780 : 520} onReset={() => setAgentInboxKey(k => k + 1)}>
@@ -587,6 +601,15 @@ function Demos() {
           />
         </Section>
 
+        <Section id="workspace-picker" name="WorkspacePicker" width={400}>
+          <WorkspaceDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} list={!library} />
+        </Section>
+        <Section id="markdown-message" name="MarkdownMessage" width={590}>
+          <MarkdownDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="table-block" name="TableBlock" width={720}>
+          <MarkdownDemo key={locale} table zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
         <Section id="chat-composer" name="ChatComposer" width={560}>
           <div className="col">
             <input type="file" multiple hidden ref={upload} onChange={event => {
@@ -597,7 +620,8 @@ function Demos() {
               setFiles(prev => [...prev, ...added]);
               event.target.value = "";
             }} />
-            <ChatComposer
+            <PermissionDemo composer detail={!!library?.selected} zh={locale==="zh"}>{(host,home)=>
+            <ChatComposer permissionHost={host} newThread={home}
               variant="agent" locale={locale}
               onAttach={item => {
                 if (item==="files") upload.current?.click();
@@ -623,6 +647,7 @@ function Demos() {
                 setComposerNote(t.demos.chatComposer.noteStopped);
               }}
             />
+            }</PermissionDemo>
             {composerNote && <div className="demo-hint" role="status">{composerNote}</div>}
           </div>
         </Section>
@@ -637,12 +662,14 @@ function Demos() {
         </Section>
 
         <Section id="autonomy-dial" name="AutonomyDial" width={560}>
-          <AutonomyDial
-            value={1}
+          {library ? <PermissionDemo detail={!!library.selected} zh={locale==="zh"}>{host=>
+            <AutonomyDial locale={locale} permissionHost={host}/>
+          }</PermissionDemo> : <AutonomyDial
+            locale={locale}
             title={t.demos.autonomyDial.title}
             actions={t.demos.autonomyDial.actions}
             labels={t.componentLabels.autonomyDial}
-          />
+          />}
         </Section>
 
         <Section
@@ -728,10 +755,14 @@ function Demos() {
           <DiffView labels={t.componentLabels.diffView} />
         </Section>
 
-        <Section id="command-menu" name="CommandMenu" width={460}>
-          <CommandMenu commands={commandItems} labels={t.componentLabels.commandMenu} />
+        <Section id="command-menu" name="CommandMenu" width={library ? 600 : 460}>
+          {library ? <ComposerToolsDemo key={locale} zh={locale==="zh"} detail={!!library.selected} /> :
+            <CommandMenu commands={commandItems} labels={t.componentLabels.commandMenu} />}
         </Section>
 
+        <Section id="context-compaction" name="ContextCompaction" width={460} onReset={() => resetCompaction(k => k + 1)}>
+          <CompactionDemo key={compactionKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
@@ -970,7 +1001,7 @@ function Demos() {
           />
         </Section>
 
-        <BatchSix Section={Section} />
+        <BatchSix Section={Section} wizardView={!library ? "docs" : library.selected ? "detail" : "card"} />
 
         <Section
           id="agent-metro-map"
@@ -1003,12 +1034,11 @@ function Demos() {
         <Section
           id="attachment-tray"
           name="AttachmentTray"
-          width={560}
+          width={library ? 520 : 560}
           onReset={() => setAttachKey((k) => k + 1)}
         >
-          <TrayDemo
-            key={`${attachKey}-${locale}`}
-          />
+          {library ? <ComposerToolsDemo key={attachKey+locale} zh={locale==="zh"} detail={!!library.selected} tray /> :
+            <TrayDemo key={`${attachKey}-${locale}`} />}
         </Section>
 
         <Section

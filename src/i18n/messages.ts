@@ -129,13 +129,19 @@ export type SectionId =
   | "segmented-control"
   | "notification-stack"
   | "approval-card"
+  | "session-grants"
+  | "interrupted-panel"
   | "agent-inbox"
   | "agent-tree"
   | "trace-waterfall"
   | "agent-plan"
+  | "workspace-picker"
+  | "markdown-message"
+  | "table-block"
   | "chat-composer"
   | "ai-answer"
   | "autonomy-dial"
+  | "context-compaction"
   | "context-usage"
   | "agent-board"
   | "agent-checkpoints"
@@ -585,7 +591,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "54 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "60 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -605,6 +611,8 @@ const en: ShowcaseMessages = {
       items: [
         { id: "tool-call-card", label: "Tool Calls" },
         { id: "approval-card", label: "Approval" },
+        { id: "session-grants", label: "Session grants" },
+        { id: "interrupted-panel", label: "Interrupted task" },
         { id: "decision-inbox", label: "Decisions" },
         { id: "agent-inbox", label: "Inbox" },
         { id: "agent-activity-log", label: "Activity Log" },
@@ -616,6 +624,7 @@ const en: ShowcaseMessages = {
         { id: "agent-checkpoints", label: "Checkpoints" },
         { id: "agent-handoff", label: "Handoff" },
         { id: "context-usage", label: "Context" },
+        { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
         { id: "agent-steering", label: "Steering" },
@@ -642,6 +651,9 @@ const en: ShowcaseMessages = {
         { id: "thinking-loader", label: "Thinking" },
         { id: "ai-answer", label: "AI Answer" },
         { id: "message-actions", label: "Actions" },
+        { id: "workspace-picker", label: "Workspace" },
+        { id: "markdown-message", label: "Markdown" },
+        { id: "table-block", label: "Data table" },
         { id: "chat-composer", label: "Composer" },
         { id: "model-picker", label: "Model Picker" },
         { id: "command-menu", label: "Command Menu" },
@@ -674,7 +686,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "54 open-source components. Install what you need or copy the source.",
+    subtitle: "60 open-source components. Install what you need or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -701,18 +713,21 @@ const en: ShowcaseMessages = {
     "tool-call-card": {
       subtitle: "Tool invocation & group",
       keywords: "error failure retry",
-      desc: "View inputs and results or retry a failed edit.",
+      desc: "Inspect arguments and results, retry failed calls and track requests awaiting approval or an answer.",
       props: [
         ["name", "string", "Tool identifier"],
         ["summary", "string", "One-line action summary"],
-        ["status", '"running"|"done"|"error"', "Execution state"],
+        ["status", '"running" | "done" | "error" | "approval" | "answer"', "Waiting pauses the clock"],
+        ["variant / locale", '"default" | "compact" / "en" | "zh"', "Set on a group or an individual card"],
+        ["showCounts", "boolean", "Count direct cards and cards in fragments by status"],
+        ["detail", "ReactNode", "Additional content such as question history"],
         ["args / result", "unknown", "JSON payload shown when expanded"],
         ["onRetry", "() => void", "Retry callback on failure"],
         ["open / onOpenChange", "boolean / callback", "Control a card or a group"],
         ["openOnError", "boolean", "Expand failed calls until manually toggled"],
         ["startedAt", "number", "Start time in epoch milliseconds"],
       ],
-      code: `<ToolCallGroup label="Ran 1 tool" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
+      code: `<ToolCallGroup variant="compact" locale="en" label="Ran 1 tool" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
     },
     "decision-inbox": {
       subtitle: "Human-in-the-loop queue",
@@ -793,6 +808,30 @@ const en: ShowcaseMessages = {
       ],
       code: `<NotificationStack items={[\n  { id: "1", badge: "Credits",\n    title: "$100 credits added",\n    actionLabel: "View API key" },\n]} />`,
     },
+    "interrupted-panel": {
+      subtitle: "Verify and recover",
+      desc: "Stop, resume or redirect a run. Choose a Mauvi scenario to verify a tool result before resuming.",
+      props: [
+        ["taskId", "string", "Current task identifier"],
+        ["checkpoint", "TaskCheckpointInfo", "An executing checkpoint requires an outcome and a call ID"],
+        ["onContinue", "(taskId) => unknown", "Requeue from a safe checkpoint"],
+        ["onResolve", "(taskId, callId, outcome) => unknown", "Record the result or request approval again"],
+        ["onChanged", "() => void", "Refresh the host after success"],
+      ],
+      code: `<InterruptedPanel taskId={taskId}\n  checkpoint={checkpoint}\n  onContinue={continueTask}\n  onResolve={resolveEffect}\n  onChanged={reload} />`,
+    },
+    "session-grants": {
+      subtitle: "Granted access",
+      desc: "Revoke a single grant in place. Choose the Mauvi scenario to try the full session list.",
+      props: [
+        ["grants", "SessionGrant[]", "Current session records. An empty list hides the section"],
+        ["threadId", "string", "Reset transient state when switching threads"],
+        ["onRevoke", "(grantKey) => unknown", "Revoke one grant. Reject or return false to retry"],
+        ["onChanged", "() => void", "Refresh the host after success"],
+        ["open / defaultOpen", "boolean", "Controlled or initial disclosure state"],
+      ],
+      code: `<SessionGrants threadId={threadId}\n  grants={grants} defaultOpen\n  onRevoke={key => revoke(threadId, key)}\n  onChanged={reload} />`,
+    },
     "approval-card": {
       subtitle: "Pre-execution gate",
       desc: "Review risk. In the card, press Ctrl/⌘ + Enter to approve or Esc to deny.",
@@ -800,7 +839,11 @@ const en: ShowcaseMessages = {
         ["requestId", "string", "Use a new ID for each approval request"],
         ["title / agent", "string", "Action summary and requesting agent"],
         ["risk", '"low"|"medium"|"high"', "Risk severity badge"],
-        ["preview", "string", "Command or diff preview"],
+        ["preview / details", "ReactNode / array", "Custom preview and label-value rows"],
+        ["editableFields", "ApprovalField[]", "Edits are submitted with one-time scope only"],
+        ["allowSessionGrant / allowAlways", "boolean", "Opt in to a broader scope with onDecision"],
+        ["onDecision", "(decision: ApprovalDecision) => unknown", "Approve with scope and optional editedArgs, or deny. Overrides onDecide"],
+        ["expired / expiresAt / onRecheck", "boolean / ISO or epoch ms / callback", "Reissue a fresh requestId after validation. Enforce policy on the server"],
         ["timeoutSec", "number", "Countdown in seconds (0 disables)"],
         ["onDecide / onUndo", "callbacks", "Undo appears only when onUndo is supplied"],
       ],
@@ -854,12 +897,49 @@ const en: ShowcaseMessages = {
       ],
       code: `<AgentPlan running steps={[\n  { id: "1", title: "Read requirements",\n    status: "done" },\n  { id: "2", title: "Implement component",\n    status: "running" },\n]} />`,
     },
+    "workspace-picker": {
+      subtitle: "Workspace",
+      desc: "Explore a file tree, search recent projects or browse and confirm an absolute folder path.",
+      props: [
+        ["mode", "\"picker\" | \"tree\"", "Picker or navigable file tree"],
+        ["items", "WorkspaceNode[]", "Tree mode nodes with unique IDs"],
+        ["value", "string", "Current directory"],
+        ["recent", "string[]", "Recent workspace paths"],
+        ["browse", "(path, signal) => Promise<WorkspaceDirectory>", "List folders, undefined opens home"],
+        ["onChange", "(path, signal) => Promise<void>", "Confirm after the host accepts"],
+      ],
+      code: `<WorkspacePicker value={workspace} recent={recent} browse={browse} onChange={switchWorkspace} />`,
+    },
+    "markdown-message": {
+      subtitle: "Streaming responses",
+      desc: "Read a formatted reply, copy code or open a task. Try the report and streaming examples.",
+      props: [
+        ["text", "string", "Markdown source"],
+        ["streaming", "boolean", "Animate new words as the reply arrives"],
+        ["onOpenTaskReference", "(ref) => void", "Open a validated task reference"],
+        ["highlightLines", "number[]", "One-based code lines"],
+      ],
+      code: `<MarkdownMessage text={reply} streaming={running} onOpenTaskReference={openTask} />`,
+    },
+    "table-block": {
+      subtitle: "Select and export",
+      desc: "Sort columns or copy selected rows as Markdown or CSV. Double-click a cell in Design Stack to edit it.",
+      props: [
+        ["table", "MarkdownTable", "Column headers and rows"],
+        ["editable", "boolean", "Turn on cell editing, history and row actions"],
+        ["showExport", "boolean", "Defaults to true in read-only mode"],
+        ["onCopy", "(text, format) => void", "Override clipboard access"],
+      ],
+      code: `<TableBlock table={table} showExport />`,
+    },
     "chat-composer": {
       subtitle: "Agent prompt input",
       desc: "Write a prompt, choose permissions and a model, and connect apps or a folder.",
       props: [
         ["variant", "\"agent\" | \"classic\"", "Agent by default. MCP or contextUsed selects classic unless explicitly overridden."],
-        ["approval / onApprovalChange", "\"ask\" | \"auto\" | \"full\" / callback", "Initial permission and change handler. Enforce permissions on the server."],
+        ["permissionHost", "PermissionHost", "Only host readback changes the active mode. Full access requires native confirmation."],
+        ["newThread", "draftId / confirmFullAccess?", "Before the first message, defer full access until a native readback."],
+        ["approval / onApprovalChange", "\"ask\" | \"auto\" | \"full\" / callback", "Controlled choice and selection callback. Enforce permissions on the server."],
         ["models / onModelChange", "ComposerModel[] / callback", "First model is selected initially. The callback receives its ID."],
         ["folders / folder / onFolderChange", "string[] / string / callback", "Select again to clear the folder."],
         ["apps / connectedApps / onAppsChange", "ComposerApp[] / string[] / callback", "App list, initial IDs and selection changes"],
@@ -890,11 +970,26 @@ const en: ShowcaseMessages = {
       subtitle: "Permission level selector",
       desc: "Change the autonomy level to see which actions still need approval.",
       props: [
-        ["value", "0|1|2", "Active autonomy tier"],
+        ["permissionHost", "PermissionHost", "Only host readback changes the active mode. Full access requires native confirmation."],
+        ["level / defaultLevel / onLevelChange", "0|1|2 / callback", "0 always ask, 1 if risky, 2 full auto"],
+        ["pinned / defaultPinned / onPinnedChange", "string[] / callback", "Action IDs that always require approval"],
+        ["value", "0|1|2", "Legacy ordering, 0 full auto and 2 always ask"],
         ["actions", "AutonomyAction[]", "Capabilities (locked / autoFrom)"],
         ["onChange", "(level) => void", "Tier change callback"],
       ],
-      code: `<AutonomyDial value={1}\n  onChange={setLevel} />`,
+      code: `<AutonomyDial level={level} onLevelChange={setLevel}\n  actions={actions} pinned={pinned} onPinnedChange={setPinned} />`,
+    },
+    "context-compaction": {
+      subtitle: "Context compaction",
+      desc: "Inspect individual entries and watch earlier turns collapse into a summary. Open a history row to review a previous compaction.",
+      props: [
+        ["segments / limit / threshold", "CompactionEntry[] / number / number", "Host-owned entries, token capacity and warning threshold"],
+        ["title / model / rows / locale", "string / string / number / en | zh", "Header, visible rows and language"],
+        ["status / compactingIds", "idle | pending | failed | noop / string[]", "Request state and IDs included in the operation"],
+        ["onCompact", "(segments) => void | boolean | Promise", "Reject or return false on failure. Replace entries only after confirmation"],
+        ["event / renderSummary", "CompactionEvent / (text) => ReactNode", "Read-only manual or auto event with optional summary renderer"],
+      ],
+      code: `<ContextCompaction segments={entries} limit={200000} threshold={160000} onCompact={compact} />`,
     },
     "context-usage": {
       subtitle: "Token window breakdown",
@@ -975,11 +1070,13 @@ const en: ShowcaseMessages = {
       subtitle: "⌘K command palette",
       desc: "Press ⌘K or Ctrl+K to find and run a command.",
       props: [
+        ["variant", "\"dialog\" | \"panel\"", "Global dialog or inline panel"],
+        ["ComposerCommands", "value / onChange / onPlan / searchFiles / loadSkills", "Controlled draft with slash commands, skills and file mentions"],
         ["commands", "CommandItem[]", "Command catalog"],
-        ["onRun", "(id) => void", "Command execution callback"],
+        ["onRun", "(id, query?) => void", "Command execution callback"],
         ["open / onOpenChange", "boolean / callback", "Controlled open state"],
       ],
-      code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// Toggles globally on ⌘K / Ctrl+K`,
+      code: `<CommandMenu variant="panel" onRun={(id, query) => run(id, query)} />`,
     },
     "reasoning-summary": {
       subtitle: "Reasoning summary",
@@ -1194,15 +1291,25 @@ const en: ShowcaseMessages = {
     },
     "question-wizard": {
       subtitle: "Multi-question agent wizard",
-      desc: "Choose a migration plan one question at a time and revise answers before submitting.",
+      desc: "Try a four-step form or switch to Mauvi questions to select multiple answers, skip a question and retry a submission.",
       props: [
-        ["questions", "WizardQuestion[]", "id, title, description, options, allowFreeText, required"],
+        ["questions", "WizardQuestion[]", "id, title, stepLabel, kind (single, multi, text), options, allowFreeText, required"],
+        ["layout / locale", "default | stepper / en | zh", "Stepper requires an answer or an explicit skip"],
+        ["receipt", "ReactNode", "Final stepper receipt in place of the edit action"],
+        ["requestId", "string", "Change to clear drafts and pending actions for a new request"],
         ["variant", '"question"|"plan"|"decision"', "Accent and badge label"],
-        ["onSubmit", "(answers: WizardAnswer[]) => void", "Called from the review step"],
+        ["onSubmit", "(answers: WizardAnswer[]) => unknown", "Answers use optionId, values, text or skipped. Return false or reject to retry."],
         ["onSkip / onCancel", "(id) => void / () => void", "Skip an optional question; close the wizard (Esc)"],
         ["submitting / labels", "boolean / QuestionWizardLabels", "Pending state; optional text overrides (English default)"],
       ],
-      code: `<QuestionWizard\n  variant="decision"\n  questions={[{ id: "db", title: "Which store?",\n    options: [{ id: "pg", label: "Postgres" },\n      { id: "sqlite", label: "SQLite" }] }]}\n  onSubmit={(answers) => send(answers)}\n  onCancel={close} />`,
+      code: `<QuestionWizard
+  layout="stepper"
+  locale="en"
+  requestId={request.id}
+  questions={[{ id: "checks", kind: "multi", title: "Which checks?",
+    allowFreeText: true, options: [{ id: "unit", label: "Unit tests" },
+    { id: "visual", label: "Visual regression" }] }]}
+  onSubmit={(answers) => send(answers)} />`,
     },
     "plan-workbench": {
       subtitle: "Plan items with dependencies",
@@ -1316,13 +1423,17 @@ const en: ShowcaseMessages = {
       subtitle: "Upload & parse status tray",
       desc: "Track upload and parsing progress, remove files or retry a failed upload.",
       props: [
+        ["variant", "\"compact\" | \"dropzone\"", "Draft attachments or dropzone"],
+        ["onUpload", "(file, progress, signal) => Promise<void>", "Report a fraction from 0 to 1. Simulated when omitted"],
+        ["onChange", "(items: UploadItem[]) => void", "Upload list change"],
+        ["accept / maxSize", "string[] / number", "Extensions and maximum bytes per file"],
         ["attachments", "AttachmentItem[]", "id, name, kind ('image' | 'file' | 'code'), size?, status ('uploading' | 'parsing' | 'ready' | 'error'), progress?, truncated?"],
         ["onRemove", "(id: string) => unknown", "Fired from the hover × button"],
         ["onRetry", "(id: string) => unknown", "Fired from the Retry button on failed tiles"],
         ["maxCount", "number", "Attachment limit shown as n/max (default 5)"],
         ["labels", "AttachmentTrayLabels", "Optional text overrides (English default)"],
       ],
-      code: `<AttachmentTray\n  maxCount={5}\n  attachments={[\n    { id: "a1", name: "wireframe.png", kind: "image",\n      status: "uploading", progress: 62 },\n    { id: "a2", name: "brief.docx", kind: "file",\n      status: "error" },\n  ]}\n  onRemove={(id) => remove(id)}\n  onRetry={(id) => retry(id)} />`,
+      code: `<AttachmentTray variant="dropzone" accept={[".pdf", ".png"]} onUpload={upload} onChange={setFiles} />`,
     },
     "effort-slider": {
       subtitle: "Dot-matrix effort slider",
@@ -2544,6 +2655,9 @@ type RequiredComponentLabels = {
 const zhComponentLabels: RequiredComponentLabels = {
   toolCallCard: {
     waiting: "等待返回结果…",
+    statusApproval: "待审批",
+    statusAnswer: "待回答",
+    retryFailed: "重试失败，请再试一次",
     statusRunning: "运行中",
     statusDone: "已完成",
     statusError: "失败",
@@ -3571,7 +3685,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "54 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "60 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3591,6 +3705,8 @@ const zh: ShowcaseMessages = {
       items: [
         { id: "tool-call-card", label: "工具调用" },
         { id: "approval-card", label: "审批卡" },
+        { id: "session-grants", label: "会话授权" },
+        { id: "interrupted-panel", label: "中断恢复" },
         { id: "decision-inbox", label: "审批收件箱" },
         { id: "agent-inbox", label: "任务收件箱" },
         { id: "agent-activity-log", label: "活动日志" },
@@ -3602,6 +3718,7 @@ const zh: ShowcaseMessages = {
         { id: "agent-checkpoints", label: "检查点" },
         { id: "agent-handoff", label: "任务交接" },
         { id: "context-usage", label: "上下文用量" },
+        { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
         { id: "agent-steering", label: "追加指令" },
@@ -3628,6 +3745,9 @@ const zh: ShowcaseMessages = {
         { id: "thinking-loader", label: "思考状态" },
         { id: "ai-answer", label: "流式回答" },
         { id: "message-actions", label: "消息操作" },
+        { id: "workspace-picker", label: "工作目录" },
+        { id: "markdown-message", label: "Markdown 消息" },
+        { id: "table-block", label: "数据表格" },
         { id: "chat-composer", label: "输入框" },
         { id: "model-picker", label: "模型选择" },
         { id: "command-menu", label: "命令面板" },
@@ -3660,7 +3780,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "54 个开源组件，支持按需安装或复制源码。",
+    subtitle: "60 个开源组件，支持按需安装或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -3687,18 +3807,21 @@ const zh: ShowcaseMessages = {
     "tool-call-card": {
       subtitle: "工具调用卡片",
       keywords: "错误 失败 重试",
-      desc: "展开查看参数和结果，或重试失败的编辑。",
+      desc: "展开查看参数和结果、重试失败的调用，或在组头查看待审批和待回答的数量。",
       props: [
         ["name", "string", "工具名"],
         ["summary", "string", "一行摘要"],
-        ["status", '"running"|"done"|"error"', "状态"],
+        ["status", '"running" | "done" | "error" | "approval" | "answer"', "执行状态。等待时暂停计时"],
+        ["variant / locale", '"default" | "compact" / "en" | "zh"', "在组或单卡上启用紧凑布局和语言"],
+        ["showCounts", "boolean", "统计直接子卡片与 Fragment 中的失败及等待数量"],
+        ["detail", "ReactNode", "显示问题记录等额外详情"],
         ["args / result", "unknown", "展开后 JSON 展示"],
         ["onRetry", "() => void", "报错重试回调"],
         ["open / onOpenChange", "boolean / callback", "控制单卡或工具组的展开状态"],
         ["openOnError", "boolean", "出错时展开，手动切换优先"],
         ["startedAt", "number", "开始时间戳，单位为毫秒"],
       ],
-      code: `<ToolCallGroup label="运行了 1 个工具" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
+      code: `<ToolCallGroup variant="compact" locale="zh" label="运行了 1 个工具" durationMs={2040}>\n  <ToolCallCard name="shell"\n    summary="pnpm test:fast"\n    status="done" durationMs={2040}\n    args={{ cmd: "pnpm test:fast" }} />\n</ToolCallGroup>`,
     },
     "decision-inbox": {
       subtitle: "审批收件箱",
@@ -3779,6 +3902,30 @@ const zh: ShowcaseMessages = {
       ],
       code: `<NotificationStack items={[\n  { id: "1", badge: "额度到账",\n    title: "OpenHands $100 已到账",\n    actionLabel: "查看 LLM Key" },\n]} />`,
     },
+    "interrupted-panel": {
+      subtitle: "核对与恢复",
+      desc: "停止、续写或调整运行中的指令。切换至 Mauvi 场景可核对工具执行结果，避免重复执行。",
+      props: [
+        ["taskId", "string", "当前任务标识"],
+        ["checkpoint", "TaskCheckpointInfo", "执行阶段必须核对调用 ID 和执行结果"],
+        ["onContinue", "(taskId) => unknown", "从安全检查点重新排队"],
+        ["onResolve", "(taskId, callId, outcome) => unknown", "记录已执行结果或重新请求审批"],
+        ["onChanged", "() => void", "成功后通知宿主刷新"],
+      ],
+      code: `<InterruptedPanel taskId={taskId}\n  checkpoint={checkpoint}\n  onContinue={continueTask}\n  onResolve={resolveEffect}\n  onChanged={reload} />`,
+    },
+    "session-grants": {
+      subtitle: "本会话已授权",
+      desc: "选择 Mauvi 场景查看本会话已授予的权限，在对应行确认撤销。失败时保留该行并可重试。",
+      props: [
+        ["grants", "SessionGrant[]", "当前会话的授权记录，空列表自动隐藏"],
+        ["threadId", "string", "切换会话时重置确认和提交状态"],
+        ["onRevoke", "(grantKey) => unknown", "只撤销一条，失败时抛错或返回 false 可重试"],
+        ["onChanged", "() => void", "成功后通知宿主刷新"],
+        ["open / defaultOpen", "boolean", "受控或初始展开状态"],
+      ],
+      code: `<SessionGrants threadId={threadId}\n  grants={grants} defaultOpen\n  onRevoke={key => revoke(threadId, key)}\n  onChanged={reload} />`,
+    },
     "approval-card": {
       subtitle: "行动审批卡",
       desc: "核对命令和风险，再批准或拒绝。卡片内可用 Ctrl/⌘ + Enter 批准，Esc 拒绝。",
@@ -3786,7 +3933,11 @@ const zh: ShowcaseMessages = {
         ["requestId", "string", "每次审批使用新 ID，重置决定和计时"],
         ["title / agent", "string", "动作标题与发起者"],
         ["risk", '"low"|"medium"|"high"', "风险等级"],
-        ["preview", "string", "命令/diff 预览"],
+        ["preview / details", "ReactNode / array", "自定义预览和明细行"],
+        ["editableFields", "ApprovalField[]", "修改后只能批准本次，支持还原"],
+        ["allowSessionGrant / allowAlways", "boolean", "配合 onDecision 明确开启会话或长期授权"],
+        ["onDecision", "(decision: ApprovalDecision) => unknown", "批准时携带授权范围和修改参数，优先于 onDecide"],
+        ["expired / expiresAt / onRecheck", "boolean / ISO 或毫秒时间戳 / 回调", "过期后禁止决定。服务端重检通过后更换 requestId"],
         ["timeoutSec", "number", "倒计时秒数，0 关闭"],
         ["onDecide / onUndo", "回调", "仅传入 onUndo 时显示撤销按钮"],
       ],
@@ -3840,12 +3991,49 @@ const zh: ShowcaseMessages = {
       ],
       code: `<AgentPlan running steps={[\n  { id: "1", title: "读取需求",\n    status: "done" },\n  { id: "2", title: "实现组件",\n    status: "running" },\n]} />`,
     },
+    "workspace-picker": {
+      subtitle: "工作目录",
+      desc: "展开目录树、搜索最近项目、逐层浏览或直接输入绝对路径。",
+      props: [
+        ["mode", "\"picker\" | \"tree\"", "工作目录选择器或目录树"],
+        ["items", "WorkspaceNode[]", "目录树节点，ID 唯一"],
+        ["value", "string", "当前目录"],
+        ["recent", "string[]", "最近项目路径"],
+        ["browse", "(path, signal) => Promise<WorkspaceDirectory>", "逐层读取目录，省略路径时打开主目录"],
+        ["onChange", "(path, signal) => Promise<void>", "等待宿主确认后再切换"],
+      ],
+      code: `<WorkspacePicker locale="zh" value={workspace} recent={recent} browse={browse} onChange={switchWorkspace} />`,
+    },
+    "markdown-message": {
+      subtitle: "流式回答",
+      desc: "阅读带表格的回答、复制代码或查看任务。切换场景可体验流式代码。",
+      props: [
+        ["text", "string", "Markdown 原文"],
+        ["streaming", "boolean", "新增文字逐词淡入"],
+        ["onOpenTaskReference", "(ref) => void", "打开经校验的任务引用"],
+        ["highlightLines", "number[]", "高亮行号，从 1 开始"],
+      ],
+      code: `<MarkdownMessage text={reply} streaming={running} onOpenTaskReference={openTask} locale="zh" />`,
+    },
+    "table-block": {
+      subtitle: "选取与导出",
+      desc: "排序和勾选行，复制为 Markdown 或 CSV。在 Design Stack 中双击单元格编辑。",
+      props: [
+        ["table", "MarkdownTable", "表头与数据行"],
+        ["editable", "boolean", "开启单元格编辑、历史记录和行操作"],
+        ["showExport", "boolean", "只读模式默认显示导出"],
+        ["onCopy", "(text, format) => void", "自定义剪贴板写入"],
+      ],
+      code: `<TableBlock table={table} showExport locale="zh" />`,
+    },
     "chat-composer": {
       subtitle: "提示词输入框",
       desc: "输入任务，选择审批权限和模型，关联应用或工作目录。",
       props: [
         ["variant", "\"agent\" | \"classic\"", "默认使用 Agent 版。传入 MCP 或 contextUsed 会自动启用经典版，可手动指定。"],
-        ["approval / onApprovalChange", "\"ask\" | \"auto\" | \"full\" / callback", "初始权限及变更回调。实际权限由服务端执行。"],
+        ["permissionHost", "PermissionHost", "宿主读回决定生效档位。完全访问需桌面确认，取消保留草稿。"],
+        ["newThread", "draftId / confirmFullAccess?", "新会话只预选完全访问，首次发送时等待本机确认与权限读回。"],
+        ["approval / onApprovalChange", "\"ask\" | \"auto\" | \"full\" / callback", "受控权限和选择回调。实际权限由宿主执行。"],
         ["models / onModelChange", "ComposerModel[] / callback", "默认选中首项，回调返回模型 ID。"],
         ["folders / folder / onFolderChange", "string[] / string / callback", "再次选择当前目录即可清除。"],
         ["apps / connectedApps / onAppsChange", "ComposerApp[] / string[] / callback", "应用列表、初始连接 ID 和选择变更"],
@@ -3876,11 +4064,26 @@ const zh: ShowcaseMessages = {
       subtitle: "自主程度拨盘",
       desc: "切换自主程度，查看哪些操作仍需人工确认。",
       props: [
-        ["value", "0|1|2", "当前档位"],
+        ["permissionHost", "PermissionHost", "宿主读回决定生效档位。完全访问需桌面确认，取消保留草稿。"],
+        ["level / defaultLevel / onLevelChange", "0|1|2 / callback", "0 始终询问，1 有风险时，2 全自动"],
+        ["pinned / defaultPinned / onPinnedChange", "string[] / callback", "无论档位都需询问的操作 ID"],
+        ["value", "0|1|2", "旧接口的 0 为全自动，2 为始终询问"],
         ["actions", "AutonomyAction[]", "动作（locked/autoFrom）"],
         ["onChange", "(level) => void", "切换回调"],
       ],
-      code: `<AutonomyDial value={1}\n  onChange={setLevel} />`,
+      code: `<AutonomyDial level={level} onLevelChange={setLevel}\n  actions={actions} pinned={pinned} onPinnedChange={setPinned} />`,
+    },
+    "context-compaction": {
+      subtitle: "上下文压缩与历史记录",
+      desc: "查看各条消息、文件与工具结果的用量，观察旧记录合并为摘要。展开历史行可查看当时的压缩结果。",
+      props: [
+        ["segments / limit / threshold", "CompactionEntry[] / number / number", "宿主控制的条目、上下文容量和预警阈值"],
+        ["title / model / rows / locale", "string / string / number / en | zh", "标题、模型、可见行数和语言"],
+        ["status / compactingIds", "idle | pending | failed | noop / string[]", "请求状态和参与压缩的条目 ID"],
+        ["onCompact", "(segments) => void | boolean | Promise", "失败时抛错或返回 false，成功后由宿主替换条目"],
+        ["event / renderSummary", "CompactionEvent / (text) => ReactNode", "手动或自动压缩的只读记录，可传入摘要渲染器"],
+      ],
+      code: `<ContextCompaction locale="zh" segments={entries} limit={200000} threshold={160000} onCompact={compact} />`,
     },
     "context-usage": {
       subtitle: "上下文用量",
@@ -3961,11 +4164,13 @@ const zh: ShowcaseMessages = {
       subtitle: "命令面板",
       desc: "按 ⌘K 或 Ctrl+K 打开命令面板，搜索并执行命令。",
       props: [
+        ["variant", "\"dialog\" | \"panel\"", "全局弹窗或内嵌面板"],
+        ["ComposerCommands", "value / onChange / onPlan / searchFiles / loadSkills", "草稿命令、技能和文件补全"],
         ["commands", "CommandItem[]", "命令列表"],
-        ["onRun", "(id) => void", "执行回调"],
+        ["onRun", "(id, query?) => void", "执行回调"],
         ["open / onOpenChange", "boolean/回调", "受控开关"],
       ],
-      code: `<CommandMenu\n  onRun={(id) => run(id)} />\n// 全局 ⌘K 唤起`,
+      code: `<CommandMenu variant="panel" onRun={(id, query) => run(id, query)} />`,
     },
     "reasoning-summary": {
       subtitle: "思考过程折叠",
@@ -4180,15 +4385,25 @@ const zh: ShowcaseMessages = {
     },
     "question-wizard": {
       subtitle: "多问题 Agent 提问向导",
-      desc: "逐题选择迁移方案，提交前可回到任意一题修改。",
+      desc: "体验四步表单，或切换到 Mauvi 用户提问，尝试多选、自填、跳过和提交失败后重试。",
       props: [
-        ["questions", "WizardQuestion[]", "id、标题、说明、选项、allowFreeText、required"],
+        ["questions", "WizardQuestion[]", "id、title、stepLabel、kind（single、multi、text）、options、allowFreeText、required"],
+        ["layout / locale", "default | stepper / en | zh", "步骤布局需要逐题回答或显式跳过"],
+        ["receipt", "ReactNode", "步骤布局的最终回执，设置后提交成功时不再允许修改"],
+        ["requestId", "string", "同结构的新提问使用不同标识，隔离草稿和提交状态"],
         ["variant", '"question"|"plan"|"decision"', "强调色与角标文案"],
-        ["onSubmit", "(answers: WizardAnswer[]) => void", "在确认页提交"],
+        ["onSubmit", "(answers: WizardAnswer[]) => unknown", "分别返回 optionId、values、text 或 skipped。返回 false 或抛错可保留答案重试"],
         ["onSkip / onCancel", "(id) => void / () => void", "跳过可选题；关闭向导（Esc）"],
         ["submitting / labels", "boolean / QuestionWizardLabels", "提交中状态；可选文案覆盖（默认英文）"],
       ],
-      code: `<QuestionWizard\n  variant="decision"\n  questions={[{ id: "db", title: "选择哪种存储？",\n    options: [{ id: "pg", label: "Postgres" },\n      { id: "sqlite", label: "SQLite" }] }]}\n  onSubmit={(answers) => send(answers)}\n  onCancel={close} />`,
+      code: `<QuestionWizard
+  layout="stepper"
+  locale="zh"
+  requestId={request.id}
+  questions={[{ id: "checks", kind: "multi", title: "执行哪些检查？",
+    allowFreeText: true, options: [{ id: "unit", label: "单元测试" },
+    { id: "visual", label: "视觉回归" }] }]}
+  onSubmit={(answers) => send(answers)} />`,
     },
     "plan-workbench": {
       subtitle: "带依赖关系的计划工作台",
@@ -4302,13 +4517,17 @@ const zh: ShowcaseMessages = {
       subtitle: "上传与解析状态托盘",
       desc: "查看上传和解析进度，移除附件或重试失败的上传。",
       props: [
+        ["variant", "\"compact\" | \"dropzone\"", "草稿附件或上传区"],
+        ["onUpload", "(file, progress, signal) => Promise<void>", "进度为 0 到 1，缺省时模拟上传"],
+        ["onChange", "(items: UploadItem[]) => void", "上传列表变更"],
+        ["accept / maxSize", "string[] / number", "扩展名和文件字节上限"],
         ["attachments", "AttachmentItem[]", "id、name、kind（'image' | 'file' | 'code'）、size?、status（'uploading' | 'parsing' | 'ready' | 'error'）、progress?、truncated?"],
         ["onRemove", "(id: string) => unknown", "hover 出现的 × 按钮回调"],
         ["onRetry", "(id: string) => unknown", "失败 tile 的重试回调"],
         ["maxCount", "number", "附件上限，显示为 n/max（默认 5）"],
         ["labels", "AttachmentTrayLabels", "可选文案覆盖（默认英文）"],
       ],
-      code: `<AttachmentTray\n  maxCount={5}\n  attachments={[\n    { id: "a1", name: "wireframe.png", kind: "image",\n      status: "uploading", progress: 62 },\n    { id: "a2", name: "brief.docx", kind: "file",\n      status: "error" },\n  ]}\n  onRemove={(id) => remove(id)}\n  onRetry={(id) => retry(id)} />`,
+      code: `<AttachmentTray variant="dropzone" accept={[".pdf", ".png"]} onUpload={upload} onChange={setFiles} />`,
     },
     "effort-slider": {
       subtitle: "点阵思考强度滑杆",

@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import { createElement, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import * as ui from "../dist-lib/index.js";
+import catalog from "../registry.json" with { type: "json" };
 import { events, fixture } from "./helpers";
 
 const samples: Record<string, Record<string, unknown>> = {
+  ContextCompaction: { event: { id: "event", trigger: "manual", beforeTokens: 1024, afterTokens: 120, summary: "Review" } },
   ReasoningSummary: { text: "Checking limits" },
   AgentSteering: { targetId: "run", title: "Build", model: "Agent", elapsedMs: 0, status: "running", steps: [] },
   AgentMetroMap: { lines: [{ id: "r", name: "Review", stations: [{ id: "g", label: "Gate", status: "approval" }] }] },
@@ -25,6 +27,11 @@ const samples: Record<string, Record<string, unknown>> = {
   UsageChart: { data: [{ label: "Day", value: 123 }] },
   CostCard: { monthCost: 123 },
   AgentActivityLog: { entries: [{ id: "t", kind: "ask", agent: "A", action: "question" }] },
+  WorkspacePicker: { mode: "tree", items: [{ id: "run", label: "Runs", children: [] }] },
+  MarkdownMessage: { text: "| a | b |\n|---|---|\n| x | y |" },
+  TableBlock: { table: { header: ["A"], rows: [["Text"]] } },
+  InterruptedPanel: { taskId: "sample", checkpoint: { phase: "executing", callId: "call" } },
+  SessionGrants: { grants: [{ id: "grant", label: "Files", grantKey: "read" }] },
   ApprovalCard: { title: "A", risk: "high", agent: "test", timeoutSec: 0 },
   SandboxCard: { logs: ["one", "two"] },
   VoiceWaveform: { defaultRecording: true, transcript: "hello" },
@@ -46,7 +53,7 @@ const samples: Record<string, Record<string, unknown>> = {
 };
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`all 54 components hydrate with ${reducedMotion}`, async ({ page }) => {
+  test(`all 60 components hydrate with ${reducedMotion}`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (message) => {
@@ -54,17 +61,17 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     });
     await page.emulateMedia({ reducedMotion });
     await fixture(page);
-    const cases = Object.entries(ui)
-      .filter(([name]) => name !== "ToolCallGroup" && name !== "formatUsage")
-      .map(([name, component]) => {
-        const props = samples[name] ?? {};
-        return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
-      });
-    expect(cases).toHaveLength(54);
+    // Named helpers and subcomponents are mounted through their registry entry.
+    const cases = catalog.items.map(({ title: name }) => {
+      const component = ui[name as keyof typeof ui];
+      const props = samples[name] ?? {};
+      return { name, props, html: renderToString(createElement(component as ComponentType, props)) };
+    });
+    expect(cases).toHaveLength(60);
     await page.evaluate((inputs) => {
       for (const { name, html, props } of inputs) window.hydrate(name, html, props);
     }, cases);
-    await expect(page.locator("main > div")).toHaveCount(54);
+    await expect(page.locator("main > div")).toHaveCount(60);
     await page.waitForFunction(() => document.querySelector(".mui-ac-btn") !== null);
     await page.getByRole("button", { name: "Approve", exact: true }).first().focus();
     await page.locator(".mui-ac-btn.primary").press("Enter");

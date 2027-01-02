@@ -21,7 +21,7 @@ for (const line of readme.split("\n")) {
 }
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
-const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx"].includes(f)).sort();
+const files = readdirSync(compDir).filter((f) => f.endsWith(".tsx") && !["icons.tsx", "agent-ui.tsx", "composer-icons.tsx", "message-copy.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx"].includes(f)).sort();
 const shared = readFileSync(join(compDir, "shared.ts"), "utf8");
 const icons = readFileSync(join(compDir, "icons.tsx"), "utf8");
 
@@ -50,8 +50,14 @@ for (const file of files) {
   if (src.includes('from "./agent-ui"')) {
     itemFiles.push(sourceFile("agent-ui.tsx", "registry:lib", readFileSync(join(compDir, "agent-ui.tsx"), "utf8")));
   }
+  if (src.includes('from "./permission-host.js"')) itemFiles.push(sourceFile("permission-host.ts", "registry:lib", readFileSync(join(compDir, "permission-host.ts"), "utf8")));
   if (src.includes('from "./composer-icons"')) {
     itemFiles.push(sourceFile("composer-icons.tsx", "registry:lib", readFileSync(join(compDir, "composer-icons.tsx"), "utf8")));
+  }
+  for (const helper of ["message-copy.tsx", "TableBlock.tsx", "workspace-tree.tsx", "command-panel.tsx", "attachment-dropzone.tsx"]) {
+    if (src.includes('from "./' + helper.replace(/\.tsx$/, ".js") + '"')) {
+      itemFiles.push(sourceFile(helper, "registry:lib", readFileSync(join(compDir, helper), "utf8")));
+    }
   }
   const item = {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
@@ -60,6 +66,7 @@ for (const file of files) {
     title: name,
     description: desc.get(name) ?? `${name} component from Mauvi UI.`,
     ...(src.includes('from "motion/react"') ? { dependencies: ["motion"] } : {}),
+    ...(name === "MarkdownMessage" ? { dependencies: ["react-markdown@^10", "remark-gfm@^4"] } : {}),
     files: itemFiles,
   };
   output(`public/r/${slug}.json`, JSON.stringify(item, null, 2) + "\n");
@@ -86,9 +93,9 @@ const lines = [
   `npx shadcn@latest add ${SITE}/r/<name>.json`,
   "```",
   "",
-  "   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
+  "   This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.",
   "",
-  `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\`, \`icons.tsx\` and any imported \`agent-ui.tsx\` or \`composer-icons.tsx\`.`,
+  `2. Copy the file from \`src/components/\` in ${REPO} together with \`shared.ts\`, \`icons.tsx\` and any imported \`agent-ui.tsx\` and helpers such as \`composer-icons.tsx\` and \`permission-host.ts\`.`,
   "",
   `3. [Agent skill](${REPO}/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.`,
   "",
@@ -99,6 +106,8 @@ const lines = [
   `- [Registry catalog](${SITE}/r/registry.json)`,
   `- [Interactive agent examples](${REPO}/blob/main/src/AgentDemos.tsx) use local sample data. Pass jobs and workers for AgentQueue, a nested root for TraceWaterfall, a root with a task for AgentTree, or stations and lines for AgentMetroMap.`,
   `- [ChatComposer demo](${SITE}/?lang=en#components/chat-composer) supports plans, folders, apps, permissions and model selection. Use onSubmitPrompt for the full context or onSend for text and model ID.`,
+  "",
+  "- For host-controlled permissions pass permissionHost to ChatComposer or AutonomyDial. Use newThread for first-send confirmation. Local demo state cannot authorize a tool.",
   "",
   "## Components",
   "",

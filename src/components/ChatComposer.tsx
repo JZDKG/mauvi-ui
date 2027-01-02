@@ -1,5 +1,6 @@
 // @dependency motion (motion/react)
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,6 +14,12 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion } from "./shared";
 import { IconCheck, IconChevronDown } from "./icons";
 import { AgentStyles, placePanel } from "./agent-ui";
+import {
+  permissionModes,
+  usePermissionHost,
+  type PermissionHost,
+  type PermissionSnapshot,
+} from "./permission-host.js";
 import { ComposerIcon } from "./composer-icons";
 
 export interface ComposerModel {
@@ -90,7 +97,15 @@ export interface ChatComposerProps {
   onAttach?: (action: ComposerAction) => void;
   variant?: "agent" | "classic";
   locale?: "zh" | "en";
+  /** Controlled display value. With no host the picker is a local preference only. */
   approval?: ApprovalMode;
+  permissionHost?: PermissionHost;
+  /** Before a thread exists, full access is only a preference. Create the thread, confirm natively
+   * and return its readback before submission. Omit confirmFullAccess in a browser. */
+  newThread?: {
+    draftId: string;
+    confirmFullAccess?: (signal: AbortSignal) => Promise<PermissionSnapshot | false>;
+  };
   onApprovalChange?: (next: ApprovalMode) => void;
   onLearnMore?: () => void;
   folders?: string[];
@@ -160,23 +175,63 @@ const EASE_OUT = muiMotion.ease.out;
 const SWITCH_SPRING = muiMotion.spring.snappy;
 
 const Paperclip = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
   </svg>
 );
 const ArrowUp = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M12 19V5M5 12l7-7 7 7" />
   </svg>
 );
 const MicIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <rect x="9" y="2" width="6" height="12" rx="3" />
     <path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8" />
   </svg>
 );
 const McpIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8Z" />
   </svg>
 );
@@ -227,9 +282,7 @@ function ClassicComposer({
   const [ringTipOpen, setRingTipOpen] = useState(false);
   const [innerRecording, setInnerRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
-  const [mcpEnabled, setMcpEnabled] = useState<Record<string, boolean>>(
-    () => flattenMcpEnabled(mcpServers),
-  );
+  const [mcpEnabled, setMcpEnabled] = useState<Record<string, boolean>>(() => flattenMcpEnabled(mcpServers));
 
   const rootRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -256,8 +309,14 @@ function ClassicComposer({
   const used = Math.min(1, Math.max(0, safeContextUsed));
   const pct = Math.round(used * 100);
   const ringState = used >= 0.95 ? "critical" : used >= 0.8 ? "warning" : "normal";
-  const ringColor = ringState === "critical" ? "var(--mui-red)" : ringState === "warning" ? "var(--mui-amber)" : "var(--mui-blue)";
-  const ringHint = ringState === "critical" ? L.ringCritical : ringState === "warning" ? L.ringWarning : L.ringNormal;
+  const ringColor =
+    ringState === "critical"
+      ? "var(--mui-red)"
+      : ringState === "warning"
+        ? "var(--mui-amber)"
+        : "var(--mui-blue)";
+  const ringHint =
+    ringState === "critical" ? L.ringCritical : ringState === "warning" ? L.ringWarning : L.ringNormal;
   const circ = 2 * Math.PI * 8;
 
   // 外部动态更新 value 时同步到输入框（不影响内部输入与发送清空）
@@ -308,7 +367,10 @@ function ClassicComposer({
   }, [text]);
 
   const activeIdxRef = useRef(0);
-  activeIdxRef.current = Math.max(0, models.findIndex((m) => m.id === model?.id));
+  activeIdxRef.current = Math.max(
+    0,
+    models.findIndex((m) => m.id === model?.id),
+  );
 
   // 点击外部 / Esc 关闭模型菜单，并在打开时聚焦当前选项
   useEffect(() => {
@@ -413,8 +475,7 @@ function ClassicComposer({
     onVoiceInput?.(next);
   };
 
-  const isServerEnabled = (s: ComposerMcpServer): boolean =>
-    mcpEnabled[s.id] ?? s.enabled ?? true;
+  const isServerEnabled = (s: ComposerMcpServer): boolean => mcpEnabled[s.id] ?? s.enabled ?? true;
 
   const resolveServerStatus = (s: ComposerMcpServer, on: boolean): McpServerStatus => {
     if (!on) return "disconnected";
@@ -429,17 +490,13 @@ function ClassicComposer({
     onMcpToggle?.(serverId, nextOn);
   };
 
-  const enabledMcpCount = showMcp
-    ? mcpServers.filter((s) => isServerEnabled(s)).length
-    : 0;
+  const enabledMcpCount = showMcp ? mcpServers.filter((s) => isServerEnabled(s)).length : 0;
   const activeToolCount = showMcp
-    ? mcpServers.reduce(
-        (sum, s) => sum + (isServerEnabled(s) ? (s.tools?.length ?? 0) : 0),
-        0,
-      )
+    ? mcpServers.reduce((sum, s) => sum + (isServerEnabled(s) ? (s.tools?.length ?? 0) : 0), 0)
     : 0;
-  const hasMcpError = showMcp
-    && mcpServers.some((s) => {
+  const hasMcpError =
+    showMcp &&
+    mcpServers.some((s) => {
       const on = isServerEnabled(s);
       return on && resolveServerStatus(s, on) === "error";
     });
@@ -527,21 +584,27 @@ function ClassicComposer({
           onBlur={() => setFocused(false)}
         />
         <div className="mui-cc-row">
-          {onAttach && <button
-            type="button"
-            className="mui-cc-icon"
-            aria-label={L.attachAria}
-            title={L.attachAria}
-            onClick={()=>onAttach("files")}
-          >
-            <Paperclip />
-          </button>}
+          {onAttach && (
+            <button
+              type="button"
+              className="mui-cc-icon"
+              aria-label={L.attachAria}
+              title={L.attachAria}
+              onClick={() => onAttach("files")}
+            >
+              <Paperclip />
+            </button>
+          )}
 
           <div
             className="mui-cc-model-wrap"
             ref={menuRef}
             onBlur={(e) => {
-              if (menuOpen && e.relatedTarget instanceof Node && !menuRef.current?.contains(e.relatedTarget)) {
+              if (
+                menuOpen &&
+                e.relatedTarget instanceof Node &&
+                !menuRef.current?.contains(e.relatedTarget)
+              ) {
                 setMenuOpen(false);
               }
             }}
@@ -564,7 +627,10 @@ function ClassicComposer({
             >
               <span className="mui-cc-model-name">{model?.name ?? L.modelFallback}</span>
               {model?.tag && <span className="mui-cc-tag">{model.tag}</span>}
-              <IconChevronDown size={13} className={`mui-cc-chev ${menuOpen && models.length > 0 ? "open" : ""}`} />
+              <IconChevronDown
+                size={13}
+                className={`mui-cc-chev ${menuOpen && models.length > 0 ? "open" : ""}`}
+              />
             </button>
 
             <AnimatePresence>
@@ -578,13 +644,17 @@ function ClassicComposer({
                   initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
+                  transition={
+                    reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }
+                  }
                   style={{ transformOrigin: "bottom left" }}
                 >
                   {models.map((m, idx) => (
                     <button
                       key={m.id}
-                      ref={(el) => { optionRefs.current[idx] = el; }}
+                      ref={(el) => {
+                        optionRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="option"
                       aria-selected={m.id === model?.id}
@@ -599,7 +669,9 @@ function ClassicComposer({
                     >
                       <span className="mui-cc-opt-name">{m.name}</span>
                       {m.tag && <span className="mui-cc-tag">{m.tag}</span>}
-                      <span className="mui-cc-opt-check">{m.id === model?.id && <IconCheck size={14} />}</span>
+                      <span className="mui-cc-opt-check">
+                        {m.id === model?.id && <IconCheck size={14} />}
+                      </span>
                     </button>
                   ))}
                 </motion.div>
@@ -612,7 +684,11 @@ function ClassicComposer({
               className="mui-cc-mcp-wrap"
               ref={mcpWrapRef}
               onBlur={(e) => {
-                if (mcpOpen && e.relatedTarget instanceof Node && !mcpWrapRef.current?.contains(e.relatedTarget)) {
+                if (
+                  mcpOpen &&
+                  e.relatedTarget instanceof Node &&
+                  !mcpWrapRef.current?.contains(e.relatedTarget)
+                ) {
                   setMcpOpen(false);
                 }
               }}
@@ -642,7 +718,9 @@ function ClassicComposer({
                 </span>
               </button>
 
-              <span hidden id={`${mcpPanelId}-summary`}>{L.mcpButtonAria(enabledMcpCount)}</span>
+              <span hidden id={`${mcpPanelId}-summary`}>
+                {L.mcpButtonAria(enabledMcpCount)}
+              </span>
               <AnimatePresence>
                 {mcpOpen && (
                   <motion.div
@@ -655,7 +733,9 @@ function ClassicComposer({
                     initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
-                    transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
+                    transition={
+                      reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }
+                    }
                     style={{ transformOrigin: "bottom left" }}
                   >
                     <div className="mui-cc-mcp-head">
@@ -682,10 +762,7 @@ function ClassicComposer({
                                   ? L.mcpStatusError
                                   : L.mcpStatusDisconnected;
                           return (
-                            <div
-                              key={server.id}
-                              className={`mui-cc-mcp-item ${on ? "is-on" : "is-off"}`}
-                            >
+                            <div key={server.id} className={`mui-cc-mcp-item ${on ? "is-on" : "is-off"}`}>
                               <div className="mui-cc-mcp-top">
                                 <i
                                   className={`mui-cc-mcp-dot is-${status}`}
@@ -693,11 +770,11 @@ function ClassicComposer({
                                   aria-hidden="true"
                                 />
                                 <span className="mui-cc-mcp-name">{server.name}</span>
-                                <span className={`mui-cc-mcp-state is-${status}`}>
-                                  {statusLabel}
-                                </span>
+                                <span className={`mui-cc-mcp-state is-${status}`}>{statusLabel}</span>
                                 <button
-                                  ref={(el) => { mcpSwitchRefs.current[idx] = el; }}
+                                  ref={(el) => {
+                                    mcpSwitchRefs.current[idx] = el;
+                                  }}
                                   type="button"
                                   role="switch"
                                   aria-checked={on}
@@ -761,7 +838,9 @@ function ClassicComposer({
                 strokeDasharray={circ}
                 initial={false}
                 animate={{ strokeDashoffset: circ * (1 - used) }}
-                transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.slower, ease: EASE_OUT }}
+                transition={
+                  reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.slower, ease: EASE_OUT }
+                }
                 transform="rotate(-90 10 10)"
                 className="mui-cc-ring-arc"
               />
@@ -778,7 +857,9 @@ function ClassicComposer({
                   initial={reduceMotion ? false : { opacity: 0, y: 4, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 3, scale: 0.96 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
+                  transition={
+                    reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }
+                  }
                 >
                   {L.contextUsedTooltip(pct)}
                   <span className={`mui-cc-ring-tip-state is-${ringState}`}>{ringHint}</span>
@@ -827,7 +908,9 @@ function ClassicComposer({
                   initial={reduceMotion ? false : { opacity: 0, scale: 0.65 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
+                  transition={
+                    reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }
+                  }
                 >
                   <span className="mui-cc-square" />
                 </motion.span>
@@ -838,7 +921,9 @@ function ClassicComposer({
                   initial={reduceMotion ? false : { opacity: 0, scale: 0.65, y: 2 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.65, y: -2 }}
-                  transition={reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }}
+                  transition={
+                    reduceMotion ? { duration: 0 } : { duration: muiMotion.duration.fast, ease: EASE_OUT }
+                  }
                 >
                   <ArrowUp />
                 </motion.span>
@@ -967,7 +1052,14 @@ const css = `
 `;
 
 type MenuName = "add" | "approval" | "model" | "folder" | "apps";
-type Choice = { id: string; name: string; icon?: ReactNode; detail?: string; checked?: boolean; heading?: string };
+type Choice = {
+  id: string;
+  name: string;
+  icon?: ReactNode;
+  detail?: string;
+  checked?: boolean;
+  heading?: string;
+};
 const agentModels: ComposerModel[] = [
   "Auto",
   "Claude Fable 5.1",
@@ -984,6 +1076,37 @@ const appList = [
 ];
 
 // Keep each popup in place for its exit, even if a different trigger opens.
+// Keep the approval menu inside the visible frame, including a CSS-zoomed preview.
+function placeApproval(box: HTMLElement, anchor: HTMLElement) {
+  const shell = box.parentElement!;
+  const root = shell.offsetParent as HTMLElement | null;
+  if (!root) return;
+  const r = root.getBoundingClientRect(),
+    a = anchor.getBoundingClientRect();
+  const scale = r.width / root.offsetWidth || 1;
+  const frame = box.closest("[data-composer-frame]")?.getBoundingClientRect();
+  const left = Math.max(0, frame?.left ?? 0) + 8 * scale,
+    right = Math.min(innerWidth, frame?.right ?? innerWidth) - 8 * scale;
+  const width = Math.min(468, Math.max(1, (right - left) / scale));
+  const x = Math.max(left, Math.min(a.left, right - width * scale));
+  shell.style.width = width + "px";
+  box.style.width = width + "px";
+  shell.style.left = (x - r.left) / scale + "px";
+  const above = (a.top - Math.max(0, frame?.top ?? 0)) / scale - 8;
+  const below = (Math.min(innerHeight, frame?.bottom ?? innerHeight) - a.bottom) / scale - 8;
+  const up = above >= Math.min(box.scrollHeight, below) - 1;
+  const height = Math.min(box.scrollHeight, Math.max(60, up ? above : below));
+  box.style.maxHeight = height + "px";
+  shell.style.top = ((up ? a.top : a.bottom) - r.top) / scale - (up ? height : 0) + "px";
+  box.dataset.above = String(up);
+  const crop = Math.max(0, height - Math.min(anchor.offsetHeight, a.height / scale));
+  const offset = Math.max(0, (a.left - x) / scale);
+  box.style.setProperty(
+    "--mc-closed",
+    `inset(${up ? crop : 0}px 0px ${up ? 0 : crop}px ${offset}px round 6px)`,
+  );
+}
+
 function ComposerPopup({
   name,
   open,
@@ -995,13 +1118,15 @@ function ComposerPopup({
   highlight,
   keyboard,
   count,
+  listProps,
 }: {
+  listProps: React.HTMLAttributes<HTMLDivElement>;
   name: MenuName;
   open: boolean;
   reduced: boolean;
   triggers: React.RefObject<Partial<Record<MenuName, HTMLButtonElement>>>;
   onDismiss: () => void;
-  children: () => ReactNode;
+  children: (listProps: React.HTMLAttributes<HTMLDivElement>) => ReactNode;
   active: number;
   highlight: boolean;
   keyboard: boolean;
@@ -1009,6 +1134,7 @@ function ComposerPopup({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const slide = useRef<HTMLSpanElement>(null);
+  const previousHighlight = useRef(false);
   const dismiss = useRef(onDismiss);
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => {
@@ -1019,6 +1145,7 @@ function ComposerPopup({
     if (!box) return;
     if (!open) {
       delete box.dataset.open;
+      previousHighlight.current = !!slide.current?.dataset.visible;
       if (reduced) {
         setMounted(false);
         return;
@@ -1033,10 +1160,15 @@ function ComposerPopup({
     }
     setMounted(true);
     const updateFade = () => {
-      if (name === "add") box.toggleAttribute("data-more", box.scrollHeight - box.scrollTop > box.clientHeight + 1);
+      if (name === "add")
+        box.toggleAttribute("data-more", box.scrollHeight - box.scrollTop > box.clientHeight + 1);
     };
     const place = () => {
       const align = name === "add" ? "span" : name === "model" || name === "apps" ? "right" : "left";
+      if (name === "approval") {
+        placeApproval(box, anchor);
+        return;
+      }
       placePanel(box, anchor, align, true);
       updateFade();
       const rect = box.getBoundingClientRect();
@@ -1058,15 +1190,36 @@ function ComposerPopup({
       if (!box.contains(e.target as Node) && !anchor.contains(e.target as Node)) dismiss.current();
     };
     place();
+    // A keyboard selection can reopen on its previous row. Restore the fill
+    // without gliding from the first row of the newly mounted list.
+    const bar = slide.current;
+    if (name === "approval" && highlight && previousHighlight.current && bar) {
+      const selected = box.querySelector<HTMLElement>("[data-active=true]");
+      if (selected) {
+        bar.style.transition = "none";
+        bar.dataset.visible = "true";
+        bar.style.transform = "translateY(" + selected.offsetTop + "px)";
+        bar.style.height = selected.offsetHeight + "px";
+        bar.getBoundingClientRect();
+        bar.style.removeProperty("transition");
+      }
+    }
     // Resolve the measured crop before the opening CSS transition starts.
     box.getBoundingClientRect();
     box.dataset.open = "true";
-    box.querySelector<HTMLElement>(".mc-choices")?.focus({ preventScroll: true });
+    box.querySelector<HTMLElement>(".mc-choices")?.focus({
+      preventScroll: true,
+    });
     const selected = box.querySelector<HTMLElement>('[aria-selected="true"]');
-    box.scrollTop = selected ? Math.max(0, selected.offsetTop + selected.offsetHeight - box.clientHeight) : 0;
+    box.scrollTop = selected
+      ? Math.max(
+          0,
+          selected.offsetTop + selected.offsetHeight - box.clientHeight + (name === "approval" ? 4 : 0),
+        )
+      : 0;
     const observer = new ResizeObserver(place);
     observer.observe(box);
-    observer.observe(box.parentElement!);
+    observer.observe(box.parentElement!.parentElement!);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", scroll, true);
@@ -1084,9 +1237,10 @@ function ComposerPopup({
     if (!open || !box || !option || !bar) return;
     const top = option.offsetTop,
       height = option.offsetHeight;
-    if (keyboard) {
+    if (keyboard || (name === "approval" && highlight)) {
       if (top < box.scrollTop) box.scrollTop = top;
-      else if (top + height > box.scrollTop + box.clientHeight) box.scrollTop = top + height - box.clientHeight;
+      else if (top + height > box.scrollTop + box.clientHeight)
+        box.scrollTop = top + height - box.clientHeight + (name === "approval" ? 4 : 0);
     }
     if (!highlight) {
       delete bar.dataset.visible;
@@ -1101,9 +1255,11 @@ function ComposerPopup({
   }, [active, open, highlight, keyboard, count]);
   if (!open && !mounted) return null;
   return (
-    <div ref={panel} className={"mc-popup mc-popup-" + name} inert={!open} aria-hidden={!open}>
-      <span ref={slide} className="mc-hover" aria-hidden />
-      {children()}
+    <div className="mc-menu-shell" data-approval={name === "approval" || undefined} data-visible={open}>
+      <div ref={panel} className={"mc-popup mc-popup-" + name} inert={!open} aria-hidden={!open}>
+        <span ref={slide} className="mc-hover" aria-hidden />
+        {children(listProps)}
+      </div>
     </div>
   );
 }
@@ -1159,7 +1315,8 @@ function ComposerFace({
     const el = face.current!,
       button = el.parentElement!;
     const width = button.offsetWidth;
-    if (last.current.choice !== choice && !reduced) {
+    if (!model && last.current.choice !== choice && !reduced) el.dataset.morph = "";
+    if (model && last.current.choice !== choice && !reduced) {
       if (model && last.current.width !== width) {
         button.animate([{ width: last.current.width + "px" }, { width: width + "px" }], {
           duration: 460,
@@ -1184,9 +1341,9 @@ function ComposerFace({
     last.current = { choice, width };
   }, [choice, model, reduced]);
   return (
-    <span ref={face} className={model ? "mc-model-face" : "mc-mode " + choice}>
+    <span key={choice} ref={face} className={model ? "mc-model-face" : "mc-mode " + choice}>
       {icon && <span className="mc-symbol">{icon}</span>}
-      <span className="mu-elide mc-name">{label}</span>
+      <span className={model ? "mu-elide mc-name" : "mc-name"}>{label}</span>
     </span>
   );
 }
@@ -1198,12 +1355,24 @@ function AgentComposer(p: ChatComposerProps) {
   const models = p.models?.length ? p.models : agentModels;
   const folders =
     p.folders ??
-    (zh ? ["第三季度活动", "品牌素材", "招聘", "调研"] : ["Q3 Campaign", "Brand assets", "Hiring", "Research"]);
+    (zh
+      ? ["第三季度活动", "品牌素材", "招聘", "调研"]
+      : ["Q3 Campaign", "Brand assets", "Hiring", "Research"]);
   const apps: ComposerApp[] = p.apps ?? appList;
   const [text, setText] = useState(p.value ?? "");
   const [modelId, setModel] = useState(models[0].id);
   const model = models.find((m) => m.id === modelId) ?? models[0];
-  const [approval, setApproval] = useState<ApprovalMode>(p.approval ?? "ask");
+  const [preference, setApproval] = useState<ApprovalMode>(p.newThread ? "auto" : "ask");
+  const host = usePermissionHost(p.permissionHost, zh);
+  const home = p.permissionHost ? undefined : p.newThread;
+  const fullBlock =
+    home && !home.confirmFullAccess ? t("Confirm in the desktop app", "需要在桌面应用中确认") : host.block;
+  const pendingSend = useRef<AbortController | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const approval = p.permissionHost
+    ? (["ask", "auto", "full"] as const)[host.effective ?? 0]
+    : (p.approval ?? preference);
   const [folder, setFolder] = useState(p.folder ?? null);
   const [connected, setApps] = useState(p.connectedApps ?? (p.apps ? [] : ["gmail"]));
   const [plan, setPlan] = useState(false);
@@ -1239,7 +1408,10 @@ function AgentComposer(p: ChatComposerProps) {
       id: "ask",
       name: t("Request approval", "请求审批"),
       icon: <ComposerIcon name="hand" />,
-      detail: t("Always ask before editing outside files or using the internet", "修改外部文件或使用网络前先询问"),
+      detail: t(
+        "Always ask before editing outside files or using the internet",
+        "修改外部文件或使用网络前先询问",
+      ),
     },
     {
       id: "auto",
@@ -1317,7 +1489,11 @@ function AgentComposer(p: ChatComposerProps) {
   ];
   const menus: Record<MenuName, Choice[]> = {
     add: actions,
-    approval: modes.map((m) => ({ ...m, checked: m.id === approval })),
+    approval: modes.map((m, i) => ({
+      ...m,
+      checked: !host.loading && m.id === approval && !(home && m.id === "full"),
+      detail: host.pending === permissionModes[i] ? host.status : (m.id === "full" && fullBlock) || m.detail,
+    })),
     model: models.map((m) => ({
       ...m,
       icon: m.logo ?? <ComposerIcon name={m.name} />,
@@ -1342,9 +1518,13 @@ function AgentComposer(p: ChatComposerProps) {
   useEffect(() => {
     setText(p.value ?? "");
   }, [p.value]);
-  useEffect(() => {
-    setApproval(p.approval ?? "ask");
-  }, [p.approval]);
+  const effective = useRef(approval);
+  useLayoutEffect(() => {
+    if (effective.current === approval) return;
+    effective.current = approval;
+    announce(zh ? "已选择" + mode.name : mode.name + " selected.");
+    if (p.permissionHost && menu === "approval") close();
+  }, [approval]);
   useEffect(() => {
     setFolder(p.folder ?? null);
   }, [p.folder]);
@@ -1376,6 +1556,7 @@ function AgentComposer(p: ChatComposerProps) {
     return () => window.clearInterval(timer);
   }, [recording, transcript.length, wordInterval]);
   function close(focus = true) {
+    if (menu === "approval") host.cancel();
     if (focus && menu) (triggers.current[menu] ?? triggers.current.add)?.focus({ preventScroll: true });
     open(null);
     setLearning(false);
@@ -1386,7 +1567,8 @@ function AgentComposer(p: ChatComposerProps) {
       return;
     }
     setLearning(false);
-    setHighlight(null);
+    if (menu === "approval") host.cancel();
+    setHighlight(next === "approval" && triggers.current.approval?.matches(":focus-visible") ? "key" : null);
     highlight(
       Math.max(
         0,
@@ -1403,7 +1585,7 @@ function AgentComposer(p: ChatComposerProps) {
   }
   function choose(item: Choice) {
     const key = item.id;
-    announce(item.name);
+    if (menu !== "approval") announce(item.name);
     if (menu === "add") {
       if (key === "apps") {
         show("apps");
@@ -1427,7 +1609,13 @@ function AgentComposer(p: ChatComposerProps) {
       setModel(key);
       p.onModelChange?.(key);
     } else if (menu === "approval") {
-      setApproval(key as ApprovalMode);
+      if (p.permissionHost) {
+        if (!host.loading && !host.pending && key === approval) close();
+        else void host.select(permissionModes[modes.findIndex((m) => m.id === key)]);
+        return;
+      }
+      if (key === "full" && fullBlock) return;
+      if (p.approval === undefined) setApproval(key as ApprovalMode);
       p.onApprovalChange?.(key as ApprovalMode);
     } else if (menu === "folder") {
       const next = key === folder ? null : key;
@@ -1461,6 +1649,7 @@ function AgentComposer(p: ChatComposerProps) {
       <button
         type="button"
         className={"mc-" + key}
+        data-alert={(key === "approval" && approval === "full") || undefined}
         aria-label={label}
         ref={(el) => {
           triggers.current[key] = el ?? undefined;
@@ -1480,10 +1669,55 @@ function AgentComposer(p: ChatComposerProps) {
       </button>
     );
   }
-  function send() {
+  function cancelSend() {
+    pendingSend.current?.abort();
+    pendingSend.current = null;
+    setConfirming(false);
+  }
+  useLayoutEffect(() => {
+    setSendError(false);
+    setConfirming(false);
+    return () => {
+      pendingSend.current?.abort();
+      pendingSend.current = null;
+    };
+  }, [home?.draftId, !!home?.confirmFullAccess, approval, text, model.id, p.generating]);
+
+  async function send() {
     // Enter in the focused field submits only the draft. Dictation stays
     // separate until the user explicitly accepts it.
-    if (!text.trim() || p.generating) return;
+    if (!text.trim() || p.generating || host.pending || host.loading || pendingSend.current) return;
+    if (home && approval === "full") {
+      if (!home.confirmFullAccess) {
+        setSendError(true);
+        return;
+      }
+      const controller = new AbortController();
+      pendingSend.current = controller;
+      setConfirming(true);
+      setSendError(false);
+      area.current?.focus();
+      try {
+        const result = await home.confirmFullAccess(controller.signal);
+        if (controller.signal.aborted || !result) return;
+        if (
+          !result.fullAccessActive ||
+          result.revocation?.status === "pending" ||
+          result.revocation?.status === "cleanup_failed"
+        ) {
+          setSendError(true);
+          return;
+        }
+      } catch {
+        if (!controller.signal.aborted) setSendError(true);
+        return;
+      } finally {
+        if (pendingSend.current === controller) {
+          pendingSend.current = null;
+          setConfirming(false);
+        }
+      }
+    }
     p.onSend?.(text.trim(), model.id);
     p.onSubmitPrompt?.(text.trim(), model, {
       approval,
@@ -1502,7 +1736,8 @@ function AgentComposer(p: ChatComposerProps) {
       onKeyDown={(e) => {
         // Escape belongs to the focused control. An open menu gets the first Escape.
         if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
-        if (menu) close();
+        if (confirming) cancelSend();
+        else if (menu) close();
         else if (recording) voice(false);
         else return;
         e.preventDefault();
@@ -1533,10 +1768,12 @@ function AgentComposer(p: ChatComposerProps) {
             className="mui-cc-area"
             aria-label={p.labels?.inputAria ?? t("Message", "消息")}
             rows={2}
-            readOnly={recording}
+            readOnly={recording || confirming}
             value={text}
             placeholder={
-              recording ? "" : (p.placeholder ?? p.labels?.placeholder ?? t("Start by typing...", "开始输入…"))
+              recording
+                ? ""
+                : (p.placeholder ?? p.labels?.placeholder ?? t("Start by typing...", "开始输入…"))
             }
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -1554,12 +1791,29 @@ function AgentComposer(p: ChatComposerProps) {
             </div>
           )}
         </div>
-        <div className="mc-bar">
+        {(confirming || sendError) && (
+          <div className="mc-preflight" role="status">
+            {confirming
+              ? t("Waiting for desktop confirmation…", "等待桌面应用确认…")
+              : fullBlock || t("Full access not confirmed. Try again.", "完全访问尚未确认，请重试")}
+            {confirming && (
+              <button type="button" onClick={cancelSend}>
+                {t("Cancel", "取消")}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="mc-bar" inert={confirming}>
           {trigger("add", headings.add, <ComposerIcon name="plus" />)}
           {trigger(
             "approval",
-            mode.name,
-            <ComposerFace choice={approval} icon={mode.icon} label={mode.name} reduced={reduced} />,
+            host.loading ? host.block : mode.name,
+            <ComposerFace
+              choice={approval}
+              icon={mode.icon}
+              label={host.loading ? host.block : mode.name}
+              reduced={reduced}
+            />,
           )}
           <div className="mc-swap">
             <div className="mc-normal" inert={recording} aria-hidden={recording}>
@@ -1570,7 +1824,9 @@ function AgentComposer(p: ChatComposerProps) {
                   <ComposerFace
                     model
                     choice={model.id}
-                    icon={model.logo ?? (model.name !== "Auto" && <ComposerIcon name={model.name} size={14} />)}
+                    icon={
+                      model.logo ?? (model.name !== "Auto" && <ComposerIcon name={model.name} size={14} />)
+                    }
                     label={model.name}
                     reduced={reduced}
                   />
@@ -1600,7 +1856,7 @@ function AgentComposer(p: ChatComposerProps) {
                     ? (p.labels?.stopGenerating ?? t(labels.stopGenerating, "停止生成"))
                     : (p.labels?.send ?? t("Send message", "发送消息"))
                 }
-                disabled={p.generating ? !p.onStop : !text.trim()}
+                disabled={p.generating ? !p.onStop : !text.trim() || !!host.pending || host.loading}
                 onClick={p.generating ? () => p.onStop?.() : send}
               >
                 {p.generating ? <span /> : <ComposerIcon name="arrow-up" />}
@@ -1629,7 +1885,7 @@ function AgentComposer(p: ChatComposerProps) {
         </div>
       </div>
       {tray && (
-        <div className="mc-foot">
+        <div className="mc-foot" inert={confirming}>
           {p.foot ?? (
             <>
               {folders.length > 0 &&
@@ -1658,9 +1914,7 @@ function AgentComposer(p: ChatComposerProps) {
           )}
         </div>
       )}
-      <span role="status" className="mu-sr">
-        {note}
-      </span>
+
       {(Object.keys(menus) as MenuName[]).map((name) => {
         const menuId = id + "-" + name;
         const selectable = name !== "apps" && name !== "add";
@@ -1676,28 +1930,41 @@ function AgentComposer(p: ChatComposerProps) {
             highlight={!!highlightSource}
             keyboard={highlightSource === "key"}
             count={menus[name].length}
+            listProps={{
+              tabIndex: -1,
+              id: menuId,
+              role: selectable ? "listbox" : "menu",
+              "aria-label": name === "add" ? t("Add to the chat", "添加到对话") : headings[name],
+              "aria-activedescendant": hovered >= 0 ? menuId + "-" + hovered : undefined,
+              onKeyDown: navigate,
+            }}
           >
-            {() => (
+            {(listProps) => (
               <>
                 {name !== "model" && (
                   <div className="mc-caption">
-                    {headings[name]}
+                    <span>{headings[name]}</span>
                     {name === "approval" && (
                       <button
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
+                          if (host.pending) {
+                            host.cancel();
+                            return;
+                          }
                           if (p.onLearnMore) {
                             p.onLearnMore();
                             close();
                           } else setLearning(!learning);
                         }}
                       >
-                        {t("Learn more", "了解更多")}
+                        {host.pending ? t("Cancel", "取消") : t("Learn more", "了解更多")}
                       </button>
                     )}
                   </div>
                 )}
+                {name === "approval" && host.error && <p role="alert">{host.status}</p>}
                 {learning && menu === name && (
                   <p>
                     {t(
@@ -1706,24 +1973,24 @@ function AgentComposer(p: ChatComposerProps) {
                     )}
                   </p>
                 )}
-                <div
-                  className="mc-choices"
-                  tabIndex={-1}
-                  id={menuId}
-                  role={selectable ? "listbox" : "menu"}
-                  aria-label={name === "add" ? t("Add to the chat", "添加到对话") : headings[name]}
-                  aria-activedescendant={hovered >= 0 ? menuId + "-" + hovered : undefined}
-                  onKeyDown={navigate}
-                >
+                <div className="mc-choices" {...listProps}>
                   {menus[name].map((item, i) => (
-                    <div key={item.id}>
+                    <Fragment key={item.id}>
                       {item.heading && <div className="mc-caption">{item.heading}</div>}
                       <div
                         className="mc-option"
                         data-active={i === hovered}
                         id={menuId + "-" + i}
+                        aria-disabled={
+                          (name === "approval" &&
+                            (host.loading || !!host.pending || (item.id === "full" && !!fullBlock))) ||
+                          undefined
+                        }
+                        aria-busy={(name === "approval" && host.pending === permissionModes[i]) || undefined}
                         data-mode={name === "approval" ? item.id : undefined}
-                        role={selectable ? "option" : item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                        role={
+                          selectable ? "option" : item.checked === undefined ? "menuitem" : "menuitemcheckbox"
+                        }
                         aria-checked={selectable ? undefined : item.checked}
                         aria-selected={selectable ? item.checked : undefined}
                         onPointerEnter={(e) => {
@@ -1738,16 +2005,29 @@ function AgentComposer(p: ChatComposerProps) {
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => choose(item)}
                       >
-                        <span>{item.icon}</span>
+                        <span className="mc-option-logo">{item.icon}</span>
                         <span className="mc-option-label">
-                          {item.name}
-                          {item.detail && <small>{item.detail}</small>}
+                          {name === "approval" ? (
+                            <span className="mc-option-name" dir="auto" title={item.name}>
+                              {item.name}
+                            </span>
+                          ) : (
+                            item.name
+                          )}
+                          {item.detail &&
+                            (name === "approval" ? (
+                              <span className="mc-description" dir="auto">
+                                {item.detail}
+                              </span>
+                            ) : (
+                              <small>{item.detail}</small>
+                            ))}
                         </span>
                         <span className="mc-check" data-checked={!!item.checked} aria-hidden>
                           <ComposerIcon name="check" />
                         </span>
                       </div>
-                    </div>
+                    </Fragment>
                   ))}
                 </div>
               </>
@@ -1755,19 +2035,24 @@ function AgentComposer(p: ChatComposerProps) {
           </ComposerPopup>
         );
       })}
+      <p role="status" className="mu-sr" style={{ margin: 0 }}>
+        {host.status || note}
+      </p>
     </section>
   );
 }
 
 const agentComposerCss = `
 .mc-agent.mu-live{font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:normal;letter-spacing:normal;font-feature-settings:normal;font-variation-settings:normal;max-width:560px;background:var(--mui-surface-2);border-radius:16px;box-shadow:var(--elev);--sub:color-mix(in srgb,var(--mui-text) 64%,var(--mui-panel));--mc-light:var(--sub);--mc-icon:color-mix(in srgb,var(--mui-text) 49%,var(--mui-panel));--mc-ease:cubic-bezier(.22,1,.36,1);--mc-tint:color-mix(in srgb,var(--mui-text) 3%,transparent)}
+.mc-preflight{display:flex;align-items:center;gap:8px;font-size:12px;padding-inline:4px}
+.mc-agent .mc-preflight button{color:var(--mui-blue)}
 .mc-agent .mc-write{z-index:2;border-radius:16px;cursor:text;padding:14px 10px 10px;background:var(--mui-panel);box-shadow:var(--elev);position:relative}
 .mc-editor{padding:0 4px;position:relative}
 .mc-agent .mc-editor textarea{display:block;background:none;border:0;outline:none;resize:none;line-height:20px;padding:0;width:100%;color:var(--mui-text)}
 .mc-agent textarea.mui-cc-area{min-height:40px;max-height:80px;transition:height .26s var(--mc-ease)}
 .mc-agent textarea.mc-measure{position:absolute;visibility:hidden;pointer-events:none;height:0;overflow:hidden;width:calc(100% - 8px)}
 .mc-agent textarea::placeholder{color:var(--sub);opacity:1}
-.mc-agent .mc-choices:focus{outline:none}
+.mc-agent .mc-choices:focus,.mc-agent .mc-popup-approval:focus-visible{outline:none}
 .mc-agent .mc-mic,.mc-agent .mc-add,.mc-mode.ask svg,.mc-mode.auto svg{color:var(--mc-icon)}
 .mc-bar,.mc-foot,.mc-mode,.mc-caption,.mc-normal,.mc-voice,.mc-model-face,.mc-symbol,.mc-chevron{display:flex;align-items:center}
 .mc-bar{margin-top:14px;gap:4px;color:var(--sub)}
@@ -1777,7 +2062,7 @@ const agentComposerCss = `
 .mc-agent .mc-approval{overflow:clip;white-space:nowrap;padding:0 10px 0 8px;transition-duration:.2s,.16s,.16s;flex:none}
 .mc-mode,.mc-model-face{gap:6px;min-width:0}
 .mc-symbol{flex:none}
-.mc-mode.full,.mc-option[data-mode=full]{color:var(--mui-red)}
+.mc-option[data-mode=full] .mc-option-logo{color:var(--mui-red)}
 .mc-bar .mc-model{color:var(--mui-text);padding:0 6px 0 8px;gap:4px;min-width:0;overflow:hidden}
 .mc-chevron{color:var(--mc-icon);justify-content:center;flex:none;width:16px;height:16px}
 .mc-chevron svg{transition:transform .22s var(--mc-ease)}
@@ -1813,7 +2098,7 @@ const agentComposerCss = `
 .mc-agent .mc-popup{position:absolute;z-index:30;outline:none;width:min(260px,100%);max-height:300px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--mui-panel);box-shadow:var(--pop);border-radius:10px;padding:4px;clip-path:var(--mc-closed);transition:clip-path .26s cubic-bezier(.4,0,.2,1)}
 .mc-agent .mc-popup[inert]{pointer-events:none;z-index:29}
 .mc-agent .mc-popup[data-open]{clip-path:inset(-40px round 10px);transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
-.mc-agent .mc-popup-approval{width:min(468px,100%)}
+.mc-agent .mc-popup.mc-popup-approval{width:min(468px,100%)}
 .mc-agent .mc-popup-add{width:100%;border-radius:16px;box-shadow:var(--elev)}
 .mc-popup-add[data-more]::after{display:block;content:"";pointer-events:none;position:sticky;bottom:-4px;margin:-28px -4px -4px;height:28px;background:linear-gradient(transparent,var(--mui-panel) 90%)}
 .mc-choices .mc-caption{margin-top:4px}
@@ -1829,7 +2114,7 @@ const agentComposerCss = `
 .mc-hover[data-visible]{opacity:1;transition:opacity .16s ease-out,transform .19s cubic-bezier(.25,1,.3,1),height .19s cubic-bezier(.25,1,.3,1)}
 .mc-option>span{display:flex;align-items:center;min-width:0}
 .mc-option>.mc-option-label{flex:1;display:block;overflow-wrap:anywhere}
-.mc-option small{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--mc-light)}
+.mc-option small,.mc-description{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--mc-light)}
 .mc-option>.mc-check{color:var(--mui-text);transition:opacity .16s ease-out,transform .26s cubic-bezier(.34,1.5,.64,1)}
 .mc-check[data-checked=false]{opacity:0;transform:scale(.6)}
 .mc-popup-add small{display:inline;margin-left:8px;font-size:13px}
@@ -1841,6 +2126,91 @@ const agentComposerCss = `
 @container(max-width:249px){.mc-wave{gap:2px}.mc-foot{gap:4px}.mc-foot .mc-folder{gap:2px}}
 @container(max-width:224px){.mc-foot .mc-folder .mu-elide{display:none}.mc-bar .mc-model{padding-inline:5px 4px;gap:3px}}
 @container(max-width:207px){.mc-apps>span:first-child{display:none}.mc-foot{padding-inline:2px}}
-@media(prefers-reduced-motion:reduce){.mc-agent *{transition:none!important}}
+[data-composer-tones=reference] .mc-agent.mu-live{
+ --mui-panel:#ffffff;
+ --mc-strong:#000000;
+ --mui-text:rgba(0, 0, 0, 0.88);
+ --mc-text:rgba(0, 0, 0, 0.61);
+ --sub:rgba(0, 0, 0, 0.45);
+ --mc-faint:rgba(0, 0, 0, 0.27);
+ --mc-light:rgba(0, 0, 0, 0.36);
+ --mc-icon:rgba(0, 0, 0, 0.447);
+ --soft:rgba(0, 0, 0, 0.06);
+ --mc-tint:rgba(0, 0, 0, 0.03);
+ --mui-surface-2:#f5f5f5;
+ --mui-primary:rgba(0, 0, 0, 0.88);
+ --mui-primary-text:#fcfcfc;
+ --mui-red:#c4320a;
+ --mc-alert-wash:color-mix(in srgb, #f04438 8%, transparent);
+ --elev:0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+ --pop:0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.16), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+ --mc-focus:rgba(0, 96, 226, 0.7);
+ color:var(--mc-text);
+}
+:where(.dark,[data-theme=dark]) [data-composer-tones=reference] .mc-agent.mu-live{
+ --mui-panel:#1c1c1e;
+ --mc-strong:#ffffff;
+ --mui-text:rgba(255, 255, 255, 0.9);
+ --mc-text:rgba(255, 255, 255, 0.62);
+ --sub:rgba(255, 255, 255, 0.46);
+ --mc-faint:rgba(255, 255, 255, 0.3);
+ --mc-light:rgba(255, 255, 255, 0.36);
+ --mc-icon:rgba(255, 255, 255, 0.5);
+ --soft:rgba(255, 255, 255, 0.08);
+ --mc-tint:rgba(255, 255, 255, 0.04);
+ --mui-surface-2:#161618;
+ --mui-primary:rgba(255, 255, 255, 0.92);
+ --mui-primary-text:#161618;
+ --mui-red:#ff8a7a;
+ --mc-alert-wash:color-mix(in srgb, #ff6b5f 14%, transparent);
+ --elev:0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+ --pop:0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
+ --mc-focus:rgba(77, 141, 255, 0.8);
+ color:var(--mc-text);
+}
+.mc-menu-shell{display:contents;transition:visibility 0s linear}
+.mc-menu-shell[data-visible=false]{visibility:hidden;pointer-events:none;transition-delay:.3s}
+.mc-mode[data-morph]{animation:mc-model-in .46s cubic-bezier(.25,1,.5,1) both}
+.mc-mode[data-morph] .mc-symbol{animation:mc-logo-in .52s cubic-bezier(.25,1,.5,1) both}
+@keyframes mc-model-in{from{opacity:0;filter:blur(3px);transform:translateY(30%)}}
+@keyframes mc-logo-in{from{opacity:0;transform:scale(.6) rotate(-12deg)}}
+.mc-agent .mc-approval{position:relative;display:inline-flex;font-weight:400}
+.mc-agent .mc-mode{display:inline-flex}
+.mc-mode .mc-symbol,.mc-popup-approval .mc-option-logo{display:grid;place-items:center;width:16px;height:16px;flex:none}
+.mc-agent .mc-mode .mc-symbol{color:var(--mc-icon)}
+.mc-agent .mc-mode.full .mc-symbol,.mc-agent .mc-approval[data-alert]{color:var(--mui-red)}
+.mc-agent .mc-bar .mc-approval[data-alert]:is(:hover,[aria-expanded=true]):enabled{background:var(--mc-alert-wash,color-mix(in srgb,var(--mui-red) 8%,transparent));color:var(--mui-red)}
+.mc-agent .mc-popup-approval .mc-caption{align-items:baseline;gap:12px}
+.mc-agent .mc-caption button{color:var(--sub);transition:color .14s}
+.mc-agent .mc-caption button:hover{color:var(--mui-text);text-underline-offset:3px}
+.mc-popup-approval .mc-option{border-radius:6px}
+.mc-popup-approval .mc-option>.mc-option-label{display:flex;flex-direction:column;align-items:stretch}
+.mc-option-name{color:var(--mui-text);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.mc-option[aria-selected=true] .mc-option-name{color:var(--mc-strong,var(--mui-text))}
+.mc-option[data-mode=full] .mc-option-name{color:var(--mui-red)}
+.mc-popup-approval .mc-option[aria-disabled=true]{cursor:not-allowed}
+.mc-popup-approval .mc-option[aria-disabled=true]:not([aria-busy]) .mc-option-name{color:var(--sub)}
+.mc-popup-approval[inert] .mc-option{transform:translateY(4px)}
+.mc-popup-approval[inert][data-above=false] .mc-option{transform:translateY(-4px)}
+[data-composer-tones=reference] .mc-agent textarea::placeholder{color:var(--mc-light)}
+[data-composer-tones=reference] .mc-agent .mc-send:disabled{opacity:1;color:var(--mc-faint)}
+[data-composer-tones=reference] .mc-agent button:focus-visible{outline:2px solid var(--mc-focus);outline-offset:2px}
+@container(max-width:400px){
+ .mc-agent .mc-approval{width:28px;padding:0;justify-content:center}
+ .mc-mode .mc-name{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(prefers-reduced-motion:reduce){.mc-agent *{transition:none!important;animation:none!important}}
+[data-composer-tones=reference] .mc-write{box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04)}
+:where(.dark,[data-theme=dark]) [data-composer-tones=reference] .mc-write{box-shadow:0 0 0 .5px rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.04)}
+.mc-menu-shell[data-approval]{display:block;position:absolute;z-index:5}
+.mc-agent .mc-menu-shell .mc-popup-approval{position:relative;display:flex;flex-direction:column;z-index:auto}
+.mc-popup-approval .mc-choices{display:flex;flex-direction:column}
+.mc-agent .mc-logos>span{width:13px;height:13px}
+.mc-agent .mc-logos svg{width:13px;height:13px}
+.mc-agent .mc-approval,.mc-agent .mc-caption button{gap:normal;appearance:none;text-align:left}
+.mc-agent .mc-caption button{border-radius:0}
+.mc-popup-approval .mc-hover{transform:translateY(0)}
+.mc-popup-approval .mc-option[aria-busy] .mc-description{color:var(--mui-text)}
+
 
 `;

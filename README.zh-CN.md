@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**54 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**60 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -14,11 +14,19 @@
 
 试用 [Agent 输入框](https://jzdkg.github.io/mauvi-ui/?lang=zh#components/chat-composer)，查看[交互状态对照](./CHAT-COMPOSER-QA.zh-CN.md)。`onSubmitPrompt(text, model, context)` 返回模型对象及审批模式、工作目录、应用 ID 和计划模式。仍可使用原来的 `onSend(text, modelId)`，提交逻辑任选其一，避免重复发送。`variant="classic"` 保留 MCP 和上下文工具栏。
 
+[权限菜单与自主程度拨盘](./PERMISSIONS-QA.zh-CN.md) 提供逐帧验收记录和接入说明。已有会话传入 `permissionHost`，首次发送前的本机确认使用 `newThread`。实际权限由宿主执行。
+
 新版 AgentQueue 使用 `jobs`，TraceWaterfall 使用嵌套 `root`，AgentTree 使用 `root.task`，AgentMetroMap 使用顶层 `stations`。传入原有数据结构时仍显示旧视图。请保留稳定 ID，处理回调后更新数据。演示使用本地模拟任务、示例转写和文件元数据。权限校验、模型请求、语音识别及应用授权由宿主实现。
 
 四个 Agent 视图的浅色对照模式、交互步骤、243 组逐帧与数据节点测量结果见[对照记录](./AGENT-VIEWS-QA.zh-CN.md)。在预览的样式菜单选择 Affect UI，或加载 `examples/agent-reference.css` 并在容器上设置 `data-agent-tones="reference"`。
 
 [Agent Steering 对照记录](./AGENT-STEERING-QA.zh-CN.md) 包含 56 个交互状态和 932 组逐帧数据。在本地访问 `/?lang=zh#components/agent-steering`，可演示核对回执、请求被拒和目标变化。
+
+[提问向导验收记录](./QUESTION-WIZARD-QA.zh-CN.md) 覆盖四步演示、多选和重试。在本地打开 `/?lang=zh#components/question-wizard`，使用 `layout="stepper"` 启用显式跳过。
+
+[工具调用组验收记录](./TOOL-CALL-QA.zh-CN.md) 包含失败重试与等待状态。在本地打开 `/?lang=zh#components/tool-call-card`。使用 `variant="compact"` 启用紧凑布局，`status="approval"` 与 `status="answer"` 分别表示待审批与待回答。
+
+[Context Compaction 对照记录](./CONTEXT-COMPACTION-QA.zh-CN.md) 覆盖实时用量、失败重试与只读历史。本地访问 `/?lang=zh#components/context-compaction`。条目由宿主控制，收到成功回执后再替换。
 
 [Reasoning Summary 对照记录](./REASONING-SUMMARY-QA.zh-CN.md) 包含逐帧数据与验收步骤。本地打开 `/?lang=zh#components/reasoning-summary` 可切换模型与步骤、流式摘要和紧凑摘要。
 
@@ -50,7 +58,12 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
 | `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动、键盘与选项禁用 |
 | `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
-| `ApprovalCard` | 行动审批卡，含风险提示、动作预览、卡内快捷键、倒计时和可选撤销 |
+| `WorkspacePicker` | 展开目录树、搜索最近项目、逐层浏览或直接输入绝对路径。 |
+| `MarkdownMessage` | 阅读带表格的回答、复制代码或查看任务。切换场景可体验流式代码。 |
+| `TableBlock` | 排序和勾选行，复制为 Markdown 或 CSV。在 Design Stack 中双击单元格编辑。 |
+| `InterruptedPanel` | 中断恢复与工具执行核对，附带 RunControls 运行控制、调整指令与排队 |
+| `SessionGrants` | 会话授权清单，支持行内确认、单条撤销与重试，附带 PermissionRequest 授权申请卡 |
+| `ApprovalCard` | 审批卡，含风险与接收方预览、授权范围、原位编辑、过期重检和可选撤销 |
 | `AgentInbox` | 后台任务收件箱：状态标签、筛选 tabs、行展开步骤与 Approve/Reject/Retry |
 | `AgentTree` | 跟踪并行分支和累计费用，在卡片上审批、拒绝或重试。 |
 | `TraceWaterfall` | 在实时时间轴中查看并行调用、词元用量、错误和最慢步骤。 |
@@ -58,6 +71,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `ChatComposer` | 输入任务，选择审批权限和模型，关联应用或工作目录。 |
 | `AIAnswer` | 流式回答：逐词渲染、引用角标预览、来源卡片、底部操作行 |
 | `AutonomyDial` | 自主程度三档拨盘：动作在「自动运行/先问我」间迁移，锁定项永远先问 |
+| `ContextCompaction` | 查看上下文分项用量、发起压缩并展开只读历史摘要。 |
 | `ContextUsage` | 上下文用量：分段横条 + 图例联动高亮，过高警告与一键压缩动画 |
 | `AgentBoard` | 任务看板：排队/运行中/待审批/已完成四列，卡片拖拽跨列 |
 | `AgentCheckpoints` | 运行检查点：点选回退，后续节点变已放弃分支并长出新分支 |
@@ -65,7 +79,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `CostCard` | 成本卡：大数字滚动、预算进度条、按模型拆分、与昨日对比 |
 | `ModelPicker` | 模型选择器：搜索过滤、推荐分组、速度/价格标签、键盘选择 |
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
-| `CommandMenu` | 命令面板：⌘K 唤起、模糊搜索、分组命令、键盘执行 |
+| `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
 | `AgentSteering` | 运行中追加指令，排到下一步或立即打断，跟踪指令读取状态。 |
 | `AgentQueue` | 观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。 |
@@ -94,7 +108,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `McpServerCard` | MCP 服务配置卡：实时连接状态点、传输协议与信任分级滑动分段标签、Motion 展开工具列表、绝不回显明文的仅写入密钥行、连接测试与结果反馈 |
 | `AgentMetroMap` | 跟踪列车和换乘站，直接在站点中批准或拒绝交接。 |
 | `WebSearchTrail` | 每次查询的来源可单独展开和收起，也可将整组搜索记录折叠为一行摘要 |
-| `AttachmentTray` | 附件托盘：tile 落入+上传环、解析 shimmer、截断徽标、重试/移除、n/max 计数 |
+| `AttachmentTray` | 拖放上传、进度、校验和重试，支持草稿预览及文档摘要 |
 | `EffortSlider` | 模型 effort 滑杆：点阵轨道逐档点亮、弹簧 thumb、拖拽/键盘、每档权衡说明 |
 
 ## 用法示例
@@ -149,6 +163,7 @@ export function Example({ runId }: { runId: string }) {
 
 ## 接入业务系统
 
+- 给 SessionGrants 传入稳定的 `threadId` 和当前授权清单。宿主负责获取记录、按 `grantKey` 撤销，失败时返回 false 或抛错，成功后通过 `onChanged` 刷新。省略 `onRevoke` 时只读。
 - 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
 - AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
 - AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
@@ -214,3 +229,5 @@ Agent 视图和输入框的视觉与交互参考了 [Affect UI](https://www.affe
 ## License
 
 [MIT](LICENSE) © 2026 JZDKG
+
+WorkspacePicker 的目录树基于 Florian Höller 的 [Tree View (Clean)](https://github.com/flohoeller/affectui/blob/5f44064aa6432b45fbe486bc8f8229504fbeec54/components/tree-view-clean.tsx) 改编，保留 [MIT 许可](public/affectui-LICENSE.txt)。

@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**54 open-source React components for AI agent interfaces.**
+**60 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -14,6 +14,8 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 ## Interactive agent demos
 
+[Permission controls and verification](./PERMISSIONS-QA.zh-CN.md) cover the ChatComposer approval menu and AutonomyDial. Use `permissionHost` for existing threads and `newThread` for first-send confirmation. The host enforces all permissions.
+
 [Agent Tree](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-tree) · [Agent Queue](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-queue) · [Trace Waterfall](https://jzdkg.github.io/mauvi-ui/?lang=en#components/trace-waterfall) · [Agent Metro Map](https://jzdkg.github.io/mauvi-ui/?lang=en#components/agent-metro-map)
 
 Choose Affect UI in the preview style selector to compare the four agent views. For a standalone light preview, load `examples/agent-reference.css` and wrap the view in an element with `data-agent-tones="reference"`. See the [interaction checks and measurements](./AGENT-VIEWS-QA.zh-CN.md) (Chinese).
@@ -23,6 +25,12 @@ Open the [prompt editor](https://jzdkg.github.io/mauvi-ui/?lang=en#components/ch
 The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall, `root.task` for AgentTree and top-level `stations` for AgentMetroMap. The original prop shapes continue to select the original views. Supply stable IDs and update the data after actions. The gallery uses local sample jobs, simulated dictation and file metadata. The host owns permissions, model execution, speech recognition and app authorization.
 
 [Agent Steering comparison](./AGENT-STEERING-QA.zh-CN.md) covers 56 interaction states and 932 frame pairs. Open `/?lang=en#components/agent-steering` locally to try the receipt, rejection and target-change examples.
+
+[Question wizard QA](./QUESTION-WIZARD-QA.zh-CN.md) covers the four-step demo, multiple answers and retry. Open `/?lang=en#components/question-wizard` locally. Set `layout="stepper"` to enable explicit skips.
+
+[Tool call QA](./TOOL-CALL-QA.zh-CN.md) covers retry and waiting states. Open `/?lang=en#components/tool-call-card` locally. Use `variant="compact"` on a group or card and set `status="approval"` or `status="answer"` for calls waiting on the user.
+
+[Context Compaction comparison](./CONTEXT-COMPACTION-QA.zh-CN.md) covers the live panel and read-only history. Try `/?lang=en#components/context-compaction` locally. The host controls the entries and replaces them only after confirmation.
 
 [Reasoning Summary comparison](./REASONING-SUMMARY-QA.zh-CN.md) includes frame measurements and interaction checks. Open `/?lang=en#components/reasoning-summary` locally to try the model breakdown, streaming summary and compact preview.
 
@@ -54,7 +62,12 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `AgentActivityLog` | Activity log: rail nodes, sub-agent lanes that fork and merge, inline Approve / Not now |
 | `SegmentedControl` | Segmented control in pills / track / underline forms, draggable, keyboard-friendly |
 | `NotificationStack` | Paper-stack notifications; the next card springs in when one is dismissed |
-| `ApprovalCard` | Action preview with risk level, in-card shortcuts, countdown and optional undo |
+| `WorkspacePicker` | Explore a file tree, search recent projects or browse and confirm an absolute folder path. |
+| `MarkdownMessage` | Read a formatted reply, copy code or open a task. Try the report and streaming examples. |
+| `TableBlock` | Sort columns or copy selected rows as Markdown or CSV. Double-click a cell in Design Stack to edit it. |
+| `InterruptedPanel` | Interrupted task recovery with tool result verification and companion RunControls for streaming, steering and queueing |
+| `SessionGrants` | Session grant list with inline confirmation, retry and a companion PermissionRequest card |
+| `ApprovalCard` | Risk and recipient preview, scoped approval, editable fields, deadline rechecks and optional undo |
 | `AgentInbox` | Background-task inbox: status tags, filter tabs, inline Approve/Reject/Retry |
 | `AgentTree` | Follow live branches, roll up cost and resolve requests or failures on a card. |
 | `TraceWaterfall` | Inspect parallel spans, token counts, errors and slow calls on a live timeline. |
@@ -62,6 +75,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `ChatComposer` | Write a prompt, choose permissions and a model, and connect apps or a folder. |
 | `AIAnswer` | Streaming answer with word-by-word reveal and citation chips |
 | `AutonomyDial` | Three-tier autonomy dial: actions move between "run automatically" and "ask me first" |
+| `ContextCompaction` | Inspect context entries, request compaction and review read-only summaries. |
 | `ContextUsage` | Segmented context-usage bar with legend highlighting and overflow warning |
 | `AgentBoard` | Task board: queued / running / awaiting approval / done, drag cards across columns |
 | `AgentCheckpoints` | Run checkpoints: roll back and the abandoned path becomes a branch |
@@ -69,7 +83,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `CostCard` | Cost card: rolling big number, budget bar, per-model breakdown |
 | `ModelPicker` | Model picker: search, recommended group, speed/price tags, keyboard nav |
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
-| `CommandMenu` | Command palette: ⌘K, fuzzy search, grouped commands |
+| `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
 | `AgentSteering` | Queue instructions, interrupt a step and track pickup during a run. |
 | `AgentQueue` | Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth. |
@@ -98,7 +112,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `McpServerCard` | MCP server card: live connection dot, sliding transport (`stdio`/`http`/`sse`) & trust (`read-only`/`confirm`/`write`) chips, Motion-expandable tools list, write-only secret rows, connection test & result |
 | `AgentMetroMap` | Follow trains across shared stations and approve or reject a handoff on the map. |
 | `WebSearchTrail` | Search history with independently collapsible source lists and a one-line summary |
-| `AttachmentTray` | Attachment tray: tiles drop in with upload rings, parsing shimmer, truncated badges, retry/remove, n/max counter |
+| `AttachmentTray` | Dropzone and compact draft attachments with previews, progress, validation and retry |
 | `EffortSlider` | Model effort slider: dot-matrix track lights up per level, spring thumb, drag/keyboard, per-level tradeoff notes |
 
 ## Usage
@@ -140,6 +154,7 @@ Dark mode:
 
 ## Integrating with a host application
 
+- Pass a stable `threadId` and the current grants to SessionGrants. The host fetches grants and revokes by `grantKey`. Return false or reject on failure. Use `onChanged` to refresh after success. Omit `onRevoke` for read-only display.
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
 - AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
@@ -204,3 +219,5 @@ The interactive agent views and prompt editor use [Affect UI](https://www.affect
 ## License
 
 [MIT](LICENSE) © 2026 JZDKG
+
+WorkspacePicker adapts [Tree View (Clean)](https://github.com/flohoeller/affectui/blob/5f44064aa6432b45fbe486bc8f8229504fbeec54/components/tree-view-clean.tsx) by Florian Höller under the [MIT license](public/affectui-LICENSE.txt).

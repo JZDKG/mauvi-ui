@@ -9,7 +9,7 @@ test("library filters, saves and restores the selection after browsing source", 
   await expect(cards).toHaveCount(catalog.items.length);
   await expect(page.locator(".lib-frame .mui-anim").first()).toBeAttached();
   await page.getByLabel("Category", { exact: true }).selectOption("chat");
-  await expect(cards).toHaveCount(14);
+  await expect(cards).toHaveCount(17);
   await page.getByRole("button", { name: "Save AIAnswer", exact: true }).click();
   await page.locator(".lib-saved-filter").click();
   await expect(cards).toHaveCount(1);
@@ -28,8 +28,11 @@ test("library filters, saves and restores the selection after browsing source", 
   await cards.getByRole("button", { name: "Remove from saved AIAnswer" }).click();
   await expect(page.locator(".lib-empty")).toBeVisible();
   await page.locator(".lib-empty button").click();
-  await page.getByRole("button", { name: "New 6" }).click();
-  await expect(cards).toHaveCount(6);
+  await page.getByRole("button", { name: "New 16" }).click();
+  await expect(cards).toHaveCount(16);
+  await expect(cards.locator('a[href="#components/approval-card"]')).toHaveCount(1);
+  await expect(cards.locator('a[href="#components/question-wizard"]')).toHaveCount(1);
+  await expect(cards.locator('a[href="#components/tool-call-card"]')).toHaveCount(1);
 });
 
 test("mobile drawer, keyboard search, source copy, preview settings and full reset", async ({ page }) => {
