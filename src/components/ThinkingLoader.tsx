@@ -164,7 +164,7 @@ const css = `
 .mui-think.done{color:var(--mui-green-text)}
 .mui-think-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .mui-think-icon{flex:none;display:grid;place-items:center;color:#8aa5c4}
-[data-theme="dark"] .mui-think-icon{color:#7d94b5}
+:is(.dark,[data-theme="dark"]) .mui-think-icon{color:#7d94b5}
 .mui-think.done .mui-think-icon{color:var(--mui-green)}
 @media(prefers-reduced-motion:no-preference){
   .mui-think-spin line{animation:mui-think-ray .8s linear infinite}

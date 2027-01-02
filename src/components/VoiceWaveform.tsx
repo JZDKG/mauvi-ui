@@ -521,7 +521,7 @@ const css = `
 .mui-vw,.mui-vw *{box-sizing:border-box}
 .mui-vw{
   container:mui-vw / inline-size;
-  --mui-vw-amber-text:#b45309;
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -531,7 +531,6 @@ const css = `
   font:13.5px/1.55 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-vw{--mui-vw-amber-text:var(--mui-amber)}
 .mui-vw-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .mui-vw-bar{
@@ -603,7 +602,7 @@ const css = `
   padding:0 8px;
   border-radius:99px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
 }
 .mui-vw-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
 .mui-vw-badge.rec{background:var(--mui-red-soft);color:var(--mui-red)}
@@ -613,7 +612,7 @@ const css = `
 }
 @keyframes mui-vw-blink{0%,100%{opacity:1}50%{opacity:.32}}
 
-.mui-vw-badge.paused{background:var(--mui-amber-soft);color:var(--mui-vw-amber-text)}
+.mui-vw-badge.paused{background:var(--mui-amber-soft);color:var(--mui-amber)}
 .mui-vw-badge.paused .mui-vw-dot{background:var(--mui-amber)}
 .mui-vw-badge.replay{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-vw-badge.replay .mui-vw-dot{background:var(--mui-blue)}
@@ -621,7 +620,7 @@ const css = `
 .mui-vw-badge.ready .mui-vw-dot{background:var(--mui-green)}
 
 .mui-vw-timer{
-  font:600 12px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-mono);
   font-variant-numeric:tabular-nums;
   color:var(--mui-muted);
 }
@@ -669,7 +668,7 @@ const css = `
   border-radius:8px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:550 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -695,14 +694,14 @@ const css = `
 }
 .mui-vw-micro{
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
 }
 .mui-vw-interim-tag{
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   padding:1px 6px;
   border-radius:5px;
   background:var(--mui-surface-2);
@@ -731,7 +730,7 @@ const css = `
 
 .mui-vw-mic:focus-visible,
 .mui-vw-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 

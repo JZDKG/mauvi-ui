@@ -4,7 +4,7 @@
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
-- **深色模式**：在祖先元素上加 `data-theme="dark"` 即可
+- **深色模式**：在祖先元素上加 `data-theme="dark"` 或 `dark` 类名即可
 - **动效克制**：150–250ms ease-out 为主、弹簧参数克制，尊重 `prefers-reduced-motion`
 - **MIT 开源**，可自由用于个人与商业项目
 
@@ -211,9 +211,34 @@ npm pack           # prepack 自动构建组件库
 
 整包使用需要 React 19、React DOM 19 和 Motion 15。按文件复制时只需给依赖 Motion 的组件安装 Motion。测试可通过 `CHROMIUM_PATH` 选择浏览器可执行文件。
 
-## Motion tokens（动效令牌）
+## 设计变量
 
-全库共用一套动效参数，定义在 `shared.ts`：CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
+颜色、字重、层级阴影和动效统一定义在 `shared.ts` 的 `muiTokens` 里，所有组件都从这里取值。宿主在任意祖先元素上覆盖变量，就能整体换风格：
+
+```css
+.my-app {
+  --mui-blue: #0f766e;
+  --mui-weight-medium: 600; /* 微软雅黑没有 500 字重，Windows 上的中文标题会显示成常规粗细 */
+}
+```
+
+| 分组 | 变量 | 用途 |
+| --- | --- | --- |
+| 文字 | `strong` `text` `muted` `faint` `placeholder` `icon` | 由强到弱；文字对比度不低于 4.5:1，图标不低于 3:1 |
+| 底色 | `bg` `panel` `surface` `surface-2` `bubble` | 页面、卡片、内嵌区、轨道、消息气泡 |
+| 线与填充 | `line` `line-strong` `border` `border-strong` `wash-soft` `wash` `fill` | 细线、1px 边框、悬停、标签底 |
+| 状态色 | `blue` `green-text` `red` `amber` `purple`，各有 `-soft` | 状态文字和它的浅底 |
+| 标记色 | `accent` `danger` `warning` `focus` | 圆点、进度条、焦点环，不用于文字 |
+| 层级 | `shadow-card` `shadow-pop` `shadow-modal` `scrim` | 卡片、菜单、对话框 |
+| 字重 | `weight-regular` 400、`weight-medium` 500、`weight-strong` 600 | 正文；标题、标签和按钮；关键数字 |
+
+变量名都以 `--mui-` 开头。在祖先元素上加 `data-agent-tones="reference"`，次要文字和状态色会更浅。这时文字对比度低于 4.5:1，所以默认不启用。
+
+以前复制的组件要配新版 `shared.ts`；执行 `shadcn add` 询问是否覆盖时请选择覆盖。
+
+### 动效
+
+CSS 变量（`--mui-dur-*`、`--mui-ease-*`）供样式过渡，`muiMotion` 对象供 Motion 使用。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
@@ -222,9 +247,10 @@ npm pack           # prepack 自动构建组件库
 | `duration.base` | 0.20s | 入场 / 退场 |
 | `duration.slow` | 0.28s | 布局 / 展开 |
 | `duration.slower` | 0.40s | 强调 |
-| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认减速 |
-| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | 位移 |
-| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | 过冲落位 |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | 默认，入场和退场 |
+| `ease.glide` | `cubic-bezier(.32,.72,.24,1)` | 展开、收起、滑动 |
+| `ease.inOut` | `cubic-bezier(.4,0,.2,1)` | 在两处之间移动 |
+| `ease.spring` | `cubic-bezier(.34,1.56,.64,1)` | 过冲落位 |
 | `spring.snappy` | stiffness 500, damping 36 | pill、开关、滑块 |
 | `spring.gentle` | stiffness 320, damping 30 | 卡片、布局 |
 | `spring.settle` | stiffness 260, damping 26 | 堆叠入场 |

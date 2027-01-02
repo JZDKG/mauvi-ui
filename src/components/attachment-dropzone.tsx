@@ -519,18 +519,18 @@ const success = (
     <path d="M1.5 8a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Zm8.9-1.2a.5.5 0 0 0-.8-.6L7.44 9.23 6.35 8.15a.5.5 0 1 0-.7.7l1.5 1.5a.5.5 0 0 0 .76-.06l2.5-3.5Z"></path>
   </svg>
 );
-const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0, 0.88)); --mdz-strong: #000000; --mdz-text: var(--aui-muted, rgba(0, 0, 0, 0.61)); --mdz-muted: var(--aui-muted, rgba(0, 0, 0, 0.45)); --mdz-faint: var(--aui-placeholder, rgba(0, 0, 0, 0.27)); --mdz-icon: var(--aui-muted, rgba(0, 0, 0, 0.447)); --mdz-line: var(--aui-border, rgba(0, 0, 0, 0.06)); --mdz-dash: rgba(0, 0, 0, 0.12); --mdz-dash-hover: rgba(0, 0, 0, 0.2); --mdz-sheet-line: rgba(0, 0, 0, 0.14); --mdz-track: rgba(0, 0, 0, 0.06); --mdz-wash: var(--aui-subtle, rgba(0, 0, 0, 0.03)); --mdz-wash-big: rgba(0, 0, 0, 0.015); --mdz-flash: rgba(0, 0, 0, 0.06); --mdz-accent: rgba(0, 96, 226, 0.765); --mdz-accent-soft: rgba(0, 96, 226, 0.035); --mdz-ok: var(--aui-success, #1e8a4f); --mdz-warn: var(--aui-amber, #e8b000); --mdz-danger: var(--aui-red, #f04438); --mdz-shine: rgba(255, 255, 255, 0.82); --mdz-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05); --mdz-focus: var(--aui-focus, rgba(0, 96, 226, 0.7)); --mdz-ease: var(--aui-ease, cubic-bezier(0.22, 1, 0.36, 1)); position: relative; box-sizing: border-box; container-type: inline-size; display: grid; width: 100%; max-width: 520px; font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); font-size: 13px; line-height: 20px; font-weight: 400; color: var(--mdz-ink); -webkit-font-smoothing: antialiased; }
+const css = `.mdz { --mdz-card:var(--mui-panel); --mdz-ink:var(--mui-text); --mdz-strong:var(--mui-strong); --mdz-text:var(--mui-muted); --mdz-muted:var(--mui-faint); --mdz-faint:var(--mui-placeholder); --mdz-icon:var(--mui-icon); --mdz-line:var(--mui-line); --mdz-dash: rgba(0, 0, 0, 0.12); --mdz-dash-hover: rgba(0, 0, 0, 0.2); --mdz-sheet-line: rgba(0, 0, 0, 0.14); --mdz-track:var(--mui-fill); --mdz-wash:var(--mui-wash); --mdz-wash-big:var(--mui-wash-soft); --mdz-flash:var(--mui-fill); --mdz-accent:var(--mui-blue); --mdz-accent-soft: rgba(0, 96, 226, 0.035); --mdz-ok:var(--mui-green-text); --mdz-warn:var(--mui-warning); --mdz-danger:var(--mui-red); --mdz-shadow:var(--mui-shadow-card); --mdz-focus:var(--mui-focus); --mdz-ease:var(--mui-ease-out); position: relative; box-sizing: border-box; container-type: inline-size; display: grid; width: 100%; max-width: 520px; font-family: var(--mui-font); font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-regular); color: var(--mdz-ink); -webkit-font-smoothing: antialiased; }
 .mdz *, .mdz ::before, .mdz ::after { box-sizing: border-box; }
 :where(.mdz) button { margin: 0px; padding: 0px; border: 0px; background: none; font: inherit; color: inherit; cursor: pointer; }
 :where(.mdz) svg { display: block; flex: 0 0 auto; }
 .mdz button:focus-visible { outline: 2px solid var(--mdz-focus); outline-offset: 2px; }
 .mdz__glyph { width: 16px; height: 16px; fill: none; stroke: currentcolor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .mdz__glyph[data-solid] { fill: currentcolor; stroke: none; }
-.mdz__card { overflow: hidden; border-radius: var(--aui-radius-lg, 10px); background: var(--aui-surface, var(--mdz-card)); box-shadow: var(--aui-shadow-card, var(--mdz-shadow)); }
+.mdz__card { overflow: hidden; border-radius: 10px; background: var(--mdz-card); box-shadow: var(--mdz-shadow); }
 .mdz__body { overflow: hidden; transition: height 360ms var(--mdz-ease); }
 .mdz__inner { display: flow-root; padding: 8px 8px 4px; }
 .mdz__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.mdz__area { position: relative; display: grid; justify-items: center; width: 100%; margin-bottom: 4px; padding: 24px 16px 20px; border: 1px dashed var(--mdz-dash); border-radius: var(--aui-radius-lg, 10px); background: var(--aui-surface, var(--mdz-card)); text-align: center; transition: background-color 160ms, border-color 160ms; }
+.mdz__area { position: relative; display: grid; justify-items: center; width: 100%; margin-bottom: 4px; padding: 24px 16px 20px; border: 1px dashed var(--mdz-dash); border-radius: 10px; background: var(--mdz-card); text-align: center; transition: background-color 160ms, border-color 160ms; }
 .mdz__area:hover { border-color: var(--mdz-dash-hover); background-color: var(--mdz-wash-big); }
 .mdz__area[data-dragging] { border-color: var(--mdz-accent); background-color: var(--mdz-accent-soft); }
 .mdz__area:focus-visible { outline-offset: 2px; }
@@ -550,8 +550,8 @@ const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0,
 .mdz__area[data-dragging] .mdz__sheet-m .mdz__glyph { color: var(--mdz-accent); animation: 900ms ease-in-out 0s infinite normal none running mdz-bob; }
 .mdz__badge-sheet { fill: var(--mdz-card); stroke: var(--mdz-sheet-line); stroke-width: 0.9; }
 .mdz__badge-fold { fill: none; stroke: var(--mdz-sheet-line); stroke-width: 0.9; stroke-linejoin: round; }
-.mdz__badge-text { font-family: inherit; font-size: 6.5px; font-weight: 500; letter-spacing: 0.04em; }
-.mdz__title { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--mdz-ink); animation: mdz-in 260ms var(--mdz-ease) both; }
+.mdz__badge-text { font-family: inherit; font-size: 6.5px; font-weight: var(--mui-weight-medium); letter-spacing: 0.04em; }
+.mdz__title { font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-medium); color: var(--mdz-ink); animation: mdz-in 260ms var(--mdz-ease) both; }
 .mdz__browse { color: var(--mdz-accent); }
 .mdz__hint { font-size: 12px; line-height: 16px; color: var(--mdz-muted); overflow-wrap: anywhere; }
 .mdz__list { display: grid; margin: 0px; padding: 0px; list-style: none; }
@@ -569,11 +569,11 @@ const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0,
 .mdz__file-sheet { fill: var(--mdz-card); }
 .mdz__info { flex: 1 1 0%; min-width: 0px; }
 .mdz__line { display: flex; align-items: center; gap: 6px; min-width: 0px; }
-.mdz__name { overflow: hidden; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--mdz-ink); white-space: nowrap; text-overflow: ellipsis; }
+.mdz__name { overflow: hidden; font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-medium); color: var(--mdz-ink); white-space: nowrap; text-overflow: ellipsis; }
 .mdz__name:has(> .mdz__name-head) { display: flex; min-width: 0px; }
 .mdz__name-head { min-width: 0px; overflow: hidden; text-overflow: ellipsis; }
 .mdz__name-tail { flex: 0 0 auto; white-space: pre; }
-.mdz__done { display: grid; place-items: center; flex: 0 0 auto; color: var(--mdz-ok); animation: 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 0s 1 normal both running mdz-pop; }
+.mdz__done { display: grid; place-items: center; flex: 0 0 auto; color: var(--mdz-ok); animation: 420ms var(--mui-ease-spring) 0s 1 normal both running mdz-pop; }
 .mdz__done .mdz__glyph { width: 14px; height: 14px; }
 .mdz__meta { font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--mdz-muted); animation: mdz-in 240ms var(--mdz-ease) both; }
 .mdz__dot { margin: 0px 5px; color: var(--mdz-faint); }
@@ -584,7 +584,7 @@ const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0,
 .mdz__bar > span { position: absolute; inset: 0px; border-radius: inherit; background: var(--mdz-accent); transform-origin: left center; transition: transform 200ms linear, background-color 200ms; }
 .mdz__row[data-status="error"] .mdz__bar > span { background: var(--mdz-danger); }
 .mdz__actions { display: flex; flex: 0 0 auto; gap: 2px; }
-.mdz__icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(var(--aui-radius-sm, 5px) + 1px); color: var(--mdz-icon); transition: background-color 120ms, color 120ms; }
+.mdz__icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(5px + 1px); color: var(--mdz-icon); transition: background-color 120ms, color 120ms; }
 .mdz__icon-btn:hover { background: var(--mdz-wash); color: var(--mdz-ink); }
 .mdz__retry:active .mdz__glyph { transform: rotate(120deg); transition: transform 300ms var(--mdz-ease); }
 .mdz__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; padding: 0px 8px 0px 16px; border-top: 0.5px solid var(--mdz-line); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--mdz-muted); }
@@ -595,7 +595,7 @@ const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0,
 .mdz__ok { color: var(--mdz-ok); }
 .mdz__warn { color: var(--mdz-warn); }
 .mdz__summary-done .mdz__glyph { width: 16px; height: 16px; }
-.mdz__clear { flex: 0 0 auto; height: 28px; padding: 0px 10px; border-radius: calc(var(--aui-radius-sm, 5px) + 1px); background: var(--aui-surface, var(--mdz-card)); box-shadow: var(--mdz-shadow); font-size: 13px; line-height: 20px; font-weight: 500; color: var(--mdz-strong); transition: background-color 120ms; animation: mdz-in 240ms var(--mdz-ease) both; }
+.mdz__clear { flex: 0 0 auto; height: 28px; padding: 0px 10px; border-radius: calc(5px + 1px); background: var(--mdz-card); box-shadow: var(--mdz-shadow); font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-medium); color: var(--mdz-strong); transition: background-color 120ms; animation: mdz-in 240ms var(--mdz-ease) both; }
 .mdz__clear:hover { background: rgb(250, 250, 250); }
 .mdz__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mdz__shimmer { position: relative; }
@@ -644,6 +644,6 @@ const css = `.mdz { --mdz-card: #ffffff; --mdz-ink: var(--aui-ink, rgba(0, 0, 0,
 @media (prefers-reduced-motion: reduce) {
   .mdz *, .mdz ::before, .mdz ::after { animation: auto ease 0s 1 normal none running none !important; transition: none !important; }
 }
-:where(.dark, [data-theme="dark"]) .mdz { --mdz-card: #1c1c1e; --mdz-ink: var(--aui-ink, rgba(255, 255, 255, 0.9)); --mdz-strong: #ffffff; --mdz-text: var(--aui-muted, rgba(255, 255, 255, 0.62)); --mdz-muted: var(--aui-muted, rgba(255, 255, 255, 0.46)); --mdz-faint: var(--aui-placeholder, rgba(255, 255, 255, 0.3)); --mdz-icon: var(--aui-muted, rgba(255, 255, 255, 0.5)); --mdz-line: var(--aui-border, rgba(255, 255, 255, 0.08)); --mdz-dash: rgba(255, 255, 255, 0.16); --mdz-dash-hover: rgba(255, 255, 255, 0.26); --mdz-sheet-line: rgba(255, 255, 255, 0.2); --mdz-track: rgba(255, 255, 255, 0.08); --mdz-wash: var(--aui-subtle, rgba(255, 255, 255, 0.05)); --mdz-wash-big: rgba(255, 255, 255, 0.02); --mdz-flash: rgba(255, 255, 255, 0.08); --mdz-accent: var(--aui-blue, #4fb0fe); --mdz-accent-soft: rgba(77, 141, 255, 0.07); --mdz-ok: var(--aui-green, #5fc88a); --mdz-danger: var(--aui-red, #ff6b5f); --mdz-shine: rgba(255, 255, 255, 0.82); --mdz-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4); --mdz-focus: var(--aui-focus, rgba(77, 141, 255, 0.8)); }
+:where(.dark, [data-theme="dark"]) .mdz { --mdz-dash: rgba(255, 255, 255, 0.16); --mdz-dash-hover: rgba(255, 255, 255, 0.26); --mdz-sheet-line: rgba(255, 255, 255, 0.2); --mdz-accent-soft: rgba(77, 141, 255, 0.07); }
 :where(.dark, [data-theme="dark"]) .mdz__clear:hover { background: rgb(35, 35, 38); }
 `;

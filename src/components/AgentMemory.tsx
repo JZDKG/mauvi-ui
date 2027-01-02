@@ -493,7 +493,7 @@ export function AgentMemory({
 const css = `
 .mui-mem,.mui-mem *{box-sizing:border-box}
 .mui-mem{
-  --mui-mem-amber-text:#b45309;
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -503,7 +503,6 @@ const css = `
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-mem{--mui-mem-amber-text:var(--mui-amber)}
 .mui-mem-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .mui-mem-head{
@@ -525,13 +524,13 @@ const css = `
   color:var(--mui-purple);
   flex:none;
 }
-.mui-mem-title{font-weight:600;color:var(--mui-text)}
+.mui-mem-title{font-weight:var(--mui-weight-medium);color:var(--mui-text)}
 .mui-mem-count{
   padding:1px 8px;
   border-radius:99px;
   background:var(--mui-surface-2);
   color:var(--mui-muted);
-  font:600 11.5px/1.5 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1.5 var(--mui-mono);
   font-variant-numeric:tabular-nums;
 }
 
@@ -604,7 +603,7 @@ const css = `
   border-radius:99px;
   background:var(--mui-bg);
   color:var(--mui-muted);
-  font:550 11.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -654,13 +653,13 @@ const css = `
   padding:0 8px;
   border-radius:99px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   white-space:nowrap;
 }
 .mui-mem-badge.preference{background:var(--mui-purple-soft);color:var(--mui-purple)}
 .mui-mem-badge.fact{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-mem-badge.project{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-mem-badge.workflow{background:var(--mui-amber-soft);color:var(--mui-mem-amber-text)}
+.mui-mem-badge.workflow{background:var(--mui-amber-soft);color:var(--mui-amber)}
 
 .mui-mem-meta{
   font-size:11.5px;
@@ -690,7 +689,7 @@ const css = `
 .mui-mem-conf-fill.mid{background:var(--mui-blue)}
 .mui-mem-conf-fill.low{background:var(--mui-amber)}
 .mui-mem-conf-pct{
-  font:600 11px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1 var(--mui-mono);
   color:var(--mui-muted);
   font-variant-numeric:tabular-nums;
 }
@@ -748,7 +747,7 @@ const css = `
   resize:vertical;
 }
 .mui-mem-edit-input:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:1px;
 }
 .mui-mem-edit-actions{display:flex;align-items:center;gap:6px}
@@ -762,7 +761,7 @@ const css = `
   border-radius:7px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:500 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -792,7 +791,7 @@ const css = `
   border-radius:7px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:500 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
 }
 .mui-mem-reset-btn:hover{background:var(--mui-surface-2)}
@@ -802,7 +801,7 @@ const css = `
 .mui-mem-act:focus-visible,
 .mui-mem-btn:focus-visible,
 .mui-mem-reset-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 

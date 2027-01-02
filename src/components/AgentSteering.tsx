@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ComponentStyles, useHydratedReducedMotion } from "./shared";
+import { ComponentStyles, cssEase, useHydratedReducedMotion } from "./shared";
 
 export interface SteeringNote {
   /** Keep the same ID when a queued note is picked up by a step. */
@@ -59,7 +59,6 @@ export interface AgentSteeringProps {
   className?: string;
 }
 
-const ease = "cubic-bezier(.32,.72,.24,1)";
 type Pos = { x: number; y: number; queued: boolean };
 const layoutSelector = "[data-st-id]";
 function usePlanMotion(layout: string) {
@@ -78,7 +77,7 @@ function usePlanMotion(layout: string) {
     const height = card.offsetHeight;
     const tween = (el: HTMLElement, frames: Keyframe[], duration: number) => {
       if (!el.animate) return;
-      const a = el.animate(frames, { duration, easing: ease });
+      const a = el.animate(frames, { duration, easing: cssEase("glide") });
       animations.add(a);
       a.onfinish = a.oncancel = () => animations.delete(a);
     };
@@ -386,32 +385,21 @@ export function AgentSteering(p: AgentSteeringProps) {
 
 const css = `
 .mui-st{
- --st-pause:#e8b000;--st-done:#1e8a4f;--st-ink:var(--mui-text);--st-strong:var(--mui-text);--st-mid:var(--mui-muted);--st-sub:var(--mui-faint);
- --st-dim:var(--mui-faint);--st-icon:var(--mui-icon);--st-card:var(--mui-bg);--st-soft:var(--mui-surface-2);
- --st-hair:var(--mui-border);--st-line:var(--mui-border-strong);--st-blue:var(--mui-blue);--st-tint:var(--mui-blue-soft);
- --st-hot:var(--mui-blue);--st-send:var(--mui-primary);--st-on:var(--mui-primary-text);
- --st-focus:var(--st-blue);--st-shadow:0 0 0 .5px var(--st-hair),0 1px 1px -1px rgba(0,0,0,0.1),0 1px 2px rgba(0,0,0,0.05);
+ --st-pause:var(--mui-warning);--st-done:var(--mui-green-text);--st-ink:var(--mui-strong);--st-strong:var(--mui-text);--st-mid:var(--mui-muted);--st-sub:var(--mui-faint);
+ --st-dim:var(--mui-placeholder);--st-icon:var(--mui-icon);--st-card:var(--mui-panel);--st-soft:var(--mui-wash);
+ --st-hair:var(--mui-line);--st-line:var(--mui-border-strong);--st-blue:var(--mui-blue);--st-tint:var(--mui-blue-soft);
+ --st-hot:color-mix(in srgb,var(--mui-accent) 45%,transparent);--st-send:var(--mui-primary);--st-on:var(--mui-primary-text);
+ --st-focus:var(--mui-focus);--st-shadow:var(--mui-shadow-card);
  --st-inset:inset 0 0 0 .5px var(--st-hair);
  position:relative;container:steering/inline-size;width:100%;max-width:460px;margin-inline:auto;
- color:var(--st-mid);text-align:left;font:400 13px/20px var(--mui-font);letter-spacing:normal;
+ color:var(--st-mid);text-align:left;font:var(--mui-weight-regular) 13px/20px var(--mui-font);letter-spacing:normal;
 }
 [data-agent-tones=reference] .mui-st{
- --st-ink:#000;--st-strong:rgba(0,0,0,0.88);--st-mid:rgba(0,0,0,0.61);--st-sub:rgba(0,0,0,0.45);
- --st-dim:rgba(0,0,0,0.27);--st-icon:rgba(0,0,0,0.447);--st-card:#fff;--st-soft:rgba(0,0,0,0.03);
- --st-hair:rgba(0,0,0,0.06);--st-line:#d9d9d9;--st-blue:rgba(0,96,226,0.765);--st-focus:rgba(0,96,226,0.7);--st-tint:rgba(0,96,226,0.06);
- --st-hot:rgba(0,96,226,0.35);--st-send:rgba(0,0,0,0.88);--st-on:#fcfcfc;
- font-family:Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
  color-scheme:light;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;
 }
 [data-agent-tones=reference] .mui-st button{-webkit-tap-highlight-color:transparent}
-[data-theme=dark] [data-agent-tones=reference] .mui-st,[data-agent-tones=reference][data-theme=dark] .mui-st{
- color-scheme:dark;
- --st-ink:white;--st-strong:rgba(255,255,255,0.9);--st-mid:rgba(255,255,255,0.62);--st-sub:rgba(255,255,255,0.45);
- --st-dim:rgba(255,255,255,0.28);--st-icon:rgba(255,255,255,0.5);--st-card:#1c1c1f;--st-soft:rgba(255,255,255,0.04);
- --st-hair:rgba(255,255,255,0.08);--st-line:#404043;--st-pause:#e6c24d;--st-done:#5fc88a;--st-blue:#4fb0fe;--st-focus:var(--st-blue);--st-tint:color-mix(in srgb,var(--st-blue) 12%,transparent);
- --st-hot:color-mix(in srgb,var(--st-blue) 45%,transparent);--st-send:rgba(255,255,255,0.92);--st-on:#141416;
- --st-shadow:0 0 0 .5px rgba(255,255,255,0.1),0 1px 2px rgba(0,0,0,0.4)
-}
+:is(.dark,[data-theme="dark"]) [data-agent-tones=reference] .mui-st,[data-agent-tones=reference]:is(.dark,[data-theme="dark"]) .mui-st{
+ color-scheme:dark;}
 @media(min-width:761px){.mui-st{zoom:1.1}}
 .mui-st svg{display:block;flex:none}
 .mui-st button{box-sizing:border-box;display:grid;place-items:center;flex:none;border:0;margin:0;padding:0;background:none;
@@ -425,7 +413,7 @@ const css = `
 .mst-title,.mst-sub,.mst-agent,.mst-step-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mst-sub,.mst-agent,.mst-step-title{min-width:0}
 .mst-title,.mst-step-title,.mst-chip-text,.mst-note-text{text-align:start}
-.mst-title{color:var(--st-ink);font-weight:500}
+.mst-title{color:var(--st-ink);font-weight:var(--mui-weight-medium)}
 .mst-sub,.mst-state{display:flex;font-size:12px;line-height:16px;color:var(--st-sub)}
 .mst-state,.mst-count,.mst-step-time{font-variant-numeric:tabular-nums;flex:none}
 .mst-state{gap:7px;align-items:center;white-space:nowrap;color:var(--st-mid)}
@@ -447,20 +435,20 @@ const css = `
 .mst-step{position:relative;padding:5px 0;transition:opacity .24s}
 .mst-step:not(:last-child):after{position:absolute;content:"";top:25px;left:7.5px;bottom:-3px;width:.5px;background:var(--st-line)}
 .mst-step-row{display:flex;gap:10px;align-items:center}
-.mst-step-icon[data-status=done]{animation:mst-pop .36s cubic-bezier(.32,.72,.24,1) both}
+.mst-step-icon[data-status=done]{animation:mst-pop .36s var(--mui-ease-glide) both}
 .mst-wait svg,.mst-step-icon[data-status=active] svg{animation:mst-spin .9s linear infinite}
 .mst-step-icon[data-status=pending]{color:var(--st-dim)}
 .mst-step-title{flex:1;transition:color .24s}
 .mst-step[data-status=pending] .mst-step-title{color:var(--st-sub)}
-.mst-step[data-status=active] .mst-step-title{font-weight:500;color:transparent;background-image:linear-gradient(90deg,var(--st-strong) 0%,var(--st-strong) 40%,var(--st-dim) 50%,var(--st-strong) 60%,var(--st-strong) 100%);background-size:300% 100%;background-clip:text;animation:mst-shimmer 2.2s linear infinite}
+.mst-step[data-status=active] .mst-step-title{font-weight:var(--mui-weight-medium);color:transparent;background-image:linear-gradient(90deg,var(--st-strong) 0%,var(--st-strong) 40%,var(--st-dim) 50%,var(--st-strong) 60%,var(--st-strong) 100%);background-size:300% 100%;background-clip:text;animation:mst-shimmer 2.2s linear infinite}
 .mst-step-time{font-size:12px;color:var(--st-dim)}
 .mst-note{display:flex;align-items:flex-start;gap:6px;padding:4px 8px 4px 6px;margin:4px 0 2px 26px;background:var(--st-soft);box-shadow:var(--st-inset);border-radius:6px;color:var(--st-strong);font-size:12px;line-height:16px}
 .mst-note[data-landed]{animation:mst-land 1.4s ease both}
 .mst-note>svg{margin-top:2px;color:var(--st-sub)}
 .mst-note-text,.mst-chip-text{flex:1;min-width:0;overflow-wrap:anywhere}
-.mst-note-tag{display:flex;align-items:center;gap:3px;flex:none;white-space:nowrap;font-weight:500;color:var(--st-blue)}
+.mst-note-tag{display:flex;align-items:center;gap:3px;flex:none;white-space:nowrap;font-weight:var(--mui-weight-medium);color:var(--st-blue)}
 .mst-queue{border-top:1px solid var(--st-hair);padding:10px 12px 2px 14px}
-.mst-label{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:10px;line-height:16px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--st-sub)}
+.mst-label{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:10px;line-height:16px;font-weight:var(--mui-weight-medium);letter-spacing:.05em;text-transform:uppercase;color:var(--st-sub)}
 .mst-label span{letter-spacing:normal;display:grid;place-items:center;min-width:16px;padding:0 4px;border-radius:4px;background:var(--st-hair);color:var(--st-mid);font-variant-numeric:tabular-nums}
 .mst-queued{gap:6px}
 .mst-chip{position:relative;min-height:32px;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:8px;box-shadow:var(--st-shadow);background:var(--st-card);color:var(--st-strong)}
@@ -468,7 +456,7 @@ const css = `
 .mui-st .mst-chip button{transition:background-color .16s,color .16s}
 .mst-note-text,.mst-chip-text{white-space:pre-line}
 .mst-chip-text{font-size:12.5px;line-height:18px}
-.mui-st .mst-chip-btn{height:24px;font-size:12px;font-weight:500;color:var(--st-mid);display:flex;justify-items:normal;gap:4px;padding:0 8px 0 6px}
+.mui-st .mst-chip-btn{height:24px;font-size:12px;font-weight:var(--mui-weight-medium);color:var(--st-mid);display:flex;justify-items:normal;gap:4px;padding:0 8px 0 6px}
 .mui-st .mst-chip-btn:enabled:hover{color:var(--st-blue);background:var(--st-tint)}
 .mui-st .mst-chip-x{width:24px;height:24px;color:var(--st-dim)}
 .mst-compose{padding:10px 12px 10px 14px;border-top:1px solid var(--st-hair)}
@@ -486,7 +474,7 @@ const css = `
 .mst-hint>span{display:flex;gap:3px;align-items:center;white-space:nowrap}
 .mst-hint .mst-feedback,.mui-st[data-status=done] .mst-hint span{white-space:normal;overflow-wrap:anywhere}
 .mst-hint kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border:0;box-shadow:var(--st-shadow);border-radius:4px;background:var(--st-card);font:inherit;font-size:10px;color:var(--st-mid)}
-.mst-hint button{font-weight:500;color:var(--st-blue);min-height:24px}
+.mst-hint button{font-weight:var(--mui-weight-medium);color:var(--st-blue);min-height:24px}
 .mst-sr{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
 @container steering (max-width:380px){
  .mst-head{display:grid;grid-template-columns:16px minmax(0,1fr) auto;row-gap:8px;padding:12px}

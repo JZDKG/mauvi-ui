@@ -128,12 +128,12 @@ const FILE: HugeIcon = [
 const css = /* css */ `
 /* Colors as variables – override them on .mui-estc (see Theming in the docs) */
 .mui-estc {
-  --mui-estc-title: var(--aui-ink, #000000);
-  --mui-estc-text: var(--aui-muted, rgba(0, 0, 0, 0.45));
-  --mui-estc-icon: var(--aui-muted, rgba(0, 0, 0, 0.45));
-  --mui-estc-tile: var(--aui-subtle, rgba(0, 0, 0, 0.04));
-  --mui-estc-frame: rgba(0, 0, 0, 0.02);
-  --mui-estc-line: var(--aui-border, rgba(0, 0, 0, 0.06));
+  --mui-estc-title:var(--mui-strong);
+  --mui-estc-text:var(--mui-faint);
+  --mui-estc-icon:var(--mui-icon);
+  --mui-estc-tile:var(--mui-fill);
+  --mui-estc-frame:var(--mui-wash-soft);
+  --mui-estc-line:var(--mui-line);
 
   display: flex;
   flex-direction: column;
@@ -141,10 +141,10 @@ const css = /* css */ `
   box-sizing: border-box;
   min-width: 0;
   padding: 48px 24px 52px;
-  border-radius: calc(var(--aui-radius-lg, 10px) + 2px);
+  border-radius: calc(10px + 2px);
   background: var(--mui-estc-frame);
   box-shadow: inset 0 0 0 0.5px var(--mui-estc-line);
-  font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--mui-font);
   font-size: 13px;
   line-height: 20px;
   text-align: center;
@@ -181,7 +181,7 @@ const css = /* css */ `
 .mui-estc__title {
   max-width: 100%;
   margin: 0;
-  font-weight: 500;
+  font-weight: var(--mui-weight-medium);
   color: var(--mui-estc-title);
   overflow-wrap: anywhere;
 }
@@ -206,15 +206,5 @@ const css = /* css */ `
   .mui-estc:not([data-bare]) {
     padding: 36px 18px 40px;
   }
-}
-
-/* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
-:where(.dark, [data-theme="dark"]) .mui-estc {
-  --mui-estc-title: var(--aui-ink, #ffffff);
-  --mui-estc-text: var(--aui-muted, rgba(255, 255, 255, 0.45));
-  --mui-estc-icon: var(--aui-muted, rgba(255, 255, 255, 0.45));
-  --mui-estc-tile: var(--aui-subtle, rgba(255, 255, 255, 0.06));
-  --mui-estc-frame: rgba(255, 255, 255, 0.03);
-  --mui-estc-line: var(--aui-border, rgba(255, 255, 255, 0.08));
 }
 `;

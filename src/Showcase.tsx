@@ -332,7 +332,6 @@ function Documentation({ id, name, width, onReset, children }: SectionProps) {
         hidden={code}
         data-composer-frame={library && id === "chat-composer" ? "" : undefined}
         data-agent-tones={reference ? "reference" : undefined}
-        data-composer-tones={reference && id === "chat-composer" ? "reference" : undefined}
       >
         <div className="panel-inner" style={{ maxWidth: library?.narrow ? Math.min(width, 340) : width }}>
           {ready && (

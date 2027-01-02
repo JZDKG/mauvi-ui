@@ -8,7 +8,7 @@ Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agen
 
 - **One file per component** — copy what you need, own the code
 - **Self-contained styles** — no Tailwind required; richer motion uses the open-source [Motion](https://motion.dev) library (marked with `@dependency motion` in the file header), simple transitions are hand-written CSS
-- **Dark mode** — add `data-theme="dark"` on any ancestor
+- **Dark mode** — add `data-theme="dark"` or a `dark` class on any ancestor
 - **Restrained motion** — mostly 150–250ms ease-out, respects `prefers-reduced-motion`
 - **MIT licensed** — free for personal and commercial projects
 
@@ -202,9 +202,34 @@ See the [component comparison with Affect UI](./AFFECTUI-COMPARISON.zh-CN.md) (C
 
 The packed library requires React 19, React DOM 19 and Motion 15. The single-file workflow only needs Motion when a copied component imports it. Tests use the installed Chromium or the executable selected by `CHROMIUM_PATH`.
 
-## Motion tokens
+## Design tokens
 
-Every component moves on one timing system, defined in `shared.ts` — CSS variables (`--mui-dur-*`, `--mui-ease-*`) for stylesheet transitions and a `muiMotion` object for Motion:
+Color, weight, elevation and motion live in one place, `muiTokens` in `shared.ts`. Every component reads them, so a host can restyle the library by overriding variables on any ancestor:
+
+```css
+.my-app {
+  --mui-blue: #0f766e;
+  --mui-weight-medium: 600; /* Microsoft YaHei has no 500, so Chinese titles look regular on Windows */
+}
+```
+
+| Group | Variables | Used for |
+| --- | --- | --- |
+| Text | `strong` `text` `muted` `faint` `placeholder` `icon` | strongest to weakest; text levels keep 4.5:1, icons 3:1 |
+| Surface | `bg` `panel` `surface` `surface-2` `bubble` | page, card, inset, track, message |
+| Line, fill | `line` `line-strong` `border` `border-strong` `wash-soft` `wash` `fill` | hairlines, 1px borders, hover, chips |
+| Tone | `blue` `green-text` `red` `amber` `purple`, each with `-soft` | status text and its background |
+| Mark | `accent` `danger` `warning` `focus` | dots, bars and focus rings, not text |
+| Elevation | `shadow-card` `shadow-pop` `shadow-modal` `scrim` | card, menu, dialog |
+| Weight | `weight-regular` 400, `weight-medium` 500, `weight-strong` 600 | body; titles, labels and buttons; key figures |
+
+All names start with `--mui-`. `data-agent-tones="reference"` on an ancestor switches to lighter secondary text and softer tones. That text falls below 4.5:1, so it is off by default.
+
+A component copied from an earlier version needs the current `shared.ts`; accept the overwrite when `shadcn add` asks.
+
+### Motion
+
+CSS variables (`--mui-dur-*`, `--mui-ease-*`) drive stylesheet transitions and a `muiMotion` object drives Motion:
 
 | Token | Value | Used for |
 | --- | --- | --- |
@@ -213,9 +238,10 @@ Every component moves on one timing system, defined in `shared.ts` — CSS varia
 | `duration.base` | 0.20s | enter / exit |
 | `duration.slow` | 0.28s | layout / expand |
 | `duration.slower` | 0.40s | emphasis |
-| `ease.out` | `cubic-bezier(.22,1,.36,1)` | default deceleration |
-| `ease.inOut` | `cubic-bezier(.65,0,.35,1)` | moves |
-| `ease.spring` | `cubic-bezier(.34,1.4,.64,1)` | overshoot settle |
+| `ease.out` | `cubic-bezier(.22,1,.36,1)` | enter / exit, the default |
+| `ease.glide` | `cubic-bezier(.32,.72,.24,1)` | expand, collapse, slide |
+| `ease.inOut` | `cubic-bezier(.4,0,.2,1)` | moves between two places |
+| `ease.spring` | `cubic-bezier(.34,1.56,.64,1)` | overshoot settle |
 | `spring.snappy` | stiffness 500, damping 36 | pills, toggles, thumbs |
 | `spring.gentle` | stiffness 320, damping 30 | cards, layout |
 | `spring.settle` | stiffness 260, damping 26 | stacked entrances |

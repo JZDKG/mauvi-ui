@@ -476,7 +476,7 @@ const css = `
 .mui-ex,.mui-ex *{box-sizing:border-box}
 .mui-ex{
   container:mui-ex / inline-size;
-  --mui-ex-amber-text:var(--mui-amber);
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -487,7 +487,6 @@ const css = `
   color:var(--mui-text);
   transition:border-color var(--mui-dur-base) var(--mui-ease-out);
 }
-[data-theme="dark"] .mui-ex{--mui-ex-amber-text:var(--mui-amber)}
 .mui-ex.is-error{border-color:color-mix(in srgb,var(--mui-red) 34%,var(--mui-border))}
 .mui-ex-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
@@ -519,7 +518,7 @@ const css = `
   transition:background-color var(--mui-dur-base) var(--mui-ease-out),color var(--mui-dur-base) var(--mui-ease-out);
 }
 .mui-ex-icon.s-ready{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-ex-icon.s-not-logged-in{background:var(--mui-amber-soft);color:var(--mui-ex-amber-text)}
+.mui-ex-icon.s-not-logged-in{background:var(--mui-amber-soft);color:var(--mui-amber)}
 .mui-ex-icon.s-error{background:var(--mui-red-soft);color:var(--mui-red)}
 
 .mui-ex-title-wrap{min-width:0;flex:1}
@@ -531,7 +530,7 @@ const css = `
 }
 .mui-ex-label{
   font-size:14px;
-  font-weight:650;
+  font-weight:var(--mui-weight-strong);
   color:var(--mui-text);
 }
 .mui-ex-slug{
@@ -539,7 +538,7 @@ const css = `
   border-radius:5px;
   background:var(--mui-surface-2);
   color:var(--mui-muted);
-  font:500 11px/1.4 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1.4 var(--mui-mono);
 }
 
 .mui-ex-pill{
@@ -550,7 +549,7 @@ const css = `
   padding:0 8.5px;
   border-radius:99px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   white-space:nowrap;
 }
 .mui-ex-pill.s-ready{
@@ -559,7 +558,7 @@ const css = `
 }
 .mui-ex-pill.s-not-logged-in{
   background:var(--mui-amber-soft);
-  color:var(--mui-ex-amber-text);
+  color:var(--mui-amber);
 }
 .mui-ex-pill.s-error{
   background:var(--mui-red-soft);
@@ -579,13 +578,13 @@ const css = `
 }
 .mui-ex-toggle-text{
   font-size:12px;
-  font-weight:550;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
   transition:color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ex-toggle-text.on{
   color:var(--mui-text);
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
 }
 .mui-ex-switch{
   position:relative;
@@ -638,7 +637,7 @@ const css = `
   width:68px;
   flex:none;
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -654,7 +653,7 @@ const css = `
 }
 .mui-ex-val{
   min-width:0;
-  font:500 12.5px/1.4 var(--mui-mono);
+  font:var(--mui-weight-medium) 12.5px/1.4 var(--mui-mono);
   color:var(--mui-text);
   white-space:nowrap;
   overflow:hidden;
@@ -681,7 +680,7 @@ const css = `
   border:1px solid var(--mui-border);
   background:var(--mui-panel);
   font-size:11px;
-  font-weight:550;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
   white-space:nowrap;
 }
@@ -708,7 +707,7 @@ const css = `
 }
 .mui-ex-banner.warn{
   background:var(--mui-amber-soft);
-  color:var(--mui-ex-amber-text);
+  color:var(--mui-amber);
 }
 .mui-ex-banner-inner{
   display:flex;
@@ -747,7 +746,7 @@ const css = `
   padding:0 7.5px;
   border-radius:6px;
   font-size:11px;
-  font-weight:650;
+  font-weight:var(--mui-weight-strong);
   flex:none;
 }
 .mui-ex-result.ok .mui-ex-result-badge{
@@ -784,7 +783,7 @@ const css = `
   border-radius:8.5px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:600 12.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12.5px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-instant) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -811,7 +810,7 @@ const css = `
 
 .mui-ex-switch:focus-visible,
 .mui-ex-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 

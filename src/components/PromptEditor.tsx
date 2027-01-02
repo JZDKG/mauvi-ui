@@ -447,7 +447,7 @@ export function PromptEditor({
 const css = `
 .mui-pe,.mui-pe *{box-sizing:border-box}
 .mui-pe{
-  --mui-pe-amber-text:#b45309;
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -457,7 +457,6 @@ const css = `
   font:13.5px/1.55 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-pe{--mui-pe-amber-text:var(--mui-amber)}
 
 .mui-pe-head{
   display:flex;
@@ -468,14 +467,14 @@ const css = `
   padding:6px 14px;
   border-bottom:1px solid var(--mui-border);
 }
-.mui-pe-title{font-size:13.5px;font-weight:600;color:var(--mui-text)}
+.mui-pe-title{font-size:13.5px;font-weight:var(--mui-weight-medium);color:var(--mui-text)}
 .mui-pe-ver{
   padding:1.5px 7px;
   border-radius:6px;
   border:1px solid var(--mui-border);
   background:var(--mui-surface);
   color:var(--mui-text);
-  font:600 11px/1.35 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1.35 var(--mui-mono);
 }
 .mui-pe-spacer{flex:1}
 
@@ -490,7 +489,7 @@ const css = `
   border-radius:7px;
   background:var(--mui-bg);
   color:var(--mui-muted);
-  font:550 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -511,7 +510,7 @@ const css = `
 }
 .mui-pe-diff-title{
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.04em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -542,7 +541,7 @@ const css = `
   flex:none;
   width:16px;
   user-select:none;
-  font-weight:700;
+  font-weight:var(--mui-weight-strong);
 }
 .mui-pe-diff-text{
   flex:1;
@@ -565,7 +564,7 @@ const css = `
 .mui-pe-micro{
   display:block;
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -646,7 +645,7 @@ const css = `
 }
 .mui-pe-tok.tone-amber{
   background:var(--mui-amber-soft);
-  color:var(--mui-pe-amber-text);
+  color:var(--mui-amber);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mui-amber) 38%,transparent);
 }
 .mui-pe-tok.is-focus{
@@ -673,13 +672,13 @@ const css = `
   padding:1px 6px;
   border-radius:5px;
   font-size:12.5px;
-  font-weight:550;
+  font-weight:var(--mui-weight-medium);
   transition:box-shadow var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-pe-pill.tone-blue{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-pe-pill.tone-purple{background:var(--mui-purple-soft);color:var(--mui-purple)}
 .mui-pe-pill.tone-green{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-pe-pill.tone-amber{background:var(--mui-amber-soft);color:var(--mui-pe-amber-text)}
+.mui-pe-pill.tone-amber{background:var(--mui-amber-soft);color:var(--mui-amber)}
 .mui-pe-pill.is-focus{box-shadow:0 0 0 1.5px currentColor}
 
 /* Variables sidebar */
@@ -710,13 +709,13 @@ const css = `
   align-self:flex-start;
   padding:1.5px 7px;
   border-radius:99px;
-  font:600 11px/1.35 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1.35 var(--mui-mono);
   cursor:pointer;
 }
 .mui-pe-var-tag.tone-blue{background:var(--mui-blue-soft);color:var(--mui-blue)}
 .mui-pe-var-tag.tone-purple{background:var(--mui-purple-soft);color:var(--mui-purple)}
 .mui-pe-var-tag.tone-green{background:var(--mui-green-soft);color:var(--mui-green-text)}
-.mui-pe-var-tag.tone-amber{background:var(--mui-amber-soft);color:var(--mui-pe-amber-text)}
+.mui-pe-var-tag.tone-amber{background:var(--mui-amber-soft);color:var(--mui-amber)}
 
 .mui-pe-var-input{
   width:100%;
@@ -748,10 +747,10 @@ const css = `
   color:var(--mui-muted);
 }
 .mui-pe-dot{color:var(--mui-faint)}
-.mui-pe-tokens{margin-left:auto;font-weight:600;color:var(--mui-text)}
+.mui-pe-tokens{margin-left:auto;font-weight:var(--mui-weight-medium);color:var(--mui-text)}
 
 .mui-pe-diff-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 

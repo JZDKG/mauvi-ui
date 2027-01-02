@@ -90,7 +90,7 @@ output("registry.json", JSON.stringify(catalog, null, 2) + "\n");
 const lines = [
   "# Mauvi UI",
   "",
-  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` on any ancestor. Use the \`labels\` prop where available. The interactive agent views and prompt editor accept \`locale="en"\` or \`locale="zh"\`.`,
+  `> ${items.length} open-source React components for AI agent interfaces — tool calls, approvals, activity logs, traces, queues, diffs. MIT. React 19 + TypeScript, one file per component, self-contained styles (no Tailwind required). Richer motion uses the Motion library (marked \`@dependency motion\` in the file header); simple transitions are hand-written CSS. Dark mode via \`data-theme="dark"\` or a \`dark\` class on any ancestor. Restyle through the \`--mui-*\` variables in shared.ts. Use the \`labels\` prop where available. The interactive agent views and prompt editor accept \`locale="en"\` or \`locale="zh"\`.`,
   "",
   "## Install",
   "",

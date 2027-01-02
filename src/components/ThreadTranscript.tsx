@@ -574,23 +574,21 @@ function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTran
 
 const css = `
 .mtt{
- --tt-ink:rgba(0,0,0,.88);--tt-text:rgba(0,0,0,.61);--tt-muted:var(--mui-muted);--tt-faint:var(--mui-faint);
- --tt-chip:rgba(0,0,0,.04);--tt-hover:rgba(0,0,0,.03);--tt-line:rgba(0,0,0,.06);--tt-card:#fff;
- --tt-purple:#a651f0;--tt-green:#5fc88a;--tt-orange:#f28a2e;--tt-amber:#e8b000;--tt-red:#f04438;--tt-focus:rgba(0,96,226,.7);
- --tt-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
+ --tt-ink:var(--mui-text);--tt-text:var(--mui-muted);--tt-muted:var(--mui-faint);--tt-faint:var(--mui-placeholder);
+ --tt-chip:var(--mui-fill);--tt-hover:var(--mui-wash);--tt-line:var(--mui-line);--tt-card:var(--mui-panel);
+ --tt-purple:#a651f0;--tt-green:#5fc88a;--tt-orange:#f28a2e;--tt-amber:var(--mui-warning);--tt-red:var(--mui-red);--tt-focus:var(--mui-focus);
+ --tt-shadow:var(--mui-shadow-card);
  --tt-raised:0 0 0 .5px rgba(0,0,0,.1),0 2px 6px -1px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
- --tt-out:cubic-bezier(.23,1,.32,1);
+ --tt-out:var(--mui-ease-out);
  container:mtt / inline-size;position:relative;min-width:0;width:100%;text-align:left;letter-spacing:normal;
- font:400 14px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tt-ink)
+ font:var(--mui-weight-regular) 14px/1.6 var(--mui-font);color:var(--tt-ink)
 }
-[data-agent-tones="reference"] .mtt{background:#fff;--tt-muted:rgba(0,0,0,.45);--tt-faint:rgba(0,0,0,.27)}
-[data-theme=dark] .mtt{
- --tt-ink:rgba(255,255,255,.9);--tt-text:rgba(255,255,255,.62);--tt-chip:rgba(255,255,255,.06);--tt-hover:rgba(255,255,255,.05);--tt-line:rgba(255,255,255,.08);--tt-card:#1b1b1e;
- --tt-purple:#b98af0;--tt-green:#7dcf9f;--tt-orange:#f2a15c;--tt-amber:#e6c24d;--tt-red:#ff6b5f;--tt-focus:rgba(77,141,255,.8);
- --tt-shadow:0 0 0 .5px rgba(255,255,255,.1),0 1px 2px rgba(0,0,0,.4);
+[data-agent-tones="reference"] .mtt{background:#fff}
+:is(.dark,[data-theme="dark"]) .mtt{
+ --tt-purple:#b98af0;--tt-green:#7dcf9f;--tt-orange:#f2a15c;
  --tt-raised:0 0 0 .5px rgba(255,255,255,.16),0 2px 6px rgba(0,0,0,.4)
 }
-[data-theme=dark] [data-agent-tones=reference] .mtt,[data-theme=dark][data-agent-tones=reference] .mtt{background:#141416;--tt-muted:rgba(255,255,255,.45);--tt-faint:rgba(255,255,255,.28)}
+:is(.dark,[data-theme="dark"]) [data-agent-tones=reference] .mtt,[data-agent-tones=reference]:is(.dark,[data-theme="dark"]) .mtt{background:#141416}
 .mtt :where([class^=mtt-],.mtt-tools *,.mtt-avatar i){box-sizing:border-box}
 .mtt-scroll{overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
 .mtt-col,.mtt-user,.mtt-agent,.mtt-tools,.mtt-main{display:flex;flex-direction:column;min-width:0}
@@ -601,13 +599,13 @@ const css = `
 .mtt .mtt-bubble{max-width:80%;margin:0;padding:8px 14px;background:var(--tt-chip);border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;transition:opacity .2s}
 .mtt-agent{gap:12px}
 .mtt-who,.mtt-tool,.mtt-card,.mtt-note{display:flex;align-items:center;gap:8px}
-.mtt-who{height:22px;font-size:13px;font-weight:500}
+.mtt-who{height:22px;font-size:13px;font-weight:var(--mui-weight-medium)}
 .mtt-avatar{display:grid;flex:none;place-content:center;grid-template-columns:repeat(3,3px);grid-auto-rows:3px;gap:1.5px;width:16px;height:16px}
 .mtt-avatar i{background:var(--tt-purple);border-radius:.75px;opacity:0}
 .mtt-avatar i[data-on]{opacity:1}
 .mtt-avatar[data-busy] i{animation:mtt-pixel 1.2s ease-in-out both infinite}
 .mtt-avatar[data-busy] i:not([data-on]){opacity:.16}
-.mtt-at,.mtt-time,.mtt-count{color:var(--tt-faint);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;flex:none}
+.mtt-at,.mtt-time,.mtt-count{color:var(--tt-faint);font-size:12px;font-weight:var(--mui-weight-regular);font-variant-numeric:tabular-nums;flex:none}
 .mtt-text{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .mtt-text p{margin:0;white-space:pre-line}
 .mtt-caret{display:inline-block;width:2px;height:1.05em;margin-left:3px;vertical-align:-.16em;border-radius:1px;background:var(--tt-ink);animation:mtt-caret 1.1s ease-in-out infinite}
@@ -647,9 +645,9 @@ const css = `
 .mtt-card[data-action=true]:hover{box-shadow:var(--tt-raised)}
 .mtt-card+.mtt-card{margin-top:-4px}
 .mtt-ring{flex:none}
-.mtt-name{font-size:13px;font-weight:500;line-height:20px}
+.mtt-name{font-size:13px;font-weight:var(--mui-weight-medium);line-height:20px}
 .mtt-status{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:16px;color:var(--tt-muted)}
-.mtt .mtt-button,.mtt .mtt-jump{justify-content:center;flex:none;gap:6px;padding:0 10px;font-weight:500;color:var(--tt-text);white-space:nowrap;transition:box-shadow 140ms,background-color 140ms,filter 140ms}
+.mtt .mtt-button,.mtt .mtt-jump{justify-content:center;flex:none;gap:6px;padding:0 10px;font-weight:var(--mui-weight-medium);color:var(--tt-text);white-space:nowrap;transition:box-shadow 140ms,background-color 140ms,filter 140ms}
 .mtt .mtt-button:hover{color:var(--tt-ink);background:var(--tt-chip)}
 .mtt .mtt-button:active{transform:scale(.97)}
 .mtt .mtt-jump{background:var(--tt-card);box-shadow:var(--tt-raised);border-radius:18px;position:absolute;bottom:12px;left:50%;translate:-50% 0;animation:mtt-in 240ms var(--tt-out) both}
