@@ -30,7 +30,7 @@ const messages = {
   },
 };
 
-const latest = new Set<SectionId>(["plan-changes", "plan-dock-tray", "plan-draft-editor", "plan-input-context", "plan-exploration", "thread-transcript", "empty-state", "notification-stack", "model-picker", "command-menu", "attachment-tray", "workspace-picker", "markdown-message", "table-block", "interrupted-panel", "session-grants", "approval-card", "question-wizard", "tool-call-card", "context-compaction", "reasoning-summary", "agent-steering", "agent-metro-map", "web-search-trail", "effort-slider"]);
+const latest = new Set<SectionId>(["retry-task-form", "research-task-settings", "plan-changes", "plan-dock-tray", "plan-draft-editor", "plan-input-context", "plan-exploration", "thread-transcript", "empty-state", "notification-stack", "model-picker", "command-menu", "attachment-tray", "workspace-picker", "markdown-message", "table-block", "interrupted-panel", "session-grants", "approval-card", "question-wizard", "tool-call-card", "context-compaction", "reasoning-summary", "agent-steering", "agent-metro-map", "web-search-trail", "effort-slider"]);
 const savedKey = "mauvi-ui-saved";
 function readSaved(): SectionId[] {
   try {

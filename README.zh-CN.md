@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**66 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**68 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -89,6 +89,8 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `RetryTaskForm` | 行内重试计划项或独立任务，保留失败草稿，核对证据版本。 |
+| `ResearchTaskSettings` | 设置研发任务、验证命令、执行器、模型和返工上限。 |
 | `PlanChanges` | 对照计划与实际工期、费用和依赖，审阅变更和交接。 |
 | `PlanDockTray` | 输入框上方的计划进度、任务定位、暂停与恢复派发、后台任务弹层。 |
 | `PlanDraftEditor` | 编辑、排序和重试计划步骤，在草稿中处理依赖、外部更新和精修建议。 |
@@ -180,12 +182,16 @@ export function Example({ runId }: { runId: string }) {
 - 给 SessionGrants 传入稳定的 `threadId` 和当前授权清单。宿主负责获取记录、按 `grantKey` 撤销，失败时返回 false 或抛错，成功后通过 `onChanged` 刷新。省略 `onRevoke` 时只读。
 - 为 ApprovalCard 传入稳定的 `requestId`，为 AgentActivityLog 传入 `runId`。快捷键仅在当前审批卡内生效。宿主支持撤销时再传 `onUndo`。
 - ApprovalCard、PermissionRequest、SessionGrants 和 AgentMetroMap 的审批站点不会自行假定操作成功。返回 `true`、`"accepted"` 或成功完成的 Promise 表示确认，返回 `false`、`"rejected"` 或抛错后可以重试。返回 `"unknown"`，或同步回调没有返回值时，界面显示“等待确认”，直到宿主更新 `status`、`decision`、`grants` 或 `lines`。
+- AgentQueue 的 `mode="history"` 支持七种任务状态、详情、条数切换与跨页定位。可传本地 `items` 或支持取消的 `loadPage(query, signal)` 获取游标分页。
+- AgentInbox 的 `allStates` 和 `pageSize` 启用七种状态和分页。SessionSidebar 的 `browse` 开启需要处理和全文筛选，本地读取 `searchText`，远程可传 `onSearch` 和 `onLoadMore`。
 - AgentInbox 会锁定批准、拒绝或重试操作，直到任务状态变化或任务被移除。`onAction` 同步或异步返回 `true` 表示确认，返回 `false` 或抛出错误时允许重试。Promise 成功完成且未返回值也表示确认。同步回调无返回值时，组件等待宿主更新任务。业务系统仍应校验权限并保证幂等。
 - AgentInbox 默认以列表打开。要从看板开始，可传 `defaultView="board"`。若需记住用户偏好，可用 `view` 和 `onViewChange` 在宿主中保存视图。
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
 - AgentPlan 与 PlanWorkbench 的 `mode="plan"` 使用同一计划卡。AgentPlan 的 `mode="progress"` 接收 `steps={progress.steps}`，只读模式不会触发编辑操作。PlanWorkbench 的 `mode="live"` 传入宿主快照和 `onAction`，每一项通过 `availableActions` 明确授权。未指定模式时保留原调用方式。
+- RetryTaskForm 通过 `onSubmit(request, signal)` 提交执行器与反馈。传入 `evidence` 后反馈必填，409 冲突需刷新后手动确认新版本。
+- ResearchTaskSettings 传 `workspace`、`executors`、`models` 和 `onSubmit`。外部开发执行器接管模型、推理强度和步数。自动返工上限留空跟随默认，0 表示禁止返工。
 - PlanChanges 传 `mode="actual"`、`steps` 和毫秒时间 `now` 展示进度。传 `plan` 和 `onAction` 审阅变更与交接。宿主校验变更版本并返回最新快照。
 - PlanDockTray 传 `plan` 和可选的 `tickets`，用 `onOpenPlanPanel` 定位对应任务。暂停仅影响后续派发。传 `mode="tasks"` 和 `tasks` 可显示后台任务弹层。
 - PlanDraftEditor 传 `steps` 与 `onChange`，也可用 `defaultSteps`。业务模式传 `draft` 最新快照，`onSave` 返回新版本，`onConfirm` 使用该版本。宿主负责版本校验与存储，精修建议需显式应用。

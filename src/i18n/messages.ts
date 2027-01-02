@@ -151,6 +151,8 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "retry-task-form"
+  | "research-task-settings"
   | "plan-changes"
   | "plan-dock-tray"
   | "plan-draft-editor"
@@ -597,7 +599,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "66 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "68 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -633,6 +635,8 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "retry-task-form", label: "Retry Task" },
+        { id: "research-task-settings", label: "Research Task" },
         { id: "plan-changes", label: "Plan Changes" },
         { id: "plan-dock-tray", label: "Plan Dock" },
         { id: "plan-draft-editor", label: "Plan Draft" },
@@ -698,7 +702,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "66 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "68 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -868,6 +872,7 @@ const en: ShowcaseMessages = {
       subtitle: "Background task feed",
       desc: "Filter background tasks and inspect progress, approvals or errors.",
       props: [
+        ["allStates / pageSize / locale", "boolean / number / en | zh", "Show all seven filters. Keep expanded tasks across page and layout changes."],
         ["tasks", "InboxTask[]", "Background task list"],
         ["onAction", "(id, action) => unknown", "Return a boolean or Promise. False or an error allows retry. A synchronous void return waits for a task update."],
         ["title", "string", "Header title"],
@@ -1109,6 +1114,34 @@ const en: ShowcaseMessages = {
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
+    "retry-task-form": {
+      subtitle: "Retry a task",
+      desc: "Open a failed task, choose an executor and describe what to change. The demo only previews requests locally.",
+      props: [
+        ["title / route", "string / RetryRoute", "Pass a task title and a plan item or independent ticket route."],
+        ["initialExecutorId / executors", "string / RetryExecutor[]", "Unavailable executors stay visible with a reason."],
+        ["initialFeedback / onDraftChange", "string / (id, text) => void", "Draft callbacks receive raw text. Requests omit empty optional feedback."],
+        ["evidence / onRefresh", "RetryTaskFormProps", "Bind changes to a specific version. Refresh after a conflict and confirm the new target."],
+        ["onSubmit", "(request: RetryRequest, signal: AbortSignal) => Promise<void>", "Resolve after confirmation. Reject to preserve the draft. A 409 blocks replay."],
+      ],
+      code: `<RetryTaskForm title={task.title} route={route} executors={executors}
+  initialExecutorId={task.executorId} onSubmit={retry} />`,
+    },
+    "research-task-settings": {
+      subtitle: "Research task settings",
+      desc: "Choose a developer and reviewer, set a verification command and expand More options for acceptance examples and limits. Dispatch previews the request locally.",
+      props: [
+        ["value / defaultValue", "ResearchDraft", "Controlled or initial draft with text, enabled and optional overrides."],
+        ["onChange", "(draft: ResearchDraft) => void", "Receive edits. Clear controlled drafts in the host after success."],
+        ["workspace / onChooseWorkspace", "string / () => void", "Research tasks require a project directory managed by the host."],
+        ["executors / models / defaultEfforts", "ResearchTaskSettingsProps", "Supply executor and model options and supported default effort levels. External developers manage model, effort and steps."],
+        ["onSubmit", "(request: ResearchRequest, signal: AbortSignal) => void | Promise<void>", "Retrying the same failed request reuses its key. Omit to disable dispatch."],
+        ["busy / locale", "boolean / en | zh", "Suspend editing or set the language."],
+      ],
+      code: `<ResearchTaskSettings workspace="mauvi-ui" executors={executors} models={models}
+  defaultValue={{ text: "Test keyboard navigation", enabled: true, verifyCommand: "npm test" }}
+  onSubmit={dispatchTask} />`,
+    },
     "plan-changes": {
       subtitle: "Plan vs actual, changes and handoffs",
       desc: "Hover or tab through steps to inspect dependencies and cost. Switch to changes and handoffs to review edits, reassign work or defer a change.",
@@ -1214,8 +1247,12 @@ const en: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "Priority dispatch queue",
-      desc: "Watch jobs move into workers, adjust concurrency, inspect failures and track queue depth.",
+      desc: "Watch live workers or select Task history to filter, page and locate a task.",
       props: [
+        ["mode / items", "history / QueueEntry[]", "Filter seven states and expand a task. Use jobs for the timeline."],
+        ["pageSize / pageSizes", "number / number[]", "Default 20. Size changes keep the first visible record in range."],
+        ["activeId / onSelect", "string | null / callback", "Keep selection by task ID across pages."],
+        ["loadPage", "QueueHistoryProps[\"loadPage\"]", "Fetch by state, cursor and limit. Honor the abort signal."],
         ["jobs / workers", "QueueJob[] / JobQueueProps[\"workers\"]", "Active and recent jobs, worker slots. Keep IDs stable across updates."],
         ["now / window / rateLimits", "number / number / intervals", "Shared millisecond clock, chart window and rate limit periods"],
         ["paused / onPausedChange", "boolean / callback", "Pause or resume dispatch"],
@@ -1470,6 +1507,8 @@ const en: ShowcaseMessages = {
       subtitle: "Grouped agent session rail",
       desc: "Find a session by project, then rename, archive or delete it.",
       props: [
+        ["browse / pageSize / locale", "boolean / number / en | zh", "Filter by attention or include searchText. Load additional rows in batches."],
+        ["onSearch / onLoadMore", "callbacks", "Supply cumulative results and hasMore, loading, error, onRetry. Search is debounced for 250 ms."],
         ["sessions", "SessionItem[]", "id, title, project?, updatedAt?, unread?, attention?, executorOnline?"],
         ["groupBy", '"project" | "time"', "Group rows by project name or recency bucket"],
         ["activeId, query", "string", "Controlled selection and search filter (+ onQueryChange)"],
@@ -3796,7 +3835,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "66 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "68 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3832,6 +3871,8 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "retry-task-form", label: "任务重试" },
+        { id: "research-task-settings", label: "研发任务" },
         { id: "plan-changes", label: "计划变更" },
         { id: "plan-dock-tray", label: "计划进度托盘" },
         { id: "plan-draft-editor", label: "计划草稿" },
@@ -3897,7 +3938,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "66 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "68 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4067,6 +4108,7 @@ const zh: ShowcaseMessages = {
       subtitle: "后台任务收件箱",
       desc: "筛选后台任务，展开查看进度、审批请求或错误。",
       props: [
+        ["allStates / pageSize / locale", "boolean / number / en | zh", "显示七种任务筛选。翻页或切换看板后仍可定位展开项。"],
         ["tasks", "InboxTask[]", "任务列表"],
         ["onAction", "(id, action) => unknown", "返回布尔值或 Promise。结果为 false 或抛错时可重试。同步无返回值时等待任务更新。"],
         ["title", "string", "头栏标题"],
@@ -4308,6 +4350,34 @@ const zh: ShowcaseMessages = {
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
     },
+    "retry-task-form": {
+      subtitle: "任务重试",
+      desc: "在失败项下方选择执行器、补充反馈。演示仅在本地预览请求。",
+      props: [
+        ["title / route", "string / RetryRoute", "传入任务标题及计划项或独立研发任务的路由。"],
+        ["initialExecutorId / executors", "string / RetryExecutor[]", "显示不可用的执行器和原因。"],
+        ["initialFeedback / onDraftChange", "string / (id, text) => void", "回传原始草稿，提交时省略空白选填反馈。"],
+        ["evidence / onRefresh", "RetryTaskFormProps", "绑定证据版本，冲突时刷新并重新确认目标。"],
+        ["onSubmit", "(request: RetryRequest, signal: AbortSignal) => Promise<void>", "收到确认后完成，失败抛错保留输入。409 会阻止重发。"],
+      ],
+      code: `<RetryTaskForm title={task.title} route={route} executors={executors}
+  initialExecutorId={task.executorId} onSubmit={retry} />`,
+    },
+    "research-task-settings": {
+      subtitle: "研发任务参数",
+      desc: "选择开发和评审执行器，设置验证命令。展开更多参数可填写验收样例、限制步数和自动返工次数。派发仅预览本地请求。",
+      props: [
+        ["value / defaultValue", "ResearchDraft", "受控或初始草稿，包含任务目标 text、派发开关 enabled 及可选参数。"],
+        ["onChange", "(draft: ResearchDraft) => void", "编辑后返回完整草稿。受控模式由宿主在成功后清空。"],
+        ["workspace / onChooseWorkspace", "string / () => void", "研发任务需要项目目录。目录由宿主选择和管理。"],
+        ["executors / models / defaultEfforts", "ResearchTaskSettingsProps", "传入可用的执行器、模型及默认模型的推理档位。外部开发执行器自行管理模型、推理和步数。"],
+        ["onSubmit", "(request: ResearchRequest, signal: AbortSignal) => void | Promise<void>", "提交新任务，失败后重试同一请求沿用原幂等键。省略回调时禁止提交。"],
+        ["busy / locale", "boolean / en | zh", "暂停编辑或切换语言。"],
+      ],
+      code: `<ResearchTaskSettings workspace="mauvi-ui" executors={executors} models={models}
+  defaultValue={{ text: "Test keyboard navigation", enabled: true, verifyCommand: "npm test" }}
+  onSubmit={dispatchTask} />`,
+    },
     "plan-changes": {
       subtitle: "计划变更与交接",
       desc: "悬停或用 Tab 查看依赖与费用。切换到变更与交接，核对修改前后的任务要求，确认改派或将变更排入下版。",
@@ -4413,8 +4483,12 @@ const zh: ShowcaseMessages = {
     },
     "agent-queue": {
       subtitle: "任务队列",
-      desc: "观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。",
+      desc: "观察实时并发与积压，或切换到任务列表，按状态筛选、翻页并定位当前任务。",
       props: [
+        ["mode / items", "history / QueueEntry[]", "传 history 展示七种状态的任务列表。时间轴仍使用 jobs。"],
+        ["pageSize / pageSizes", "number / number[]", "默认每页 20 条。切换条数后保留当前页首项。"],
+        ["activeId / onSelect", "string | null / callback", "跨页按任务 ID 保留选中项。"],
+        ["loadPage", "QueueHistoryProps[\"loadPage\"]", "按状态、游标和上限取数，切换查询时响应取消信号。"],
         ["jobs / workers", "QueueJob[] / JobQueueProps[\"workers\"]", "活跃和近期任务、并发槽位。更新时保留 ID。"],
         ["now / window / rateLimits", "number / number / intervals", "统一毫秒时钟、图表窗口和限流区间"],
         ["paused / onPausedChange", "boolean / callback", "暂停或恢复调度"],
@@ -4669,6 +4743,8 @@ const zh: ShowcaseMessages = {
       subtitle: "分组会话侧边栏",
       desc: "按项目查找会话，重命名、归档或删除会话。",
       props: [
+        ["browse / pageSize / locale", "boolean / number / en | zh", "筛选需要处理的会话，全文匹配 searchText，按批加载。"],
+        ["onSearch / onLoadMore", "callbacks", "由宿主返回累计结果并传 hasMore、loading、error、onRetry。搜索防抖 250 毫秒。"],
         ["sessions", "SessionItem[]", "id、title、project?、updatedAt?、unread?、attention?、executorOnline?"],
         ["groupBy", '"project" | "time"', "按项目名或时间分段分组"],
         ["activeId, query", "string", "受控选中项与搜索词（配 onQueryChange）"],

@@ -14,7 +14,7 @@ test("registry and llms.txt match the current sources", () => {
   assert.ok(catalog.items.some(item => item.name === "context-compaction"));
   assert.ok(catalog.items.some(item => item.name === "session-grants"));
   assert.ok(catalog.items.some(item => item.name === "interrupted-panel"));
-  assert.equal(catalog.items.length, 66);
+  assert.equal(catalog.items.length, 68);
   assert.equal(read("registry.json"), read("public/r/registry.json"));
   assert.deepEqual(readdirSync("public/r").filter(f => f.endsWith(".json")).sort(),
     ["registry.json", ...catalog.items.map(i => i.name + ".json")].sort());

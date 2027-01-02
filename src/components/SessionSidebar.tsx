@@ -14,6 +14,8 @@ export interface SessionItem {
   unread?: boolean;
   attention?: boolean;
   executorOnline?: boolean;
+  /** Optional searchable transcript or excerpt. */
+  searchText?: string;
 }
 
 export interface SessionSidebarLabels {
@@ -51,7 +53,23 @@ export interface SessionSidebarLabels {
   announceDeleted?: (title: string) => string;
 }
 
+export interface SessionSearch {
+  search: string;
+  scope: "title" | "all";
+  attention: boolean;
+}
 export interface SessionSidebarProps {
+  /** Opt into attention and full-text filtering. */
+  browse?: boolean;
+  locale?: "en" | "zh";
+  pageSize?: number;
+  /** In remote mode the host supplies already filtered, cumulative sessions. */
+  onSearch?: (query: SessionSearch, signal: AbortSignal) => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
   sessions: SessionItem[];
   groupBy?: SessionGroupBy;
   activeId?: string;
@@ -155,6 +173,7 @@ function TrashIcon() {
 }
 
 export function SessionSidebar({
+  browse, locale, pageSize, onSearch, onLoadMore, hasMore, loading, error, onRetry,
   sessions,
   groupBy = "project",
   activeId: activeIdProp,
@@ -191,6 +210,27 @@ export function SessionSidebar({
   const pendingFocusSearchRef = useRef(false);
 
   const query = queryProp !== undefined ? queryProp : localQuery;
+  const zh = locale === "zh";
+  const [attention, setAttention] = useState(false);
+  const [fullText, setFullText] = useState(false);
+  const [batch, setBatch] = useState(1);
+  const scroller = useRef<HTMLDivElement>(null);
+  const remote = !!onSearch;
+  const searchFn = useRef(onSearch);
+  useEffect(() => { searchFn.current = onSearch; }, [onSearch]);
+  const [debouncing, wait] = useState(false);
+  useEffect(() => {
+    setBatch(1);
+    if (scroller.current) scroller.current.scrollTop = 0;
+    if (!remote) { wait(false); return; }
+    const controller = new AbortController();
+    wait(true);
+    const timer = setTimeout(() => {
+      wait(false);
+      searchFn.current?.({search:query.trim(), scope:fullText ? "all" : "title", attention}, controller.signal);
+    }, query.trim() ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [remote, query, fullText, attention]);
   const resolvedActiveId = activeIdProp !== undefined ? activeIdProp : localActiveId;
 
   // Clean up local state when parent updates or removes sessions
@@ -223,13 +263,13 @@ export function SessionSidebar({
       const next = new Set([...old].filter((id) => unread.has(id)));
       return next.size === old.size ? old : next;
     });
-    if (activeIdProp === undefined) {
+    if (activeIdProp === undefined && !remote) {
       setLocalActiveId((id) => id && present.has(id) ? id : sessions[0]?.id);
     }
 
     setEditingId((cur) => (cur && !present.has(cur) ? null : cur));
     setConfirmDeleteId((cur) => (cur && !present.has(cur) ? null : cur));
-  }, [sessions, activeIdProp]);
+  }, [sessions, activeIdProp, remote]);
 
   useEffect(() => {
     if (editingId && renameInputRef.current) {
@@ -255,15 +295,23 @@ export function SessionSidebar({
       }));
   }, [sessions, removedIds, titleOverrides, readIds]);
 
-  const filteredSessions = useMemo(() => {
+  const matched = useMemo(() => {
+    if (remote) return liveSessions;
     const q = query.trim().toLowerCase();
-    if (!q) return liveSessions;
-    return liveSessions.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        (s.project && s.project.toLowerCase().includes(q)),
-    );
-  }, [liveSessions, query]);
+    return liveSessions.filter(s => (!attention || s.attention) && (!q ||
+      s.title.toLowerCase().includes(q) || s.project?.toLowerCase().includes(q) ||
+      (fullText && s.searchText?.toLowerCase().includes(q))));
+  }, [liveSessions, remote, query, attention, fullText]);
+  const size = !remote && pageSize && pageSize >= 1 ? Math.floor(pageSize) : undefined;
+  const filteredSessions = useMemo(() => size ? matched.slice(0,batch*size) : matched,[matched,batch,size]);
+  const more = remote ? hasMore : filteredSessions.length < matched.length;
+  const activeIndex = matched.findIndex(s=>s.id===resolvedActiveId);
+  const [locating, locate] = useState(false);
+  useEffect(()=>{
+    if (!locating) return;
+    scroller.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus();
+    locate(false);
+  },[locating,filteredSessions]);
 
   const groups = useMemo(() => {
     if (groupBy === "time") {
@@ -471,8 +519,16 @@ export function SessionSidebar({
           </div>
 
           {/* Grouped scrollable list with sticky headers */}
-          <div className="mui-ss-scroll">
-            {liveSessions.length === 0 ? (
+          {browse && <div className="mui-ss-tools">
+            <button type="button" aria-pressed={!attention} onClick={()=>setAttention(false)}>{zh?"全部":"All"}</button>
+            <button type="button" aria-pressed={attention} onClick={()=>setAttention(true)}>{zh?"需要处理":"Needs input"}</button>
+            <button type="button" aria-pressed={fullText} onClick={()=>setFullText(!fullText)}>{zh?"全文":"Full text"}</button>
+          </div>}
+          {error && <div className="mui-ss-tools" role="alert">{error}
+            {onRetry && <button type="button" disabled={loading || debouncing} onClick={onRetry}>{zh?"重试":"Retry"}</button>}
+          </div>}
+          <div className="mui-ss-scroll" ref={scroller} aria-busy={loading || debouncing}>
+            {(loading || debouncing || error) && !liveSessions.length ? null : liveSessions.length === 0 && !attention && !query ? (
               <div className="mui-ss-empty">
                 <span>{L.emptySessions}</span>
               </div>
@@ -685,6 +741,16 @@ export function SessionSidebar({
             )}
           </div>
 
+          {(more || loading || debouncing || (size && activeIndex >= filteredSessions.length)) && (
+            <div className="mui-ss-tools">
+              {size && activeIndex >= filteredSessions.length && <button type="button" onClick={()=>{
+                setBatch(Math.floor(activeIndex / size)+1); locate(true);
+              }}>{zh?"定位当前会话":"Locate session"}</button>}
+              {loading || debouncing ? <span role="status">{zh?"加载中…":"Loading…"}</span> :
+                more && <button type="button" disabled={remote && !onLoadMore}
+                  onClick={()=>remote ? onLoadMore?.() : setBatch(n=>n+1)}>{zh?"加载更多":"Load more"}</button>}
+            </div>
+          )}
           {/* Executor status footer */}
           {executorSummary && (
             <div className="mui-ss-foot">
@@ -707,6 +773,12 @@ export function SessionSidebar({
 }
 
 const css = `
+.mui-ss-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px 10px;color:var(--mui-muted);font-size:12px;overflow-wrap:anywhere;border-bottom:1px solid var(--mui-line)}
+.mui-ss-tools button{appearance:none;border:0;padding:4px 7px;border-radius:6px;font:inherit;color:inherit;background:none;cursor:pointer;transition:background 140ms ease}
+.mui-ss-tools button:last-child{margin-left:auto}
+.mui-ss-tools button:hover,.mui-ss-tools button[aria-pressed=true]{background:var(--mui-fill);color:var(--mui-text)}
+.mui-ss-tools button:focus-visible{outline:2px solid var(--mui-focus)}
+
 .mui-ss,.mui-ss *{box-sizing:border-box}
 .mui-ss{
   container:mui-ss / inline-size;

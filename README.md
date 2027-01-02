@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**66 open-source React components for AI agent interfaces.**
+**68 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -93,6 +93,8 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `RetryTaskForm` | Retry a failed plan item or independent task with versioned feedback and draft recovery. |
+| `ResearchTaskSettings` | Configure a research task, verification, executors, model and auto-fix limit. |
 | `PlanChanges` | Compare planned and actual timing, costs and dependencies, then review changes and handoffs. |
 | `PlanDockTray` | Dock plan progress above a composer, pause dispatch or open a background task. |
 | `PlanDraftEditor` | Edit, reorder and retry steps or review a draft with dependencies, remote updates and proposed changes. |
@@ -172,12 +174,16 @@ Dark mode:
 - Pass a stable `threadId` and the current grants to SessionGrants. The host fetches grants and revokes by `grantKey`. Return false or reject on failure. Use `onChanged` to refresh after success. Omit `onRevoke` for read-only display.
 - Pass a stable `requestId` to ApprovalCard and a `runId` to AgentActivityLog. Approval shortcuts apply only inside the focused card. Supply `onUndo` only if the host can reverse an action.
 - ApprovalCard, PermissionRequest, SessionGrants and the approval gates in AgentMetroMap never assume success. Return `true`, `"accepted"` or a Promise that resolves to confirm. Return `false`, `"rejected"`, throw or reject to allow a retry. After `"unknown"`, or a synchronous callback that returns nothing, they show “Awaiting confirmation” until the host updates `status`, `decision`, `grants` or `lines`.
+- AgentQueue accepts `mode="history"` with local `items` or cancelable `loadPage(query, signal)` for cursor pagination. Filter seven task states and return to a selected task across pages.
+- AgentInbox accepts `allStates` and `pageSize`. SessionSidebar supports `browse` for attention filters and full-text search via `searchText` or remote `onSearch` and `onLoadMore`.
 - AgentInbox locks approve, reject and retry actions until the task changes status or is removed. Return `true` from `onAction` to confirm or `false` to allow a retry. Promises follow the same rules. Resolving without a value confirms the action. Throwing or rejecting allows a retry. A synchronous callback without a return value waits for the host to update the task. Keep authorization and idempotency checks in the host.
 - AgentInbox opens in list view by default. Pass `defaultView="board"` to start with the board or use `view` and `onViewChange` to persist the user's preference.
 - AIAnswer continues revealing appended `text`. Use the message ID as its React `key` for a new response. Stop freezes the visible text. Cancel the underlying request in `onStop` and start new requests in `onRegenerate` and `onFollowUp`.
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
 - AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- RetryTaskForm passes the executor and feedback to `onSubmit(request, signal)`. With `evidence`, feedback is required and a 409 needs an explicit version refresh and confirmation.
+- ResearchTaskSettings accepts `workspace`, `executors`, `models` and `onSubmit`. External developers manage model, effort and steps. Omit the auto-fix limit to inherit it or pass zero to prevent retries.
 - PlanChanges takes `mode="actual"`, `steps` and `now` in milliseconds for the timeline. Use `plan` and `onAction` for decisions. The host checks change versions and supplies updated snapshots.
 - PlanDockTray takes a plan snapshot and optional tickets. Use `onOpenPlanPanel` to select a task. Pause affects future dispatch only. Pass `mode="tasks"` and `tasks` for a background task popover.
 - PlanDraftEditor accepts `steps` with `onChange` or `defaultSteps`. For versioned editing pass the latest `draft` snapshot. The host validates versions and persists changes. `onSave` returns the version used by `onConfirm`. Refinements require explicit approval.

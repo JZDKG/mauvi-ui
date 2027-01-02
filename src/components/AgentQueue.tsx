@@ -12,6 +12,9 @@ import {
 } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { ComponentStyles, useHydratedReducedMotion, resolveLabels, muiMotion, usePendingAction } from "./shared";
+import { QueueHeader } from "./queue-header.js";
+import { TaskHistory, type QueueHistoryProps } from "./task-history.js";
+export type { QueueHistoryProps, QueueEntry, QueueState } from "./task-history.js";
 import { IconCheck, IconX } from "./icons";
 import {
   AgentStyles,
@@ -820,8 +823,9 @@ export interface JobQueueProps {
   locale?: "zh" | "en";
   className?: string;
 }
-export type AgentQueueProps = TaskQueueProps | JobQueueProps;
+export type AgentQueueProps = TaskQueueProps | JobQueueProps | QueueHistoryProps;
 export function AgentQueue(p: AgentQueueProps) {
+  if ("mode" in p) return <TaskHistory {...p} />;
   return "jobs" in p ? <JobQueue {...p} /> : <TaskQueue {...p} />;
 }
 
@@ -1171,48 +1175,9 @@ function JobQueue(p: JobQueueProps) {
     <div className={"mui-anim mu-live mu-paper jq-live " + (p.className ?? "")}>
       <AgentStyles />
       <ComponentStyles name="JobQueue" css={jobCss} />
-      <div className="mu-header">
-        <Mark name="layers" size={16} />
-        <strong>{title}</strong>
-        <span className="mu-small mu-elide">{p.name}</span>
-        <span className="mu-pill" data-status={limit ? "paused" : p.paused ? "idle" : "running"}>
-          {limitLabel || (paused ? t("Paused", "已暂停") : t("Live", "实时"))}
-        </span>
-        <div className="jq-buttons mu-space">
-          {p.onPausedChange && (
-            <button
-              type="button"
-              className="mu-btn"
-              aria-pressed={!!p.paused}
-              onClick={() => p.onPausedChange?.(!p.paused)}
-            >
-              <Mark size={16} name={p.paused ? "play" : "pause"} />
-              {p.paused ? t("Resume", "继续") : t("Pause", "暂停")}
-            </button>
-          )}
-          {p.onConcurrencyChange && (
-            <div className="jq-step">
-              <button
-                type="button"
-                aria-label={t("Remove worker", "减少并发")}
-                disabled={workers <= (p.minConcurrency ?? 1)}
-                onClick={() => p.onConcurrencyChange?.(workers - 1)}
-              >
-                <Mark name="minus" size={14} />
-              </button>
-              <span aria-live="polite">{workers}</span>
-              <button
-                type="button"
-                aria-label={t("Add worker", "增加并发")}
-                disabled={workers >= (p.maxConcurrency ?? 8)}
-                onClick={() => p.onConcurrencyChange?.(workers + 1)}
-              >
-                <Mark name="plus" size={14} />
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      <QueueHeader title={title} name={p.name} workers={workers} paused={p.paused}
+        limited={limitLabel} zh={zh} min={p.minConcurrency} max={p.maxConcurrency}
+        onPause={p.onPausedChange} onWorkers={p.onConcurrencyChange} />
       <Stats
         values={[
           [words.queued, <span className={danger ? "mu-warn" : ""}>{wait.length}</span>],
@@ -1500,9 +1465,8 @@ function JobQueue(p: JobQueueProps) {
   );
 }
 const jobCss = `
-.jq-buttons,.jq-step,.jq-slot,.jq-results,.jq-results .mu-caption{display:flex;align-items:center;gap:7px}
-.jq-step{border-radius:8px;box-shadow:var(--elev);gap:3px}
-.jq-step button{width:28px;height:28px}
+.jq-slot,.jq-results,.jq-results .mu-caption{display:flex;align-items:center;gap:7px}
+.jq-live .jq-job .mu-small,.jq-body .mu-caption b,.jq-depth{font-variant-numeric:tabular-nums}
 .jq-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.94fr) 92px;gap:24px;padding:14px 16px 18px}
 .jq-body>div{min-width:0}
 .jq-body .mu-caption b{font-weight:var(--mui-weight-medium);color:var(--mui-text);margin-left:4px;font-size:12px}
@@ -1532,14 +1496,8 @@ const jobCss = `
 .jq-plot svg{width:100%;height:100%}.jq-plot span{position:absolute;right:calc(100% + 8px);transform:translateY(-50%);color:var(--sub);font-size:11px}
 .jq-plot i{position:absolute;right:-3px;transform:translateY(-50%);width:6px;height:6px;background:#b051fe;box-shadow:0 0 0 4px #b051fe22;border-radius:50%;transition:top .2s}
 .jq-depth>.mu-small{display:flex;justify-content:space-between;margin-left:26px}
-.jq-live .mu-header{padding-right:12px}
 .jq-live .mu-pill:is([data-status=idle],[data-status=queued]){color:var(--mui-muted);background:var(--line)}
 .jq-live .mu-pill[data-status=paused]:before{display:block}
-.jq-live .mu-header button{transition:background-color .14s}
-.jq-live .jq-buttons .mu-btn{padding-left:6px;color:var(--mu-black)}
-.jq-buttons .mu-btn[aria-pressed=false] svg{color:var(--sub)}
-.jq-live .jq-buttons .mu-btn[aria-pressed=true]{color:var(--mui-blue)}
-.jq-buttons{gap:8px}.jq-step{width:78px;justify-content:space-between;gap:0;font-weight:var(--mui-weight-medium)}.jq-step button{color:var(--sub)}
 .jq-live>.mu-stats .mu-small{margin-left:1px;font-size:13px}
 .jq-body{position:relative}
 .jq-body[data-wide=true]{grid-template-columns:var(--queue) minmax(0,1fr) 92px;min-height:calc(46px * var(--slots) + 52px)}
@@ -1574,9 +1532,6 @@ const jobCss = `
 .jq-job[data-running=true]:not([data-hold=true]) .mu-small{color:var(--mu-llm-meta,var(--mui-blue))}
 .jq-job[data-kind=tool][data-running=true]:not([data-hold=true]) .mu-small{color:var(--mu-tool-meta,var(--mui-blue))}
 .jq-live .jq-job:not([data-result]){animation:jqDrop .52s var(--mu-ease) backwards}
-.jq-live .jq-job .mu-small,.jq-step,.jq-body .mu-caption b,.jq-depth{font-variant-numeric:tabular-nums}
-.jq-live .jq-step{width:78px;padding:2px 2px 2px 10px;color:var(--mu-black)}
-.jq-step button{width:24px;height:24px}
 .jq-live .jq-slot{background:var(--mu-rail,var(--mui-surface))}
 .jq-live .jq-results button{box-shadow:inset 0 0 0 .5px var(--line);background:var(--mu-rail,var(--mui-surface))}
 .jq-live .jq-results b{line-height:24px;letter-spacing:-.2px}
@@ -1641,8 +1596,5 @@ const jobCss = `
 .jq-wait>.mu-small{margin:10px auto}
 .jq-slot>.mu-elide{display:none}.jq-slot .jq-job,.jq-empty{width:auto;flex:1}
 }
-@container(max-width:440px){
-.jq-live .mu-header{flex-wrap:wrap}.jq-buttons{width:100%;justify-content:space-between}
-.jq-live .mu-header>.mu-small{display:none}
-}
+
 `;

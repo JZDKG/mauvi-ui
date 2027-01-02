@@ -16,6 +16,9 @@ import { I18nProvider, useI18n, type Locale } from "./i18n";
 import type { CommandIconKind, SectionId } from "./i18n/messages";
 import { VisitorCount } from "./VisitorCount";
 
+const CollectionDemo = lazy(() => import("./CollectionDemo"));
+const RetryDemo = lazy(() => import("./RetryDemo"));
+const ResearchDemo = lazy(() => import("./ResearchDemo"));
 const ChangesDemo = lazy(() => import("./ChangesDemo"));
 const DockDemo = lazy(() => import("./DockDemo"));
 const DraftDemo = lazy(() => import("./DraftDemo"));
@@ -160,13 +163,18 @@ function ModelDemo() {
 
 function InboxDemo({ board }: { board: boolean }) {
   const { t, locale } = useI18n();
-  const [tasks, setTasks] = useState(t.demos.agentInbox.tasks);
+  const [tasks, setTasks] = useState<import("./components/AgentInbox").InboxTask[]>(() => [...t.demos.agentInbox.tasks,
+          {id:"later", title:locale==="zh"?"汇总本周发票":"Summarize weekly invoices", status:"queued", timeLabel:"4m"},
+          {id:"hold", title:locale==="zh"?"检查同步进度":"Check sync progress", status:"interrupted", timeLabel:"8m"},
+          {id:"stop", title:locale==="zh"?"发送简报":"Send briefing", status:"cancelled", timeLabel:"10m"},
+        ]);
   const [opened, setOpened] = useState("");
   const selected = tasks.find(task => task.id === opened);
   return (
     <>
-      <AgentInbox defaultView={board ? "board" : "list"}
-        title={t.demos.agentInbox.title} tasks={tasks} labels={t.componentLabels.agentInbox}
+      <AgentInbox locale={locale} defaultView={board ? "board" : "list"}
+        title={locale==="en" ? "Agent inbox" : t.demos.agentInbox.title} allStates pageSize={5}
+        tasks={tasks} labels={t.componentLabels.agentInbox}
         onAction={async (id, action) => {
           if (action === "open") return setOpened(id);
           await demoSave();
@@ -575,7 +583,7 @@ function Demos() {
         </Section>
 
         <Section id="agent-inbox" name="AgentInbox" width={library ? 780 : 520} onReset={() => setAgentInboxKey(k => k + 1)}>
-          <InboxDemo board={!!library} key={agentInboxKey} />
+          <InboxDemo board={!!library} key={locale+agentInboxKey} />
         </Section>
 
         <Section id="agent-tree" name="AgentTree" width={library ? 760 : 520}>
@@ -795,6 +803,12 @@ function Demos() {
         <Section id="reasoning-summary" name="ReasoningSummary" width={420} onReset={() => resetReasoning(k => k + 1)}>
           <ReasoningDemo key={reasoningKey + locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
+        <Section id="retry-task-form" name="RetryTaskForm" width={510}>
+          <RetryDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
+        <Section id="research-task-settings" name="ResearchTaskSettings" width={510}>
+          <ResearchDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
+        </Section>
         <Section id="plan-changes" name="PlanChanges" width={756}>
           <ChangesDemo key={locale} zh={locale === "zh"} detail={!!library?.selected} />
         </Section>
@@ -826,7 +840,7 @@ function Demos() {
             setQueueKey((k) => k + 1);
           }}
         >
-          {library ? <QueueDemo key={locale} /> : (
+          {library ? library.selected ? <CollectionDemo key={locale+queueKey} zh={locale==="zh"}><QueueDemo /></CollectionDemo> : <QueueDemo key={locale} /> : (
           <div className="col">
             <AgentQueue
               key={`${queueKey}-${locale}`}

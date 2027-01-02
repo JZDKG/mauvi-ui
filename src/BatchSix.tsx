@@ -171,9 +171,11 @@ function BriefingDigestDemo() {
 }
 
 function SessionSidebarDemo() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const d = t.demos.sessionSidebar;
-  const [sessions, setSessions] = useState<SessionItem[]>(d.sessions);
+  const [sessions, setSessions] = useState<SessionItem[]>(() => d.sessions.map((item,i) => ({
+    ...item, searchText: i===0 ? (locale==="zh"?"验证登录表单的键盘导航":"Verify keyboard navigation for sign in") : item.project,
+  })));
   const [activeId, setActiveId] = useState<string>(d.sessions[0]?.id ?? "");
   const [groupBy, setGroupBy] = useState<SessionGroupBy>("project");
   const [query, setQuery] = useState("");
@@ -208,6 +210,7 @@ function SessionSidebarDemo() {
       <div className="ss-frame">
         <div className="ss-frame-rail">
           <SessionSidebar
+            browse locale={locale} pageSize={4}
             sessions={sessions}
             groupBy={groupBy}
             activeId={activeSession?.id}
