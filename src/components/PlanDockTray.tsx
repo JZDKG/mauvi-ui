@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ComponentStyles } from "./shared";
+import { useDismiss } from "./popover.js";
 
 export interface DockTask {
   id: string;
@@ -284,28 +285,14 @@ function TaskMenu(p: TaskTrayProps) {
       focusIndex.current = null;
     }
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (root.current && !root.current.contains(e.target as Node)) toggle(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("focusin", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("focusin", close);
-    };
+  useDismiss(open, () => toggle(false), {
+    inside: () => [root.current],
+    trigger: () => trigger.current,
+    onFocusOut: true,
   });
   function keys(e: KeyboardEvent) {
-    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.altKey || e.metaKey || e.ctrlKey || e.nativeEvent.isComposing) return;
     const k = e.key;
-    if (k === "Escape" && open) {
-      e.stopPropagation();
-      e.preventDefault();
-      toggle(false);
-      trigger.current?.focus();
-      return;
-    }
     const fromTrigger = e.target === trigger.current;
     if (fromTrigger && (k === "Enter" || k === " ")) {
       e.preventDefault();

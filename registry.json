@@ -1236,6 +1236,11 @@
           "path": "src/components/shared.ts",
           "type": "registry:lib",
           "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/popover.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/popover.ts"
         }
       ]
     },

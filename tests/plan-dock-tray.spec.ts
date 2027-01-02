@@ -186,6 +186,8 @@ test("task popover navigates by keyboard, restores focus, and closes on outside 
   await expect(button(page, "Pause Build")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(rows.nth(1)).toBeFocused();
+  await rows.nth(1).dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
