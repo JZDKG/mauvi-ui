@@ -200,7 +200,7 @@ export function Example({ runId }: { runId: string }) {
 - 展开、选择、编辑草稿只是通知，返回值会被忽略。
 - 支持 `labels` 的组件用 `actionFailed` 和 `awaitingConfirmation` 设置这两条提示。
 
-**与 0.1.1 的不同：** 过去在 `DecisionInbox`、`AgentActivityLog`、`AgentHandoff`、`AgentCheckpoints`、`AgentMemory`、`AgentQueue`、`QuestionWizard`、`InterruptedPanel`、`VerificationReport`、`DiffAnnotation`、`McpServerCard`、`BriefingDigest`、`SessionSidebar`、`TicketResultPanel`、`RetryTaskForm` 和 `ResearchTaskSettings` 中，没有返回值会被当作成功。现在请返回 Promise 或 `true`，或者更新属性。`ApprovalCard` 和 `PermissionRequest` 没有回调时不再自行作出决定。`ContextUsage` 不再编造压缩后的数字，请传入新的 `segments`；标签 `compressedTargetsDone`、`compressedFallbackDone`、`summaryLabel` 换成了 `compressed`。
+**0.2.0 的变化：** 过去在 `DecisionInbox`、`AgentActivityLog`、`AgentHandoff`、`AgentCheckpoints`、`AgentMemory`、`AgentQueue`、`QuestionWizard`、`InterruptedPanel`、`VerificationReport`、`DiffAnnotation`、`McpServerCard`、`BriefingDigest`、`SessionSidebar`、`TicketResultPanel`、`RetryTaskForm` 和 `ResearchTaskSettings` 中，没有返回值会被当作成功。现在请返回 Promise 或 `true`，或者更新属性。`ApprovalCard` 和 `PermissionRequest` 没有回调时不再自行作出决定。`ContextUsage` 不再编造压缩后的数字，请传入新的 `segments`；标签 `compressedTargetsDone`、`compressedFallbackDone`、`summaryLabel` 换成了 `compressed`。
 
 ### 各组件说明
 

@@ -192,7 +192,7 @@ A component cannot know whether your backend accepted a request, so it asks:
 - Opening, selecting and editing a draft only notify you. Their return value is ignored.
 - Labels for both messages are `actionFailed` and `awaitingConfirmation` on components that accept `labels`.
 
-**Changed since 0.1.1:** a callback that returns nothing used to count as success in `DecisionInbox`, `AgentActivityLog`, `AgentHandoff`, `AgentCheckpoints`, `AgentMemory`, `AgentQueue`, `QuestionWizard`, `InterruptedPanel`, `VerificationReport`, `DiffAnnotation`, `McpServerCard`, `BriefingDigest`, `SessionSidebar`, `TicketResultPanel`, `RetryTaskForm` and `ResearchTaskSettings`. Return the Promise, `true`, or update the props. `ApprovalCard` and `PermissionRequest` no longer decide without a callback. `ContextUsage` no longer makes up the numbers after compacting: pass the new `segments`. Its `compressedTargetsDone`, `compressedFallbackDone` and `summaryLabel` labels are replaced by `compressed`.
+**Changed in 0.2.0:** a callback that returns nothing used to count as success in `DecisionInbox`, `AgentActivityLog`, `AgentHandoff`, `AgentCheckpoints`, `AgentMemory`, `AgentQueue`, `QuestionWizard`, `InterruptedPanel`, `VerificationReport`, `DiffAnnotation`, `McpServerCard`, `BriefingDigest`, `SessionSidebar`, `TicketResultPanel`, `RetryTaskForm` and `ResearchTaskSettings`. Return the Promise, `true`, or update the props. `ApprovalCard` and `PermissionRequest` no longer decide without a callback. `ContextUsage` no longer makes up the numbers after compacting: pass the new `segments`. Its `compressedTargetsDone`, `compressedFallbackDone` and `summaryLabel` labels are replaced by `compressed`.
 
 ### Notes by component
 
