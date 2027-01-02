@@ -25,6 +25,7 @@ export { CostCard, type CostCardProps, type CostCardLabels, type CostBreakdownIt
 export { ModelPicker, ModelCatalogPicker, modelEfforts, type CatalogModel, type ModelCatalog, type ModelCatalogPickerProps, type ModelPickerProps, type ModelPickerLabels, type ModelOption } from "./components/ModelPicker.js";
 export { DiffView, type DiffViewProps, type DiffViewLabels, type DiffFile, type DiffLine } from "./components/DiffView.js";
 export { CommandMenu, ComposerCommands, type ComposerCommandsProps, type ComposerFile, type ComposerSkill, type CommandMenuProps, type CommandMenuLabels, type CommandItem } from "./components/CommandMenu.js";
+export { TicketResultPanel, type TicketResultPanelProps, type TicketResultReport, type TicketAcceptanceTarget } from "./components/TicketResultPanel.js";
 export { RetryTaskForm, type RetryTaskFormProps, type RetryRequest, type RetryExecutor, type RetryTarget, type RetryRoute } from "./components/RetryTaskForm.js";
 export { ResearchTaskSettings, type ResearchTaskSettingsProps, type ResearchDraft, type ResearchRequest } from "./components/ResearchTaskSettings.js";
 export { PlanChanges, type PlanChangesProps, type ActualStep, type ActualProps, type PlanDecision, type ChangeSnapshot, type PlanHandoffRecord, type PlanChangeRecord, type ChangeReviewProps } from "./components/PlanChanges.js";

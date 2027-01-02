@@ -92,3 +92,7 @@ Agent Plan Clean 的五步计划覆盖拖动、键盘编辑、增删、运行、
 ## E2 · RetryTaskForm
 
 See [the interaction audit](RETRY-TASK-FORM-QA.zh-CN.md) and [frame data](RETRY-TASK-FORM-FRAMES.csv). Compare Select, Text Area and Button in isolation, including a full redraw of button SVGs on both sides. Test the inline workflow separately for draft recovery, unavailable executors, version conflicts and replay of an unacknowledged submission. The local demo has no connection to Mauvi Agent.
+
+## E3 · TicketResultPanel
+
+The [result panel audit](TICKET-RESULT-PANEL-QA.zh-CN.md) records 333 frame pairs for the Review Center heading, approval action and receipt. [Frame data](TICKET-RESULT-PANEL-FRAMES.csv) covers geometry, computed styles, SVG attributes, keyframes and color differences. Separate workflow tests exercise version changes, duplicate submission, cancellation and stale responses.

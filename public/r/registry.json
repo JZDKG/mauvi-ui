@@ -1912,6 +1912,29 @@
       ]
     },
     {
+      "name": "ticket-result-panel",
+      "type": "registry:ui",
+      "title": "TicketResultPanel",
+      "description": "Review execution facts and accept a specific verified result.",
+      "files": [
+        {
+          "path": "src/components/TicketResultPanel.tsx",
+          "type": "registry:ui",
+          "target": "components/mauvi-ui/TicketResultPanel.tsx"
+        },
+        {
+          "path": "src/components/shared.ts",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/shared.ts"
+        },
+        {
+          "path": "src/components/result-review.tsx",
+          "type": "registry:lib",
+          "target": "components/mauvi-ui/result-review.tsx"
+        }
+      ]
+    },
+    {
       "name": "tool-call-card",
       "type": "registry:ui",
       "title": "ToolCallCard",

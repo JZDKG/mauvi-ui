@@ -151,6 +151,7 @@ export type SectionId =
   | "diff-view"
   | "command-menu"
   | "reasoning-summary"
+  | "ticket-result-panel"
   | "retry-task-form"
   | "research-task-settings"
   | "plan-changes"
@@ -599,7 +600,7 @@ const en: ShowcaseMessages = {
     htmlLang: "en",
     title: "Mauvi UI — Open-source React components for AI agent interfaces",
     description:
-      "68 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
+      "69 open-source React components for AI agent interfaces: tool calls, human-in-the-loop approvals, execution traces, activity logs, and multi-agent workflows. MIT licensed.",
   },
   topbar: {
     navAriaLabel: "Component sections",
@@ -635,6 +636,7 @@ const en: ShowcaseMessages = {
         { id: "context-compaction", label: "Compaction" },
         { id: "cost-card", label: "Cost" },
         { id: "reasoning-summary", label: "Reasoning" },
+        { id: "ticket-result-panel", label: "Task Result" },
         { id: "retry-task-form", label: "Retry Task" },
         { id: "research-task-settings", label: "Research Task" },
         { id: "plan-changes", label: "Plan Changes" },
@@ -702,7 +704,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "68 open-source components — npm, shadcn registry, or copy the source.",
+    subtitle: "69 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -1113,6 +1115,19 @@ const en: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "Custom body and footer, mounted on first open"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "ticket-result-panel": {
+      subtitle: "Task results and acceptance",
+      desc: "Review execution facts and explicitly accept the displayed verification. The demo only simulates submission.",
+      props: [
+        ["ticket / report", "TicketResultPanelProps", "Present the ticket status, steps, duration and tool calls."],
+        ["requiresAcceptance", "boolean", "Only offer acceptance when requested and the ticket is ready."],
+        ["acceptanceTarget / acceptedTarget", "TicketAcceptanceTarget", "Bind to the full verification ID and commit. Use an explicit null ID for legacy results."],
+        ["onAccept", "(ticketId, target, signal) => Promise<void>", "Resolve on success. A 409 requires a refreshed target."],
+        ["onChanged", "() => void", "Refresh the ticket after confirmation or conflict."],
+      ],
+      code: `<TicketResultPanel ticket={ticket} report={report} requiresAcceptance
+  acceptanceTarget={target} onAccept={acceptTicket} onChanged={refresh} />`,
     },
     "retry-task-form": {
       subtitle: "Retry a task",
@@ -3835,7 +3850,7 @@ const zh: ShowcaseMessages = {
     htmlLang: "zh-CN",
     title: "Mauvi UI · 给 AI Agent 产品的开源 React 组件库",
     description:
-      "68 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
+      "69 个面向 AI Agent 界面的 MIT 开源 React 组件：工具调用、审批收件箱、活动日志、耗时瀑布、多 Agent 协作等。",
   },
   topbar: {
     search: "查找组件",
@@ -3871,6 +3886,7 @@ const zh: ShowcaseMessages = {
         { id: "context-compaction", label: "上下文压缩" },
         { id: "cost-card", label: "成本卡" },
         { id: "reasoning-summary", label: "思考摘要" },
+        { id: "ticket-result-panel", label: "成果验收" },
         { id: "retry-task-form", label: "任务重试" },
         { id: "research-task-settings", label: "研发任务" },
         { id: "plan-changes", label: "计划变更" },
@@ -3938,7 +3954,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "68 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
+    subtitle: "69 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
@@ -4349,6 +4365,19 @@ const zh: ShowcaseMessages = {
         ["renderBody / footer", "(text) => ReactNode / ReactNode", "正文渲染器和页脚，首次展开时挂载"],
       ],
       code: `<ReasoningSummary text={message.summary} streaming={pending} evidence={citation} />`,
+    },
+    "ticket-result-panel": {
+      subtitle: "成果验收",
+      desc: "核对执行事实，手动验收当前版本。演示只在本地模拟提交。",
+      props: [
+        ["ticket / report", "TicketResultPanelProps", "展示任务状态、步数、耗时和工具调用。"],
+        ["requiresAcceptance", "boolean", "仅在明确要求人工验收且任务已就绪时提供验收操作。"],
+        ["acceptanceTarget / acceptedTarget", "TicketAcceptanceTarget", "绑定完整核验 ID 和提交版本。历史成果显式传入空值 null。"],
+        ["onAccept", "(ticketId, target, signal) => Promise<void>", "确认后完成，409 冲突需刷新验收目标。"],
+        ["onChanged", "() => void", "成功或冲突后通知宿主更新任务。"],
+      ],
+      code: `<TicketResultPanel ticket={ticket} report={report} requiresAcceptance
+  acceptanceTarget={target} onAccept={acceptTicket} onChanged={refresh} />`,
     },
     "retry-task-form": {
       subtitle: "任务重试",

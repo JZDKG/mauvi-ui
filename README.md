@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**68 open-source React components for AI agent interfaces.**
+**69 open-source React components for AI agent interfaces.**
 
 Tool calls, approvals, activity logs, traces, queues, diffs — the UI your agent actually needs, not another generic chat box.
 
@@ -93,6 +93,7 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 | `DiffView` | Code diff: per-file add/remove counts, red/green lines, copy diff |
 | `CommandMenu` | Grouped command panel, shortcuts, assistant fallback, slash commands and file mentions |
 | `ReasoningSummary` | Inspect steps, model time and sources or expand a streaming summary. |
+| `TicketResultPanel` | Review execution facts and accept a specific verified result. |
 | `RetryTaskForm` | Retry a failed plan item or independent task with versioned feedback and draft recovery. |
 | `ResearchTaskSettings` | Configure a research task, verification, executors, model and auto-fix limit. |
 | `PlanChanges` | Compare planned and actual timing, costs and dependencies, then review changes and handoffs. |
@@ -182,6 +183,7 @@ Dark mode:
 - The host controls ModelPicker's thinking, effort and web search settings and sends them to the model service. ChatComposer displays the supplied attachment tray. The host handles file selection, upload and approval rules.
 - ChatComposer shows its microphone only with `onVoiceInput` or `voiceRecording`. Stream the real transcript to `dictation`, clear it when a recording starts, and pass the measured `voiceLevel` from 0 to 1. Nothing is inserted without a transcript. AttachmentTray’s dropzone uploads through `onUpload`. Without it files stay `ready` and are never shown as uploaded.
 - AgentPlan and PlanWorkbench share the same card in `mode="plan"`. Pass `steps={progress.steps}` to AgentPlan in `mode="progress"` for a read-only list. PlanWorkbench in `mode="live"` uses host snapshots and `onAction`. Grant item actions via `availableActions`. Omitting the mode keeps the original API.
+- TicketResultPanel uses `requiresAcceptance` and `acceptanceTarget` for human approval. Validate the entire target in `onAccept(ticketId, target, signal)` and refresh via `onChanged` after success or a 409.
 - RetryTaskForm passes the executor and feedback to `onSubmit(request, signal)`. With `evidence`, feedback is required and a 409 needs an explicit version refresh and confirmation.
 - ResearchTaskSettings accepts `workspace`, `executors`, `models` and `onSubmit`. External developers manage model, effort and steps. Omit the auto-fix limit to inherit it or pass zero to prevent retries.
 - PlanChanges takes `mode="actual"`, `steps` and `now` in milliseconds for the timeline. Use `plan` and `onAction` for decisions. The host checks change versions and supplies updated snapshots.
