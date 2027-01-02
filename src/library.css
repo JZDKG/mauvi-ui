@@ -300,3 +300,18 @@ html:has(.lib-drawer[open]) { overflow: hidden; }
  .lib-detail #autonomy-dial .mad{zoom:1}
  .lib-detail #autonomy-dial .panel:not([hidden]){padding-inline:12px;min-height:610px}
 }
+
+.lib-detail #thread-transcript .panel[data-agent-tones=reference]{background:#fff}
+[data-theme=dark] .lib-detail #thread-transcript .panel[data-agent-tones=reference]{background:#141416}
+.lib-detail #thread-transcript .panel:not([hidden]){padding-inline:6px}
+@media(max-width:560px){
+  .lib-detail #thread-transcript .panel:not([hidden]){margin-inline:-10px;padding-inline:0}
+}
+@media(max-width:370px){
+  .lib-detail #thread-transcript .panel:not([hidden]){margin-inline:-4px}
+}
+.lib-detail #plan-exploration .panel[data-agent-tones=reference]{background:#fafafa}
+[data-theme=dark] .lib-detail #plan-exploration .panel[data-agent-tones=reference]{background:#1f1f21}
+.lib-detail #plan-exploration .panel:not([hidden]){padding-inline:15px}
+.lib-detail #plan-exploration .mpe-demo{min-height:440px}
+@media(max-width:360px){.lib-detail #plan-exploration .panel:not([hidden]){padding-inline:6px}}

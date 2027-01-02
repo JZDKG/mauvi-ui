@@ -232,7 +232,7 @@ function Documentation({ id, name, width, onReset, children }: SectionProps) {
   const library = useContext(LibraryContext);
   const labels = useLibraryText();
   const [code, setCode] = useState(false);
-  const [reference, setReference] = useState(!!library && (id === "model-picker" || id === "effort-slider" || id === "command-menu" || id === "attachment-tray" || id === "workspace-picker" || id === "markdown-message" || id === "table-block" || id === "autonomy-dial" || id === "interrupted-panel" || id === "session-grants" || id === "approval-card" || id === "question-wizard" || id === "tool-call-card" || id === "agent-steering" || id === "reasoning-summary" || id === "context-compaction"));
+  const [reference, setReference] = useState(!!library && (id === "plan-exploration" || id === "thread-transcript" || id === "empty-state" || id === "notification-stack" || id === "model-picker" || id === "effort-slider" || id === "command-menu" || id === "attachment-tray" || id === "workspace-picker" || id === "markdown-message" || id === "table-block" || id === "autonomy-dial" || id === "interrupted-panel" || id === "session-grants" || id === "approval-card" || id === "question-wizard" || id === "tool-call-card" || id === "agent-steering" || id === "reasoning-summary" || id === "context-compaction"));
   const { t, locale } = useI18n();
   const copy = t.sections[id];
   const ui = t.sectionUi;
@@ -306,7 +306,7 @@ function Documentation({ id, name, width, onReset, children }: SectionProps) {
               <PreviewSettings
                 reference={reference}
                 onReference={
-                  ["model-picker", "effort-slider", "command-menu", "attachment-tray", "workspace-picker", "markdown-message", "table-block", "autonomy-dial", "chat-composer", "interrupted-panel", "session-grants", "approval-card", "question-wizard", "tool-call-card", "context-compaction", "reasoning-summary", "agent-steering", "agent-queue", "agent-tree", "agent-metro-map", "trace-waterfall"].includes(id)
+                  ["plan-exploration", "thread-transcript", "empty-state", "notification-stack", "model-picker", "effort-slider", "command-menu", "attachment-tray", "workspace-picker", "markdown-message", "table-block", "autonomy-dial", "chat-composer", "interrupted-panel", "session-grants", "approval-card", "question-wizard", "tool-call-card", "context-compaction", "reasoning-summary", "agent-steering", "agent-queue", "agent-tree", "agent-metro-map", "trace-waterfall"].includes(id)
                     ? setReference
                     : undefined
                 }

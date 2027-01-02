@@ -1,4 +1,6 @@
 // Pure CSS transitions (no motion dependency required for static empty state / simple variant fade)
+import { PanelEmpty, type PanelEmptyProps } from "./empty-panel.js";
+export { LoadingState, Skeleton, type LoadingStateProps, type SkeletonProps } from "./loading-state.js";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ComponentStyles, resolveLabels } from "./shared";
 
@@ -20,7 +22,12 @@ export interface EmptyStateLabels {
   errorAction?: string;
 }
 
-export interface EmptyStateProps {
+export type EmptyStateProps = IllustratedStateProps | (Omit<PanelEmptyProps, "text"> & {
+  variant: "panel";
+  detail?: React.ReactNode;
+});
+
+interface IllustratedStateProps {
   variant?: EmptyStateVariant;
   /** 不传用形态默认文案 */
   title?: string;
@@ -105,10 +112,18 @@ function Illustration({ variant }: { variant: EmptyStateVariant }) {
   );
 }
 
-export function EmptyState({
+export function EmptyState(props: EmptyStateProps) {
+  if (props.variant === "panel") {
+    const { variant, detail, ...panel } = props;
+    return <PanelEmpty {...panel} text={detail} />;
+  }
+  return <IllustratedState {...props} />;
+}
+
+function IllustratedState({
   variant: variantProp = "no-tasks",
   title, desc, actionLabel, onAction, showSwitcher = false, labels,
-}: EmptyStateProps) {
+}: IllustratedStateProps) {
   const L = useMemo(() => resolveLabels(DEFAULT_LABELS, labels), [labels]);
   const [variant, setVariant] = useState<EmptyStateVariant>(variantProp);
   useEffect(() => setVariant(variantProp), [variantProp]);

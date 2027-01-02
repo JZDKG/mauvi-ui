@@ -1,6 +1,6 @@
 # Mauvi UI
 
-**60 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
+**62 个面向 AI Agent 产品的开源 React UI 组件**：工具调用、审批、活动日志、思考状态——Agent 在干什么、需要你决定什么，一眼看清。
 
 - **React 19 + TypeScript**，每个组件一个 `.tsx` 文件
 - **样式自包含**：不依赖 Tailwind；复杂动效用开源 Motion（`motion/react`，文件头 `@dependency` 标注），简单过渡手写 CSS
@@ -63,7 +63,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `CodeBlock` | 代码块：头栏、行号、语法着色、重点行高亮、shell 裸形态 |
 | `AgentActivityLog` | 活动日志：竖轨节点、阶段标签、子 Agent 车道分叉合并，提问带 Approve / Not now |
 | `SegmentedControl` | 分段选择：pills / track / underline 三形态，支持拖动、键盘与选项禁用 |
-| `NotificationStack` | 通知纸堆：badge、行动钮，关闭后下一张弹簧补位 |
+| `NotificationStack` | 层叠通知、行内反馈与失败重试，支持保留旧数据 |
 | `WorkspacePicker` | 展开目录树、搜索最近项目、逐层浏览或直接输入绝对路径。 |
 | `MarkdownMessage` | 阅读带表格的回答、复制代码或查看任务。切换场景可体验流式代码。 |
 | `TableBlock` | 排序和勾选行，复制为 Markdown 或 CSV。在 Design Stack 中双击单元格编辑。 |
@@ -87,6 +87,8 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `DiffView` | 代码差异：文件头增删计数、红绿行、上下文折叠、复制 diff |
 | `CommandMenu` | 分组命令面板、快捷键、助手提问、草稿命令与文件补全 |
 | `ReasoningSummary` | 查看步骤、模型用时和来源，或展开流式思考摘要。 |
+| `PlanExploration` | 展开规划记录与来源，查看任务、证据、问答及暂停后的实际用时。 |
+| `ThreadTranscript` | 完整对话记录，支持并行工具、流式回答、审批、上下文压缩与追加回执。 |
 | `AgentSteering` | 运行中追加指令，排到下一步或立即打断，跟踪指令读取状态。 |
 | `AgentQueue` | 观察任务分配和积压趋势，调整并发、暂停队列并重试失败任务。 |
 | `AgentHealthCard` | 健康卡：成功率/响应/错误率、近 14 次运行条形带、总评与最近错误展开 |
@@ -95,7 +97,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 | `StreamingText` | 流式文本：逐词淡入凝实、速度可调、暂停/继续、粗体与内联代码 |
 | `UsageChart` | 用量图表：7/30 天柱状图、折线叠加、峰值标注、总计滚动 |
 | `SettingsPanel` | 设置面板：分组开关/选择/滑杆/文本、即时保存指示、搜索过滤、危险区确认 |
-| `EmptyState` | 空状态：无任务/无结果/出错三形态，SVG 线稿描边入场 |
+| `EmptyState` | 带操作的空态、无边框详情占位与局部加载骨架 |
 | `BrowserPreview` | Agent 浏览器预览：窗口顶栏与锁标地址栏、页面骨架、关键帧光标移动点击涟漪高亮、底部截图缩略条与重播 |
 | `ArtifactPreview` | 生成物预览卡：文档 / 带行号代码 / SVG 生长动画图表三标签切换、版本号下拉与前后切换、复制/下载/展开 |
 | `AgentMemory` | 记忆条目列表：多色分类徽标、置信度小条、搜索与分类筛选、行内编辑、遗忘退出动画 |
@@ -177,6 +179,8 @@ export function Example({ runId }: { runId: string }) {
 - AIAnswer 会在 `text` 末尾追加内容时继续播放。用消息 ID 作为 React 的 `key` 区分新回答。停止按钮冻结已显示的文本，请在 `onStop` 中取消后端请求，在 `onRegenerate` 和 `onFollowUp` 中发起新请求。
 - ModelPicker 的思考、推理强度和联网选项由宿主管理。请把回调返回的设置传给模型服务。ChatComposer 只展示传入的附件，文件选择、上传与审批策略由宿主处理。
 - 传入 `onVoiceInput` 或 `voiceRecording` 后，ChatComposer 才显示麦克风。请把真实转写持续传给 `dictation`，开始新录音时清空，并用 `voiceLevel` 传入 0 到 1 的实测音量。没有转写就不会写入任何文字。AttachmentTray 的 dropzone 通过 `onUpload` 上传，不传时文件只标记为 `ready`，不会显示已上传。
+- PlanExploration 传 `steps` 播放搜索与阅读过程，或传 `exploration` 和同 ID 的 `run` 显示真实进度。等待回答时计时冻结，恢复由宿主更新 `progress.pausedMs`。单独显示状态可使用 `PlanRunStatusBar`。
+- ThreadTranscript 接收完整轮次快照，每轮及轮内事件按 `seq`、`id` 排序。同 ID 采用最高 `revision`，同版本取最后一条。传 `threadId` 隔离会话。审批由宿主传 `request.onDecision` 和受控 `status`。
 - AgentSteering 将草稿绑定到唯一的执行与分配标识，只传入可用动作。`onQueue` 和 `onInterrupt` 返回 `accepted`、`rejected` 或 `unknown`。结果未知时用 `onRecover` 核对原回执，确认未送达才可复用原键重试。确认读取后，再把同一 ID 的指令移入 `steps[].notes`。
 - AgentQueue 优先按 `workerId` 匹配。未指定时，旧字段 `agent` 先匹配执行器 ID，再匹配唯一名称。目标忙碌或无法确定时，任务继续排队。
 - 请显式传入指标、用量、运行记录和生成物内容。SandboxCard 的 `onStop`、`onRestart` 和 ScheduleCard 的 `onRunNow` 可返回布尔值或 Promise。同步回调无返回值时，请分别更新 `status` 或 `recentRuns` 以结束等待。SettingsPanel 在收到成功回执后显示成功，省略 `onDanger` 时隐藏危险操作。
@@ -239,3 +243,5 @@ Agent 视图和输入框的视觉与交互参考了 [Affect UI](https://www.affe
 [MIT](LICENSE) © 2026 JZDKG
 
 WorkspacePicker 的目录树基于 Florian Höller 的 [Tree View (Clean)](https://github.com/flohoeller/affectui/blob/5f44064aa6432b45fbe486bc8f8229504fbeec54/components/tree-view-clean.tsx) 改编，保留 [MIT 许可](public/affectui-LICENSE.txt)。
+
+空态、通知卡片和加载骨架改编自 Florian Höller 的 [Affect UI](https://github.com/flohoeller/affectui/tree/5f44064aa6432b45fbe486bc8f8229504fbeec54)，遵循 [MIT 许可](public/affectui-LICENSE.txt)。[查看 C5 验收记录](FEEDBACK-QA.zh-CN.md)。
