@@ -40,7 +40,7 @@
 npm install mauvi-ui
 ```
 
-已发布到 [npm](https://www.npmjs.com/package/mauvi-ui)。每次发布 GitHub Release 时，由 GitHub Actions 通过 npm 可信发布（trusted publishing）自动发版，并附带 provenance。
+已发布到 [npm](https://www.npmjs.com/package/mauvi-ui)。发布 GitHub Release 会触发 GitHub Actions 通过 npm 可信发布（trusted publishing）尝试发版（以该方式发布的版本附带 provenance）；发版前需先提升 `package.json` 中的 `version`，npm 不允许重复发布已有版本。
 
 **2. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
@@ -121,10 +121,10 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 ## 用法示例
 
+npm 整库安装时从 `mauvi-ui` 导入（复制源码或 registry 单装时改从本地路径导入，如 `./components/ToolCallCard`）：
+
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
-import { AgentActivityLog } from "./components/AgentActivityLog";
+import { ToolCallCard, DecisionInbox, AgentActivityLog } from "mauvi-ui";
 
 export function Example({ runId }: { runId: string }) {
   return (
@@ -197,7 +197,7 @@ npm test           # 构建、包消费、服务端渲染与 Chromium 回归
 npm pack           # prepack 自动构建组件库
 ```
 
-首页可按分类浏览、搜索（Ctrl / ⌘ + K）和收藏组件。打开 `#components/agent-inbox` 可切换预览与源码、调整预览宽度或重置演示。收藏仅保存在当前浏览器，演示使用本地数据。页脚显示匿名访问计数。长文档保留在 `#docs`，原有的 `#agent-inbox` 等锚点仍然有效。
+首页可按分类浏览、搜索（Ctrl / ⌘ + K）和收藏组件。打开 `#components/agent-inbox` 可切换预览与源码、调整预览宽度或重置演示。收藏仅保存在当前浏览器，演示使用本地数据。页脚在可用时显示匿名访问计数。长文档保留在 `#docs`，原有的 `#agent-inbox` 等锚点仍然有效。
 
 参阅 [与 Affect UI 的逐项对比](./AFFECTUI-COMPARISON.zh-CN.md)，了解改动前的视觉、动效、功能差异和本次改动。
 

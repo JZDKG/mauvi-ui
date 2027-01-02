@@ -4,7 +4,7 @@
 
 ## Install
 
-Four ways to get a component (React 19 required):
+Three ways to install (React 19 required):
 
 1. npm (whole library): `npm install mauvi-ui` — https://www.npmjs.com/package/mauvi-ui
 
@@ -18,7 +18,7 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 
 3. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
 
-4. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
+Agent skill: [skills/mauvi-ui/SKILL.md](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
 
 ## Docs
 

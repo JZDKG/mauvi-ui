@@ -44,7 +44,7 @@ Four ways to get a component (React 19 required):
 npm install mauvi-ui
 ```
 
-Published on [npm](https://www.npmjs.com/package/mauvi-ui). Each GitHub release is published to npm from GitHub Actions via trusted publishing, with provenance.
+Published on [npm](https://www.npmjs.com/package/mauvi-ui). Publishing a GitHub release triggers a publish attempt from GitHub Actions via trusted publishing (versions published that way carry provenance); bump `version` in `package.json` first, since npm rejects re-publishing an existing version.
 
 **2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
@@ -125,9 +125,10 @@ Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.
 
 ## Usage
 
+With the npm package, import from `mauvi-ui` (for copied or registry-installed files, import from the local path instead, e.g. `./components/ToolCallCard`):
+
 ```tsx
-import { ToolCallCard } from "./components/ToolCallCard";
-import { DecisionInbox } from "./components/DecisionInbox";
+import { ToolCallCard, DecisionInbox } from "mauvi-ui";
 
 export function Example() {
   return (
@@ -187,7 +188,7 @@ npm test           # builds, package consumers, SSR and Chromium regressions
 npm pack           # prepack builds the library from a clean checkout
 ```
 
-Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. The footer shows an anonymous visit count. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
+Browse the gallery by category, search with Ctrl / ⌘ + K and save favorites in the current browser. Open `#components/agent-inbox` to inspect source files, resize the preview or reset the demo. Demos run on local data. The footer shows an anonymous visit count when available. Use `#docs` for the full documentation. Existing links such as `#agent-inbox` still work.
 
 See the [component comparison with Affect UI](./AFFECTUI-COMPARISON.zh-CN.md) (Chinese) for the visual, motion and interaction findings.
 
