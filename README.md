@@ -36,9 +36,15 @@ The live views accept `jobs` for AgentQueue, a nested `root` for TraceWaterfall,
 
 ## Install
 
-Not on npm yet. Three ways to get a component (React 19 required):
+Four ways to get a component (React 19 required):
 
-**1. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
+**1. npm** — install the whole library:
+
+```bash
+npm install mauvi-ui
+```
+
+**2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -46,9 +52,9 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 Names are kebab-case; full catalog at [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json).
 
-**2. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
+**3. Copy the file** — take what you need from `src/components/`, and include the local imports listed in its registry entry. These may include `shared.ts`, `icons.tsx`, `agent-ui.tsx` and `composer-icons.tsx`. Components with richer motion need `npm install motion`.
 
-**3. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
+**4. For coding agents** — [`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) indexes every component with its registry URL, and [`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) teaches an agent which component fits which agent-UI problem.
 
 ## Components
 

@@ -32,9 +32,15 @@
 
 ## 安装
 
-尚未发布到 npm。三种获取方式（需要 React 19）：
+四种获取方式（需要 React 19）：
 
-**1. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
+**1. npm**——安装整个组件库：
+
+```bash
+npm install mauvi-ui
+```
+
+**2. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
@@ -42,9 +48,9 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/approval-card.json
 
 名字为 kebab-case，完整目录见 [`/r/registry.json`](https://jzdkg.github.io/mauvi-ui/r/registry.json)。
 
-**2. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
+**3. 直接复制**——复制 `src/components/` 下的组件文件及其 registry 条目列出的本地依赖，可能包含 `shared.ts`、`icons.tsx`、`agent-ui.tsx` 和 `composer-icons.tsx`。带丰富动效的组件另行 `npm install motion`。
 
-**3. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
+**4. 给 coding agent**——[`llms.txt`](https://jzdkg.github.io/mauvi-ui/llms.txt) 索引全部组件与 registry 地址，[`skills/mauvi-ui/SKILL.md`](skills/mauvi-ui/SKILL.md) 教 agent 什么场景用哪个组件。
 
 ## 组件清单
 
