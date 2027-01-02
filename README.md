@@ -44,6 +44,8 @@ Four ways to get a component (React 19 required):
 npm install mauvi-ui
 ```
 
+Published on [npm](https://www.npmjs.com/package/mauvi-ui); releases are automated via GitHub Actions trusted publishing. The live demo shows a public visitor count in the footer.
+
 **2. shadcn registry** — writes the component (plus `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx` when needed) into `components/mauvi-ui/` and installs [Motion](https://motion.dev) if the component needs it:
 
 ```bash

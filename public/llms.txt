@@ -4,9 +4,11 @@
 
 ## Install
 
-Not on npm yet. Three ways to get a component:
+Four ways to get a component:
 
-1. shadcn registry (recommended for agents):
+1. npm (whole library): `npm install mauvi-ui` — https://www.npmjs.com/package/mauvi-ui
+
+2. shadcn registry (recommended for agents):
 
 ```bash
 npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
@@ -14,9 +16,9 @@ npx shadcn@latest add https://jzdkg.github.io/mauvi-ui/r/<name>.json
 
    This writes the component (plus shared.ts / icons.tsx / agent-ui.tsx / composer-icons.tsx / permission-host.ts when needed) into `components/mauvi-ui/` and installs `motion` if the component needs it.
 
-2. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
+3. Copy the file from `src/components/` in https://github.com/JZDKG/mauvi-ui together with `shared.ts`, `icons.tsx` and any imported `agent-ui.tsx` and helpers such as `composer-icons.tsx` and `permission-host.ts`.
 
-3. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
+4. [Agent skill](https://github.com/JZDKG/mauvi-ui/blob/main/skills/mauvi-ui/SKILL.md) teaches coding agents which component fits which agent-UI problem.
 
 ## Docs
 

@@ -40,6 +40,8 @@
 npm install mauvi-ui
 ```
 
+已发布到 [npm](https://www.npmjs.com/package/mauvi-ui)，通过 GitHub Actions 可信发布自动发版。落地页页脚展示公开访问量。
+
 **2. shadcn registry**——把组件（及需要的 `shared.ts` / `icons.tsx` / `agent-ui.tsx` / `composer-icons.tsx`）写进 `components/mauvi-ui/`，需要 Motion 的组件会自动装：
 
 ```bash
