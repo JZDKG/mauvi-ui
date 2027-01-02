@@ -123,6 +123,7 @@ test("metro only links matching adjacent handoffs and separates active from appr
   await expect(page.locator(".mui-mm-train")).toHaveCount(1);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".mui-mm-train")).toHaveCount(0);
+  await page.evaluate(() => window.setResult("onApprove", true));
   await page.locator(".mui-mm-approve-btn").click();
   await expect(meta).not.toContainText("pending approval");
   await expect(meta).toContainText("1 active");

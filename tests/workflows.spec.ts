@@ -7,6 +7,7 @@ test("ApprovalCard scopes shortcuts to the card, hides unsupported undo and rese
   page,
 }) => {
   await mount(page, "ApprovalCard", request, ["onDecide"]);
+  await page.evaluate(() => window.setResult("onDecide", true));
   const outside = page.locator("#outside");
   await outside.press("Control+Enter");
   await outside.press("Escape");
@@ -29,6 +30,7 @@ test("ApprovalCard scopes shortcuts to the card, hides unsupported undo and rese
 
 test("ApprovalCard reopens only after the host accepts undo", async ({ page }) => {
   await mount(page, "ApprovalCard", request, ["onDecide", "onUndo"]);
+  await page.evaluate(() => window.setResult("onDecide", true));
   const approve = page.getByRole("button", { name: "Approve" });
   const undo = page.getByRole("button", { name: "Undo" });
   await approve.click();

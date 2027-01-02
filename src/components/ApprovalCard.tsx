@@ -33,6 +33,7 @@ export interface ApprovalCardLabels {
   approved?: string;
   denied?: string;
   undo?: string;
+  awaitingConfirmation?: string;
   actionFailed?: string;
   approvedAnnouncement?: (title: string) => string;
   deniedAnnouncement?: (title: string) => string;
@@ -75,9 +76,15 @@ export interface ApprovalCardProps {
   command?: string;
   receipt?: ReactNode;
   onEdit?: () => void;
-  /** Takes precedence over onDecide. Return false to keep the request open. */
+  /**
+   * Takes precedence over onDecide. Return true, "accepted" or a promise that resolves to confirm.
+   * Return false, "rejected" or throw to allow a retry. After "unknown", or a synchronous callback
+   * that returns nothing, the card waits for a new `status` or `requestId`.
+   */
   onDecision?: (decision: ApprovalDecision) => unknown;
+  /** Follows the same receipt rules as onDecision. */
   onDecide?: (approved: boolean) => unknown;
+  /** Follows the same receipt rules as onDecision. */
   onUndo?: () => unknown;
   labels?: ApprovalCardLabels;
   locale?: "zh" | "en";
@@ -98,6 +105,7 @@ const DEFAULT_LABELS: Required<ApprovalCardLabels> = {
   approved: "Approved",
   denied: "Denied",
   undo: "Undo",
+  awaitingConfirmation: "Awaiting confirmation…",
   actionFailed: "Action failed. Please try again.",
   approvedAnnouncement: (title) => `Approved: ${title}`,
   deniedAnnouncement: (title) => `Denied: ${title}`,
@@ -117,6 +125,7 @@ const chinese: ApprovalCardLabels = {
   approved: "已批准",
   denied: "已拒绝",
   undo: "撤销",
+  awaitingConfirmation: "等待确认…",
   expired: "已超时，等待决定",
   actionFailed: "操作失败，请重试。",
   agentRequest: (a) => a + " 请求批准",
@@ -238,8 +247,9 @@ function Request(props: ApprovalCardProps) {
   const [rejected, setRejected] = useState(false);
   const [reason, setReason] = useState("");
   const [operation, setOperation] = useState<"approve" | "deny" | "undo" | "recheck">();
-  const action = usePendingAction();
-  const { busy, failed } = action;
+  const action = usePendingAction({ until: status });
+  const { busy, failed, waiting } = action;
+  const held = busy || waiting;
   const reduce = useHydratedReducedMotion();
   const duration = expiresIn ?? timeoutSec;
   const period = Number.isFinite(duration) && duration > 0 ? duration * 1000 : 0;
@@ -259,8 +269,8 @@ function Request(props: ApprovalCardProps) {
   const elapsed = period > 0 && remaining === 0;
   const timedOut = elapsed && expiresIn !== undefined && !onRecheck;
   const expired = stale || (elapsed && (!!onRecheck || (!!onDecision && !timedOut)));
-  const locked = busy || !pending;
-  const paused = hover || focus || busy;
+  const locked = held || !pending;
+  const paused = hover || focus || held;
   const transfer = useRef(false);
   const [announce, setAnnounce] = useState("");
   const [entering, setEntering] = useState(false);
@@ -288,7 +298,7 @@ function Request(props: ApprovalCardProps) {
       resetFields();
       setRemaining(period);
       notified.current = false;
-    }
+    } else setAnnounce(approved ? L.approvedAnnouncement(title) : L.deniedAnnouncement(title));
     if (
       transfer.current &&
       (!document.activeElement ||
@@ -384,7 +394,9 @@ function Request(props: ApprovalCardProps) {
     void action.run(
       async () => {
         try {
-          const result = await (onDecision ? onDecision(decision) : onDecide?.(approve));
+          const answer = onDecision ? onDecision(decision) : onDecide ? onDecide(approve) : true;
+          if (answer === undefined) return "unknown";
+          const result = await answer;
           if (
             result === "approval_expired" ||
             (result && typeof result === "object" && "status" in result && result.status === "expired")
@@ -478,7 +490,7 @@ function Request(props: ApprovalCardProps) {
           <input
             type="checkbox"
             checked={checked}
-            disabled={busy}
+            disabled={held}
             onChange={(e) => setChecked(e.target.checked)}
           />
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -515,7 +527,7 @@ function Request(props: ApprovalCardProps) {
           <button
             type="button"
             className="mui-ac-btn quiet"
-            disabled={busy}
+            disabled={held}
             onClick={() => decide(false, "timeout")}
           >
             {L.deny}
@@ -538,7 +550,7 @@ function Request(props: ApprovalCardProps) {
               <button
                 type="button"
                 className="mui-ac-btn ghost"
-                disabled={busy}
+                disabled={held}
                 onClick={() => {
                   if (!fields.length) props.onEdit?.();
                   else if (editing) resetFields();
@@ -552,7 +564,7 @@ function Request(props: ApprovalCardProps) {
               type="button"
               className="mui-ac-btn quiet mui-ac-deny"
               aria-keyshortcuts="Escape"
-              aria-disabled={busy || undefined}
+              aria-disabled={held || undefined}
               onClick={() => decide(false)}
             >
               {L.deny}
@@ -571,7 +583,7 @@ function Request(props: ApprovalCardProps) {
               ref={primary}
               className="mui-ac-btn primary mui-ac-approve"
               aria-keyshortcuts="Meta+Enter Control+Enter"
-              aria-disabled={busy || undefined}
+              aria-disabled={held || undefined}
               onClick={() => decide(true)}
             >
               {modified
@@ -607,6 +619,7 @@ function Request(props: ApprovalCardProps) {
       data-pending={pending}
       data-actions={actions}
       data-busy={busy || undefined}
+      data-waiting={(waiting && !expired) || undefined}
       aria-busy={busy || undefined}
       aria-labelledby={id + (pending ? "-title" : "-row")}
       aria-describedby={
@@ -761,9 +774,9 @@ function Request(props: ApprovalCardProps) {
             <button
               type="button"
               className="mui-ac-link"
-              aria-disabled={busy}
+              aria-disabled={held}
               onClick={() => {
-                if (!busy) {
+                if (!held) {
                   transfer.current = true;
                   setOperation("undo");
                   void action.run(onUndo, () => change("pending"));
@@ -780,6 +793,11 @@ function Request(props: ApprovalCardProps) {
           {reason || props.receipt}
         </div>
       )}
+      {waiting && !(pending && expired) && (
+        <div className="mui-ac-notice" role="status">
+          {L.awaitingConfirmation}
+        </div>
+      )}
       {failed && (!rejected || operation === "recheck") && (
         <div role="alert" className="mui-ac-notice">
           {L.actionFailed}
@@ -793,7 +811,7 @@ function Request(props: ApprovalCardProps) {
   function binding(field: ApprovalField, index: number) {
     return {
       value: draft.get(field.key) ?? field.value,
-      disabled: busy,
+      disabled: held,
       autoFocus: index === 0,
       onChange: (e: { currentTarget: { value: string } }) => {
         const value = e.currentTarget.value;
@@ -890,8 +908,10 @@ const css = `
 .mui-ac-btn.quiet:hover, .mui-ac-btn.quiet[data-pressed] { background: var(--ac-hover); }
 .mui-ac-btn.ghost { background: transparent; color: var(--ac-text); }
 .mui-ac-btn.ghost:hover { background: var(--ac-hover); color: var(--ac-ink); }
-.mui-ac[data-busy] .mui-ac-btn:not(.mui-ac-approve), .mui-ac[data-busy] .mui-ac-always { opacity: 0.5; }
+.mui-ac[data-busy] .mui-ac-btn:not(.mui-ac-approve), .mui-ac[data-busy] .mui-ac-always,
+.mui-ac[data-waiting] .mui-ac-btn, .mui-ac[data-waiting] .mui-ac-always { opacity: 0.5; }
 .mui-ac[data-busy] .mui-ac-approve { cursor: progress; }
+.mui-ac[data-waiting] .mui-ac-btn, .mui-ac[data-waiting] .mui-ac-link { cursor: default; }
 .mui-ac-kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--ac-kbd); color: var(--ac-muted); font: inherit; font-size: 11px; font-weight: 500; line-height: 1; }
 .mui-ac-btn.primary .mui-ac-kbd { background: var(--ac-primary-kbd); color: var(--ac-primary-kbd-ink); }
 .mui-ac-spinner { width: 20px; height: 14px; fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 26, 38; transform-origin: 50% 50%; animation: 800ms linear 0s infinite normal none running mui-ac-spin; }

@@ -7,7 +7,8 @@ export interface UploadItem {
   name: string;
   size: number;
   file?: File;
-  status: "uploading" | "done" | "error";
+  /** "ready" means selected but not sent: no onUpload was supplied. */
+  status: "ready" | "uploading" | "done" | "error";
   /** Fraction from 0 to 1. */
   progress: number;
   error?: string;
@@ -54,7 +55,10 @@ export function AttachmentDropzone({
     depth = useRef(0);
   const active = rows.filter((r) => !r.removing),
     running = active.filter((r) => r.status === "uploading");
-  const done = active.filter((r) => r.status === "done").length;
+  const done = active.filter((r) => r.status === "done").length,
+    ready = active.filter((r) => r.status === "ready").length;
+  const settled = done + ready,
+    verb = ready ? "added" : "uploaded";
   const label = "Uploading " + running.length + " of " + active.length;
   const onUpdate = useRef(onChange);
   useLayoutEffect(() => {
@@ -126,7 +130,11 @@ export function AttachmentDropzone({
           : undefined,
       });
     };
-    if (file && onUpload) {
+    if (file && !onUpload) {
+      controllers.current.delete(id);
+      update({ status: "ready" });
+      say(name + " added");
+    } else if (file && onUpload) {
       Promise.resolve()
         .then(() => (signal.aborted ? undefined : onUpload(file, report, signal)))
         .then(
@@ -134,6 +142,7 @@ export function AttachmentDropzone({
           (e) => finish((e instanceof Error && e.message) || "Upload failed"),
         );
     } else {
+      // Only the autoplay samples have no file. Their progress is scripted.
       const duration = 2000 + (size / MB) * 400;
       function tick() {
         if (signal.aborted) return;
@@ -165,7 +174,7 @@ export function AttachmentDropzone({
       size,
       file,
       progress: 0,
-      status: error ? "error" : "uploading",
+      status: error ? "error" : file && !onUpload ? "ready" : "uploading",
       error,
       rejected: !!error,
     };
@@ -332,7 +341,7 @@ export function AttachmentDropzone({
                             <span dir="auto" className="mdz__error">
                               {r.error}
                             </span>
-                          ) : r.status === "done" ? (
+                          ) : r.status === "done" || r.status === "ready" ? (
                             sizeText(r.size)
                           ) : (
                             <>
@@ -346,7 +355,7 @@ export function AttachmentDropzone({
                             </>
                           )}
                         </div>
-                        {!r.rejected && (
+                        {!r.rejected && r.status !== "ready" && (
                           <div
                             aria-label={r.name + " upload"}
                             aria-valuemax={100}
@@ -404,10 +413,10 @@ export function AttachmentDropzone({
               </span>
             ) : (
               <span className="mdz__summary mdz__summary-done">
-                {done === active.length ? success : warning}
-                {done === active.length
-                  ? done + (done === 1 ? " file" : " files") + " uploaded"
-                  : done + " of " + active.length + " uploaded"}
+                {settled < active.length ? warning : ready ? null : success}
+                {settled === active.length
+                  ? settled + (settled === 1 ? " file " : " files ") + verb
+                  : settled + " of " + active.length + " " + verb}
               </span>
             )}
             {!!active.length && !running.length && (

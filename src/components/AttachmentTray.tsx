@@ -45,9 +45,11 @@ export interface AttachmentTrayProps {
   disabled?: boolean;
   accept?: string[];
   maxSize?: number;
+  /** Plays a scripted sample upload for showcases. Leave it off in an app. */
   autoplay?: boolean;
   hint?: string;
   onChange?: (items: import("./attachment-dropzone.js").UploadItem[]) => void;
+  /** Dropzone only. Without it files are listed as "ready" and never reported as uploaded. */
   onUpload?: (file: File, progress: (fraction: number) => void, signal: AbortSignal) => Promise<void>;
   attachments?: AttachmentItem[];
   onRemove?: (id: string) => unknown;
