@@ -414,23 +414,16 @@ export function PlanInputContext(props: PlanInputContextProps) {
 }
 const css = `
 .mpic{
- --pi-1:rgba(0,96,226,.765);--pi-2:rgba(0,96,226,.5);--pi-3:rgba(0,96,226,.26);--pi-4:rgba(166,81,240,.8);
- --pi-card:#fff;--pi-ink:rgba(0,0,0,.88);--pi-text:rgba(0,0,0,.61);--pi-icon:rgba(0,0,0,.447);--pi-muted:var(--mui-muted);
- --pi-wash:rgba(0,0,0,.03);--pi-focus:rgba(0,96,226,.7);--pi-red:#f04438;--pi-alert:color-mix(in srgb,#f04438 8%,transparent);
- --pi-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 1px -1px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05);
- --pi-ease:cubic-bezier(.22,1,.36,1);
+ --pi-1:var(--mui-accent);--pi-2:rgba(0,96,226,.5);--pi-3:rgba(0,96,226,.26);--pi-4:rgba(166,81,240,.8);
+ --pi-card:var(--mui-panel);--pi-ink:var(--mui-text);--pi-text:var(--mui-muted);--pi-icon:var(--mui-icon);--pi-muted:var(--mui-faint);
+ --pi-wash:var(--mui-wash);--pi-focus:var(--mui-focus);--pi-red:var(--mui-red);--pi-alert:var(--mui-red-soft);
+ --pi-shadow:var(--mui-shadow-card);
+ --pi-ease:var(--mui-ease-out);
  container-type:inline-size;width:100%;max-width:360px;min-width:0;border-radius:10px;background:var(--pi-card);box-shadow:var(--pi-shadow);
- font:400 13px/20px Inter,InterVariable,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ font:var(--mui-weight-regular) 13px/20px var(--mui-font);
  color:var(--pi-ink);text-align:left;letter-spacing:normal;-webkit-font-smoothing:antialiased
 }
-:where(.dark,[data-theme=dark]) .mpic{
- --pi-1:#4fb0fe;--pi-2:rgba(77,141,255,.7);--pi-3:rgba(77,141,255,.46);--pi-4:#b98af0;
- --pi-card:#1c1c1e;--pi-ink:rgba(255,255,255,.9);--pi-text:rgba(255,255,255,.62);--pi-icon:rgba(255,255,255,.5);
- --pi-wash:rgba(255,255,255,.04);--pi-focus:rgba(77,141,255,.8);--pi-red:#ff8a7a;--pi-alert:color-mix(in srgb,#ff6b5f 14%,transparent);
- --pi-shadow:0 0 0 .5px rgba(255,255,255,.1),0 1px 2px rgba(0,0,0,.4)
-}
-[data-agent-tones=reference] .mpic,.mpic[data-agent-tones=reference]{--pi-muted:rgba(0,0,0,.45)}
-:where(.dark,[data-theme=dark]) :is([data-agent-tones=reference] .mpic,.mpic[data-agent-tones=reference]){--pi-muted:rgba(255,255,255,.46)}
+:where(.dark,[data-theme=dark]) .mpic{--pi-2:rgba(77,141,255,.7);--pi-3:rgba(77,141,255,.46);--pi-4:#b98af0;}
 :where(.mpic) button{border:0;padding:0;margin:0;background:none;color:inherit;text-align:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mpic button:focus-visible{outline:2px solid var(--pi-focus);outline-offset:2px}
 .mpic svg{display:block;flex:none}
@@ -464,11 +457,11 @@ const css = `
 .mpic-remove:hover{background:var(--pi-alert);color:var(--pi-red)}
 .mpic-history{padding:6px 16px}
 .mpic-history .mpic-list{margin:2px 0 4px;padding:0 8px}
-.mpic-history .mpic-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;gap:8px;font-weight:500;overflow-wrap:anywhere;border-radius:6px}
+.mpic-history .mpic-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;gap:8px;font-weight:var(--mui-weight-medium);overflow-wrap:anywhere;border-radius:6px}
 .mpic-toggle:hover{color:var(--pi-text)}
 .mpic-history .mpic-detail{margin:0;padding:2px 5px 10px 18px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pi-text);font-size:12px;line-height:18px;list-style-position:inside}
 .mpic-detail li+li{margin-top:6px}
-.mpic-detail b,.mpic-detail strong{color:var(--pi-ink);font-weight:500;margin-inline-end:6px}
+.mpic-detail b,.mpic-detail strong{color:var(--pi-ink);font-weight:var(--mui-weight-medium);margin-inline-end:6px}
 .mpic-detail .mpic-link{color:var(--mui-blue);overflow-wrap:anywhere;max-width:100%;border-radius:2px}
 .mpic-link:hover{text-decoration:underline}
 .mpic-attachment>*{display:block}

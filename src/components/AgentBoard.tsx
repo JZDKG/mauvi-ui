@@ -401,7 +401,7 @@ const css = `
   scrollbar-width:thin;
   scrollbar-color:var(--mui-border-strong) transparent;
 }
-[data-theme="dark"] .mui-ab{
+:is(.dark,[data-theme="dark"]) .mui-ab{
   --mui-ab-col-bg:var(--mui-surface);
   --mui-ab-card-bg:var(--mui-surface-2);
   --mui-ab-amber-border:color-mix(in srgb,var(--mui-amber) 42%,transparent);
@@ -436,7 +436,7 @@ const css = `
   text-overflow:ellipsis;
   white-space:nowrap;
   font-size:12.5px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-text);
 }
 .mui-ab-count{
@@ -453,7 +453,7 @@ const css = `
   border:1px solid var(--mui-border);
   font-family:var(--mui-mono);
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
   font-variant-numeric:tabular-nums;
 }
@@ -469,7 +469,7 @@ const css = `
   transition:border-color var(--mui-dur-fast) var(--mui-ease-out),background-color var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-ab-card:hover{border-color:var(--mui-border-strong)}
-.mui-ab-card:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-ab-card:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-ab-card:active:not(.dragging){cursor:grabbing;transform:scale(.97)}
 .mui-ab-card.dragging{opacity:.42;cursor:grabbing}
 .mui-ab-card.approval{
@@ -481,7 +481,7 @@ const css = `
   border-color:var(--mui-amber);
   border-left-color:var(--mui-amber);
 }
-.mui-ab-card-title{display:flex;align-items:flex-start;gap:6px;font-size:13px;font-weight:600;line-height:1.4}
+.mui-ab-card-title{display:flex;align-items:flex-start;gap:6px;font-size:13px;font-weight:var(--mui-weight-medium);line-height:1.4}
 .mui-ab-card-title-text{min-width:0;overflow-wrap:anywhere}
 .mui-ab-priority{width:7px;height:7px;margin-top:5px;border-radius:50%;background:var(--mui-red);flex:none}
 .mui-ab-agent-row{
@@ -524,7 +524,7 @@ const css = `
   opacity:1;
 }
 .mui-ab-move-btn:active:not(:disabled){transform:scale(.97)}
-.mui-ab-move-btn:focus-visible{outline:2px solid var(--mui-blue);outline-offset:1px;opacity:1}
+.mui-ab-move-btn:focus-visible{outline:2px solid var(--mui-focus);outline-offset:1px;opacity:1}
 .mui-ab-move-btn:disabled{opacity:.24;cursor:not-allowed}
 .mui-ab-meta{
   display:flex;

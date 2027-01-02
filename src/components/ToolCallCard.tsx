@@ -858,11 +858,11 @@ const css = `
 .mui-tcc-head{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 14px 0 16px;background:none;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:background var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-head:hover{background:var(--mui-surface)}
 .mui-tcc-head:active{background:var(--mui-surface-2)}
-.mui-tcc-head:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px;border-radius:var(--mui-radius)}
+.mui-tcc-head:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px;border-radius:var(--mui-radius)}
 .mui-tcc-head.is-static{cursor:default}
 .mui-tcc-head.is-static:hover,.mui-tcc-head.is-static:active{background:none}
 .mui-tcc-icon{flex:none;display:grid;place-items:center;color:var(--mui-icon)}
-.mui-tcc-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:13px;font-weight:600;white-space:nowrap}
+.mui-tcc-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mui-mono);font-size:13px;font-weight:var(--mui-weight-medium);white-space:nowrap}
 .mui-tcc-summary{flex:1 100 0%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mui-muted);font-size:13px}
 .mui-tcc-status{flex:none;display:grid;place-items:center}
 .mui-tcc-spin{animation:mui-rot .8s linear infinite}
@@ -877,45 +877,45 @@ const css = `
 .mui-tcc-detail{padding:2px 16px 16px;display:grid;gap:14px;min-width:0}
 .mui-tcc-block{min-width:0}
 .mui-tcc-labelrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.mui-tcc-label{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mui-muted)}
+.mui-tcc-label{font-size:10.5px;font-weight:var(--mui-weight-medium);letter-spacing:.07em;text-transform:uppercase;color:var(--mui-muted)}
 .mui-tcc-label.err{color:var(--mui-red)}
 .mui-tcc-copy{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-icon);cursor:pointer;transition:color var(--mui-dur-fast) var(--mui-ease-out),background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-copy:hover{color:var(--mui-text);background:var(--mui-surface)}
 .mui-tcc-copy:active{transform:scale(.97)}
-.mui-tcc-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-tcc-copy:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-tcc-copy.ok{color:var(--mui-green)}
 .mui-tcc-copy.fail{color:var(--mui-red)}
 .mui-tcc-codewrap{position:relative;min-width:0}
 .mui-tcc-codewrap.clamped{max-height:168px;overflow:hidden}
 .mui-tcc-fade{position:absolute;left:1px;right:1px;bottom:1px;height:44px;background:linear-gradient(transparent,var(--mui-surface));border-radius:0 0 11px 11px;pointer-events:none}
 .mui-tcc-json{margin:0;padding:14px 16px;background:var(--mui-surface);border:1px solid var(--mui-border);border-radius:12px;font-family:var(--mui-mono);font-size:12.5px;line-height:20px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--mui-text)}
-.mui-tcc-key{color:#404040} [data-theme="dark"] .mui-tcc-key{color:#d4d4d4}
-.mui-tcc-str{color:#036791} [data-theme="dark"] .mui-tcc-str{color:#38bdf8}
-.mui-tcc-num{color:#c2410c} [data-theme="dark"] .mui-tcc-num{color:#fb923c}
-.mui-tcc-kw{color:#7c3aed} [data-theme="dark"] .mui-tcc-kw{color:#a78bfa}
+.mui-tcc-key{color:#404040} :is(.dark,[data-theme="dark"]) .mui-tcc-key{color:#d4d4d4}
+.mui-tcc-str{color:#036791} :is(.dark,[data-theme="dark"]) .mui-tcc-str{color:#38bdf8}
+.mui-tcc-num{color:#c2410c} :is(.dark,[data-theme="dark"]) .mui-tcc-num{color:#fb923c}
+.mui-tcc-kw{color:#7c3aed} :is(.dark,[data-theme="dark"]) .mui-tcc-kw{color:#a78bfa}
 .mui-tcc-showall{justify-self:start;margin-top:6px;min-height:24px;padding:0 2px;border:0;background:none;color:var(--mui-blue);font:inherit;font-size:12.5px;cursor:pointer;border-radius:4px;transition:color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-showall:hover{text-decoration:underline}
 .mui-tcc-showall:active{transform:scale(.97)}
-.mui-tcc-showall:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-tcc-showall:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-tcc-error-message{padding:12px 14px;border-radius:12px;background:var(--mui-red-soft);border:1px solid var(--mui-border);color:var(--mui-red);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .mui-tcc-retry{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--mui-border);background:var(--mui-bg);box-shadow:var(--mui-shadow-sm);color:var(--mui-text);cursor:pointer;font:inherit;font-size:13px;transition:background var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcc-retry:hover{background:var(--mui-surface-2)}
 .mui-tcc-retry:active{transform:scale(.97)}
-.mui-tcc-retry:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-tcc-retry:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-tcg{font:13.5px/1.5 var(--mui-font);color:var(--mui-text)}
 .mui-tcg-head{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:4px 6px;background:none;border:0;border-radius:8px;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcg-head:hover{background:var(--mui-surface-2)}
 .mui-tcg-head:hover .mui-tcg-label:not(.shimmer){color:var(--mui-text)}
 .mui-tcg-head:active{background:var(--mui-bubble)}
-.mui-tcg-head:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-tcg-head:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-tcg-marks{position:relative;flex:none;width:26px;height:16px}
 .mui-tcg-marks i{position:absolute;top:2px;width:12px;height:12px;border-radius:3.5px;border:1px solid var(--mui-border-strong);background:var(--mui-bg)}
 .mui-tcg-marks i:nth-child(1){left:0;background:#dbeafe}
 .mui-tcg-marks i:nth-child(2){left:7px;background:#fef3c7}
 .mui-tcg-marks i:nth-child(3){left:14px;background:#dcfce7}
-[data-theme="dark"] .mui-tcg-marks i:nth-child(1){background:#1e3a5f}
-[data-theme="dark"] .mui-tcg-marks i:nth-child(2){background:#4a3510}
-[data-theme="dark"] .mui-tcg-marks i:nth-child(3){background:#14532d}
+:is(.dark,[data-theme="dark"]) .mui-tcg-marks i:nth-child(1){background:#1e3a5f}
+:is(.dark,[data-theme="dark"]) .mui-tcg-marks i:nth-child(2){background:#4a3510}
+:is(.dark,[data-theme="dark"]) .mui-tcg-marks i:nth-child(3){background:#14532d}
 .mui-tcg-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mui-muted);font-size:13px;transition:color var(--mui-dur-fast) var(--mui-ease-out)}
 .mui-tcg-label.shimmer{background:linear-gradient(90deg,var(--mui-muted) 35%,var(--mui-text) 50%,var(--mui-muted) 65%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:mui-shine 1.8s linear infinite}
 @keyframes mui-shine{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -934,7 +934,7 @@ const css = `
 @media (forced-colors: active){
   .mui-tcg-label.shimmer{animation:none;background:none;-webkit-background-clip:initial;background-clip:initial;color:CanvasText}
 }
-.mtc, .mtg { --mtc-card: #ffffff; --mtc-strong: #000000; --mtc-ink: rgba(0, 0, 0, 0.88); --mtc-text: rgba(0, 0, 0, 0.61); --mtc-muted: rgba(0, 0, 0, 0.45); --mtc-faint: rgba(0, 0, 0, 0.27); --mtc-icon: rgba(0, 0, 0, 0.447); --mtc-line: rgba(0, 0, 0, 0.06); --mtc-wash: rgba(0, 0, 0, 0.03); --mtc-wash-big: rgba(0, 0, 0, 0.015); --mtc-code: #fafafa; --mtc-accent: rgba(0, 96, 226, 0.765); --mtc-red: #f04438; --mtc-red-bg: color-mix(in srgb, #f04438 4%, transparent); --mtc-red-line: color-mix(in srgb, #f04438 14%, transparent); --mtc-key: rgba(0, 0, 0, 0.88); --mtc-str: color-mix(in srgb, #14b3f0 90%, transparent); --mtc-num: #b25e00; --mtc-lit: #a651f0; --mtc-shine: rgba(255, 255, 255, 0.82); --mtc-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05); --mtc-focus: rgba(0, 96, 226, 0.7); --mtc-ease: cubic-bezier(0.22, 1, 0.36, 1); --mtc-mono: ui-monospace, "SF Mono", Menlo, monospace; box-sizing: border-box; container-type: inline-size; min-width: 0; color: var(--mtc-ink); font-family: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 20px; font-weight: 400; -webkit-font-smoothing: antialiased; }
+.mtc, .mtg { --mtc-card:var(--mui-panel); --mtc-strong:var(--mui-strong); --mtc-ink:var(--mui-text); --mtc-text:var(--mui-muted); --mtc-muted:var(--mui-faint); --mtc-faint:var(--mui-placeholder); --mtc-icon:var(--mui-icon); --mtc-line:var(--mui-line); --mtc-wash:var(--mui-wash); --mtc-wash-big:var(--mui-wash-soft); --mtc-code:var(--mui-surface); --mtc-accent:var(--mui-blue); --mtc-red:var(--mui-red); --mtc-red-bg: color-mix(in srgb, #f04438 4%, transparent); --mtc-red-line: color-mix(in srgb, #f04438 14%, transparent); --mtc-key:var(--mui-text); --mtc-str:var(--mui-blue); --mtc-num:var(--mui-amber); --mtc-lit:var(--mui-purple); --mtc-shine: rgba(255, 255, 255, 0.82); --mtc-shadow:var(--mui-shadow-card); --mtc-focus:var(--mui-focus); --mtc-ease:var(--mui-ease-out); --mtc-mono:var(--mui-mono); box-sizing: border-box; container-type: inline-size; min-width: 0; color: var(--mtc-ink); font-family: var(--mui-font); font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-regular); -webkit-font-smoothing: antialiased; }
 .mtc *, .mtg * { box-sizing: border-box; }
 .mtc { position: relative; border-radius: 10px; background: var(--mtc-card); box-shadow: var(--mtc-shadow); }
 .mtc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -952,15 +952,15 @@ const css = `
 .mtc-icon { display: grid; place-items: center; flex: 0 0 auto; width: 16px; height: 16px; color: var(--mtc-icon); }
 .mtc-icon > svg { width: 16px; height: 16px; fill: none; stroke: currentcolor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .mtc-main { display: flex; align-items: baseline; gap: 8px; flex: 1 1 0%; min-width: 0; }
-.mtc-name { flex: 0 1 auto; max-width: 55%; overflow: hidden; color: var(--mtc-strong); font-family: var(--mtc-mono); font-size: 12px; font-weight: 500; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.mtc-name { flex: 0 1 auto; max-width: 55%; overflow: hidden; color: var(--mtc-strong); font-family: var(--mtc-mono); font-size: 12px; font-weight: var(--mui-weight-medium); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
 .mtc-summary { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--mtc-text); text-overflow: ellipsis; white-space: nowrap; }
 .mtc-status { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; color: var(--mtc-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; animation: mtc-in 360ms var(--mtc-ease) backwards; }
-.mtc[data-status="error"] .mtc-status { color: var(--mtc-red); font-weight: 500; }
+.mtc[data-status="error"] .mtc-status { color: var(--mtc-red); font-weight: var(--mui-weight-medium); }
 .mtc-status > svg { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .mtc-spinner circle { stroke: var(--mtc-line); stroke-width: 1.6; }
 .mtc-spinner path { stroke: var(--mtc-accent); stroke-width: 1.6; }
 .mtc-spinner { animation: 800ms linear 0s infinite normal none running mtc-spin; }
-.mtc-ok { animation: 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 0s 1 normal both running mtc-pop; }
+.mtc-ok { animation: 460ms var(--mui-ease-spring) 0s 1 normal both running mtc-pop; }
 .mtc-ok circle { fill: var(--mtc-accent); }
 .mtc-ok path { stroke: rgb(255, 255, 255); stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: mtc-draw 360ms var(--mtc-ease) 160ms forwards; }
 .mtc-err circle { fill: var(--mtc-red); }
@@ -973,7 +973,7 @@ const css = `
 .mtc-sections { display: grid; gap: 14px; padding: 12px 14px 14px; border-top: 0.5px solid var(--mtc-line); }
 .mtc-section { display: grid; gap: 6px; min-width: 0; }
 .mtc-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.mtc-label { color: var(--mtc-muted); font-size: 10px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
+.mtc-label { color: var(--mtc-muted); font-size: 10px; line-height: 16px; font-weight: var(--mui-weight-medium); letter-spacing: 0.5px; text-transform: uppercase; }
 .mtc-pending { margin: 0; color: var(--mtc-muted); font-size: 12px; line-height: 16px; }
 .mtc-copy { all: unset; position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(5px + 1px); background: var(--mtc-card); box-shadow: var(--mtc-shadow); color: var(--mtc-icon); cursor: pointer; transition: background-color 160ms, color 160ms; }
 .mtc-copy svg { position: absolute; width: 16px; height: 16px; fill: none; stroke: currentcolor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transition: opacity 200ms ease, transform 320ms var(--mtc-ease), filter 200ms ease; }
@@ -991,11 +991,11 @@ const css = `
 .mtc-t-str { color: var(--mtc-str); }
 .mtc-t-num { color: var(--mtc-num); }
 .mtc-t-lit { color: var(--mtc-lit); }
-.mtc-more { all: unset; justify-self: start; padding: 2px 4px; margin-left: -4px; border-radius: 6px; color: var(--mtc-text); font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer; transition: color 160ms; }
+.mtc-more { all: unset; justify-self: start; padding: 2px 4px; margin-left: -4px; border-radius: 6px; color: var(--mtc-text); font-size: 12px; line-height: 16px; font-weight: var(--mui-weight-medium); cursor: pointer; transition: color 160ms; }
 .mtc-error { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 8px 8px 12px; border-radius: calc(5px + 3px); background: var(--mtc-red-bg); box-shadow: inset 0 0 0 0.5px var(--mtc-red-line); }
 .mtc-error > .mtc-err { flex: 0 0 auto; align-self: flex-start; width: 16px; height: 16px; margin-top: 6px; }
 .mtc-error-text { flex: 1 1 0%; min-width: 0; max-height: 200px; margin: 0; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; color: var(--mtc-red); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
-.mtc-retry { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 28px; padding: 0 10px 0 6px; border-radius: calc(5px + 1px); background: var(--mtc-card); box-shadow: var(--mtc-shadow); color: var(--mtc-strong); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; transition: background-color 160ms; }
+.mtc-retry { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 28px; padding: 0 10px 0 6px; border-radius: calc(5px + 1px); background: var(--mtc-card); box-shadow: var(--mtc-shadow); color: var(--mtc-strong); font-size: 13px; line-height: 20px; font-weight: var(--mui-weight-medium); cursor: pointer; transition: background-color 160ms; }
 .mtc-retry svg { width: 16px; height: 16px; fill: none; stroke: var(--mtc-icon); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .mtc-retry:active svg { transform: rotate(-60deg); transition: transform 200ms var(--mtc-ease); }
 .mtg { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -1005,7 +1005,7 @@ const css = `
 .mtg-stack .mtc-icon + .mtc-icon { margin-left: -4px; }
 .mtg-stack .mtc-icon > svg { width: 12px; height: 12px; stroke-width: 1.5; }
 .mtg-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; animation: mtc-in 360ms var(--mtc-ease) backwards; }
-.mtg-label { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: inherit; font-weight: 500; }
+.mtg-label { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: inherit; font-weight: var(--mui-weight-medium); }
 .mtg-label.mtc-shine { color: var(--mtc-muted); }
 .mtg-failed { flex: 0 0 auto; color: var(--mtc-red); }
 .mtg-time { flex: 0 0 auto; color: var(--mtc-faint); font-variant-numeric: tabular-nums; }
@@ -1041,12 +1041,7 @@ const css = `
   .mtc-shine::after { display: none; }
   .mtc-ok path { stroke-dashoffset: 0; }
 }
-[data-theme="dark"] .mtc, [data-theme="dark"] .mtg { --mtc-card: #1c1c1e; --mtc-strong: #ffffff; --mtc-ink: rgba(255, 255, 255, 0.9); --mtc-text: rgba(255, 255, 255, 0.62); --mtc-muted: rgba(255, 255, 255, 0.46); --mtc-faint: rgba(255, 255, 255, 0.3); --mtc-icon: rgba(255, 255, 255, 0.5); --mtc-line: rgba(255, 255, 255, 0.08); --mtc-wash: rgba(255, 255, 255, 0.04); --mtc-wash-big: rgba(255, 255, 255, 0.025); --mtc-code: #212123; --mtc-accent: #4fb0fe; --mtc-red: #ff8a7a; --mtc-red-bg: color-mix(in srgb, #ff6b5f 7%, transparent); --mtc-red-line: color-mix(in srgb, #ff6b5f 18%, transparent); --mtc-key: rgba(255, 255, 255, 0.9); --mtc-str: #5cc6ee; --mtc-num: #f2a15c; --mtc-lit: #cfaff5; --mtc-shine: #ffffff; --mtc-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4); --mtc-focus: rgba(77, 141, 255, 0.8); }
-.mtc:not([data-agent-tones=reference] *),.mtg:not([data-agent-tones=reference] *){
- --mtc-ink:var(--mui-text);--mtc-text:var(--mui-muted);--mtc-muted:var(--mui-faint);--mtc-faint:var(--mui-faint);
- --mtc-red:var(--mui-red);--mtc-accent:var(--mui-blue);--mtc-card:var(--mui-bg);--mtc-code:var(--mui-surface);
- --mtc-str:var(--mui-blue);--mtc-lit:var(--mui-purple);--mtc-num:var(--mui-amber);--mtc-icon:var(--mui-icon)
-}
+:is(.dark,[data-theme="dark"]) .mtc, [data-theme="dark"] .mtg { --mtc-red-bg: color-mix(in srgb, #ff6b5f 7%, transparent); --mtc-red-line: color-mix(in srgb, #ff6b5f 18%, transparent); --mtc-shine: #ffffff; }
 .mtc-head:not(button){cursor:default}
 .mtc-sections .mtc-retry{justify-self:start;max-width:100%;overflow-wrap:anywhere}
 @container (max-width:360px){
@@ -1063,7 +1058,7 @@ const css = `
   .mtg-title:has(.mtg-failed) .mtg-label{flex-basis:100%}
 }
 .mtc-retry:disabled,.mui-tcc-retry:disabled{cursor:progress;opacity:.55}
-.mtc:is([data-status=approval],[data-status=answer]) .mtc-status,.mtg-wait{color:var(--mui-amber);font-weight:500}
+.mtc:is([data-status=approval],[data-status=answer]) .mtc-status,.mtg-wait{color:var(--mui-amber);font-weight:var(--mui-weight-medium)}
 .mtg-title[data-waiting],.mui-tcg-head[data-waiting]{flex-wrap:wrap;row-gap:2px}
 .mtg-title[data-waiting] .mtg-label{flex-basis:100%}
 .mtg-wait,.mui-tcg-head .mtg-failed{font-size:12px;white-space:nowrap}

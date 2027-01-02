@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useId, type ReactNode } from "react";
-import { ComponentStyles, useHydratedReducedMotion } from "./shared";
+import { ComponentStyles, cssEase, useHydratedReducedMotion } from "./shared";
 import { permissionModes, usePermissionHost, type PermissionHost } from "./permission-host.js";
 /** 0 全自动 / 1 帮我批准 / 2 每步确认 */
 export type AutonomyLevel = 0 | 1 | 2;
@@ -292,7 +292,7 @@ function useRowMotion(order: string) {
     const before = previous.current;
     previous.current = { height, tops };
     if (!before || reduced || !el.animate) return;
-    const options = { duration: 420, easing: "cubic-bezier(.4,0,.2,1)" };
+    const options = { duration: 420, easing: cssEase("inOut") };
     const running: Animation[] = [];
     if (before.height !== height)
       running.push(el.animate([{ height: before.height + "px" }, { height: height + "px" }], options));
@@ -544,28 +544,24 @@ export function AutonomyDial(p: AutonomyDialProps) {
 }
 
 const css = `
-.mad { --mad-card: #ffffff;
- --mad-strong: #000000;
- --mad-ink: rgba(0, 0, 0, 0.88);
- --mad-text: rgba(0, 0, 0, 0.61);
- --mad-muted: rgba(0, 0, 0, 0.45);
- --mad-faint: rgba(0, 0, 0, 0.27);
- --mad-icon: rgba(0, 0, 0, 0.447);
- --mad-line: rgba(0, 0, 0, 0.06);
- --mad-wash: rgba(0, 0, 0, 0.03);
- --mad-fill: rgba(0, 0, 0, 0.06);
- --mad-accent: rgba(0, 96, 226, 0.765);
- --mad-brand-bg: #008ff519;
- --mad-brand-fg: #006dcbf2;
- --mad-warn-bg: #ff9c0029;
- --mad-warn-fg: #b25e00;
- --mad-danger-bg: #f52b0018;
- --mad-danger-fg: #d72400da;
- --mad-amber: #b25e00;
- --mad-red: #d72400da;
- --mad-focus: rgba(0, 96, 226, 0.7);
- --mad-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
- --mad-ease: cubic-bezier(0.32, 0.72, 0.24, 1); position: relative; box-sizing: border-box; width: 100%; max-width: 400px; container-type: inline-size; font-family: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; line-height: 20px; color: var(--mad-text); text-align: left; -webkit-font-smoothing: antialiased; }
+.mad { --mad-card:var(--mui-panel);
+ --mad-strong:var(--mui-strong);
+ --mad-ink:var(--mui-text);
+ --mad-text:var(--mui-muted);
+ --mad-muted:var(--mui-faint);
+ --mad-faint:var(--mui-placeholder);
+ --mad-icon:var(--mui-icon);
+ --mad-line:var(--mui-line);
+ --mad-wash:var(--mui-wash);
+ --mad-fill:var(--mui-fill);
+ --mad-accent:var(--mui-blue);
+ --mad-warn-bg:var(--mui-amber-soft);
+ --mad-warn-fg:var(--mui-amber);
+ --mad-danger-bg:var(--mui-red-soft);
+ --mad-danger-fg:var(--mui-red);
+ --mad-focus:var(--mui-focus);
+ --mad-shadow:var(--mui-shadow-card);
+ --mad-ease:var(--mui-ease-glide); position: relative; box-sizing: border-box; width: 100%; max-width: 400px; container-type: inline-size; font-family: var(--mui-font); font-size: 13px; font-weight: var(--mui-weight-regular); line-height: 20px; color: var(--mad-text); text-align: left; -webkit-font-smoothing: antialiased; }
 .mad *, .mad ::before, .mad ::after { box-sizing: border-box; }
 :where(.mad) button { margin: 0px; padding: 0px; border: 0px; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mad button:focus-visible { outline: 2px solid var(--mad-focus); outline-offset: 2px; }
@@ -577,16 +573,16 @@ const css = `
 .mad-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 0px; }
 .mad-spark { display: grid; flex: 0 0 auto; place-items: center; width: 16px; color: var(--mad-accent); }
 .mad-heading { display: grid; min-width: 0px; }
-.mad-title { overflow: hidden; font-weight: 500; color: var(--mad-strong); white-space: nowrap; text-overflow: ellipsis; }
+.mad-title { overflow: hidden; font-weight: var(--mui-weight-medium); color: var(--mad-strong); white-space: nowrap; text-overflow: ellipsis; }
 .mad-sub { overflow: hidden; font-size: 12px; line-height: 16px; color: var(--mad-muted); white-space: nowrap; text-overflow: ellipsis; }
 .mad-levels { padding: 16px 16px 18px; }
 .mad-segmented { position: relative; display: flex; gap: 8px; }
-.mad-level { position: relative; flex: 1 1 0%; padding: 3px 8px; border-radius: calc(5px + 1px); background: var(--mad-fill); font-size: 12px; font-weight: 500; line-height: 18px; color: var(--mad-text); white-space: nowrap; transition: color 180ms, background-color 180ms, box-shadow 180ms; text-align: center !important; }
+.mad-level { position: relative; flex: 1 1 0%; padding: 3px 8px; border-radius: calc(5px + 1px); background: var(--mad-fill); font-size: 12px; font-weight: var(--mui-weight-medium); line-height: 18px; color: var(--mad-text); white-space: nowrap; transition: color 180ms, background-color 180ms, box-shadow 180ms; text-align: center !important; }
 .mad-level[aria-checked="true"] { background: var(--mad-card); box-shadow: var(--mad-shadow); color: var(--mad-strong); }
 .mad-level[aria-checked="false"]:hover { background: rgba(0, 0, 0, 0.08); color: var(--mad-ink); }
 .mad-groups { display: grid; gap: 14px; padding: 14px 10px 12px; border-top: 0.5px solid var(--mad-line); }
-.mad-group-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mad-muted); margin: 0px 6px 4px !important; }
-.mad-count { display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0px 4px; overflow: hidden; border-radius: calc(5px - 1px); background: var(--mad-card); box-shadow: var(--mad-shadow); font-size: 10px; font-weight: 500; line-height: 16px; color: var(--mad-text); font-variant-numeric: tabular-nums; }
+.mad-group-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: var(--mui-weight-regular); line-height: 16px; color: var(--mad-muted); margin: 0px 6px 4px !important; }
+.mad-count { display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0px 4px; overflow: hidden; border-radius: calc(5px - 1px); background: var(--mad-card); box-shadow: var(--mad-shadow); font-size: 10px; font-weight: var(--mui-weight-medium); line-height: 16px; color: var(--mad-text); font-variant-numeric: tabular-nums; }
 .mad-roll { display: block; }
 .mad-roll[data-dir="up"] { animation: mad-roll-up 360ms var(--mad-ease) both; }
 .mad-roll[data-dir="down"] { animation: mad-roll-down 360ms var(--mad-ease) both; }
@@ -601,7 +597,7 @@ const css = `
 .mad-label { overflow: hidden; color: var(--mad-ink); white-space: nowrap; text-overflow: ellipsis; }
 .mad-detail { overflow: hidden; font-size: 12px; line-height: 16px; color: var(--mad-muted); white-space: nowrap; text-overflow: ellipsis; }
 .mad-line { display: flex; align-items: center; gap: 8px; min-width: 0px; }
-.mad-risk { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; height: 18px; padding: 0px 6px 0px 4px; border-radius: calc(5px - 1px); background: var(--mad-warn-bg); font-size: 11px; font-weight: 500; line-height: 16px; color: var(--mad-warn-fg); }
+.mad-risk { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; height: 18px; padding: 0px 6px 0px 4px; border-radius: calc(5px - 1px); background: var(--mad-warn-bg); font-size: 11px; font-weight: var(--mui-weight-medium); line-height: 16px; color: var(--mad-warn-fg); }
 .mad-risk > svg { width: 12px; height: 12px; }
 .mad-risk[data-risk="destructive"] { background: var(--mad-danger-bg); color: var(--mad-danger-fg); }
 .mad-pin { display: grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; border-radius: calc(5px + 1px); color: var(--mad-faint); opacity: 0; transition: opacity 160ms, color 160ms, background-color 160ms; }
@@ -632,32 +628,9 @@ const css = `
   .mad *, .mad ::before, .mad ::after { animation: auto ease 0s 1 normal none running none !important; transition: none !important; }
 }
 :where(.dark, [data-theme="dark"]) .mad-level[aria-checked="false"]:hover { background: rgba(255, 255, 255, 0.11); }
-:where(.dark, [data-theme="dark"]) .mad { --mad-card: #1c1c1f;
- --mad-strong: #ffffff;
- --mad-ink: rgba(255, 255, 255, 0.9);
- --mad-text: rgba(255, 255, 255, 0.62);
- --mad-muted: rgba(255, 255, 255, 0.45);
- --mad-faint: rgba(255, 255, 255, 0.28);
- --mad-icon: rgba(255, 255, 255, 0.5);
- --mad-line: rgba(255, 255, 255, 0.08);
- --mad-wash: rgba(255, 255, 255, 0.04);
- --mad-fill: rgba(255, 255, 255, 0.08);
- --mad-accent: #4fb0fe;
- --mad-brand-bg: #0077ff3a;
- --mad-brand-fg: #70b8ff;
- --mad-warn-bg: #fb6a0025;
- --mad-warn-fg: #ffb35c;
- --mad-danger-bg: #ff35232b;
- --mad-danger-fg: #ff8a7a;
- --mad-amber: #ffb35c;
- --mad-red: #ff8a7a;
- --mad-focus: rgba(77, 141, 255, 0.8);
- --mad-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4); }
 
 .mad-feedback{padding:0 16px 12px;font-size:12px;overflow-wrap:anywhere}
 .mad-feedback button{color:var(--mad-accent);margin-left:8px}
 .mad [aria-disabled=true]{cursor:not-allowed}
 .mad-level[aria-disabled=true]:not([aria-checked=true]){opacity:.55}
-.mad:not([data-agent-tones=reference] *){--mad-muted:#686868;--mad-warn-fg:#914800;--mad-danger-fg:#bd260b}
-:where(.dark,[data-theme=dark]) .mad:not([data-agent-tones=reference] *){--mad-muted:#aaa;--mad-warn-fg:#ffb35c;--mad-danger-fg:#ff8a7a}
 `;

@@ -404,22 +404,22 @@ const Chevron = () => (
 const css = /* css */ `
 /* Colors and motion as variables – override them on .mwp-node (see Theming in the docs) */
 .mwp-node {
-  --mwp-node-ink: var(--aui-ink, rgba(0, 0, 0, 0.88));
-  --mwp-node-icon: var(--aui-muted, rgba(0, 0, 0, 0.447));
-  --mwp-node-meta: var(--aui-muted, rgba(0, 0, 0, 0.45));
-  --mwp-node-faint: var(--aui-placeholder, rgba(0, 0, 0, 0.27));
-  --mwp-node-wash: rgba(0, 0, 0, 0.03);
-  --mwp-node-fill: rgba(0, 0, 0, 0.06);
-  --mwp-node-guide: rgba(0, 0, 0, 0.07);
+  --mwp-node-ink:var(--mui-text);
+  --mwp-node-icon:var(--mui-icon);
+  --mwp-node-meta:var(--mui-faint);
+  --mwp-node-faint:var(--mui-placeholder);
+  --mwp-node-wash:var(--mui-wash);
+  --mwp-node-fill:var(--mui-fill);
+  --mwp-node-guide:var(--mui-line);
   --mwp-node-guide-on: rgba(0, 0, 0, 0.2);
-  --mwp-node-focus: var(--aui-focus, rgba(0, 96, 226, 0.7));
-  --mwp-node-ease: var(--aui-ease, cubic-bezier(0.25, 0.9, 0.3, 1));
+  --mwp-node-focus:var(--mui-focus);
+  --mwp-node-ease:var(--mui-ease-out);
   /* Sizes: 28px rows, 16px per level */
   --mwp-node-h: 28px;
   --mwp-node-pad: 6px;
   --mwp-node-indent: 16px;
   --mwp-node-chev: 16px;
-  --mwp-node-r: var(--aui-radius, 6px);
+  --mwp-node-r: 6px;
 
   display: block;
   box-sizing: border-box;
@@ -427,9 +427,9 @@ const css = /* css */ `
   margin: 0;
   padding: 0;
   list-style: none;
-  font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--mui-font);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--mui-weight-regular);
   line-height: 20px;
   color: var(--mwp-node-ink);
   -webkit-font-smoothing: antialiased;
@@ -541,14 +541,6 @@ const css = /* css */ `
 
 /* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
 :where(.dark, [data-theme="dark"]) .mwp-node {
-  --mwp-node-ink: var(--aui-ink, rgba(255, 255, 255, 0.9));
-  --mwp-node-icon: var(--aui-muted, rgba(255, 255, 255, 0.46));
-  --mwp-node-meta: var(--aui-muted, rgba(255, 255, 255, 0.45));
-  --mwp-node-faint: var(--aui-placeholder, rgba(255, 255, 255, 0.28));
-  --mwp-node-wash: rgba(255, 255, 255, 0.04);
-  --mwp-node-fill: rgba(255, 255, 255, 0.08);
-  --mwp-node-guide: rgba(255, 255, 255, 0.08);
   --mwp-node-guide-on: rgba(255, 255, 255, 0.24);
-  --mwp-node-focus: var(--aui-focus, rgba(77, 141, 255, 0.8));
 }
 `;

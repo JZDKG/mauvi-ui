@@ -321,6 +321,8 @@ test("new demos preserve station sizes and readable labels at 320px", async ({ p
 
 test("all demos load and pass automated WCAG checks in both themes", async ({ page }) => {
   test.setTimeout(180_000);
+  // Contrast applies to resting colors, not to text halfway through a fade.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?lang=en#docs");
@@ -354,6 +356,8 @@ test("all demos load and pass automated WCAG checks in both themes", async ({ pa
   for (const mode of ["light", "dark"]) {
     if (mode === "dark") await page.locator(".top-actions button.ghost-btn").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+    await expect.poll(() => page.evaluate(() => document.getAnimations()
+      .filter((animation) => animation instanceof CSSTransition && animation.playState === "running").length)).toBe(0);
     const violations = await page.evaluate(async () => {
       const { axe } = window as unknown as { axe: typeof import("axe-core") };
       const results = await axe.run(document, {

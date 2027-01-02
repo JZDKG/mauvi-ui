@@ -12,7 +12,8 @@ Machine-readable index: https://jzdkg.github.io/mauvi-ui/llms.txt
 
 ## Install a component
 
-Not on npm yet. Prefer the shadcn registry — it writes the component plus
+The whole library is on npm (`npm install mauvi-ui`). To add a single component,
+prefer the shadcn registry — it writes the component plus
 its shared files into `components/mauvi-ui/` and installs `motion` when needed:
 
 ```bash
@@ -67,8 +68,10 @@ Keep local imports alongside the component, including `shared.ts`, `icons.tsx`,
   and say so in a `// @dependency motion` header comment. The registry installs
   it automatically; manual copies need `npm install motion`. Pure-CSS components
   need nothing beyond React.
-- **Dark mode**: add `data-theme="dark"` on any ancestor; components read CSS
-  variables, do not hard-code colors around them.
+- **Dark mode**: add `data-theme="dark"` or a `dark` class on any ancestor.
+- **Styling**: components read the `--mui-*` variables in `shared.ts` (text
+  levels, surfaces, tones, weights, easings). Override those on an ancestor and
+  reuse them around the components instead of hard-coding colors or weights.
 - **Reduced motion** is handled inside components; don't wrap them in extra
   entrance animations.
 - **Controlled state**: components are controlled/presentational — wire

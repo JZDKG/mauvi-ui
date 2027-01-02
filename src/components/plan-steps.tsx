@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ComponentStyles, useHydratedReducedMotion } from "./shared";
+import { cssEase, ComponentStyles, useHydratedReducedMotion } from "./shared";
 import { draftCss } from "./plan-draft-style.js";
 export interface DraftStep {
   id: string;
@@ -145,7 +145,7 @@ export function StepCard({
               { offset: 0, transform: "translateY(" + delta + "px)" },
               { offset: 1, transform: "none" },
             ],
-            { duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" },
+            { duration: 420, easing: cssEase("out"), fill: "backwards" },
           );
       });
     }

@@ -354,7 +354,7 @@ export function SandboxCard({
 const css = `
 .mui-sb,.mui-sb *{box-sizing:border-box}
 .mui-sb{
-  --mui-sb-amber-text:#b45309;
+  
   position:relative;
   border:1px solid var(--mui-border);
   border-radius:16px;
@@ -364,7 +364,6 @@ const css = `
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-sb{--mui-sb-amber-text:var(--mui-amber)}
 .mui-sb-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .mui-sb-feedback{display:block;padding:8px 15px;color:var(--mui-text)}
@@ -399,7 +398,7 @@ const css = `
   color:var(--mui-muted);
 }
 .mui-sb-name{
-  font:600 13.5px/1.3 var(--mui-mono);
+  font:var(--mui-weight-medium) 13.5px/1.3 var(--mui-mono);
   color:var(--mui-text);
 }
 .mui-sb-image{
@@ -419,7 +418,7 @@ const css = `
   padding:0 8px;
   border-radius:99px;
   font-size:11px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
 }
 .mui-sb-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
 .mui-sb-status.running{background:var(--mui-green-soft);color:var(--mui-green-text)}
@@ -444,7 +443,7 @@ const css = `
 }
 .mui-sb-uptime{
   margin-right:2px;
-  font:550 12px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-mono);
   font-variant-numeric:tabular-nums;
   color:var(--mui-muted);
 }
@@ -458,7 +457,7 @@ const css = `
   border-radius:8px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:550 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out);
 }
@@ -479,7 +478,7 @@ const css = `
 
 .mui-sb-micro{
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
   color:var(--mui-muted);
@@ -505,7 +504,7 @@ const css = `
   gap:6px;
 }
 .mui-sb-meter-val{
-  font:600 11.5px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-mono);
   font-variant-numeric:tabular-nums;
   color:var(--mui-text);
 }
@@ -563,7 +562,7 @@ const css = `
   align-items:center;
   gap:4px;
   flex:none;
-  font:600 11px/1.35 var(--mui-mono);
+  font:var(--mui-weight-medium) 11px/1.35 var(--mui-mono);
   font-variant-numeric:tabular-nums;
 }
 .mui-sb-add{
@@ -596,7 +595,7 @@ const css = `
   background:#1b1b1d;
   color:#a3a3a3;
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   letter-spacing:.05em;
   text-transform:uppercase;
 }
@@ -610,13 +609,13 @@ const css = `
   scrollbar-color:#3f3f46 transparent;
 }
 .mui-sb-line{white-space:pre-wrap;overflow-wrap:anywhere}
-.mui-sb-line.cmd{color:#f4f4f5;font-weight:600}
+.mui-sb-line.cmd{color:#f4f4f5;font-weight:var(--mui-weight-medium)}
 .mui-sb-line.pass{color:#4ade80}
 .mui-sb-line.sys{color:#fbbf24}
 
 .mui-sb-btn:focus-visible,
 .mui-sb-term:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 .mui-sb-term:focus-visible{outline-offset:-2px}

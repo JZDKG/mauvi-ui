@@ -495,7 +495,7 @@ export function BriefingDigest({
 const css = `
 .mui-bd,.mui-bd *{box-sizing:border-box}
 .mui-bd{
-  --mui-bd-amber-text:var(--mui-amber);
+  
   position:relative;
   width:100%;
   container:mui-bd / inline-size;
@@ -507,7 +507,6 @@ const css = `
   font:13.5px/1.5 var(--mui-font);
   color:var(--mui-text);
 }
-[data-theme="dark"] .mui-bd{--mui-bd-amber-text:var(--mui-amber)}
 .mui-bd-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .mui-bd-head{
@@ -528,7 +527,7 @@ const css = `
 }
 .mui-bd-title{
   margin:0;
-  font:650 14px/1.3 var(--mui-font);
+  font:var(--mui-weight-strong) 14px/1.3 var(--mui-font);
   color:var(--mui-text);
   white-space:nowrap;
 }
@@ -545,7 +544,7 @@ const css = `
   height:22px;
   padding:0 8.5px;
   border-radius:999px;
-  font:600 11.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-font);
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
@@ -555,7 +554,7 @@ const css = `
 }
 .mui-bd-count.approval{
   background:var(--mui-amber-soft);
-  color:var(--mui-bd-amber-text);
+  color:var(--mui-amber);
 }
 .mui-bd-dot{
   width:5.5px;
@@ -574,7 +573,7 @@ const css = `
   border-radius:999px;
   background:var(--mui-surface);
   color:var(--mui-muted);
-  font:550 11.5px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-font);
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
@@ -595,14 +594,14 @@ const css = `
 }
 .mui-bd-quota-label{
   color:var(--mui-muted);
-  font-weight:520;
+  font-weight:var(--mui-weight-medium);
 }
 .mui-bd-quota-val{
-  font:600 11.5px/1 var(--mui-mono);
+  font:var(--mui-weight-medium) 11.5px/1 var(--mui-mono);
   font-variant-numeric:tabular-nums;
   color:var(--mui-muted);
 }
-.mui-bd-quota-val.warn{color:var(--mui-bd-amber-text)}
+.mui-bd-quota-val.warn{color:var(--mui-amber)}
 .mui-bd-quota-val.high{color:var(--mui-red)}
 
 .mui-bd-meter{
@@ -680,7 +679,7 @@ const css = `
 }
 .mui-bd-row.interactive:focus-visible,
 .mui-bd-btn:focus-visible{
-  outline:2px solid var(--mui-blue);
+  outline:2px solid var(--mui-focus);
   outline-offset:2px;
 }
 .mui-bd-row.interactive:focus-visible{outline-offset:-2px}
@@ -700,7 +699,7 @@ const css = `
   flex:none;
 }
 .mui-bd-kind-icon.decision{background:var(--mui-purple-soft);color:var(--mui-purple)}
-.mui-bd-kind-icon.approval{background:var(--mui-amber-soft);color:var(--mui-bd-amber-text)}
+.mui-bd-kind-icon.approval{background:var(--mui-amber-soft);color:var(--mui-amber)}
 .mui-bd-kind-icon.info{background:var(--mui-blue-soft);color:var(--mui-blue)}
 
 .mui-bd-p1{
@@ -715,7 +714,7 @@ const css = `
   border-radius:5px;
   background:var(--mui-red-soft);
   color:var(--mui-red);
-  font:700 12px/1 var(--mui-mono);
+  font:var(--mui-weight-strong) 12px/1 var(--mui-mono);
   letter-spacing:.02em;
   white-space:nowrap;
 }
@@ -723,7 +722,7 @@ const css = `
   grid-column:3;
   grid-row:1;
   min-width:0;
-  font-weight:560;
+  font-weight:var(--mui-weight-medium);
   font-size:13.5px;
   line-height:1.4;
   color:var(--mui-text);
@@ -742,10 +741,10 @@ const css = `
   line-height:1.35;
   color:var(--mui-muted);
 }
-.mui-bd-kind-text{font-weight:520}
+.mui-bd-kind-text{font-weight:var(--mui-weight-medium)}
 .mui-bd-sep{color:var(--mui-faint)}
 .mui-bd-rev.rev{color:var(--mui-green-text)}
-.mui-bd-rev.irrev{color:var(--mui-bd-amber-text)}
+.mui-bd-rev.irrev{color:var(--mui-amber)}
 
 .mui-bd-item-tail{
   grid-column:4;
@@ -786,7 +785,7 @@ const css = `
   gap:6px;
   padding:0 0 8px;
   color:var(--mui-muted);
-  font:600 11.5px/1.2 var(--mui-font);
+  font:var(--mui-weight-medium) 11.5px/1.2 var(--mui-font);
 }
 .mui-bd-prop-list{
   position:relative;
@@ -830,7 +829,7 @@ const css = `
   border-radius:7px;
   background:var(--mui-bg);
   color:var(--mui-text);
-  font:550 12px/1 var(--mui-font);
+  font:var(--mui-weight-medium) 12px/1 var(--mui-font);
   cursor:pointer;
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),border-color var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-fast) var(--mui-ease-out),opacity var(--mui-dur-fast) var(--mui-ease-out);
 }

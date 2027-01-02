@@ -461,18 +461,18 @@ const css = `
 }
 .mui-dv-toggle:hover{background:var(--mui-surface-2)}
 .mui-dv-toggle:active{transform:scale(.97)}
-.mui-dv-toggle:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-dv-toggle:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-dv-chevron{color:var(--mui-muted);flex:none;transition:transform var(--mui-dur-base) var(--mui-ease-out)}
 .mui-dv-chevron.closed{transform:rotate(-90deg)}
 .mui-dv-file-icon{color:var(--mui-icon);flex:none}
-.mui-dv-path{font-family:var(--mui-mono);font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-dv-path{font-family:var(--mui-mono);font-size:12.5px;font-weight:var(--mui-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-dv-counts{
   margin-left:auto;
   display:inline-flex;
   gap:8px;
   font-family:var(--mui-mono);
   font-size:12px;
-  font-weight:600;
+  font-weight:var(--mui-weight-medium);
   font-variant-numeric:tabular-nums;
   flex:none;
 }
@@ -495,7 +495,7 @@ const css = `
 }
 .mui-dv-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-dv-copy:active{transform:scale(.97)}
-.mui-dv-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-dv-copy:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-dv-copy.done{color:var(--mui-green-text);background:var(--mui-green-soft)}
 .mui-dv-copy.fail{color:var(--mui-red);background:var(--mui-red-soft)}
 .mui-dv-copy-icon{display:inline-flex}
@@ -505,7 +505,7 @@ const css = `
   scrollbar-width:thin;
   scrollbar-color:var(--mui-border-strong) transparent;
 }
-.mui-dv-scroll:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-dv-scroll:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-dv-scroll::-webkit-scrollbar{height:6px}
 .mui-dv-scroll::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
 .mui-dv-inner{min-width:100%;width:max-content}
@@ -540,8 +540,8 @@ const css = `
   color:var(--mui-faint);
   line-height:21px;
 }
-.mui-dv-row.add .mui-dv-sign{color:var(--mui-green-text);font-weight:600}
-.mui-dv-row.del .mui-dv-sign{color:var(--mui-red);font-weight:600}
+.mui-dv-row.add .mui-dv-sign{color:var(--mui-green-text);font-weight:var(--mui-weight-medium)}
+.mui-dv-row.del .mui-dv-sign{color:var(--mui-red);font-weight:var(--mui-weight-medium)}
 .mui-dv-code{
   font-family:var(--mui-mono);
   font-size:12.5px;
@@ -572,7 +572,7 @@ const css = `
   transition:background-color var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast) var(--mui-ease-out);
 }
 .mui-dv-fold:hover{background:var(--mui-blue-soft);color:var(--mui-blue)}
-.mui-dv-fold:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-dv-fold:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-dv-fold-gutter{
   display:flex;
   align-items:center;

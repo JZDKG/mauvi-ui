@@ -227,7 +227,7 @@ const css = `
   color:var(--mui-text);
   animation:mui-cb-in var(--mui-dur-base) var(--mui-ease-out) both;
 }
-[data-theme="dark"] .mui-cb{
+:is(.dark,[data-theme="dark"]) .mui-cb{
   --mui-cb-kw:#a78bfa;
   --mui-cb-str:#2dd4bf;
   --mui-cb-fn:#60a5fa;
@@ -265,7 +265,7 @@ const css = `
 .mui-cb-lang{
   flex:none;
   font-size:10.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   color:var(--mui-muted);
   text-transform:uppercase;
   letter-spacing:.06em;
@@ -291,7 +291,7 @@ const css = `
   background:var(--mui-surface);
   color:var(--mui-muted);
   font-size:11.5px;
-  font-weight:500;
+  font-weight:var(--mui-weight-medium);
   line-height:1.4;
   white-space:nowrap;
   transition:opacity var(--mui-dur-fast) var(--mui-ease-out),transform var(--mui-dur-base) var(--mui-ease-out);
@@ -325,7 +325,7 @@ const css = `
 }
 .mui-cb-copy:hover{background:var(--mui-surface-2);color:var(--mui-text)}
 .mui-cb-copy:active{transform:scale(.97)}
-.mui-cb-copy:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-cb-copy:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-cb-copy.ok{color:var(--mui-green)}
 .mui-cb-copy.fail{color:var(--mui-red)}
 .mui-cb-icon{
@@ -356,7 +356,7 @@ const css = `
 .mui-cb-code::-webkit-scrollbar{height:6px}
 .mui-cb-code::-webkit-scrollbar-track{background:transparent}
 .mui-cb-code::-webkit-scrollbar-thumb{background:var(--mui-border-strong);border-radius:99px}
-.mui-cb-code:focus-visible{outline:2px solid var(--mui-blue);outline-offset:-2px}
+.mui-cb-code:focus-visible{outline:2px solid var(--mui-focus);outline-offset:-2px}
 .mui-cb-code>code{display:block;min-width:100%;width:max-content;font:inherit}
 .mui-cb-code.wrap>code{width:auto}
 .mui-cb-code.wrap .mui-cb-line{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -322,16 +322,16 @@ const css = `
 .mui-at-dot.status-waiting{background:var(--mui-amber)}
 @keyframes mui-at-breath{0%,100%{box-shadow:0 0 0 0 var(--mui-blue-soft);opacity:1}50%{box-shadow:0 0 0 5px var(--mui-blue-soft);opacity:.75}}
 .mui-at-main{display:flex;align-items:baseline;gap:9px;flex:1;min-width:0;overflow:hidden}
-.mui-at-name{flex:0 1 auto;min-width:0;max-width:100%;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mui-at-name{flex:0 1 auto;min-width:0;max-width:100%;font-weight:var(--mui-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mui-at-action{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mui-muted);font-size:12.5px}
 .mui-at-meta{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
 .mui-at-meta-top{display:flex;gap:10px;font-family:var(--mui-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
 .mui-at-elapsed{color:var(--mui-muted)}
-.mui-at-cost{font-weight:600}
+.mui-at-cost{font-weight:var(--mui-weight-medium)}
 .mui-at-subcost{font-size:11.5px;color:var(--mui-faint);font-variant-numeric:tabular-nums}
 .mui-at-toggle{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mui-muted);cursor:pointer;transition:background var(--mui-dur-fast) var(--mui-ease-out),color var(--mui-dur-fast),transform var(--mui-dur-fast)}
 .mui-at-toggle:hover{background:var(--mui-surface-2);color:var(--mui-text)}
-.mui-at-toggle:focus-visible,.mui-at-summary:focus-visible{outline:2px solid var(--mui-blue);outline-offset:2px}
+.mui-at-toggle:focus-visible,.mui-at-summary:focus-visible{outline:2px solid var(--mui-focus);outline-offset:2px}
 .mui-at-toggle:active{transform:scale(.97)}
 .mui-at-toggle svg{transition:transform var(--mui-dur-base) var(--mui-ease-out);transform:rotate(-90deg)}
 .mui-at-toggle svg.open{transform:none}
@@ -826,7 +826,7 @@ const branchCss = `
 .bt-label>*{display:block}.bt-label span,.bt-bottom{color:var(--sub);font-size:11px;line-height:14px}
 .bt-head>.mu-icon{margin-top:4px}
 .bt-tree .bt-status{position:relative;display:flex;gap:4px;align-items:center;padding:0 5px;font-size:11px;border-radius:4px;line-height:18px;background:var(--soft);margin-left:auto}
-.bt-tree .bt-status{font-weight:500;padding:0 6px 0 4px}
+.bt-tree .bt-status{font-weight:var(--mui-weight-medium);padding:0 6px 0 4px}
 .bt-card[data-status=running] .bt-status{color:var(--mui-blue);background:var(--mui-blue-soft)}
 .bt-card[data-status=done] .bt-status{color:var(--mui-green-text);background:var(--mui-green-soft)}
 .bt-card[data-status=failed] .bt-status{color:var(--mui-red);background:var(--mui-red-soft)}
@@ -834,7 +834,7 @@ const branchCss = `
 .bt-task{font-size:12px;line-height:16px;color:var(--mui-muted);margin:4px -2px 3px;padding:2px 2px 3px;overflow-wrap:anywhere;min-height:37px}
 .bt-tools{display:inline-flex;vertical-align:top;margin-right:6px}
 .bt-tools .mu-icon{width:16px;height:16px;border-radius:4px}
-.bt-bottom{gap:3px;height:20px}.bt-bottom span:first-child{color:var(--mui-text);font-weight:500}
+.bt-bottom{gap:3px;height:20px}.bt-bottom span:first-child{color:var(--mui-text);font-weight:var(--mui-weight-medium)}
 .bt-bottom button{margin-left:auto;position:relative;padding:0 4px 0 6px;gap:2px;border-radius:5px;min-height:20px}
 .bt-tools>.mu-icon+.mu-icon{margin-left:-4px}
 .mu-live.bt-tree .bt-summary .bt-shimmer,.bt-bottom span.bt-shimmer:first-child{background:var(--amount-shine) 0 0/300% 100%;background-clip:text;color:transparent;animation:muShine 1.1s linear infinite}
@@ -842,13 +842,13 @@ const branchCss = `
 .bt-summary{min-height:16px;line-height:16px;font-variant-numeric:tabular-nums}
 .mu-live.bt-tree .bt-summary strong{color:var(--mui-text)}
 .bt-tree .bt-bottom{font-variant-numeric:tabular-nums;line-height:16px;gap:0}.bt-bottom span+span{white-space:pre}
-.bt-tree .bt-bottom button{font-weight:500;line-height:20px}
+.bt-tree .bt-bottom button{font-weight:var(--mui-weight-medium);line-height:20px}
 .bt-tree .bt-head>.mu-icon{margin-top:4px}
 .bt-tree .bt-status{line-height:16px;padding-block:1px}
 @keyframes btRise{from{opacity:0;transform:translateY(6px) scale(.98)}}
 @keyframes btPop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 .bt-summary strong{min-width:44px;text-align:right}
-.bt-summary button{background:var(--mui-amber-soft);height:22px;margin-block:-3px;padding:0 4px 0 7px;gap:2px;border-radius:5px;position:relative;font-weight:500}
+.bt-summary button{background:var(--mui-amber-soft);height:22px;margin-block:-3px;padding:0 4px 0 7px;gap:2px;border-radius:5px;position:relative;font-weight:var(--mui-weight-medium)}
 .bt-summary button.mu-danger{background:var(--mui-red-soft)}
 .bt-summary button.mu-warn{background:var(--mui-amber-soft)}
 .bt-summary button svg,.bt-bottom button svg{transition:transform .2s var(--mu-ease)}
