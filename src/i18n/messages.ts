@@ -692,7 +692,7 @@ const en: ShowcaseMessages = {
   ],
   hero: {
     title: "React components for AI agents",
-    subtitle: "63 open-source components. Install what you need or copy the source.",
+    subtitle: "63 open-source components — npm, shadcn registry, or copy the source.",
     tryDemo: "Try a tool call",
   },
   sectionUi: {
@@ -3839,7 +3839,7 @@ const zh: ShowcaseMessages = {
   ],
   hero: {
     title: "AI Agent 的 React 组件库",
-    subtitle: "63 个开源组件，支持按需安装或复制源码。",
+    subtitle: "63 个开源组件——npm 整库、shadcn registry 单装，或复制源码。",
     tryDemo: "试用工具卡片",
   },
   sectionUi: {
