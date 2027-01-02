@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { events, mount, update } from "./helpers";
+import { events, mount, scrollGap, scrollThenChange, update } from "./helpers";
 const at = (n: number) => new Date(1700000000000 + 1000 * n).toISOString();
 const progress = { phase: "writing", written: 1, total: 3, pausedMs: 4000 };
 const run = { id: "r", threadId: "a", status: "running", progress, createdAt: at(0), updatedAt: at(12) };
@@ -176,25 +176,10 @@ test("a step that renders before the scroll event respects where the user scroll
   const steps = Array.from({ length: 18 }, (_, i) => ({ ...step, id: String(i), path: i + ".ts" }));
   await mount(page, "PlanExploration", { run, exploration: { ...exploration, steps }, maxHeight: 110 });
   const list = page.locator(".mpe-list");
-  const gap = () => list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
-  await expect.poll(gap).toBeLessThanOrEqual(1);
-  // Scroll events are dispatched a frame late. Hold them back so the step always renders first.
+  await expect.poll(() => scrollGap(list)).toBeLessThanOrEqual(1);
   const scrollThenAdd = (top: number, count: number) => {
     const added = Array.from({ length: count }, (_, i) => ({ ...step, id: "new" + i }));
-    return list.evaluate(
-      async (el, [top, props]) => {
-        const hold = (e: Event) => e.stopImmediatePropagation();
-        const before = el.childElementCount;
-        window.addEventListener("scroll", hold, true);
-        el.scrollTop = top;
-        window.update(props);
-        while (el.childElementCount === before) await new Promise((resolve) => setTimeout(resolve));
-        for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-        window.removeEventListener("scroll", hold, true);
-        el.dispatchEvent(new Event("scroll"));
-      },
-      [top, { exploration: { ...exploration, steps: [...steps, ...added] } }] as const,
-    );
+    return scrollThenChange(list, top, { exploration: { ...exploration, steps: [...steps, ...added] } });
   };
   await scrollThenAdd(20, 1);
   expect(await list.evaluate((el) => el.scrollTop)).toBe(20);
@@ -205,10 +190,10 @@ test("a step that renders before the scroll event respects where the user scroll
   await scrollThenAdd(1600, 20);
   expect(await list.evaluate((el) => el.scrollTop)).toBe(1600);
   await scrollThenAdd(1e6, 21);
-  expect(await gap()).toBeLessThanOrEqual(1);
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
   // Dropping steps clamps scrollTop, which is not the user scrolling away.
   await update(page, { exploration: { ...exploration, steps: steps.slice(0, 9) } });
-  expect(await gap()).toBeLessThanOrEqual(1);
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
   await update(page, { exploration: { ...exploration, steps } });
-  expect(await gap()).toBeLessThanOrEqual(1);
+  expect(await scrollGap(list)).toBeLessThanOrEqual(1);
 });

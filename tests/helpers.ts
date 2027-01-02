@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 type Props = Record<string, unknown>;
 declare global {
@@ -27,6 +27,38 @@ export async function update(page: Page, props: Props) {
   await page.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
+}
+
+/**
+ * Scrolls and changes the content in the same task. Scroll events are dispatched a frame late,
+ * so hold them back until the change has rendered. A string is a selector to click inside the scroller.
+ */
+export async function scrollThenChange(scroller: Locator, top: number, change: Props | string) {
+  await scroller.evaluate(
+    async (el, [top, change]) => {
+      const hold = (e: Event) => e.stopImmediatePropagation();
+      const rendered = new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
+      });
+      window.addEventListener("scroll", hold, true);
+      el.scrollTop = top;
+      if (typeof change === "string") el.querySelector<HTMLElement>(change)!.click();
+      else window.update(change);
+      await rendered;
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      window.removeEventListener("scroll", hold, true);
+      el.dispatchEvent(new Event("scroll"));
+    },
+    [top, change] as const,
+  );
+}
+
+export async function scrollGap(scroller: Locator) {
+  return scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
 }
 
 export async function events(page: Page) {

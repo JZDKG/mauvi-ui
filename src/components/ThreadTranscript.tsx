@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ComponentStyles, usePendingAction } from "./shared";
 import { ApprovalCard, type ApprovalCardProps } from "./ApprovalCard.js";
 import { ContextCompaction, type CompactionEvent } from "./ContextCompaction.js";
@@ -493,18 +493,40 @@ function Turn({
 export function ThreadTranscript(props: ThreadTranscriptProps) {
   return <TranscriptLog key={props.threadId} {...props} />;
 }
+/** Calls back before React changes the DOM. Children can move the scroll position in their layout effects. */
+class BeforeUpdate extends Component<{ run: () => void }> {
+  getSnapshotBeforeUpdate() {
+    this.props.run();
+    return null;
+  }
+  // React warns when this is missing next to getSnapshotBeforeUpdate.
+  componentDidUpdate() {}
+  render() {
+    return null;
+  }
+}
 function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTranscriptProps) {
   const zh = locale === "zh";
   const list = ordered(turns);
   const viewport = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  // Scroll offset of the bottom when the position was last checked or set.
+  const end = useRef(0);
   const [away, setAway] = useState(false);
-  const atEnd = (el: HTMLDivElement) => el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+  // Scroll events arrive a frame late, so read the position itself to tell whether the user left
+  // the end. Shorter content clamps it to the new bottom, which still counts as the end.
+  function track() {
+    const node = viewport.current!;
+    const bottom = node.scrollHeight - node.clientHeight;
+    following.current = Math.min(end.current, bottom) - node.scrollTop < 24;
+    if (!following.current) end.current = bottom;
+  }
   function jump() {
     const node = viewport.current!;
     following.current = true;
     node.scrollTop = node.scrollHeight;
+    end.current = node.scrollHeight - node.clientHeight;
     setAway(false);
   }
   useLayoutEffect(() => {
@@ -515,7 +537,8 @@ function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTran
   useLayoutEffect(() => {
     if (maxHeight == null) return;
     const observer = new ResizeObserver(() => {
-      if (following.current || atEnd(viewport.current!)) jump();
+      track();
+      if (following.current) jump();
     });
     observer.observe(log.current!);
     observer.observe(viewport.current!);
@@ -525,6 +548,7 @@ function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTran
   return (
     <div className="mtt mui-anim">
       <ComponentStyles name="thread-transcript" css={css} />
+      <BeforeUpdate run={track} />
       <div
         ref={viewport}
         style={{ maxHeight }}
@@ -538,7 +562,8 @@ function TranscriptLog({ turns, locale, label, maxHeight, markdown }: ThreadTran
         }}
         onScroll={(e) => {
           const el = e.currentTarget;
-          following.current = atEnd(el);
+          end.current = el.scrollHeight - el.clientHeight;
+          track();
           setAway(!following.current);
         }}
       >
